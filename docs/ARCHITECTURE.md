@@ -62,7 +62,7 @@ operations and SQLite implements the storage interfaces. HTTP and SQLite map
 meal, scratchpad, and home settings values at their boundaries. The scratchpad
 domain protects drawing transitions, while storage restores existing drawings
 without rejecting legacy data. Shared fake and SQLite contracts cover these
-storage ports. Departure adapters still use the shared home value.
+storage ports.
 Inventory stock changes
 use an immutable domain transition and a compare-and-swap update so concurrent
 changes are not lost. HTTP and SQLite map inventory values at their boundaries;
@@ -77,8 +77,9 @@ the iCal adapter provides safe HTTP fetching and parsing. Display commute
 operations select scheduled rail boards and retain partial-failure status. Rail and weather
 operations own their caches and call provider interfaces. Weather uses feature-owned
 location and forecast values, with HTTP response mapping in the handler and provider
-response mapping in the Open-Meteo adapter. Departure estimates
-use calendar and driving interfaces. Startup connects these operations to the
+response mapping in the Open-Meteo adapter. Rail and departure operations own
+their values; HTTP, Huxley, calendar and driving adapters map their boundaries.
+Departure estimates use calendar and driving interfaces. Startup connects these operations to the
 SQLite and external provider adapters. Application tests use provider fakes;
 existing HTTP and provider tests cover the adapters. Calendar subscription
 administration uses an application-owned storage interface. Recipe import owns

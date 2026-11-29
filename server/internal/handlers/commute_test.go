@@ -11,7 +11,6 @@ import (
 
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/go-chi/chi/v5"
 )
@@ -38,7 +37,7 @@ func TestCommuteAPIUsesRouteAndCount(t *testing.T) {
 			if recorder.Code != http.StatusOK {
 				t.Fatalf("expected 200: %d %s", recorder.Code, recorder.Body.String())
 			}
-			var board models.CommuteBoard
+			var board displayBoardResponse
 			if err := json.Unmarshal(recorder.Body.Bytes(), &board); err != nil {
 				t.Fatal(err)
 			}

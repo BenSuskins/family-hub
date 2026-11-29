@@ -6,8 +6,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 const MaxCommuteTrains = 10
@@ -20,7 +18,7 @@ var (
 )
 
 type Provider interface {
-	FetchTrains(context.Context, string, string, int) (models.CommuteBoard, error)
+	FetchTrains(context.Context, string, string, int) (Board, error)
 }
 
 func NormalizeStationCode(value string) (string, bool) {
@@ -43,7 +41,7 @@ type commuteCacheKey struct {
 }
 
 type commuteCacheEntry struct {
-	board     models.CommuteBoard
+	board     Board
 	expiresAt time.Time
 }
 
@@ -61,11 +59,11 @@ func New(client Provider, now func() time.Time) *CommuteService {
 	return &CommuteService{client: client, now: now, cache: make(map[commuteCacheKey]commuteCacheEntry)}
 }
 
-func (service *CommuteService) FetchTrains(ctx context.Context, origin, destination string, count int) (models.CommuteBoard, error) {
+func (service *CommuteService) FetchTrains(ctx context.Context, origin, destination string, count int) (Board, error) {
 	origin, originValid := NormalizeStationCode(origin)
 	destination, destinationValid := NormalizeStationCode(destination)
 	if !originValid || !destinationValid || count < 1 || count > MaxCommuteTrains {
-		return models.CommuteBoard{}, ErrInvalidCommuteRequest
+		return Board{}, ErrInvalidCommuteRequest
 	}
 	key := commuteCacheKey{origin: origin, destination: destination, count: count}
 	service.mutex.Lock()
@@ -76,7 +74,7 @@ func (service *CommuteService) FetchTrains(ctx context.Context, origin, destinat
 	}
 	board, err := service.client.FetchTrains(ctx, origin, destination, count)
 	if err != nil {
-		return models.CommuteBoard{}, err
+		return Board{}, err
 	}
 	board.FetchedAt = service.now().UTC()
 	service.mutex.Lock()
@@ -85,11 +83,11 @@ func (service *CommuteService) FetchTrains(ctx context.Context, origin, destinat
 	return copyBoard(board), nil
 }
 
-func copyBoard(board models.CommuteBoard) models.CommuteBoard {
+func copyBoard(board Board) Board {
 	if board.Trains == nil {
 		return board
 	}
-	board.Trains = append([]models.CommuteTrain{}, board.Trains...)
+	board.Trains = append([]Train{}, board.Trains...)
 	copyString := func(value *string) *string {
 		if value == nil {
 			return nil

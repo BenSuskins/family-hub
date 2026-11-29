@@ -62,5 +62,5 @@ func (handler *CommuteHandler) ListTrains(writer http.ResponseWriter, request *h
 		}
 		return
 	}
-	writeJSON(writer, http.StatusOK, board)
+	writeJSON(writer, http.StatusOK, railBoardResponseFor(board))
 }

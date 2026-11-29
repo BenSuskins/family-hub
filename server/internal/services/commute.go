@@ -14,7 +14,6 @@ import (
 	"time"
 
 	commute "github.com/bensuskins/family-hub/internal/application/commute"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type HuxleyClient struct {
@@ -65,20 +64,20 @@ type huxleyCallingPoint struct {
 	IsCancelled bool   `json:"isCancelled"`
 }
 
-func (client *HuxleyClient) FetchTrains(ctx context.Context, originCode, destinationCode string, count int) (models.CommuteBoard, error) {
+func (client *HuxleyClient) FetchTrains(ctx context.Context, originCode, destinationCode string, count int) (commute.Board, error) {
 	originCode, originValid := commute.NormalizeStationCode(originCode)
 	destinationCode, destinationValid := commute.NormalizeStationCode(destinationCode)
 	if !originValid || !destinationValid || count < 1 || count > commute.MaxCommuteTrains {
-		return models.CommuteBoard{}, commute.ErrInvalidCommuteRequest
+		return commute.Board{}, commute.ErrInvalidCommuteRequest
 	}
 	if client.token == "" {
-		return models.CommuteBoard{}, commute.ErrCommuteUnavailable
+		return commute.Board{}, commute.ErrCommuteUnavailable
 	}
-	origin := models.CommuteStation{Code: originCode}
-	destination := models.CommuteStation{Code: destinationCode}
+	origin := commute.Station{Code: originCode}
+	destination := commute.Station{Code: destinationCode}
 	endpoint, err := url.Parse(fmt.Sprintf("%s/departures/%s/to/%s/%d", client.baseURL, origin.Code, destination.Code, count))
 	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
-		return models.CommuteBoard{}, commute.ErrCommuteProvider
+		return commute.Board{}, commute.ErrCommuteProvider
 	}
 	query := endpoint.Query()
 	query.Set("expand", "true")
@@ -87,32 +86,32 @@ func (client *HuxleyClient) FetchTrains(ctx context.Context, originCode, destina
 	endpoint.RawQuery = query.Encode()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
 	if err != nil {
-		return models.CommuteBoard{}, commute.ErrCommuteProvider
+		return commute.Board{}, commute.ErrCommuteProvider
 	}
 	response, err := client.client.Do(request)
 	if err != nil {
-		return models.CommuteBoard{}, commuteRequestError(err)
+		return commute.Board{}, commuteRequestError(err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return models.CommuteBoard{}, commute.ErrCommuteProvider
+		return commute.Board{}, commute.ErrCommuteProvider
 	}
 	const maximumBodyBytes = 2 * 1024 * 1024
 	data, err := io.ReadAll(io.LimitReader(response.Body, maximumBodyBytes+1))
 	if err != nil {
-		return models.CommuteBoard{}, commuteRequestError(err)
+		return commute.Board{}, commuteRequestError(err)
 	}
 	var source huxleyBoard
 	if len(data) > maximumBodyBytes || json.Unmarshal(data, &source) != nil || source.GeneratedAt.IsZero() {
-		return models.CommuteBoard{}, commute.ErrCommuteProvider
+		return commute.Board{}, commute.ErrCommuteProvider
 	}
-	board := models.CommuteBoard{
+	board := commute.Board{
 		Origin: origin, Destination: destination,
 		GeneratedAt: source.GeneratedAt, FetchedAt: client.now().UTC(), Timezone: "Europe/London",
-		Trains: make([]models.CommuteTrain, 0, len(source.TrainServices)),
+		Trains: make([]commute.Train, 0, len(source.TrainServices)),
 	}
 	for _, sourceTrain := range source.TrainServices {
-		train := models.CommuteTrain{
+		train := commute.Train{
 			ServiceID: sourceTrain.ServiceID, Operator: sourceTrain.Operator,
 			Platform:           optionalCommuteText(sourceTrain.Platform),
 			ScheduledDeparture: commuteClock(sourceTrain.ScheduledDeparture),

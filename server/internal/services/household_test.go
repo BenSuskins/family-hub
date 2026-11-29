@@ -51,15 +51,15 @@ func TestWeatherForecastAdviceAndExpiry(t *testing.T) {
 	}
 }
 
-type fakeDepartureCalendar struct{ events []models.Event }
+type fakeDepartureCalendar struct{ events []commuteapp.Event }
 
-func (calendar fakeDepartureCalendar) FetchForRange(context.Context, time.Time, time.Time) ([]models.Event, error) {
+func (calendar fakeDepartureCalendar) FetchForRange(context.Context, time.Time, time.Time) ([]commuteapp.Event, error) {
 	return calendar.events, nil
 }
 
 type fakeDrivingProvider struct{}
 
-func (fakeDrivingProvider) DrivingSeconds(_ context.Context, _ models.HomeInfo, destination string) (int, error) {
+func (fakeDrivingProvider) DrivingSeconds(_ context.Context, _ commuteapp.Home, destination string) (int, error) {
 	if destination == "School" {
 		return 0, commuteapp.ErrUnresolvedDestination
 	}
@@ -67,7 +67,7 @@ func (fakeDrivingProvider) DrivingSeconds(_ context.Context, _ models.HomeInfo, 
 }
 func TestDeparturesSelectStartTimeAndSubtractMargin(t *testing.T) {
 	now := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
-	events := []models.Event{
+	events := []commuteapp.Event{
 		{ID: "all-day", AllDay: true, Location: "10 Main Street", StartTime: now.Add(time.Hour)},
 		{ID: "online", Location: "https://zoom.us/meeting", StartTime: now.Add(time.Hour)},
 		{ID: "vague", Location: "School", StartTime: now.Add(time.Hour)},
@@ -77,7 +77,7 @@ func TestDeparturesSelectStartTimeAndSubtractMargin(t *testing.T) {
 	}
 	latitude, longitude := 51.8, 0.7
 	service := commuteapp.NewDepartureService(fakeDepartureCalendar{events}, fakeDrivingProvider{}, func() time.Time { return now })
-	result, err := service.Departures(context.Background(), models.HomeInfo{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London", ArrivalMarginMinutes: 10})
+	result, err := service.Departures(context.Background(), commuteapp.Home{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London", ArrivalMarginMinutes: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestDeparturesSelectStartTimeAndSubtractMargin(t *testing.T) {
 
 func TestGoogleDrivingContract(t *testing.T) {
 	latitude, longitude := 51.8, 0.7
-	home := models.HomeInfo{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}
+	home := commuteapp.Home{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}
 	for _, example := range []struct {
 		name, geocode, route string
 		status               int
@@ -159,9 +159,9 @@ func TestDeparturesRespectLocalDayAcrossClockChanges(t *testing.T) {
 		local, _ := time.LoadLocation("Europe/London")
 		day := now.In(local)
 		end := time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, local)
-		events := []models.Event{{ID: "today", Location: "10 High Street", StartTime: now.Add(10 * time.Minute)}, {ID: "tomorrow", Location: "10 High Street", StartTime: end.Add(time.Minute)}}
+		events := []commuteapp.Event{{ID: "today", Location: "10 High Street", StartTime: now.Add(10 * time.Minute)}, {ID: "tomorrow", Location: "10 High Street", StartTime: end.Add(time.Minute)}}
 		service := commuteapp.NewDepartureService(fakeDepartureCalendar{events}, fakeDrivingProvider{}, func() time.Time { return now })
-		result, err := service.Departures(context.Background(), models.HomeInfo{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"})
+		result, err := service.Departures(context.Background(), commuteapp.Home{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"})
 		if err != nil || len(result.Items) != 1 || result.Items[0].EventID != "today" {
 			t.Fatalf("%s: %+v %v", date, result, err)
 		}
@@ -210,7 +210,7 @@ func TestHouseholdProvidersLive(t *testing.T) {
 		t.Skip("set RUN_HOUSEHOLD_PROVIDER_CHECK=1 for the public-location provider check")
 	}
 	latitude, longitude := 51.5074, -0.1278
-	home := models.HomeInfo{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London", ArrivalMarginMinutes: 10}
+	home := commuteapp.Home{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London", ArrivalMarginMinutes: 10}
 	client := NewSafeHTTPClient(10 * time.Second)
 	weather := NewOpenMeteo(client, "https://api.open-meteo.com/v1/forecast", time.Now)
 	forecast, err := weather.Forecast(context.Background(), weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})

@@ -1,9 +1,6 @@
 package models
 
-import (
-	"strings"
-	"time"
-)
+import "strings"
 
 func NormalizeDisplayStationCode(value string) string {
 	return strings.ToUpper(strings.TrimSpace(value))
@@ -42,30 +39,4 @@ func DefaultDisplayCommutePreferences() DisplayCommutePreferences {
 		ToHome:     DisplayCommuteSchedule{Weekdays: []int{2, 3, 4, 5, 6}, Start: "16:00", End: "19:30"},
 		TrainCount: 3,
 	}
-}
-
-type CommuteStation struct {
-	Code string `json:"code"`
-}
-
-type CommuteBoard struct {
-	Origin      CommuteStation `json:"origin"`
-	Destination CommuteStation `json:"destination"`
-	GeneratedAt time.Time      `json:"generatedAt"`
-	FetchedAt   time.Time      `json:"fetchedAt"`
-	Timezone    string         `json:"timezone"`
-	Trains      []CommuteTrain `json:"trains"`
-}
-
-type CommuteTrain struct {
-	ServiceID          string  `json:"serviceId"`
-	Operator           string  `json:"operator"`
-	Platform           *string `json:"platform"`
-	Status             string  `json:"status"`
-	ScheduledDeparture *string `json:"scheduledDeparture"`
-	ExpectedDeparture  *string `json:"expectedDeparture"`
-	ScheduledArrival   *string `json:"scheduledArrival"`
-	ExpectedArrival    *string `json:"expectedArrival"`
-	CancellationReason *string `json:"cancellationReason"`
-	DelayReason        *string `json:"delayReason"`
 }

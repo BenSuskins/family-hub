@@ -43,7 +43,7 @@ func (repository *SQLiteDisplayPairingRepository) ApproveChallenge(ctx context.C
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Context, id, secretHash string, token models.APIToken) error {
+func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Context, id, secretHash string, tokenHash string) error {
 	transaction, err := repository.database.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning display claim: %w", err)
@@ -57,16 +57,14 @@ func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Con
 	if err != nil {
 		return fmt.Errorf("reading approved display challenge: %w", err)
 	}
-	if token.ID == "" {
-		token.ID = uuid.NewString()
-	}
+	tokenID := uuid.NewString()
 	now := time.Now()
-	if _, err = transaction.ExecContext(ctx, `INSERT INTO api_tokens (id,name,token_hash,scope,created_by_user_id,expires_at,created_at) VALUES (?,?,?,?,NULL,NULL,?)`, token.ID, "Wall display: "+name, token.TokenHash, models.TokenScopeDisplay, now); err != nil {
+	if _, err = transaction.ExecContext(ctx, `INSERT INTO api_tokens (id,name,token_hash,scope,created_by_user_id,expires_at,created_at) VALUES (?,?,?,?,NULL,NULL,?)`, tokenID, "Wall display: "+name, tokenHash, models.TokenScopeDisplay, now); err != nil {
 		return fmt.Errorf("creating display token: %w", err)
 	}
 	sections, _ := json.Marshal(models.DisplayDefaultSections)
-	commute, _ := json.Marshal(models.DefaultDisplayCommutePreferences())
-	if _, err = transaction.ExecContext(ctx, `INSERT INTO paired_displays (id,name,api_token_id,paired_by_user_id,created_at,enabled_sections,commute_preferences) VALUES (?,?,?,?,?,?,?)`, id, name, token.ID, userID, now, string(sections), string(commute)); err != nil {
+	commute, _ := json.Marshal(defaultDisplayCommuteRecord())
+	if _, err = transaction.ExecContext(ctx, `INSERT INTO paired_displays (id,name,api_token_id,paired_by_user_id,created_at,enabled_sections,commute_preferences) VALUES (?,?,?,?,?,?,?)`, id, name, tokenID, userID, now, string(sections), string(commute)); err != nil {
 		return fmt.Errorf("saving paired display: %w", err)
 	}
 	if _, err = transaction.ExecContext(ctx, `UPDATE display_pairing_challenges SET status='claimed',claimed_at=? WHERE id=? AND status='approved'`, now, id); err != nil {
@@ -94,8 +92,10 @@ func (repository *SQLiteDisplayPairingRepository) List(ctx context.Context) ([]d
 		if err := json.Unmarshal([]byte(sections), &display.EnabledSections); err != nil {
 			return nil, fmt.Errorf("decoding paired display sections: %w", err)
 		}
-		if err := json.Unmarshal([]byte(commute), &display.CommutePreferences); err != nil {
+		if preferences, err := decodeDisplayCommute(commute); err != nil {
 			return nil, fmt.Errorf("decoding paired display commute settings: %w", err)
+		} else {
+			display.CommutePreferences = preferences
 		}
 		displays = append(displays, display)
 	}
@@ -123,8 +123,8 @@ func (repository *SQLiteDisplayPairingRepository) UpdateDetails(ctx context.Cont
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) UpdateCommutePreferences(ctx context.Context, id string, preferences models.DisplayCommutePreferences) error {
-	encoded, err := json.Marshal(preferences)
+func (repository *SQLiteDisplayPairingRepository) UpdateCommutePreferences(ctx context.Context, id string, preferences displayapp.CommutePreferences) error {
+	encoded, err := json.Marshal(commuteRecordFor(preferences))
 	if err != nil {
 		return fmt.Errorf("encoding display commute settings: %w", err)
 	}
@@ -183,8 +183,10 @@ func (repository *SQLiteDisplayPairingRepository) find(ctx context.Context, wher
 	if err := json.Unmarshal([]byte(sections), &display.EnabledSections); err != nil {
 		return displayapp.Display{}, fmt.Errorf("decoding paired display sections: %w", err)
 	}
-	if err := json.Unmarshal([]byte(commute), &display.CommutePreferences); err != nil {
+	if preferences, err := decodeDisplayCommute(commute); err != nil {
 		return displayapp.Display{}, fmt.Errorf("decoding paired display commute settings: %w", err)
+	} else {
+		display.CommutePreferences = preferences
 	}
 	return display, nil
 }

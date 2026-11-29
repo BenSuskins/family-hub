@@ -6,13 +6,12 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/displays"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type pairingStoreFake struct {
 	id, hash, name, user string
 	expires              time.Time
-	token                models.APIToken
+	token                string
 }
 
 func (f *pairingStoreFake) CreateChallenge(_ context.Context, id, hash string, expires time.Time) error {
@@ -28,7 +27,7 @@ func (f *pairingStoreFake) ApproveChallenge(_ context.Context, id, hash, name, u
 	f.user = user
 	return nil
 }
-func (f *pairingStoreFake) ClaimChallenge(_ context.Context, id, hash string, token models.APIToken) error {
+func (f *pairingStoreFake) ClaimChallenge(_ context.Context, id, hash string, token string) error {
 	f.id = id
 	f.hash = hash
 	f.token = token
@@ -43,14 +42,14 @@ func TestPairingStoresOnlyHashesAndReturnsCredentialAfterClaim(t *testing.T) {
 		t.Fatalf("challenge=%+v store=%+v err=%v", challenge, store, err)
 	}
 	token, err := service.Claim(context.Background(), "id", "pairing-code")
-	if err != nil || token != "secret" || store.token.TokenHash != "hash" || store.token.Scope != models.TokenScopeDisplay {
+	if err != nil || token != "secret" || store.token != "hash" {
 		t.Fatalf("token=%q stored=%+v err=%v", token, store.token, err)
 	}
 }
 
 type failedClaimStore struct{ pairingStoreFake }
 
-func (*failedClaimStore) ClaimChallenge(context.Context, string, string, models.APIToken) error {
+func (*failedClaimStore) ClaimChallenge(context.Context, string, string, string) error {
 	return app.ErrPairingUnavailable
 }
 func TestClaimNeverReturnsCredentialWhenStoreFails(t *testing.T) {

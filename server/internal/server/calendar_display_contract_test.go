@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 )
 
@@ -66,7 +65,7 @@ func TestOpenAPIDisplayTrainResponseContract(t *testing.T) {
 	if err := pairing.CreateChallenge(ctx, "display-contract", "secret", time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	preferences := models.DefaultDisplayCommutePreferences()
+	preferences := testDisplayPreferences{ToWork: testDisplaySchedule{Weekdays: []int{2, 3, 4, 5, 6}, Start: "06:30", End: "09:30"}, ToHome: testDisplaySchedule{Weekdays: []int{2, 3, 4, 5, 6}, Start: "16:00", End: "19:30"}, TrainCount: 3}
 	encoded, err := json.Marshal(preferences)
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +104,7 @@ func TestOpenAPIDisplayTrainResponseContract(t *testing.T) {
 	}))
 	defer provider.Close()
 	fixture.application = New(fixture.database, config.Config{HuxleyBaseURL: provider.URL, HuxleyAccessToken: "test-provider-token"})
-	allDay := models.DisplayCommuteSchedule{Enabled: true, Weekdays: []int{1, 2, 3, 4, 5, 6, 7}, Start: "00:00", End: "00:00"}
+	allDay := testDisplaySchedule{Enabled: true, Weekdays: []int{1, 2, 3, 4, 5, 6, 7}, Start: "00:00", End: "00:00"}
 	preferences.ToWork = allDay
 	preferences.ToHome = allDay
 	encoded, err = json.Marshal(preferences)
@@ -126,4 +125,18 @@ func TestOpenAPIDisplayTrainResponseContract(t *testing.T) {
 	if response.Code != http.StatusOK || trains.Status != "partial" || len(trains.Boards) != 1 || response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("partial: %d %s", response.Code, response.Body.String())
 	}
+}
+
+type testDisplaySchedule struct {
+	Enabled  bool   `json:"enabled"`
+	Weekdays []int  `json:"weekdays"`
+	Start    string `json:"start"`
+	End      string `json:"end"`
+}
+type testDisplayPreferences struct {
+	ToWork          testDisplaySchedule `json:"toWork"`
+	ToHome          testDisplaySchedule `json:"toHome"`
+	HomeStationCode string              `json:"homeStationCode"`
+	WorkStationCode string              `json:"workStationCode"`
+	TrainCount      int                 `json:"trainCount"`
 }

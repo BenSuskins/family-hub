@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	app "github.com/bensuskins/family-hub/internal/application/displays"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type settingsStoreFake struct{ display app.Display }
@@ -27,13 +26,13 @@ func (s *settingsStoreFake) UpdateDetails(_ context.Context, _, name string) err
 	s.display.Name = name
 	return nil
 }
-func (s *settingsStoreFake) UpdateCommutePreferences(_ context.Context, _ string, p models.DisplayCommutePreferences) error {
+func (s *settingsStoreFake) UpdateCommutePreferences(_ context.Context, _ string, p app.CommutePreferences) error {
 	s.display.CommutePreferences = p
 	return nil
 }
 func (s *settingsStoreFake) Revoke(context.Context, string) error { return nil }
 func TestDisplaySettingsDefensivelyCopySectionsAndSchedules(t *testing.T) {
-	store := &settingsStoreFake{display: app.Display{EnabledSections: []string{"calendar"}, CommutePreferences: models.DisplayCommutePreferences{ToWork: models.DisplayCommuteSchedule{Weekdays: []int{2}}}}}
+	store := &settingsStoreFake{display: app.Display{EnabledSections: []string{"calendar"}, CommutePreferences: app.CommutePreferences{ToWork: app.CommuteSchedule{Weekdays: []int{2}}}}}
 	service := app.NewSettings(store)
 	item, err := service.FindByID(context.Background(), "display")
 	if err != nil {
@@ -51,5 +50,14 @@ func TestDisplaySettingsDefensivelyCopySectionsAndSchedules(t *testing.T) {
 	sections[0] = "changed"
 	if store.display.EnabledSections[0] != "weather" {
 		t.Fatal("store retained caller's slice")
+	}
+	preferences := app.CommutePreferences{ToWork: app.CommuteSchedule{Weekdays: []int{1}}, ToHome: app.CommuteSchedule{Weekdays: []int{5}}}
+	if err := service.UpdateCommutePreferences(context.Background(), "display", preferences); err != nil {
+		t.Fatal(err)
+	}
+	preferences.ToWork.Weekdays[0] = 7
+	preferences.ToHome.Weekdays[0] = 7
+	if store.display.CommutePreferences.ToWork.Weekdays[0] != 1 || store.display.CommutePreferences.ToHome.Weekdays[0] != 5 {
+		t.Fatal("store retained caller's schedule slices")
 	}
 }

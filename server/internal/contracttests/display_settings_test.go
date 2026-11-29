@@ -43,7 +43,7 @@ func (f *displaySettingsFake) UpdateDetails(_ context.Context, id, name string) 
 	f.item.Name = name
 	return nil
 }
-func (f *displaySettingsFake) UpdateCommutePreferences(_ context.Context, id string, p models.DisplayCommutePreferences) error {
+func (f *displaySettingsFake) UpdateCommutePreferences(_ context.Context, id string, p app.CommutePreferences) error {
 	if f.item == nil || f.item.ID != id {
 		return app.ErrDisplayNotFound
 	}
@@ -76,7 +76,7 @@ func TestDisplaySettingsStoreContract(t *testing.T) {
 			if err := store.ApproveChallenge(ctx, "display", "hash", "Kitchen", user.ID); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.ClaimChallenge(ctx, "display", "hash", models.APIToken{TokenHash: "display-token"}); err != nil {
+			if err := store.ClaimChallenge(ctx, "display", "hash", "display-token"); err != nil {
 				t.Fatal(err)
 			}
 			return store
@@ -92,7 +92,7 @@ func TestDisplaySettingsStoreContract(t *testing.T) {
 			if err := service.UpdateDetails(ctx, "display", "Hall"); err != nil {
 				t.Fatal(err)
 			}
-			p := models.DefaultDisplayCommutePreferences()
+			p := app.CommutePreferences{ToWork: app.CommuteSchedule{Weekdays: []int{2, 3}, Start: "06:30", End: "09:30"}, TrainCount: 3}
 			p.HomeStationCode = "KEL"
 			if err := service.UpdateCommutePreferences(ctx, "display", p); err != nil {
 				t.Fatal(err)

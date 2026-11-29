@@ -14,11 +14,11 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func validateDisplayCommutePreferences(preferences models.DisplayCommutePreferences) string {
+func validateDisplayCommutePreferences(preferences displayCommuteResponse) string {
 	if preferences.TrainCount < 1 || preferences.TrainCount > 10 {
 		return "train count must be from 1 to 10"
 	}
-	for _, schedule := range []models.DisplayCommuteSchedule{preferences.ToWork, preferences.ToHome} {
+	for _, schedule := range []displayScheduleResponse{preferences.ToWork, preferences.ToHome} {
 		if len(schedule.Weekdays) == 0 || len(schedule.Weekdays) > 7 {
 			return "choose at least one commute day"
 		}
@@ -191,7 +191,7 @@ func (handler *DisplayPairingHandler) UpdateName(w http.ResponseWriter, r *http.
 }
 
 func (handler *DisplayPairingHandler) UpdateCommutePreferences(w http.ResponseWriter, r *http.Request) {
-	var preferences models.DisplayCommutePreferences
+	var preferences displayCommuteResponse
 	if !decodeJSONBody(w, r, &preferences) {
 		return
 	}
@@ -201,7 +201,7 @@ func (handler *DisplayPairingHandler) UpdateCommutePreferences(w http.ResponseWr
 	}
 	preferences.HomeStationCode = models.NormalizeDisplayStationCode(preferences.HomeStationCode)
 	preferences.WorkStationCode = models.NormalizeDisplayStationCode(preferences.WorkStationCode)
-	if err := handler.settings.UpdateCommutePreferences(r.Context(), chi.URLParam(r, "id"), preferences); errors.Is(err, displayapp.ErrDisplayNotFound) {
+	if err := handler.settings.UpdateCommutePreferences(r.Context(), chi.URLParam(r, "id"), preferences.value()); errors.Is(err, displayapp.ErrDisplayNotFound) {
 		writeJSONError(w, http.StatusNotFound, "display not found")
 	} else if err != nil {
 		writeAPIError(w, r, http.StatusInternalServerError, "could not update display commute settings", err)
@@ -216,7 +216,7 @@ func (handler *DisplayPairingHandler) CommutePreferences(w http.ResponseWriter, 
 		writeAPIError(w, r, http.StatusInternalServerError, "could not load display commute settings", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, display.CommutePreferences)
+	writeJSON(w, http.StatusOK, displayCommuteResponseFor(display.CommutePreferences))
 }
 
 func (handler *DisplayPairingHandler) AdminCommutePreferences(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +229,7 @@ func (handler *DisplayPairingHandler) AdminCommutePreferences(w http.ResponseWri
 		writeAPIError(w, r, http.StatusInternalServerError, "could not load display commute settings", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, display.CommutePreferences)
+	writeJSON(w, http.StatusOK, displayCommuteResponseFor(display.CommutePreferences))
 }
 
 func (handler *DisplayPairingHandler) Settings(w http.ResponseWriter, r *http.Request) {
@@ -242,14 +242,14 @@ func (handler *DisplayPairingHandler) Settings(w http.ResponseWriter, r *http.Re
 }
 
 type displayResponse struct {
-	ID                 string                           `json:"id"`
-	Name               string                           `json:"name"`
-	PairedByUserID     string                           `json:"pairedByUserId"`
-	CreatedAt          time.Time                        `json:"createdAt"`
-	EnabledSections    []string                         `json:"enabledSections"`
-	CommutePreferences models.DisplayCommutePreferences `json:"commutePreferences"`
+	ID                 string                 `json:"id"`
+	Name               string                 `json:"name"`
+	PairedByUserID     string                 `json:"pairedByUserId"`
+	CreatedAt          time.Time              `json:"createdAt"`
+	EnabledSections    []string               `json:"enabledSections"`
+	CommutePreferences displayCommuteResponse `json:"commutePreferences"`
 }
 
 func mapDisplay(item displayapp.Display) displayResponse {
-	return displayResponse{ID: item.ID, Name: item.Name, PairedByUserID: item.PairedByUserID, CreatedAt: item.CreatedAt, EnabledSections: item.EnabledSections, CommutePreferences: item.CommutePreferences}
+	return displayResponse{ID: item.ID, Name: item.Name, PairedByUserID: item.PairedByUserID, CreatedAt: item.CreatedAt, EnabledSections: item.EnabledSections, CommutePreferences: displayCommuteResponseFor(item.CommutePreferences)}
 }

@@ -21,7 +21,7 @@ func (adapter *DisplayCommutePreferences) Preferences(ctx context.Context, token
 		return commuteapp.DisplayPreferences{}, err
 	}
 	p := display.CommutePreferences
-	convert := func(s models.DisplayCommuteSchedule) commuteapp.DisplaySchedule {
+	convert := func(s displayapp.CommuteSchedule) commuteapp.DisplaySchedule {
 		return commuteapp.DisplaySchedule{Enabled: s.Enabled, Weekdays: append([]int(nil), s.Weekdays...), Start: s.Start, End: s.End}
 	}
 	return commuteapp.DisplayPreferences{Home: p.HomeStationCode, Work: p.WorkStationCode, Count: p.TrainCount, ToWork: convert(p.ToWork), ToHome: convert(p.ToHome)}, nil

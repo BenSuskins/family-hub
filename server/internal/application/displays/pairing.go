@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 var (
@@ -17,7 +15,7 @@ var (
 type PairingStore interface {
 	CreateChallenge(context.Context, string, string, time.Time) error
 	ApproveChallenge(context.Context, string, string, string, string) error
-	ClaimChallenge(context.Context, string, string, models.APIToken) error
+	ClaimChallenge(context.Context, string, string, string) error
 }
 type Challenge struct {
 	ID        string
@@ -54,8 +52,7 @@ func (service *Pairing) Claim(ctx context.Context, id, code string) (string, err
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrSecretGeneration, err)
 	}
-	token := models.APIToken{Name: "Wall display", TokenHash: service.hash(secret), Scope: models.TokenScopeDisplay}
-	if err := service.store.ClaimChallenge(ctx, id, service.hash(code), token); err != nil {
+	if err := service.store.ClaimChallenge(ctx, id, service.hash(code), service.hash(secret)); err != nil {
 		return "", err
 	}
 	return secret, nil

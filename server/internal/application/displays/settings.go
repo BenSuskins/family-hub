@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 var ErrDisplayNotFound = errors.New("display not found")
@@ -14,7 +12,7 @@ type Display struct {
 	ID, Name, PairedByUserID string
 	CreatedAt                time.Time
 	EnabledSections          []string
-	CommutePreferences       models.DisplayCommutePreferences
+	CommutePreferences       CommutePreferences
 }
 type SettingsStore interface {
 	List(context.Context) ([]Display, error)
@@ -22,7 +20,7 @@ type SettingsStore interface {
 	FindByTokenID(context.Context, string) (Display, error)
 	UpdateSections(context.Context, string, []string) error
 	UpdateDetails(context.Context, string, string) error
-	UpdateCommutePreferences(context.Context, string, models.DisplayCommutePreferences) error
+	UpdateCommutePreferences(context.Context, string, CommutePreferences) error
 	Revoke(context.Context, string) error
 }
 type Settings struct{ store SettingsStore }
@@ -53,7 +51,7 @@ func (service *Settings) UpdateSections(ctx context.Context, id string, sections
 func (service *Settings) UpdateDetails(ctx context.Context, id, name string) error {
 	return service.store.UpdateDetails(ctx, id, name)
 }
-func (service *Settings) UpdateCommutePreferences(ctx context.Context, id string, p models.DisplayCommutePreferences) error {
+func (service *Settings) UpdateCommutePreferences(ctx context.Context, id string, p CommutePreferences) error {
 	return service.store.UpdateCommutePreferences(ctx, id, copyPreferences(p))
 }
 func (service *Settings) Revoke(ctx context.Context, id string) error {
@@ -65,7 +63,7 @@ func copyStrings(values []string) []string {
 	}
 	return append([]string{}, values...)
 }
-func copyPreferences(p models.DisplayCommutePreferences) models.DisplayCommutePreferences {
+func copyPreferences(p CommutePreferences) CommutePreferences {
 	if p.ToWork.Weekdays != nil {
 		p.ToWork.Weekdays = append([]int{}, p.ToWork.Weekdays...)
 	}

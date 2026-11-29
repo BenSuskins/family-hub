@@ -37,7 +37,7 @@ func (fake *pairingFake) ApproveChallenge(_ context.Context, _ string, hash, _, 
 	fake.status = "approved"
 	return nil
 }
-func (fake *pairingFake) ClaimChallenge(_ context.Context, _ string, hash string, _ models.APIToken) error {
+func (fake *pairingFake) ClaimChallenge(_ context.Context, _ string, hash string, _ string) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if fake.hash != hash || fake.status != "approved" || !time.Now().Before(fake.expires) {
@@ -65,7 +65,7 @@ func TestPairingClaimContract(t *testing.T) {
 			if err := store.CreateChallenge(ctx, "challenge", "secret-hash", time.Now().Add(5*time.Minute)); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.ClaimChallenge(ctx, "challenge", "secret-hash", models.APIToken{}); !errors.Is(err, app.ErrPairingUnavailable) {
+			if err := store.ClaimChallenge(ctx, "challenge", "secret-hash", ""); !errors.Is(err, app.ErrPairingUnavailable) {
 				t.Fatalf("unapproved claim: %v", err)
 			}
 			if err := store.ApproveChallenge(ctx, "challenge", "wrong", "Kitchen", user); !errors.Is(err, app.ErrPairingUnavailable) {
@@ -80,7 +80,7 @@ func TestPairingClaimContract(t *testing.T) {
 			for i := range attempts {
 				go func() {
 					<-start
-					results <- store.ClaimChallenge(ctx, "challenge", "secret-hash", models.APIToken{TokenHash: fmt.Sprintf("token-%d", i)})
+					results <- store.ClaimChallenge(ctx, "challenge", "secret-hash", fmt.Sprintf("token-%d", i))
 				}()
 			}
 			close(start)

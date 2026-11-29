@@ -100,8 +100,9 @@ HTTP responses and access rules.
 Display pairing operations generate credentials through injected functions and
 use a storage port. The SQLite claim transaction writes the display, token, and
 challenge state together. Broadcast operations prepare and claim delivery state
-before invoking the APNs sender. Display settings use application operations
-and map HTTP responses in handlers. Chore and bin reminder operations claim
+before invoking the APNs sender. Display settings use feature-owned preferences;
+HTTP and SQLite map their own representations. SQLite reads legacy settings
+without rewriting them. Chore and bin reminder operations claim
 each delivery before sending and retain retry and invalid-device handling.
 Shared fake and SQLite contracts cover concurrent claims and settings, and
 tests cover rollback and send ordering.

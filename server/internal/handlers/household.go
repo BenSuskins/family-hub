@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 	householdapp "github.com/bensuskins/family-hub/internal/application/household"
 	shoppingapp "github.com/bensuskins/family-hub/internal/application/shopping"
 	weatherapp "github.com/bensuskins/family-hub/internal/application/weather"
@@ -19,7 +20,7 @@ type WeatherProvider interface {
 	Forecast(context.Context, weatherapp.Location) (weatherapp.Forecast, error)
 }
 type DepartureProvider interface {
-	Departures(context.Context, models.HomeInfo) (models.Departures, error)
+	Departures(context.Context, commuteapp.Home) (commuteapp.Departures, error)
 }
 
 type HouseholdHandler struct {
@@ -108,7 +109,7 @@ func (handler *HouseholdHandler) Departures(w http.ResponseWriter, r *http.Reque
 	}
 	if home.Latitude == nil || home.Longitude == nil {
 		slog.Info("departure estimates unavailable", "reason", "home_location_not_configured", "latitude_configured", home.Latitude != nil, "longitude_configured", home.Longitude != nil)
-		writeJSON(w, http.StatusOK, models.Departures{Status: "setup_required", Items: []models.Departure{}})
+		writeJSON(w, http.StatusOK, departureResponseFor(commuteapp.Departures{Status: "setup_required", Items: []commuteapp.Departure{}}))
 		return
 	}
 	if handler.departures == nil {
@@ -116,13 +117,13 @@ func (handler *HouseholdHandler) Departures(w http.ResponseWriter, r *http.Reque
 		writeJSONError(w, http.StatusServiceUnavailable, "departures unavailable")
 		return
 	}
-	departures, err := handler.departures.Departures(r.Context(), providerHome(home))
+	departures, err := handler.departures.Departures(r.Context(), commuteapp.Home{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone, ArrivalMarginMinutes: home.ArrivalMarginMinutes})
 	if err != nil {
 		observability.RecordDependencyFailure(r, "departures")
 		writeAPIError(w, r, http.StatusBadGateway, "departures unavailable", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, departures)
+	writeJSON(w, http.StatusOK, departureResponseFor(departures))
 }
 
 type homeResponse struct {
@@ -137,7 +138,4 @@ func homeResponseFor(home householddomain.Home) homeResponse {
 }
 func (response homeResponse) home() householddomain.Home {
 	return householddomain.Home{Latitude: response.Latitude, Longitude: response.Longitude, Timezone: response.Timezone, ArrivalMarginMinutes: response.ArrivalMarginMinutes}
-}
-func providerHome(home householddomain.Home) models.HomeInfo {
-	return models.HomeInfo{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone, ArrivalMarginMinutes: home.ArrivalMarginMinutes}
 }

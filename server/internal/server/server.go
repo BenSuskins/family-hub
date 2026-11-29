@@ -137,7 +137,7 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	}
 	weatherProvider := weatherapp.New(services.NewOpenMeteo(providerClient, "https://api.open-meteo.com/v1/forecast", now), now)
 	drivingProvider := services.NewGoogleDriving(providerClient, cfg.GoogleMapsAPIKey, "https://maps.googleapis.com/maps/api/geocode/json", "https://routes.googleapis.com/directions/v2:computeRoutes")
-	departureService := commuteapp.NewDepartureService(icalFetcher, drivingProvider, now)
+	departureService := commuteapp.NewDepartureService(services.NewDepartureCalendar(icalFetcher), drivingProvider, now)
 	householdHandler := handlers.NewHouseholdHandler(householdService, weatherProvider, departureService, shoppingapp.New(repository.NewShoppingRepository(database, repository.NewShoppingInventory), uuid.NewString, now))
 	reminderHandler := handlers.NewChoreReminderHandler(notifications.NewReminderManagement(reminderConfig, settingsRepo, notificationRepo, repository.HashToken), cfg.PushConfigured() || messageSender != nil)
 	binCollectionsHandler := handlers.NewBinCollectionsHandler(binService)

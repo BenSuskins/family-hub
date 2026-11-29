@@ -7,17 +7,15 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 var ErrUnresolvedDestination = errors.New("destination is unresolved")
 
 type DepartureCalendar interface {
-	FetchForRange(context.Context, time.Time, time.Time) ([]models.Event, error)
+	FetchForRange(context.Context, time.Time, time.Time) ([]Event, error)
 }
 type DrivingProvider interface {
-	DrivingSeconds(context.Context, models.HomeInfo, string) (int, error)
+	DrivingSeconds(context.Context, Home, string) (int, error)
 }
 type DepartureService struct {
 	calendar DepartureCalendar
@@ -28,8 +26,8 @@ type DepartureService struct {
 func NewDepartureService(calendar DepartureCalendar, driving DrivingProvider, now func() time.Time) *DepartureService {
 	return &DepartureService{calendar: calendar, driving: driving, now: now}
 }
-func (service *DepartureService) Departures(ctx context.Context, home models.HomeInfo) (models.Departures, error) {
-	result := models.Departures{Status: "ok", Items: []models.Departure{}}
+func (service *DepartureService) Departures(ctx context.Context, home Home) (Departures, error) {
+	result := Departures{Status: "ok", Items: []Departure{}}
 	location, err := time.LoadLocation(home.Timezone)
 	if err != nil {
 		return result, errors.New("invalid household timezone")
@@ -56,7 +54,7 @@ func (service *DepartureService) Departures(ctx context.Context, home models.Hom
 			"route_failures", counts.routeFailures,
 		)
 	}()
-	events = append([]models.Event(nil), events...)
+	events = append([]Event(nil), events...)
 	sort.SliceStable(events, func(first, second int) bool { return events[first].StartTime.Before(events[second].StartTime) })
 	for _, event := range events {
 		if event.AllDay {
@@ -86,9 +84,9 @@ func (service *DepartureService) Departures(ctx context.Context, home models.Hom
 		}
 		if err != nil {
 			counts.routeFailures++
-			return models.Departures{}, err
+			return Departures{}, err
 		}
-		departure := models.Departure{EventID: event.ID, Title: event.Title, Destination: event.Location, StartTime: event.StartTime, DrivingSeconds: seconds, FetchedAt: now, LeaveAt: event.StartTime.Add(-time.Duration(seconds)*time.Second - time.Duration(home.ArrivalMarginMinutes)*time.Minute)}
+		departure := Departure{EventID: event.ID, Title: event.Title, Destination: event.Location, StartTime: event.StartTime, DrivingSeconds: seconds, FetchedAt: now, LeaveAt: event.StartTime.Add(-time.Duration(seconds)*time.Second - time.Duration(home.ArrivalMarginMinutes)*time.Minute)}
 		result.Items = append(result.Items, departure)
 		counts.estimates++
 		if result.SelectedEventID == nil {

@@ -2,7 +2,6 @@ package services_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -47,39 +46,12 @@ func TestHuxleyClientReturnsCommuteTimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := json.Marshal(board)
-	if err != nil {
-		t.Fatal(err)
+	if board.Origin.Code != "KEL" || board.Destination.Code != "LST" || board.Timezone != "Europe/London" || len(board.Trains) != 1 {
+		t.Fatalf("unexpected board: %+v", board)
 	}
-	var response struct {
-		Origin struct {
-			Code string `json:"code"`
-		} `json:"origin"`
-		Destination struct {
-			Code string `json:"code"`
-		} `json:"destination"`
-		Timezone string `json:"timezone"`
-		Trains   []struct {
-			ServiceID          string `json:"serviceId"`
-			Status             string `json:"status"`
-			Platform           string `json:"platform"`
-			ScheduledDeparture string `json:"scheduledDeparture"`
-			ExpectedDeparture  string `json:"expectedDeparture"`
-			ScheduledArrival   string `json:"scheduledArrival"`
-			ExpectedArrival    string `json:"expectedArrival"`
-		} `json:"trains"`
-	}
-	if err := json.Unmarshal(data, &response); err != nil {
-		t.Fatal(err)
-	}
-	if response.Origin.Code != "KEL" || response.Destination.Code != "LST" || response.Timezone != "Europe/London" || len(response.Trains) != 1 || strings.Contains(string(data), `"direction"`) {
-		t.Fatalf("unexpected board: %s", data)
-	}
-	train := response.Trains[0]
-	if train.ServiceID != "outbound-service" || train.Status != "on_time" || train.Platform != "1" ||
-		train.ScheduledDeparture != "08:15" || train.ExpectedDeparture != "08:15" ||
-		train.ScheduledArrival != "09:10" || train.ExpectedArrival != "09:10" {
-		t.Fatalf("unexpected train: %s", data)
+	train := board.Trains[0]
+	if train.ServiceID != "outbound-service" || train.Status != "on_time" || train.Platform == nil || *train.Platform != "1" || train.ScheduledDeparture == nil || *train.ScheduledDeparture != "08:15" || train.ExpectedDeparture == nil || *train.ExpectedDeparture != "08:15" || train.ScheduledArrival == nil || *train.ScheduledArrival != "09:10" || train.ExpectedArrival == nil || *train.ExpectedArrival != "09:10" {
+		t.Fatalf("unexpected train: %+v", train)
 	}
 }
 
@@ -200,12 +172,8 @@ func TestHuxleyClientReturnsEmptyArray(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := json.Marshal(board)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), `"trains":[]`) {
-		t.Fatalf("expected empty array: %s", data)
+	if board.Trains == nil || len(board.Trains) != 0 {
+		t.Fatalf("expected empty train list: %+v", board.Trains)
 	}
 }
 

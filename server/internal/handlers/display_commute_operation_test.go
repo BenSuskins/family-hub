@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/observability"
 	"net/http"
 	"net/http/httptest"
@@ -84,9 +83,8 @@ func TestDisplayCommuteBoardResponseMatchesExistingJSON(t *testing.T) {
 	platform := "4"
 	departure := "08:12"
 	generated := time.Date(2026, 11, 16, 8, 0, 0, 0, time.UTC)
-	original := models.CommuteBoard{Origin: models.CommuteStation{Code: "KEL"}, Destination: models.CommuteStation{Code: "LST"}, GeneratedAt: generated, FetchedAt: generated, Timezone: "Europe/London", Trains: []models.CommuteTrain{{ServiceID: "one", Operator: "rail", Platform: &platform, Status: "on_time", ScheduledDeparture: &departure}}}
 	converted := app.DisplayBoard{Origin: "KEL", Destination: "LST", GeneratedAt: generated, FetchedAt: generated, Timezone: "Europe/London", Trains: []app.DisplayTrain{{ServiceID: "one", Operator: "rail", Platform: &platform, Status: "on_time", ScheduledDeparture: &departure}}}
-	expected, _ := json.Marshal(original)
+	expected := []byte(`{"origin":{"code":"KEL"},"destination":{"code":"LST"},"generatedAt":"2026-11-16T08:00:00Z","fetchedAt":"2026-11-16T08:00:00Z","timezone":"Europe/London","trains":[{"serviceId":"one","operator":"rail","platform":"4","status":"on_time","scheduledDeparture":"08:12","expectedDeparture":null,"scheduledArrival":null,"expectedArrival":null,"cancellationReason":null,"delayReason":null}]}`)
 	actual, _ := json.Marshal(displayBoardResponseFor(converted))
 	if string(actual) != string(expected) {
 		t.Fatalf("expected %s got %s", expected, actual)

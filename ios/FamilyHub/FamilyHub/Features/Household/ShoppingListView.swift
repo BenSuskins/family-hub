@@ -13,6 +13,7 @@ struct ShoppingListView: View {
     @FocusState private var addFocused: Bool
     @State private var deletingItem: ShoppingItem?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var isVisible = false
 
@@ -32,10 +33,10 @@ struct ShoppingListView: View {
                 }.listRowBackground(Color.clear)
                 Section {
                     NavigationLink(value: HouseholdDestination.shopping) {
-                        FeatureEntryLabel(title: "Shopping list", subtitle: "\(model.remainingCount) to buy", systemImage: "cart")
+                        FeatureEntryLabel(title: "Shopping list", subtitle: shoppingSummary, systemImage: "cart")
                     }
                     .accessibilityLabel("Shopping list")
-                    .accessibilityHint("\(model.remainingCount) to buy")
+                    .accessibilityHint(shoppingSummary)
                     NavigationLink(value: HouseholdDestination.inventory) {
                         FeatureEntryLabel(title: "Inventory", subtitle: inventorySummary, systemImage: "cabinet")
                     }
@@ -51,38 +52,44 @@ struct ShoppingListView: View {
                             Text("Last updated \(date.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.caption).foregroundStyle(AppTheme.secondary)
                         } else {
-                            Text(model.isLoading ? "Loading…" : "Shopping list unavailable.")
+                            if model.isLoading || !model.hasAttemptedLoad {
+                                ProgressView("Loading shopping list")
+                            } else {
+                                Text("Shopping list unavailable.")
+                            }
                         }
                         Button("Refresh") { Task { await model.load() } }
                     }.listRowBackground(AppTheme.surface)
                 }
-                Section {
-                    Text("\(model.remainingCount) \(model.remainingCount == 1 ? "item" : "items") to buy")
-                        .font(.subheadline).foregroundStyle(AppTheme.secondary)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                }.listRowBackground(Color.clear)
-                Section {
-                    HStack {
-                        Button {
-                            if newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { addFocused = true }
-                            else { add() }
-                        } label: { Image(systemName: "plus").font(.title2) }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityLabel("Add item")
-                        .buttonStyle(.borderless)
-                        TextField("Item name", text: $newName, prompt: Text("Add an item"))
-                            .focused($addFocused)
-                            .accessibilityLabel("Item name")
-                            .accessibilityIdentifier("Item name")
-                            .submitLabel(.done)
-                            .onSubmit { add() }
-                    }
-                    .disabled(!model.canEdit || model.changingIDs.contains("new-item"))
-                }.listRowBackground(AppTheme.surface)
-                Section {
-                    if model.visibleItems.isEmpty { Text("The list is empty.").foregroundStyle(AppTheme.secondary) }
-                    ForEach(model.visibleItems) { row($0) }
-                }.listRowBackground(AppTheme.surface)
+                if model.canEdit || model.capturedAt != nil {
+                    Section {
+                        Text("\(model.remainingCount) \(model.remainingCount == 1 ? "item" : "items") to buy")
+                            .font(.subheadline).foregroundStyle(AppTheme.secondary)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    }.listRowBackground(Color.clear)
+                    Section {
+                        HStack {
+                            Button {
+                                if newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { addFocused = true }
+                                else { add() }
+                            } label: { Image(systemName: "plus").font(.title2) }
+                            .frame(minWidth: 44, minHeight: 44)
+                            .accessibilityLabel("Add item")
+                            .buttonStyle(.borderless)
+                            TextField("Item name", text: $newName, prompt: Text("Add an item"))
+                                .focused($addFocused)
+                                .accessibilityLabel("Item name")
+                                .accessibilityIdentifier("Item name")
+                                .submitLabel(.done)
+                                .onSubmit { add() }
+                        }
+                        .disabled(!model.canEdit || model.changingIDs.contains("new-item"))
+                    }.listRowBackground(AppTheme.surface)
+                    Section {
+                        if model.visibleItems.isEmpty { Text("The list is empty.").foregroundStyle(AppTheme.secondary) }
+                        ForEach(model.visibleItems) { row($0) }
+                    }.listRowBackground(AppTheme.surface)
+                }
                 if isHouseholdHome {
                     Section {
                         NavigationLink(value: HouseholdDestination.inventory) {
@@ -94,6 +101,7 @@ struct ShoppingListView: View {
                 }
             }
         }
+        .animation(reduceMotion ? nil : .snappy, value: model.visibleItems.map(\.id))
         .listStyle(.insetGrouped)
         .appListStyle()
         .navigationTitle(isHouseholdHome ? "Household" : "Shopping List")
@@ -132,6 +140,11 @@ struct ShoppingListView: View {
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
             }
         }
+    }
+
+    private var shoppingSummary: String {
+        if model.capturedAt != nil { return "\(model.remainingCount) to buy" }
+        return model.hasAttemptedLoad ? "Shopping list unavailable" : "Loading shopping list"
     }
 
     private var inventorySummary: String {
@@ -282,7 +295,7 @@ struct ShoppingListView: View {
             if renameID == item.id && renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count > 200 {
                 Text("Use a shorter item name.").font(.footnote).foregroundStyle(AppTheme.destructive)
             }
-            if model.changingIDs.contains(item.id) { ProgressView("Saving…").font(.caption) }
+            if model.changingIDs.contains(item.id) && !model.isPurchased(item) { ProgressView("Saving…").font(.caption) }
             if let error = model.rowErrors[item.id] {
                 Text(error.localizedDescription).font(.footnote).foregroundStyle(AppTheme.destructive)
             }

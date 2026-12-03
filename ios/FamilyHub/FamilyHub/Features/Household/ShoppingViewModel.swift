@@ -8,6 +8,7 @@ final class ShoppingViewModel {
     var items: [ShoppingItem] = []
     var canEdit = false
     var isLoading = false
+    private(set) var hasAttemptedLoad = false
     var capturedAt: Date?
     var error: APIError?
     private(set) var rowErrors: [String: APIError] = [:]
@@ -57,6 +58,7 @@ final class ShoppingViewModel {
             guard !Task.isCancelled else { return }
             guard revision == startingRevision, !isChanging else { return }
             items = loaded
+            hasAttemptedLoad = true
             canEdit = true
             error = nil
             expirePurchases()
@@ -64,7 +66,7 @@ final class ShoppingViewModel {
         } catch {
             guard !Task.isCancelled else { return }
             canEdit = false
-            self.error = .from(error)
+            hasAttemptedLoad = true
             if items.isEmpty, let server = apiClient.serverIdentifier,
                let identifier = userID ?? cache.lastUserID(server: server),
                let snapshot = cache.load(server: server, userID: identifier) {

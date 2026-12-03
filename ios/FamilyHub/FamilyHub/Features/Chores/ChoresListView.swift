@@ -3,10 +3,12 @@ import FamilyHubKit
 
 struct ChoresListView: View {
     @State private var viewModel: ChoresViewModel
+    var refreshID: UUID? = nil
     @State private var creating = false
     private let apiClient: any APIClientProtocol
 
-    init(apiClient: any APIClientProtocol) {
+    init(apiClient: any APIClientProtocol, refreshID: UUID? = nil) {
+        self.refreshID = refreshID
         self.apiClient = apiClient
         _viewModel = State(wrappedValue: ChoresViewModel(apiClient: apiClient))
     }
@@ -16,6 +18,13 @@ struct ChoresListView: View {
     var body: some View {
         StateContentView(state: viewModel.state, retry: { await viewModel.load() }) { definitions in
             List {
+                if let loadedFilter = viewModel.loadedFilter, loadedFilter != viewModel.showInactive {
+                    Section {
+                        Text(loadedFilter ? "Showing saved results including inactive chores" : "Showing saved active chores")
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.secondary)
+                    }
+                }
                 if let refreshError = viewModel.refreshError {
                     Section {
                         HStack {
@@ -91,7 +100,7 @@ struct ChoresListView: View {
             ChoreFormView(mode: .create, viewModel: viewModel)
         }
         .errorAlert($viewModel.actionError)
-        .task(id: viewModel.showInactive) { await viewModel.load() }
+        .task(id: "\(viewModel.showInactive)-\(refreshID?.uuidString ?? "")") { await viewModel.load() }
         .onReceive(NotificationCenter.default.publisher(for: .familyHubIntentChanged)) { _ in
             Task { await viewModel.load(refresh: true) }
         }

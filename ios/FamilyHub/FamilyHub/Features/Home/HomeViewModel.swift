@@ -10,6 +10,9 @@ final class HomeViewModel {
     var users: [String: User] = [:]
     var currentUser: User?
     var todayEvents: [CalendarEvent] = []
+    private(set) var pendingChoreIDs: Set<String> = []
+    private(set) var confirmingChoreIDs: Set<String> = []
+    private(set) var hasLoadedAgenda = false
     var completedChoreIDs: Set<String> = []
     private(set) var refreshErrors: [String: APIError] = [:]
     private(set) var snapshotMetadata: SnapshotMetadata?
@@ -47,7 +50,6 @@ final class HomeViewModel {
         async let profile: Void = loadProfile(forceRefresh: forceRefresh)
         async let calendar: Void = loadCalendar(forceRefresh: forceRefresh)
         _ = await (dashboard, users, profile, calendar)
-        if !Task.isCancelled { completedChoreIDs = [] }
     }
 
     private func loadDashboard(forceRefresh: Bool) async {
@@ -56,6 +58,8 @@ final class HomeViewModel {
             guard !Task.isCancelled else { return }
             snapshotMetadata = await apiClient.snapshotMetadata(for: "dashboard-\(APIDate.dayString(Date()))")
             state = .loaded(stats)
+            let activeIDs = Set((stats.choresOverdueList + stats.choresDueTodayList).map(\.id))
+            completedChoreIDs.formIntersection(activeIDs)
             WidgetPublisher.publish(stats: stats, events: todayEvents, users: users)
         } catch { record(error, section: "dashboard") }
     }
@@ -78,6 +82,7 @@ final class HomeViewModel {
             let response = try await apiClient.fetchCalendar(view: "day", date: Date(), forceRefresh: forceRefresh)
             guard !Task.isCancelled else { return }
             todayEvents = response.events
+            hasLoadedAgenda = true
             if case .loaded(let stats) = state { WidgetPublisher.publish(stats: stats, events: todayEvents, users: users) }
         } catch { record(error, section: "calendar") }
     }
@@ -91,26 +96,31 @@ final class HomeViewModel {
     }
 
     func completeChore(id: String) async -> Bool {
-        await resolveChore(id: id) { try await self.apiClient.completeChore(id: id) }
+        await resolveChore(id: id, showCompletion: true) { try await self.apiClient.completeChore(id: id) }
     }
 
     func skipChore(id: String) async -> Bool {
         await resolveChore(id: id) { try await self.apiClient.skipChore(id: id) }
     }
 
-    private func resolveChore(id: String, operation: () async throws -> Void) async -> Bool {
-        guard !completedChoreIDs.contains(id) else { return false }
+    private func resolveChore(id: String, showCompletion: Bool = false, operation: () async throws -> Void) async -> Bool {
+        guard !completedChoreIDs.contains(id), pendingChoreIDs.insert(id).inserted else { return false }
+        defer { pendingChoreIDs.remove(id) }
         actionError = nil
-        completedChoreIDs.insert(id)
         do {
             try await operation()
+            if showCompletion {
+                confirmingChoreIDs.insert(id)
+                try? await Task.sleep(for: .milliseconds(240))
+            }
+            completedChoreIDs.insert(id)
+            confirmingChoreIDs.remove(id)
             WidgetPublisher.invalidate()
             NotificationCenter.default.post(name: .familyHubChoresChanged, object: nil)
             await load(forceRefresh: true)
             return true
         } catch {
             actionError = .from(error)
-            completedChoreIDs.remove(id)
             return false
         }
     }

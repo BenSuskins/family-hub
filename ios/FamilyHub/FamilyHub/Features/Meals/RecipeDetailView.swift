@@ -31,16 +31,7 @@ struct RecipeDetailView: View {
     }
 
     var body: some View {
-        Group {
-            if isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let loadError, fullRecipe == nil {
-                ErrorStateView(error: loadError) { await loadRecipe() }
-            } else {
-                recipeContent(displayRecipe)
-            }
-        }
+        recipeContent(displayRecipe)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -59,12 +50,12 @@ struct RecipeDetailView: View {
                         Button { sendToWatch() } label: {
                             Label("Cook on Watch", systemImage: "applewatch")
                         }
-                        .disabled(isLoading || (displayRecipe.steps ?? []).isEmpty)
+                        .disabled((displayRecipe.steps ?? []).isEmpty)
                     }
                     Button { showEditForm = true } label: {
                         Label("Edit", systemImage: "pencil")
                     }
-                    .disabled(isLoading)
+                    .disabled(fullRecipe == nil)
                     Button(role: .destructive) { showDeleteConfirm = true } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -115,16 +106,25 @@ struct RecipeDetailView: View {
             viewModel.beginRecipeVisit()
             await loadRecipe()
         }
+        .task(id: displayRecipe.hasImage) {
+            guard displayRecipe.hasImage else { return }
+            let image = try? await apiClient.fetchRecipeImage(id: recipe.id)
+            guard !Task.isCancelled else { return }
+            imageData = image
+        }
     }
 
     private func loadRecipe() async {
         isLoading = true
         loadError = nil
-        do { fullRecipe = try await apiClient.fetchRecipe(id: recipe.id) }
-        catch { loadError = .from(error) }
-        isLoading = false
-        if displayRecipe.hasImage {
-            imageData = try? await apiClient.fetchRecipeImage(id: recipe.id)
+        defer { isLoading = false }
+        do {
+            let loaded = try await apiClient.fetchRecipe(id: recipe.id)
+            guard !Task.isCancelled else { return }
+            fullRecipe = loaded
+        } catch {
+            guard !Task.isCancelled else { return }
+            loadError = .from(error)
         }
     }
 
@@ -140,9 +140,19 @@ struct RecipeDetailView: View {
 
                 Button("Start cooking", systemImage: "flame") { showCookMode = true }
                     .buttonStyle(AppPrimaryButtonStyle())
+                    .disabled((r.steps ?? []).isEmpty)
                     .padding(.horizontal, 20)
                     .padding(.top, 20)
                     .padding(.bottom, 6)
+
+                if fullRecipe == nil {
+                    if isLoading {
+                        ProgressView("Loading recipe details")
+                            .frame(maxWidth: .infinity, minHeight: 80)
+                    } else if let loadError {
+                        ErrorStateView(error: loadError) { await loadRecipe() }
+                    }
+                }
 
                 if let ingredients = r.ingredients, !ingredients.isEmpty {
                     ingredientsSection(ingredients)
@@ -177,8 +187,13 @@ struct RecipeDetailView: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxHeight: 280)
                     .frame(maxWidth: .infinity)
+                    .frame(height: 280)
+                    .accessibilityHidden(true)
+            } else if recipe.hasImage {
+                Rectangle()
+                    .fill(AppTheme.surface)
+                    .frame(height: 280)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -302,6 +317,7 @@ struct RecipeDetailView: View {
 // MARK: - IngredientRow
 
 private struct IngredientRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: String
     let showDivider: Bool
     let shoppingState: RecipesViewModel.IngredientShoppingState
@@ -315,7 +331,7 @@ private struct IngredientRow: View {
             }
             HStack(spacing: 0) {
                 Button {
-                    withAnimation(.spring(duration: 0.2)) { checked.toggle() }
+                    withAnimation(reduceMotion ? nil : .spring(duration: 0.2)) { checked.toggle() }
                 } label: {
                     HStack(spacing: 12) {
                         ZStack {

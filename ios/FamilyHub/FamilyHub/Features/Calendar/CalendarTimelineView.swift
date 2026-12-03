@@ -4,6 +4,7 @@ import FamilyHubKit
 struct CalendarTimelineView: View {
     let viewModel: CalendarViewModel
     let apiClient: any APIClientProtocol
+    @GestureState(resetTransaction: Transaction(animation: .snappy)) private var pagingOffset: CGFloat = 0
     @GestureState private var magnification = 1.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -13,23 +14,34 @@ struct CalendarTimelineView: View {
     private var hourHeight: CGFloat { min(120, max(44, viewModel.hourHeight * magnification)) }
     private var days: [Date] { viewModel.timelineDays }
 
+    private func isHorizontal(_ translation: CGSize) -> Bool {
+        abs(translation.width) > abs(translation.height) * 1.5
+    }
+
     var body: some View {
         GeometryReader { geometry in
             VStack(spacing: 0) {
                 dayStrip(width: geometry.size.width)
-                untimedSection
+                untimedSection.offset(x: pagingOffset)
                 Divider()
                 timeline
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+            .clipped()
         }
-        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { value in
-            if abs(value.translation.width) > abs(value.translation.height) * 1.5 {
-                withAnimation(reduceMotion ? nil : .snappy) {
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 16)
+                .updating($pagingOffset) { value, offset, transaction in
+                    guard !reduceMotion else { return }
+                    transaction.animation = nil
+                    offset = isHorizontal(value.translation) ? value.translation.width : 0
+                }
+                .onEnded { value in
+                    guard isHorizontal(value.translation),
+                          abs(value.predictedEndTranslation.width) > 80 else { return }
                     viewModel.move(value.translation.width < 0 ? 1 : -1)
                 }
-            }
-        })
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar-timeline")
         .sheet(isPresented: Binding(
@@ -231,7 +243,7 @@ struct CalendarTimelineView: View {
             let placements = viewModel.schedule.placements(for: viewModel.events(for: day), on: day, minimumMinutes: 44 / Double(hourHeight) * 60)
             ZStack(alignment: .topLeading) {
                 if placements.isEmpty, days.count == 1 {
-                    Text(viewModel.hasLoaded(day) ? "No timed events" : "Loading items…")
+                    Text(viewModel.hasLoaded(day) ? "No timed events" : (viewModel.itemsUnavailable(for: day) ? "Items unavailable" : "Loading items…"))
                         .font(.subheadline).foregroundStyle(.secondary)
                         .padding(.leading, 16).offset(y: hourHeight * 8 + 18)
                 }
@@ -250,6 +262,7 @@ struct CalendarTimelineView: View {
                     .accessibilityIdentifier("calendar-event-\(placement.event.id)")
                 }
             }
+            .offset(x: pagingOffset)
         }.frame(height: hourHeight * 24 + 44)
     }
 

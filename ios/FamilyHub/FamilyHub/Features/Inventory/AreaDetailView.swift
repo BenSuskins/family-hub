@@ -7,6 +7,7 @@ struct AreaDetailView: View {
     @State private var scope: Scope = .all
     @State private var activeSheet: ActiveSheet?
     @State private var deletingItem: InventoryItem?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum Scope: Hashable { case all, low }
@@ -23,6 +24,7 @@ struct AreaDetailView: View {
     var body: some View {
         Group {
             if let area = viewModel.area(id: areaID) {
+                let items = scope == .low ? area.lowItems : area.items
                 List {
                     Section {
                         if dynamicTypeSize.isAccessibilitySize {
@@ -33,7 +35,6 @@ struct AreaDetailView: View {
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
-                    let items = scope == .low ? area.lowItems : area.items
                     if items.isEmpty {
                         Section {
                             ContentUnavailableView {
@@ -72,6 +73,7 @@ struct AreaDetailView: View {
                         .listRowInsets(EdgeInsets())
                     }
                 }
+                .animation(reduceMotion ? nil : .snappy, value: items.map(\.id))
                 .appListStyle()
                 .listSectionSpacing(12)
                 .navigationTitle(area.name)
@@ -152,12 +154,14 @@ struct AreaDetailView: View {
                         level: item.level,
                         isLow: item.isLow,
                         label: item.name,
-                        onDecrement: { Task { await viewModel.setLevel(item: item, to: item.level - 5) } },
-                        onIncrement: { Task { await viewModel.setLevel(item: item, to: item.level + 5) } }
+                        onDecrement: { Task { await viewModel.adjustLevel(item: item, by: -5) } },
+                        onIncrement: { Task { await viewModel.adjustLevel(item: item, by: 5) } }
                     )
                 }
             }
         }
+        .animation(reduceMotion ? nil : .snappy, value: item.quantity)
+        .animation(reduceMotion ? nil : .snappy, value: item.level)
         .padding(.vertical, 4)
     }
 }

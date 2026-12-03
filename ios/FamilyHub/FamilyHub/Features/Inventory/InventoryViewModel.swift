@@ -8,6 +8,9 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
     var state: ViewState<[InventoryArea]> = .idle
     var actionError: APIError?
     private var isLoading = false
+    private var stockRevision = 0
+    private var pendingStock: [String: InventoryItem] = [:]
+    private var savingStock: Set<String> = []
 
     private let apiClient: any APIClientProtocol
 
@@ -48,14 +51,16 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
     // MARK: - Loading
 
     func load() async {
-        guard !isLoading else { return }
+        guard !isLoading, savingStock.isEmpty else { return }
         isLoading = true
+        let revision = stockRevision
         let hasLoadedAreas: Bool
         if case .loaded = state { hasLoadedAreas = true } else { hasLoadedAreas = false }
         if !hasLoadedAreas { state = .loading }
         defer { isLoading = false }
         do {
             let areas = try await apiClient.fetchInventory()
+            guard !Task.isCancelled, revision == stockRevision else { return }
             state = .loaded(areas)
         } catch {
             if hasLoadedAreas {
@@ -126,12 +131,18 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
     /// stepper feels instant, then persists; on failure the local value is
     /// reverted and `actionError` surfaced.
     func adjustQuantity(item: InventoryItem, by delta: Int) async {
+        guard let item = area(id: item.areaID)?.items.first(where: { $0.id == item.id }) else { return }
         let target = item.adjusting(by: delta)
         if target.quantity == item.quantity { return } // already clamped at 0
         await persistOptimistically(target, previous: item)
     }
 
     /// Set a level item's fill percentage, optimistically and then persisted.
+    func adjustLevel(item: InventoryItem, by delta: Int) async {
+        guard let current = area(id: item.areaID)?.items.first(where: { $0.id == item.id }) else { return }
+        await setLevel(item: current, to: current.level + delta)
+    }
+
     func setLevel(item: InventoryItem, to newLevel: Int) async {
         let target = item.withLevel(newLevel)
         if target.level == item.level { return }
@@ -141,13 +152,22 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
     /// Apply `target` locally so the control feels instant, persist it, then
     /// revert to `previous` and surface `actionError` if the save fails.
     private func persistOptimistically(_ target: InventoryItem, previous: InventoryItem) async {
+        stockRevision += 1
+        pendingStock[target.id] = target
         mutateLoaded { Self.upsertItem(target, in: target.areaID, areas: &$0) }
-        do {
-            let saved = try await apiClient.updateItem(id: target.id, target.asRequest)
-            mutateLoaded { Self.upsertItem(saved, in: saved.areaID, areas: &$0) }
-        } catch {
-            mutateLoaded { Self.upsertItem(previous, in: previous.areaID, areas: &$0) }
-            actionError = .from(error)
+        guard savingStock.insert(target.id).inserted else { return }
+        defer { savingStock.remove(target.id) }
+
+        var confirmed = previous
+        while let next = pendingStock.removeValue(forKey: target.id) {
+            do {
+                confirmed = try await apiClient.updateItem(id: next.id, next.asRequest)
+            } catch {
+                actionError = .from(error)
+            }
+            if pendingStock[target.id] == nil {
+                mutateLoaded { Self.upsertItem(confirmed, in: confirmed.areaID, areas: &$0) }
+            }
         }
     }
 

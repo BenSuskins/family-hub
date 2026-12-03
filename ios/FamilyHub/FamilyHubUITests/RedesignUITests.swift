@@ -21,7 +21,7 @@ final class RedesignUITests: XCTestCase {
         capture(app, "small-shopping-inline")
         app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "to buy")).firstMatch.tap()
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
-        renameMilk.tap()
+        field.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "Oat milk")
         app.buttons["Save item name"].tap()

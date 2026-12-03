@@ -23,6 +23,7 @@ final class CommuteUITests: XCTestCase {
         capture(app, "commute-settings")
         enabled.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(enabled.value as? String, "0")
+        app.buttons["Save"].tap()
         app.navigationBars.buttons["BackButton"].tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["To work"].waitForNonExistence(timeout: 5))
@@ -54,7 +55,9 @@ final class CommuteUITests: XCTestCase {
         let settings = app.buttons["Commute settings"]
         for _ in 0..<8 where !settings.isHittable { app.swipeUp() }
         settings.tap()
-        XCTAssertTrue(app.switches["commute-to_work-enabled"].waitForExistence(timeout: 5))
+        let enabled = app.descendants(matching: .any)["commute-to_work-enabled"]
+        for _ in 0..<12 where !enabled.isHittable { app.swipeUp() }
+        XCTAssertTrue(enabled.waitForExistence(timeout: 5))
         capture(app, "commute-large-settings")
     }
 

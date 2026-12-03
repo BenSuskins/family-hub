@@ -42,7 +42,7 @@ final class HouseholdUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.exists)
         app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "to buy")).firstMatch.tap()
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
-        itemName.tap()
+        renameField.tap()
         XCTAssertTrue(renameField.waitForExistence(timeout: 5))
         app.buttons["Save item name"].tap()
         app.buttons["Purchase Test bread"].tap()

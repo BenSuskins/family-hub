@@ -215,6 +215,7 @@ struct MealsView: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Edit \(mealType): \(plan.name)")
+                .accessibilityValue("Recipe linked")
 
                 NavigationLink {
                     RecipeDetailView(recipe: recipe ?? Recipe(id: recipeID, title: plan.name), apiClient: apiClient, viewModel: recipesViewModel)

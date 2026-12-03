@@ -48,6 +48,9 @@ final class CalendarViewModel {
         hourHeight = min(120, max(44, preferences?.object(forKey: "calendar.hourHeight") as? Double ?? 64))
     }
 
+    // Avoid the Swift 6 isolated deinit runtime crash in synchronous callers.
+    nonisolated deinit {}
+
     var currentMonth: Date { schedule.monthStart(containing: selectedDate) }
     var currentMonthSnapshotMetadata: SnapshotMetadata? { snapshotMetadata[schedule.monthKey(currentMonth)] }
     var currentWeekStart: Date { schedule.weekStart(containing: selectedDate) }
@@ -137,10 +140,13 @@ final class CalendarViewModel {
         }
         let visibleMonths = timelineDays.map { schedule.monthStart(containing: $0) }
         let required = Array(Set(visibleMonths + [currentMonth])).sorted()
-        let adjacent = [
-            schedule.adding(.month, value: -1, to: required.first!),
-            schedule.adding(.month, value: 1, to: required.last!),
-        ]
+        let prefetchRadius = viewMode == .month ? 3 : 1
+        let adjacent = (1...prefetchRadius).flatMap { distance in
+            [
+                schedule.adding(.month, value: -distance, to: required.first!),
+                schedule.adding(.month, value: distance, to: required.last!),
+            ]
+        }
         let months = required + adjacent.filter { !required.contains($0) }
         let keys = Set(months.map { schedule.monthKey($0) })
         for key in Array(requests.keys) where !keys.contains(key) || forceRefresh {

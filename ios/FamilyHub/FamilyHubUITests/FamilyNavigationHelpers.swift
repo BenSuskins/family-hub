@@ -20,7 +20,7 @@ func selectFamilyTab(_ name: String, in app: XCUIApplication) {
 
 @MainActor
 func openShoppingListIfNeeded(in app: XCUIApplication) {
-    if !app.textFields["Item name"].exists {
+    if !app.navigationBars["Shopping List"].exists && !app.textFields["Item name"].exists {
         let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Shopping list")).firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         link.tap()

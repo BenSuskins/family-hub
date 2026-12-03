@@ -30,7 +30,7 @@ struct CalendarTimelineView: View {
             .clipped()
         }
         .simultaneousGesture(
-            DragGesture(minimumDistance: 16)
+            DragGesture(minimumDistance: 40)
                 .updating($pagingOffset) { value, offset, transaction in
                     guard !reduceMotion else { return }
                     transaction.animation = nil
@@ -38,7 +38,7 @@ struct CalendarTimelineView: View {
                 }
                 .onEnded { value in
                     guard isHorizontal(value.translation),
-                          abs(value.predictedEndTranslation.width) > 80 else { return }
+                          abs(value.translation.width) >= 40 else { return }
                     viewModel.move(value.translation.width < 0 ? 1 : -1)
                 }
         )

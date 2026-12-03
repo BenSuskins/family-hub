@@ -256,26 +256,28 @@ struct ShoppingListView: View {
                         .submitLabel(.done)
                         .onSubmit { saveRename(item) }
                 } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.name).strikethrough(model.isPurchased(item))
-                        if model.isPurchased(item) {
-                            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                                if model.changingIDs.contains(item.id) {
-                                    Text("Saving purchase…")
-                                } else if let seconds = model.remainingUndoSeconds(for: item) {
-                                    Text(seconds > 0 ? "Hides in \(seconds)s" : "Hiding item…")
-                                }
-                            }.font(.caption).foregroundStyle(AppTheme.secondary)
+                    Button { beginRename(item) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.name).strikethrough(model.isPurchased(item))
+                            if model.isPurchased(item) {
+                                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                                    if model.changingIDs.contains(item.id) {
+                                        Text("Saving purchase…")
+                                    } else if let seconds = model.remainingUndoSeconds(for: item) {
+                                        Text(seconds > 0 ? "Hides in \(seconds)s" : "Hiding item…")
+                                    }
+                                }.font(.caption).foregroundStyle(AppTheme.secondary)
+                            }
+                            if let area = inventoryModel.areas.first(where: { area in area.items.contains { $0.id == item.inventoryItemID } }) {
+                                Text(area.name).font(.subheadline).foregroundStyle(AppTheme.secondary)
+                            }
                         }
-                        if let area = inventoryModel.areas.first(where: { area in area.items.contains { $0.id == item.inventoryItemID } }) {
-                            Text(area.name).font(.subheadline).foregroundStyle(AppTheme.secondary)
-                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { beginRename(item) }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityHint("Edit item name")
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Rename \(item.name)")
+                    .disabled(!model.canEdit || model.changingIDs.contains(item.id))
                 }
                 if renameID == item.id {
                     Button("Cancel") { renameID = nil; renameFocused = false }

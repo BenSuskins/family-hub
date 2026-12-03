@@ -192,6 +192,7 @@ struct ProfileView: View {
             } label: {
                 FeatureEntryLabel(title: "Categories", subtitle: "Organize meals and chores", systemImage: "square.grid.2x2")
             }
+            .accessibilityIdentifier("Categories")
 
             NavigationLink {
                 CalendarSubscriptionsView(apiClient: apiClient)
@@ -216,6 +217,7 @@ struct ProfileView: View {
             } label: {
                 FeatureEntryLabel(title: "API Tokens", subtitle: "Manage service access", systemImage: "key.horizontal")
             }
+            .accessibilityIdentifier("API Tokens")
 
             NavigationLink {
                 DatabaseBackupView(apiClient: apiClient)

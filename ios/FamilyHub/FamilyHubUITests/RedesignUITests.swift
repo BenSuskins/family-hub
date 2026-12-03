@@ -12,14 +12,16 @@ final class RedesignUITests: XCTestCase {
         selectFamilyTab("Household", in: app)
         capture(app, "small-household")
         openShoppingListIfNeeded(in: app)
-        app.staticTexts["Milk"].tap()
+        let renameMilk = app.buttons["Rename Milk"]
+        XCTAssertTrue(renameMilk.waitForExistence(timeout: 5))
+        renameMilk.tap()
         let field = app.textFields["Rename item inline"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["Shopping List"].exists)
         capture(app, "small-shopping-inline")
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "items to buy")).firstMatch.tap()
+        app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "to buy")).firstMatch.tap()
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
-        app.staticTexts["Milk"].tap()
+        renameMilk.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "Oat milk")
         app.buttons["Save item name"].tap()
@@ -34,7 +36,7 @@ final class RedesignUITests: XCTestCase {
         purchase.tap()
         XCTAssertTrue(app.buttons["Restore Oat milk"].waitForNonExistence(timeout: 8))
         capture(app, "small-shopping-hidden")
-        XCTAssertFalse(app.staticTexts["Oat milk"].exists)
+        XCTAssertFalse(app.buttons["Rename Oat milk"].exists)
         XCTAssertFalse(app.navigationBars["Restock inventory"].exists)
     }
     @MainActor

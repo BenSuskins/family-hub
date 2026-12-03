@@ -36,6 +36,32 @@ final class MealsViewModelTests: XCTestCase {
         XCTAssertEqual(APIDate.dayString(model.selectedDay), "2026-10-24")
     }
 
+    func testUncachedWeekShowsLoadingUntilItsOwnMealsArrive() async {
+        let client = FakeAPIClient()
+        let model = MealsViewModel(apiClient: client)
+        await model.selectDay(APIDate.parse("2026-10-18T12:00:00Z")!)
+
+        let started = expectation(description: "Selected week starts loading")
+        var finish: CheckedContinuation<Void, Never>?
+        client.beforeFetchMeals = { _ in
+            await withCheckedContinuation { continuation in
+                finish = continuation
+                started.fulfill()
+            }
+        }
+        let selection = Task {
+            await model.selectDay(APIDate.parse("2026-10-24T12:00:00Z")!)
+        }
+        await fulfillment(of: [started], timeout: 2)
+        if case .loading = model.state {} else {
+            XCTFail("An unseen week must not present the preceding week’s empty result.")
+        }
+        finish?.resume()
+        await selection.value
+        guard case .loaded(let meals) = model.state else { return XCTFail("Expected loaded week") }
+        XCTAssertTrue(meals.isEmpty)
+    }
+
     func testTodaySelectsTodayAfterAnotherWeek() async {
         let model = MealsViewModel(apiClient: FakeAPIClient())
         await model.selectDay(APIDate.parse("2020-01-01T12:00:00Z")!)

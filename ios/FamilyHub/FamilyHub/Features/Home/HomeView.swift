@@ -37,6 +37,8 @@ struct HomeView: View {
         _commuteViewModel = State(wrappedValue: CommuteViewModel(apiClient: apiClient))
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -56,8 +58,8 @@ struct HomeView: View {
                             mealsSection(stats)
                         }
                         CommuteCardsView(model: commuteViewModel)
+                        agendaSection
                         if case .loaded(let stats) = viewModel.state {
-                            agendaSection
                             binsSection(stats)
                             choresSection(stats)
                         }
@@ -244,6 +246,19 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 20)
             }
+        } else {
+            VStack(alignment: .leading) {
+                HomeSectionHeader(title: "Agenda") { EmptyView() }
+                if viewModel.hasLoadedAgenda {
+                    Text("No events today").foregroundStyle(AppTheme.secondary)
+                        .padding(.horizontal, 20)
+                } else if viewModel.refreshErrors["calendar"] != nil {
+                    Text("Agenda unavailable").foregroundStyle(AppTheme.secondary)
+                        .padding(.horizontal, 20)
+                } else {
+                    ProgressView("Loading agenda").padding(.horizontal, 20)
+                }
+            }
         }
     }
 
@@ -309,6 +324,8 @@ struct HomeView: View {
                     .padding(.horizontal, 20)
             }
         }
+        .animation(reduceMotion ? nil : .snappy, value: overdue.map(\.id))
+        .animation(reduceMotion ? nil : .snappy, value: today.map(\.id))
     }
 
     @ViewBuilder
@@ -351,7 +368,9 @@ struct HomeView: View {
                         user: viewModel.users[chore.assignedToUserID ?? ""],
                         apiClient: apiClient,
                         onComplete: { Task { await viewModel.completeChore(id: chore.id) } },
-                        onSkip: { Task { await viewModel.skipChore(id: chore.id) } }
+                        onSkip: { Task { await viewModel.skipChore(id: chore.id) } },
+                        isPending: viewModel.pendingChoreIDs.contains(chore.id),
+                        isConfirmed: viewModel.confirmingChoreIDs.contains(chore.id)
                     )
                 }
             }

@@ -62,14 +62,12 @@ struct ContentView: View {
     }
 
     var body: some View {
-        TabView(selection: $navigation.selectedTab) {
+        TabView(selection: Binding(get: { navigation.selectedTab }, set: { navigation.select($0) })) {
             Tab("Today", systemImage: "house", value: AppTab.today) {
                 HomeView(apiClient: apiClient, navigation: navigation)
-                    .id(navigation.rootRefreshID(for: .today))
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
                 CalendarView(apiClient: apiClient)
-                    .id(navigation.rootRefreshID(for: .calendar))
             }
             Tab("Food", systemImage: "fork.knife", value: AppTab.food) {
                 NavigationStack(path: $navigation.foodPath) {
@@ -81,7 +79,6 @@ struct ContentView: View {
                         }
                     }
                 }
-                .id(navigation.rootRefreshID(for: .food))
             }
             Tab("Household", systemImage: "cabinet", value: AppTab.household) {
                 NavigationStack(path: $navigation.householdPath) {
@@ -93,17 +90,14 @@ struct ContentView: View {
                         }
                     }
                 }
-                .id(navigation.rootRefreshID(for: .household))
             }
             Tab("Chores", systemImage: "checklist", value: AppTab.tasks) {
                 NavigationStack {
-                    ChoresListView(apiClient: apiClient)
+                    ChoresListView(apiClient: apiClient, refreshID: navigation.rootRefreshID(for: .tasks))
                 }
-                .id(navigation.rootRefreshID(for: .tasks))
             }
         }
         .modifier(AdaptiveTabStyle())
-        .modifier(AccessibleMotionModifier())
         .onOpenURL { navigation.open($0) }
         .task {
             if apiClient.serverIdentifier != nil { try? await notifications.configure(apiClient: apiClient) }

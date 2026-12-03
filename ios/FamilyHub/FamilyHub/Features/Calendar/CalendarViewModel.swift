@@ -33,6 +33,7 @@ final class CalendarViewModel {
     private var responseVersion = 0
     private var requests: [String: Task<CalendarResponse, Error>] = [:]
     private var loadIdentifier = UUID()
+    private var failedMonths: Set<String> = []
     private var hasUsers = false
 
     init(apiClient: any APIClientProtocol, calendar: Calendar = .current,
@@ -66,6 +67,7 @@ final class CalendarViewModel {
         schedule = CalendarSchedule(calendar: calendar)
         selectedDate = calendar.date(from: date)!
         responses = [:]
+        failedMonths.removeAll()
         snapshotMetadata = [:]
         responseVersions = [:]
         combinedResponse = CalendarResponse(chores: [], events: [], meals: [])
@@ -118,10 +120,15 @@ final class CalendarViewModel {
 
     func hasLoaded(_ month: Date) -> Bool { responses[schedule.monthKey(month)] != nil }
 
+    func itemsUnavailable(for day: Date) -> Bool {
+        failedMonths.contains(schedule.monthKey(day))
+    }
+
     func load(forceRefresh: Bool = false) async {
         let identifier = UUID()
         loadIdentifier = identifier
         loadError = nil
+        failedMonths.removeAll()
         guard viewMode != .year else {
             requests.values.forEach { $0.cancel() }
             requests = [:]
@@ -162,16 +169,21 @@ final class CalendarViewModel {
             do {
                 let response = try await request.value
                 guard !Task.isCancelled, loadIdentifier == identifier else { return }
+                let metadata = await apiClient.snapshotMetadata(for: "calendar-\(key)")
+                guard !Task.isCancelled, loadIdentifier == identifier else { return }
                 requests[key] = nil
                 responses[key] = response
-                snapshotMetadata[key] = await apiClient.snapshotMetadata(for: "calendar-\(key)")
+                snapshotMetadata[key] = metadata
                 responseVersion += 1
                 responseVersions[key] = responseVersion
                 publish()
             } catch {
                 guard !Task.isCancelled, loadIdentifier == identifier else { return }
                 requests[key] = nil
-                if required.contains(month) { loadError = .from(error) }
+                if required.contains(month) {
+                    failedMonths.insert(key)
+                    loadError = .from(error)
+                }
             }
         }
         guard loadIdentifier == identifier, !Task.isCancelled else { return }

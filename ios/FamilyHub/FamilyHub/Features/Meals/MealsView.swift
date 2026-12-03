@@ -47,6 +47,18 @@ struct MealsView: View {
             }
             switch viewModel.state {
             case .idle, .loading:
+                ForEach(isFoodHome ? [viewModel.selectedDay] : viewModel.weekDays, id: \.self) { date in
+                    Section(isOverview ? "Today’s meals" : date.formatted(.dateTime.weekday(.wide).day().month())) {
+                        ForEach(["Breakfast", "Lunch", "Dinner"], id: \.self) { meal in
+                            Label(meal, systemImage: "fork.knife")
+                                .redacted(reason: .placeholder)
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityHidden(true)
+                    }
+                    .listRowBackground(AppTheme.surface)
+                    .textCase(nil)
+                }
                 Section { ProgressView("Loading meals") }.listRowBackground(AppTheme.surface)
             case .failed(let error):
                 Section { ErrorStateView(error: error) { await viewModel.load() } }.listRowBackground(AppTheme.surface)

@@ -4,6 +4,7 @@ import FamilyHubKit
 struct CalendarView: View {
     @State private var viewModel: CalendarViewModel
     private let apiClient: any APIClientProtocol
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
@@ -24,7 +25,10 @@ struct CalendarView: View {
             VStack(spacing: 0) {
                 status
                 content
+                    .id(viewModel.viewMode)
+                    .transition(.opacity)
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: viewModel.viewMode)
             .background(AppTheme.background)
             .toolbarBackground(AppTheme.background, for: .navigationBar)
             .overlay(alignment: .top) {

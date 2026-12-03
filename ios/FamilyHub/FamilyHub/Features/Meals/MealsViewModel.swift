@@ -18,6 +18,7 @@ final class MealsViewModel {
         (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: currentWeek) }
     }
 
+    private var loadedWeeks: [Date: (meals: [MealPlan], metadata: SnapshotMetadata?)] = [:]
     private var loadIdentifier = UUID()
     private let apiClient: any APIClientProtocol
 
@@ -33,9 +34,8 @@ final class MealsViewModel {
             guard !Task.isCancelled, loadIdentifier == identifier else { return }
             if settings.mealWeekStart != mealWeekStart {
                 mealWeekStart = settings.mealWeekStart
-                currentWeek = mealWeekStart.weekStart(containing: selectedDay)
-                state = .idle
-                snapshotMetadata = nil
+                loadedWeeks.removeAll()
+                displayWeek(mealWeekStart.weekStart(containing: selectedDay), invalidatingLoad: false)
             }
         } catch {
             guard !Task.isCancelled, loadIdentifier == identifier else { return }
@@ -48,6 +48,7 @@ final class MealsViewModel {
             guard !Task.isCancelled, loadIdentifier == identifier, week == currentWeek else { return }
             let metadata = await apiClient.snapshotMetadata(for: "meals-\(APIDate.dayString(week))")
             guard !Task.isCancelled, loadIdentifier == identifier, week == currentWeek else { return }
+            loadedWeeks[week] = (meals, metadata)
             snapshotMetadata = metadata
             state = .loaded(meals)
         }
@@ -63,26 +64,39 @@ final class MealsViewModel {
         selectedDay = date
         let week = mealWeekStart.weekStart(containing: date)
         guard !Calendar.current.isDate(week, inSameDayAs: currentWeek) else { return }
-        currentWeek = week
+        displayWeek(week)
         await load()
     }
 
     func nextWeek() {
-        currentWeek = Calendar.current.date(byAdding: .day, value: 7, to: currentWeek)!
+        displayWeek(Calendar.current.date(byAdding: .day, value: 7, to: currentWeek)!)
         selectedDay = currentWeek
         Task { await load() }
     }
 
     func previousWeek() {
-        currentWeek = Calendar.current.date(byAdding: .day, value: -7, to: currentWeek)!
+        displayWeek(Calendar.current.date(byAdding: .day, value: -7, to: currentWeek)!)
         selectedDay = weekDays.last ?? currentWeek
         Task { await load() }
     }
 
     func goToCurrentWeek() {
-        currentWeek = mealWeekStart.weekStart(containing: Date())
+        let week = mealWeekStart.weekStart(containing: Date())
+        if week != currentWeek { displayWeek(week) }
         selectedDay = Date()
         Task { await load() }
+    }
+
+    private func displayWeek(_ week: Date, invalidatingLoad: Bool = true) {
+        currentWeek = week
+        if invalidatingLoad { loadIdentifier = UUID() }
+        refreshError = nil
+        snapshotMetadata = loadedWeeks[week]?.metadata
+        if let cached = loadedWeeks[week] {
+            state = .loaded(cached.meals)
+        } else {
+            state = .loading
+        }
     }
 
     func saveMeal(date: String, mealType: String, name: String, recipeID: String? = nil) async -> Bool {

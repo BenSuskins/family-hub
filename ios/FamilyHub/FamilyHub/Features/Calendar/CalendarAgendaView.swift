@@ -94,7 +94,7 @@ struct CalendarAgendaView: View {
                     .accessibilityAddTraits(.isHeader)
             }
             if !viewModel.hasLoaded(day) {
-                Text(viewModel.loadError == nil ? "Loading items…" : "Items unavailable")
+                Text(viewModel.itemsUnavailable(for: day) ? "Items unavailable" : "Loading items…")
                     .foregroundStyle(.secondary).padding(.vertical, 16)
             } else if !viewModel.hasItems(for: day) {
                 Text("No items").foregroundStyle(.secondary).padding(.vertical, 16)

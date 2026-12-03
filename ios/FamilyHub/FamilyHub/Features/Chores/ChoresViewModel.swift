@@ -12,6 +12,8 @@ final class ChoresViewModel {
     var users: [String: User] = [:]
     var categories: [ChoreCategory] = []
     var showInactive = false
+    private(set) var loadedFilter: Bool?
+    private var loadID = UUID()
     private let apiClient: any APIClientProtocol
 
     init(apiClient: any APIClientProtocol) {
@@ -28,20 +30,27 @@ final class ChoresViewModel {
     }
 
     func load(refresh: Bool = false) async {
-        if !refresh, case .loaded = state {} else if !refresh { state = .loading }
+        let id = UUID()
+        loadID = id
+        let filter = showInactive
+        if case .loaded = state {} else { state = .loading }
         refreshError = nil
-        async let definitions = apiClient.fetchChoreDefinitions(includeInactive: showInactive, forceRefresh: refresh)
+        async let definitions = apiClient.fetchChoreDefinitions(includeInactive: filter, forceRefresh: refresh)
         async let people = apiClient.fetchUsers(forceRefresh: refresh)
         async let categoryList = apiClient.fetchCategories(forceRefresh: refresh)
         do {
             let (loaded, userList) = try await (definitions, people)
+            let resolvedCategories = try? await categoryList
+            let metadata = await apiClient.snapshotMetadata(for: "chore-definitions-\(filter)")
+            guard !Task.isCancelled, loadID == id, showInactive == filter else { return }
             users = userList.keyedByID
-            categories = (try? await categoryList) ?? []
+            if let resolvedCategories { categories = resolvedCategories }
+            loadedFilter = filter
+            snapshotMetadata = metadata
             state = .loaded(loaded)
-            snapshotMetadata = await apiClient.snapshotMetadata(for: "chore-definitions-\(showInactive)")
         } catch {
-            if refresh, case .loaded = state { refreshError = .from(error) }
-            else if refresh { actionError = .from(error) }
+            guard !Task.isCancelled, loadID == id, showInactive == filter else { return }
+            if case .loaded = state { refreshError = .from(error) }
             else { state = .failed(.from(error)) }
         }
     }

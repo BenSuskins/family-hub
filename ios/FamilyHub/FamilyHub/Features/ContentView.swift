@@ -14,6 +14,9 @@ final class AppNavigation {
     var householdPath: [HouseholdDestination] = []
     private(set) var rootRefreshIDs = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, UUID()) })
 
+    // Avoid the Swift 6 isolated deinit runtime crash in synchronous callers.
+    nonisolated deinit {}
+
     func rootRefreshID(for tab: AppTab) -> UUID { rootRefreshIDs[tab]! }
 
     func select(_ tab: AppTab) {

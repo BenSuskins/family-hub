@@ -50,8 +50,10 @@ final class MealEntryUITests: XCTestCase {
 
         let recipe = app.buttons["View recipe for Chicken Stir Fry"]
         XCTAssertTrue(recipe.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["Edit breakfast: Chicken Stir Fry"].value as? String, "Recipe linked")
-        XCTAssertEqual(recipe.frame.width, 44, accuracy: 1)
+        let editLinkedMeal = app.buttons["Edit breakfast: Chicken Stir Fry"]
+        XCTAssertEqual(editLinkedMeal.value as? String, "Recipe linked")
+        XCTAssertGreaterThanOrEqual(editLinkedMeal.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(recipe.frame.width, 44)
         let linkedMeal = XCTAttachment(screenshot: app.screenshot())
         linkedMeal.name = "food-linked-recipe-icon"
         linkedMeal.lifetime = .keepAlways

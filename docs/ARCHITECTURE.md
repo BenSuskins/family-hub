@@ -43,6 +43,9 @@ flowchart LR
 
 ### Backend ports and adapters
 
+The [backend alignment handoff](backend-alignment-handoff.md) records the
+remaining migration and verification work.
+
 The chore application exposes operations for creation, resolution, definitions,
 forecasting, and assignment. HTTP handlers and the overdue worker call those
 operations. The application defines the storage and transaction interfaces in

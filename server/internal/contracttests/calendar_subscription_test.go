@@ -7,30 +7,29 @@ import (
 	"time"
 
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
 
 type subscriptionFake struct {
-	items map[string]models.ICalSubscription
+	items map[string]calendarapp.Subscription
 }
 
-func (fake *subscriptionFake) FindAll(context.Context) ([]models.ICalSubscription, error) {
-	var result []models.ICalSubscription
+func (fake *subscriptionFake) FindAll(context.Context) ([]calendarapp.Subscription, error) {
+	var result []calendarapp.Subscription
 	for _, item := range fake.items {
 		result = append(result, item)
 	}
 	return result, nil
 }
-func (fake *subscriptionFake) FindByID(_ context.Context, id string) (models.ICalSubscription, error) {
+func (fake *subscriptionFake) FindByID(_ context.Context, id string) (calendarapp.Subscription, error) {
 	item, ok := fake.items[id]
 	if !ok {
-		return models.ICalSubscription{}, calendarapp.ErrNotFound
+		return calendarapp.Subscription{}, calendarapp.ErrNotFound
 	}
 	return item, nil
 }
-func (fake *subscriptionFake) Create(_ context.Context, item models.ICalSubscription) error {
+func (fake *subscriptionFake) Create(_ context.Context, item calendarapp.Subscription) error {
 	fake.items[item.ID] = item
 	return nil
 }
@@ -67,14 +66,14 @@ func TestCalendarSubscriptionStoreContract(t *testing.T) {
 			return repository.NewICalSubscriptionRepository(testutil.NewTestDatabase(t))
 		},
 		"fake": func(t *testing.T) subscriptionContractStore {
-			return &subscriptionFake{items: map[string]models.ICalSubscription{}}
+			return &subscriptionFake{items: map[string]calendarapp.Subscription{}}
 		},
 	}
 	for name, factory := range factories {
 		t.Run(name, func(t *testing.T) {
 			store := factory(t)
 			ctx := context.Background()
-			item := models.ICalSubscription{ID: "school", Name: "School", URL: "https://example.com/calendar", Color: "blue"}
+			item := calendarapp.Subscription{ID: "school", Name: "School", URL: "https://example.com/calendar", Color: "blue"}
 			if err := store.Create(ctx, item); err != nil {
 				t.Fatal(err)
 			}

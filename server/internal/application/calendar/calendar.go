@@ -7,18 +7,16 @@ import (
 	"sort"
 	"sync"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type Store interface {
-	FindByID(context.Context, string) (models.ICalSubscription, error)
-	FindAll(context.Context) ([]models.ICalSubscription, error)
+	FindByID(context.Context, string) (Subscription, error)
+	FindAll(context.Context) ([]Subscription, error)
 	UpdateCache(context.Context, string, string, time.Time) error
 }
 type Feed interface {
 	Fetch(context.Context, string) (string, error)
-	Parse(string, string, string) ([]models.Event, error)
+	Parse(string, string, string) ([]Event, error)
 }
 type Service struct {
 	subRepo      Store
@@ -62,13 +60,13 @@ func (fetcher *Service) ForceRefreshByID(ctx context.Context, id string) error {
 	}
 }
 
-func (fetcher *Service) FetchForRange(ctx context.Context, start, end time.Time) ([]models.Event, error) {
+func (fetcher *Service) Events(ctx context.Context, start, end time.Time) ([]Event, error) {
 	subs, err := fetcher.subRepo.FindAll(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("loading subscriptions: %w", err)
 	}
 
-	var events []models.Event
+	var events []Event
 	for _, sub := range subs {
 		subEvents, err := fetcher.fetchSubscription(ctx, sub)
 		if err != nil {
@@ -93,7 +91,7 @@ func (fetcher *Service) FetchForRange(ctx context.Context, start, end time.Time)
 	return events, nil
 }
 
-func (fetcher *Service) fetchSubscription(ctx context.Context, sub models.ICalSubscription) ([]models.Event, error) {
+func (fetcher *Service) fetchSubscription(ctx context.Context, sub Subscription) ([]Event, error) {
 	needsFetch := sub.LastFetchedAt == nil || fetcher.now().Sub(*sub.LastFetchedAt) > fetcher.cacheTTL
 
 	if needsFetch && sub.CachedData != nil {
@@ -128,7 +126,7 @@ func (fetcher *Service) fetchSubscription(ctx context.Context, sub models.ICalSu
 	return fetcher.feed.Parse(*sub.CachedData, sub.ID, sub.Color)
 }
 
-func (fetcher *Service) refresh(ctx context.Context, sub models.ICalSubscription) error {
+func (fetcher *Service) refresh(ctx context.Context, sub Subscription) error {
 	data, err := fetcher.feed.Fetch(ctx, sub.URL)
 	if err != nil {
 		return fmt.Errorf("fetching url: %w", err)

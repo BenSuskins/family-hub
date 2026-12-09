@@ -9,7 +9,6 @@ import (
 	"time"
 
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
-
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
 	"github.com/bensuskins/family-hub/internal/models"
@@ -22,7 +21,7 @@ func TestCalendarIncludesTheLastDayAndOverlappingEvents(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	subscriptions := repository.NewICalSubscriptionRepository(database)
 	ctx := context.Background()
-	if err := subscriptions.Create(ctx, models.ICalSubscription{ID: "calendar", Name: "Calendar", URL: "https://example.com/calendar.ics"}); err != nil {
+	if err := subscriptions.Create(ctx, calendarapp.Subscription{ID: "calendar", Name: "Calendar", URL: "https://example.com/calendar.ics"}); err != nil {
 		t.Fatal(err)
 	}
 	feed := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" +
@@ -66,9 +65,9 @@ func TestCalendarIncludesTheLastDayAndOverlappingEvents(t *testing.T) {
 		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
 	}
 	var calendar struct {
-		Events []models.Event `json:"events"`
-		Chores []models.Chore `json:"chores"`
-		Meals  []mealapp.Meal `json:"meals"`
+		Events []struct{ Title string } `json:"events"`
+		Chores []models.Chore           `json:"chores"`
+		Meals  []mealapp.Meal           `json:"meals"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &calendar); err != nil {
 		t.Fatal(err)

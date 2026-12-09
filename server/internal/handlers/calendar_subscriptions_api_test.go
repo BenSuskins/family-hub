@@ -45,7 +45,7 @@ func TestCalendarSubscriptionAPIListsWithoutCachedData(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	repo := repository.NewICalSubscriptionRepository(database)
 	cached := "BEGIN:VCALENDAR\r\nsecret cached calendar data"
-	if err := repo.Create(context.Background(), models.ICalSubscription{ID: "school", Name: "School", URL: "https://example.com/calendar.ics"}); err != nil {
+	if err := repo.Create(context.Background(), calendarapp.Subscription{ID: "school", Name: "School", URL: "https://example.com/calendar.ics"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.UpdateCache(context.Background(), "school", cached, time.Now()); err != nil {
@@ -75,7 +75,7 @@ func TestCalendarSubscriptionAPICreatesAndRejectsInvalidFeed(t *testing.T) {
 	handler := NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(repo, &calendarRefreshFake{}, nil))
 	router := handlerRouter(handler, models.User{ID: "admin", Role: models.RoleAdmin})
 
-	request := httptest.NewRequest(http.MethodPost, "/api/calendars", bytes.NewBufferString(`{"name":"School","url":"https://example.com/calendar.ics","color":"teal"}`))
+	request := httptest.NewRequest(http.MethodPost, "/api/calendars", bytes.NewBufferString(`{"name":"School","url":"https://8.8.8.8/calendar.ics","color":"teal"}`))
 	request.Header.Set("Content-Type", "application/json")
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
@@ -102,7 +102,7 @@ func TestCalendarSubscriptionAPICreatesAndRejectsInvalidFeed(t *testing.T) {
 func TestCalendarSubscriptionAPIUpdatesColorRefreshesAndDeletes(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	repo := repository.NewICalSubscriptionRepository(database)
-	if err := repo.Create(context.Background(), models.ICalSubscription{ID: "school", Name: "School", URL: "https://example.com/calendar.ics"}); err != nil {
+	if err := repo.Create(context.Background(), calendarapp.Subscription{ID: "school", Name: "School", URL: "https://example.com/calendar.ics"}); err != nil {
 		t.Fatal(err)
 	}
 	refresher := &calendarRefreshFake{}

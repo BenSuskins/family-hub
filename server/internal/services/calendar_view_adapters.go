@@ -57,24 +57,6 @@ func calendarChoreValues(items []models.Chore) []calendarapp.ViewChore {
 	return result
 }
 
-type calendarEvents struct{ service *calendarapp.Service }
-
-func (adapter calendarEvents) Events(ctx context.Context, start, end time.Time) ([]calendarapp.ViewEvent, error) {
-	items, err := adapter.service.FetchForRange(ctx, start, end)
-	return calendarEventValues(items), err
-}
-
-func calendarEventValues(items []models.Event) []calendarapp.ViewEvent {
-	if items == nil {
-		return nil
-	}
-	result := make([]calendarapp.ViewEvent, len(items))
-	for i, item := range items {
-		result[i] = calendarapp.ViewEvent{ID: item.ID, Title: item.Title, Description: item.Description, Location: item.Location, StartTime: item.StartTime, EndTime: item.EndTime, AllDay: item.AllDay, Color: item.Color, CategoryID: item.CategoryID, CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
-	}
-	return result
-}
-
 type calendarMeals struct{ service *mealapp.Service }
 
 func (adapter calendarMeals) Meals(ctx context.Context, from, to string) ([]calendarapp.ViewMeal, error) {
@@ -100,7 +82,7 @@ func NewCalendarView(settings repository.SettingsRepository, chores *choreapp.Ch
 	}
 	var eventSource calendarapp.ViewEvents
 	if events != nil {
-		eventSource = calendarEvents{events}
+		eventSource = events
 	}
 	var mealSource calendarapp.ViewMeals
 	if meals != nil {

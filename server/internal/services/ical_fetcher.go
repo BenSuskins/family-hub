@@ -10,7 +10,7 @@ import (
 	"time"
 
 	ical "github.com/arran4/golang-ical"
-	"github.com/bensuskins/family-hub/internal/models"
+	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 )
 
 type ICalAdapter struct{ client *http.Client }
@@ -22,7 +22,7 @@ func NewICalAdapter(client *http.Client) *ICalAdapter {
 	return &ICalAdapter{client: client}
 }
 
-const maxICalBodyBytes = 10 * 1024 * 1024 // 10 MB
+const maxICalBodyBytes = 10 * 1024 * 1024
 
 func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, error) {
 	if err := ValidateExternalURL(rawURL); err != nil {
@@ -50,13 +50,13 @@ func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, e
 	return string(data), nil
 }
 
-func (fetcher *ICalAdapter) Parse(data string, subscriptionID string, subscriptionColor string) ([]models.Event, error) {
+func (fetcher *ICalAdapter) Parse(data string, subscriptionID string, subscriptionColor string) ([]calendarapp.Event, error) {
 	cal, err := ical.ParseCalendar(strings.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("parsing ical: %w", err)
 	}
 
-	var events []models.Event
+	var events []calendarapp.Event
 	for _, e := range cal.Events() {
 		event, err := convertICalEvent(e, subscriptionID, subscriptionColor)
 		if err != nil {
@@ -75,7 +75,7 @@ func eventPropertyValue(event *ical.VEvent, property ical.ComponentProperty, fal
 	return fallback
 }
 
-func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor string) (models.Event, error) {
+func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor string) (calendarapp.Event, error) {
 	uid := subscriptionID + "-" + eventPropertyValue(e, ical.ComponentPropertyUniqueId, "unknown")
 	title := eventPropertyValue(e, ical.ComponentPropertySummary, "(No title)")
 	description := eventPropertyValue(e, ical.ComponentPropertyDescription, "")
@@ -83,7 +83,7 @@ func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor s
 
 	dtStartProp := e.GetProperty(ical.ComponentPropertyDtStart)
 	if dtStartProp == nil {
-		return models.Event{}, fmt.Errorf("missing DTSTART for event %q", title)
+		return calendarapp.Event{}, fmt.Errorf("missing DTSTART for event %q", title)
 	}
 
 	allDay := isAllDayProperty(dtStartProp)
@@ -96,7 +96,7 @@ func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor s
 		startTime, err = e.GetStartAt()
 	}
 	if err != nil {
-		return models.Event{}, fmt.Errorf("parsing DTSTART for event %q: %w", title, err)
+		return calendarapp.Event{}, fmt.Errorf("parsing DTSTART for event %q: %w", title, err)
 	}
 
 	var endTime *time.Time
@@ -110,7 +110,7 @@ func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor s
 		}
 	}
 
-	return models.Event{
+	return calendarapp.Event{
 		ID:          uid,
 		Title:       title,
 		Description: description,

@@ -7,21 +7,20 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/application/calendar"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type refreshStore struct {
 	mu      sync.Mutex
-	sub     models.ICalSubscription
+	sub     calendar.Subscription
 	updated chan struct{}
 }
 
-func (s *refreshStore) FindAll(context.Context) ([]models.ICalSubscription, error) {
+func (s *refreshStore) FindAll(context.Context) ([]calendar.Subscription, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return []models.ICalSubscription{s.sub}, nil
+	return []calendar.Subscription{s.sub}, nil
 }
-func (s *refreshStore) FindByID(context.Context, string) (models.ICalSubscription, error) {
+func (s *refreshStore) FindByID(context.Context, string) (calendar.Subscription, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.sub, nil
@@ -57,21 +56,21 @@ func (f *refreshFeed) Fetch(ctx context.Context, _ string) (string, error) {
 		return "", ctx.Err()
 	}
 }
-func (f *refreshFeed) Parse(data, _, _ string) ([]models.Event, error) {
-	return []models.Event{{ID: data, StartTime: f.now}}, nil
+func (f *refreshFeed) Parse(data, _, _ string) ([]calendar.Event, error) {
+	return []calendar.Event{{ID: data, StartTime: f.now}}, nil
 }
 
 func TestStaleFeedReturnsImmediatelyAndRefreshesOnce(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	old := "old"
 	last := now.Add(-time.Hour)
-	store := &refreshStore{sub: models.ICalSubscription{ID: "a", CachedData: &old, LastFetchedAt: &last}, updated: make(chan struct{}, 4)}
+	store := &refreshStore{sub: calendar.Subscription{ID: "a", CachedData: &old, LastFetchedAt: &last}, updated: make(chan struct{}, 4)}
 	feed := &refreshFeed{started: make(chan struct{}), release: make(chan struct{}), now: now}
 	service := calendar.New(context.Background(), store, feed, func() time.Time { return now })
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	result := make(chan []models.Event, 1)
-	go func() { events, _ := service.FetchForRange(ctx, now, now.Add(time.Hour)); result <- events }()
+	result := make(chan []calendar.Event, 1)
+	go func() { events, _ := service.Events(ctx, now, now.Add(time.Hour)); result <- events }()
 	select {
 	case events := <-result:
 		if len(events) != 1 || events[0].ID != "old" {
@@ -87,7 +86,7 @@ func TestStaleFeedReturnsImmediatelyAndRefreshesOnce(t *testing.T) {
 		t.Fatal("refresh did not start")
 	}
 	cancel()
-	events, err := service.FetchForRange(context.Background(), now, now.Add(time.Hour))
+	events, err := service.Events(context.Background(), now, now.Add(time.Hour))
 	if err != nil || len(events) != 1 || events[0].ID != "old" {
 		t.Fatalf("events=%v err=%v", events, err)
 	}
@@ -103,7 +102,7 @@ func TestStaleFeedReturnsImmediatelyAndRefreshesOnce(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("refresh did not complete after request cancellation")
 	}
-	events, err = service.FetchForRange(context.Background(), now, now.Add(time.Hour))
+	events, err = service.Events(context.Background(), now, now.Add(time.Hour))
 	if err != nil || len(events) != 1 || events[0].ID != "new" {
 		t.Fatalf("events=%v err=%v", events, err)
 	}
@@ -113,10 +112,10 @@ func TestForceRefreshWaitsForBackgroundRefresh(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	old := "old"
 	last := now.Add(-time.Hour)
-	store := &refreshStore{sub: models.ICalSubscription{ID: "a", CachedData: &old, LastFetchedAt: &last}, updated: make(chan struct{}, 4)}
+	store := &refreshStore{sub: calendar.Subscription{ID: "a", CachedData: &old, LastFetchedAt: &last}, updated: make(chan struct{}, 4)}
 	feed := &refreshFeed{started: make(chan struct{}), release: make(chan struct{}), now: now}
 	service := calendar.New(context.Background(), store, feed, func() time.Time { return now })
-	if _, err := service.FetchForRange(context.Background(), now, now.Add(time.Hour)); err != nil {
+	if _, err := service.Events(context.Background(), now, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	<-feed.started
@@ -147,11 +146,11 @@ func TestShutdownCancelsBackgroundRefreshAndStopsScheduling(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	old := "old"
 	last := now.Add(-time.Hour)
-	store := &refreshStore{sub: models.ICalSubscription{ID: "a", CachedData: &old, LastFetchedAt: &last}, updated: make(chan struct{}, 2)}
+	store := &refreshStore{sub: calendar.Subscription{ID: "a", CachedData: &old, LastFetchedAt: &last}, updated: make(chan struct{}, 2)}
 	feed := &refreshFeed{started: make(chan struct{}), release: make(chan struct{}), now: now}
 	root, cancel := context.WithCancel(context.Background())
 	service := calendar.New(root, store, feed, func() time.Time { return now })
-	if _, err := service.FetchForRange(context.Background(), now, now.Add(time.Hour)); err != nil {
+	if _, err := service.Events(context.Background(), now, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	<-feed.started
@@ -161,7 +160,7 @@ func TestShutdownCancelsBackgroundRefreshAndStopsScheduling(t *testing.T) {
 	if err := service.Shutdown(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.FetchForRange(context.Background(), now, now.Add(time.Hour)); err != nil {
+	if _, err := service.Events(context.Background(), now, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	feed.mu.Lock()

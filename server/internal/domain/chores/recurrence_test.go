@@ -3,13 +3,11 @@ package chores
 import (
 	"testing"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 func TestCalculateNextDueDate_None(t *testing.T) {
-	chore := models.Chore{
-		RecurrenceType: models.RecurrenceNone,
+	chore := Schedule{
+		RecurrenceType: RecurrenceNone,
 	}
 	result, err := CalculateNextDueDate(chore, time.Now())
 	if err != nil {
@@ -56,8 +54,8 @@ func TestCalculateNextDueDate_Daily(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			dueDate := test.dueDate
-			chore := models.Chore{
-				RecurrenceType:  models.RecurrenceDaily,
+			chore := Schedule{
+				RecurrenceType:  RecurrenceDaily,
 				RecurrenceValue: test.recurrenceValue,
 				RecurOnComplete: test.recurOnComplete,
 			}
@@ -112,8 +110,8 @@ func TestCalculateNextDueDate_Weekly(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			chore := models.Chore{
-				RecurrenceType:  models.RecurrenceWeekly,
+			chore := Schedule{
+				RecurrenceType:  RecurrenceWeekly,
 				RecurrenceValue: test.recurrenceValue,
 				RecurOnComplete: true,
 			}
@@ -140,8 +138,8 @@ func TestCalculateNextDueDate_Weekly(t *testing.T) {
 }
 
 func TestCalculateNextDueDate_Monthly(t *testing.T) {
-	chore := models.Chore{
-		RecurrenceType:  models.RecurrenceMonthly,
+	chore := Schedule{
+		RecurrenceType:  RecurrenceMonthly,
 		RecurrenceValue: `{"interval": 1}`,
 		RecurOnComplete: true,
 	}
@@ -183,8 +181,8 @@ func TestCalculateNextDueDate_Custom(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			chore := models.Chore{
-				RecurrenceType:  models.RecurrenceCustom,
+			chore := Schedule{
+				RecurrenceType:  RecurrenceCustom,
 				RecurrenceValue: test.recurrenceValue,
 				RecurOnComplete: true,
 			}
@@ -272,7 +270,7 @@ func TestAdvanceMonthly_Overflow(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			config := RecurrenceConfig{Interval: test.interval, DayOfMonth: test.dayOfMonth}
-			got := AdvanceToNextOccurrence(test.from, models.RecurrenceMonthly, config)
+			got := AdvanceToNextOccurrence(test.from, RecurrenceMonthly, config)
 			if !got.Equal(test.want) {
 				t.Errorf("AdvanceToNextOccurrence(%v) = %v, want %v", test.from, got, test.want)
 			}
@@ -293,7 +291,7 @@ func TestAdvanceWeekly_MultiDayWithInterval(t *testing.T) {
 	}
 
 	for i, w := range want {
-		cursor = AdvanceToNextOccurrence(cursor, models.RecurrenceWeekly, config)
+		cursor = AdvanceToNextOccurrence(cursor, RecurrenceWeekly, config)
 		if !cursor.Equal(w) {
 			t.Fatalf("occurrence %d = %v (%s), want %v (%s)", i, cursor, cursor.Weekday(), w, w.Weekday())
 		}
@@ -304,7 +302,7 @@ func TestAdvanceWeekly_SingleDayWithInterval(t *testing.T) {
 	// Every 2 weeks on Monday.
 	config := RecurrenceConfig{Interval: 2, Days: []string{"monday"}}
 	from := time.Date(2025, time.January, 6, 8, 0, 0, 0, time.UTC) // Monday
-	got := AdvanceToNextOccurrence(from, models.RecurrenceWeekly, config)
+	got := AdvanceToNextOccurrence(from, RecurrenceWeekly, config)
 	want := time.Date(2025, time.January, 20, 8, 0, 0, 0, time.UTC)
 	if !got.Equal(want) {
 		t.Errorf("got %v, want %v", got, want)

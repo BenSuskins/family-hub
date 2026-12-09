@@ -67,7 +67,7 @@ func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time)
 				forecast.Status = models.ChoreStatusPending
 				result = append(result, forecast)
 			}
-			next := choredomain.AdvanceToNextOccurrence(*date, task.RecurrenceType, config)
+			next := choredomain.AdvanceToNextOccurrence(*date, choredomain.RecurrenceType(task.RecurrenceType), config)
 			if !next.After(*date) {
 				break
 			}
@@ -89,7 +89,7 @@ func (service *ChoreService) DueTasks(ctx context.Context) (today, overdue []mod
 		return nil, nil, err
 	}
 	for _, task := range tasks {
-		if task.Status == models.ChoreStatusOverdue || choredomain.IsOverdue(task, now) {
+		if task.Status == models.ChoreStatusOverdue || choredomain.IsOverdue(task.DueDate, task.DueTime, now) {
 			task.Status = models.ChoreStatusOverdue
 			overdue = append(overdue, task)
 		} else if task.DueDate == nil || task.DueDate.Format("2006-01-02") == now.Format("2006-01-02") {

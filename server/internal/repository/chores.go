@@ -252,7 +252,7 @@ func (repository *SQLiteChoreRepository) FindOverdueChores(ctx context.Context, 
 
 	var overdue []models.Chore
 	for _, chore := range candidates {
-		if choredomain.IsOverdue(chore, now) {
+		if choredomain.IsOverdue(chore.DueDate, chore.DueTime, now) {
 			overdue = append(overdue, chore)
 		}
 	}

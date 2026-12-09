@@ -4,9 +4,25 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
+
+type RecurrenceType string
+
+const (
+	RecurrenceNone     RecurrenceType = "none"
+	RecurrenceDaily    RecurrenceType = "daily"
+	RecurrenceWeekly   RecurrenceType = "weekly"
+	RecurrenceMonthly  RecurrenceType = "monthly"
+	RecurrenceCustom   RecurrenceType = "custom"
+	RecurrenceCalendar RecurrenceType = "calendar"
+)
+
+type Schedule struct {
+	RecurrenceType  RecurrenceType
+	RecurrenceValue string
+	DueDate         *time.Time
+	RecurOnComplete bool
+}
 
 type RecurrenceConfig struct {
 	Interval   int      `json:"interval,omitempty"`
@@ -33,23 +49,23 @@ func intervalOrDefault(interval int) int {
 	return interval
 }
 
-func AdvanceToNextOccurrence(from time.Time, recurrenceType models.RecurrenceType, config RecurrenceConfig) time.Time {
+func AdvanceToNextOccurrence(from time.Time, recurrenceType RecurrenceType, config RecurrenceConfig) time.Time {
 	interval := intervalOrDefault(config.Interval)
 
 	switch recurrenceType {
-	case models.RecurrenceDaily:
+	case RecurrenceDaily:
 		return from.AddDate(0, 0, interval)
 
-	case models.RecurrenceWeekly:
+	case RecurrenceWeekly:
 		if len(config.Days) > 0 {
 			return findNextWeekday(from, config.Days, interval)
 		}
 		return from.AddDate(0, 0, 7*interval)
 
-	case models.RecurrenceMonthly:
+	case RecurrenceMonthly:
 		return addMonthsClamped(from, interval, config.DayOfMonth)
 
-	case models.RecurrenceCustom:
+	case RecurrenceCustom:
 		switch config.Unit {
 		case "days":
 			return from.AddDate(0, 0, interval)
@@ -61,7 +77,7 @@ func AdvanceToNextOccurrence(from time.Time, recurrenceType models.RecurrenceTyp
 			return from.AddDate(0, 0, interval)
 		}
 
-	case models.RecurrenceCalendar:
+	case RecurrenceCalendar:
 		// Intentional alias of daily for now. Real ICS/calendar-driven
 		// scheduling is not yet implemented.
 		// TODO: drive `calendar` occurrences from a linked iCal feed.
@@ -72,26 +88,23 @@ func AdvanceToNextOccurrence(from time.Time, recurrenceType models.RecurrenceTyp
 	}
 }
 
-// CalculateNextDueDate returns the next due date after a completion. It is only
-// valid for RecurOnComplete chores, where the schedule advances relative to the
-// completion time. Fixed-schedule (non-RecurOnComplete) chores are materialized
-// ahead of time via SeedFutureOccurrences and never route through here.
-func CalculateNextDueDate(chore models.Chore, completedAt time.Time) (*time.Time, error) {
-	if chore.RecurrenceType == models.RecurrenceNone {
+// Fixed schedules retain their due date as the anchor even if completed late.
+func CalculateNextDueDate(schedule Schedule, completedAt time.Time) (*time.Time, error) {
+	if schedule.RecurrenceType == RecurrenceNone {
 		return nil, nil
 	}
 
 	baseDate := completedAt
-	if !chore.RecurOnComplete && chore.DueDate != nil {
-		baseDate = *chore.DueDate
+	if !schedule.RecurOnComplete && schedule.DueDate != nil {
+		baseDate = *schedule.DueDate
 	}
 
-	config, err := ParseConfig(chore.RecurrenceValue)
+	config, err := ParseConfig(schedule.RecurrenceValue)
 	if err != nil {
 		return nil, err
 	}
 
-	nextDate := AdvanceToNextOccurrence(baseDate, chore.RecurrenceType, config)
+	nextDate := AdvanceToNextOccurrence(baseDate, schedule.RecurrenceType, config)
 	return &nextDate, nil
 }
 
@@ -147,7 +160,6 @@ func startOfWeek(t time.Time) time.Time {
 	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, t.Location())
 }
 
-// daysInMonth returns the number of days in the given month.
 func daysInMonth(year int, month time.Month) int {
 	return time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }

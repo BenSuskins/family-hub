@@ -378,7 +378,7 @@ func (store *Store) FindOverdueChores(ctx context.Context, now time.Time) ([]mod
 	}
 	var result []models.Chore
 	for _, task := range tasks {
-		if domain.IsOverdue(task, now) {
+		if domain.IsOverdue(task.DueDate, task.DueTime, now) {
 			result = append(result, task)
 		}
 	}

@@ -245,12 +245,17 @@ func nextTaskDate(task models.Chore, now time.Time) (*time.Time, error) {
 	if task.RecurrenceType == models.RecurrenceNone || task.RecurrenceType == "" {
 		return nil, nil
 	}
+	recurrence := choredomain.RecurrenceType(task.RecurrenceType)
+	if task.RecurOnComplete {
+		return choredomain.CalculateNextDueDate(choredomain.Schedule{
+			RecurrenceType:  recurrence,
+			RecurrenceValue: task.RecurrenceValue,
+			RecurOnComplete: true,
+		}, now)
+	}
 	config, err := choredomain.ParseConfig(task.RecurrenceValue)
 	if err != nil {
 		return nil, err
-	}
-	if task.RecurOnComplete {
-		return choredomain.CalculateNextDueDate(task, now)
 	}
 	if task.DueDate == nil {
 		task.DueDate = &now
@@ -258,7 +263,7 @@ func nextTaskDate(task models.Chore, now time.Time) (*time.Time, error) {
 	date := *task.DueDate
 	date = time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, now.Location())
 	for iteration := 0; iteration < 36600; iteration++ {
-		next := choredomain.AdvanceToNextOccurrence(date, task.RecurrenceType, config)
+		next := choredomain.AdvanceToNextOccurrence(date, recurrence, config)
 		if !next.After(date) {
 			return nil, errors.New("recurrence does not advance")
 		}

@@ -17,10 +17,11 @@ import (
 type BroadcastHandler struct {
 	service   *notifications.BroadcastService
 	available bool
+	now       func() time.Time
 }
 
-func NewBroadcastHandler(service *notifications.BroadcastService, available bool) *BroadcastHandler {
-	return &BroadcastHandler{service: service, available: available}
+func NewBroadcastHandler(service *notifications.BroadcastService, available bool, now func() time.Time) *BroadcastHandler {
+	return &BroadcastHandler{service: service, available: available, now: now}
 }
 
 func (handler *BroadcastHandler) Send(w http.ResponseWriter, r *http.Request) {
@@ -42,7 +43,7 @@ func (handler *BroadcastHandler) Send(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
-	result, err := handler.service.Send(ctx, body.RequestID, middleware.GetUser(r.Context()).ID, body.Message, time.Now())
+	result, err := handler.service.Send(ctx, body.RequestID, middleware.GetUser(r.Context()).ID, body.Message, handler.now())
 	if err != nil {
 		if errors.Is(err, notifications.ErrBroadcastConflict) {
 			writeJSONError(w, 409, "request identifier already used for another broadcast")

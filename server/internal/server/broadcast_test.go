@@ -20,11 +20,13 @@ import (
 
 type fakeBroadcastSender struct {
 	messages []notifications.PushMessage
+	expires  []time.Time
 	attempts map[string]int
 }
 
 func (sender *fakeBroadcastSender) SendMessage(ctx context.Context, device notifications.Device, message notifications.PushMessage, id string, expires time.Time) error {
 	sender.messages = append(sender.messages, message)
+	sender.expires = append(sender.expires, expires)
 	sender.attempts[device.ID]++
 	if device.ID == "member" && sender.attempts[device.ID] == 1 {
 		return &notifications.PushError{Reason: "unavailable", Retry: true}
@@ -50,7 +52,9 @@ func TestAdminBroadcastIsValidatedAndDoesNotRepeatOnRetry(t *testing.T) {
 		}
 	}
 	sender := &fakeBroadcastSender{attempts: map[string]int{}}
-	server := New(database, config.Config{}, sender)
+	started := time.Date(2026, time.April, 8, 17, 0, 0, 0, time.UTC)
+	now := started
+	server, _ := Compose(ctx, database, config.Config{}, Dependencies{MessageSender: sender, Now: func() time.Time { return now }})
 	call := func(body, token string, status int) models.BroadcastResult {
 		t.Helper()
 		request := httptest.NewRequest(http.MethodPost, "/api/notifications/broadcast", strings.NewReader(body))
@@ -77,9 +81,15 @@ func TestAdminBroadcastIsValidatedAndDoesNotRepeatOnRetry(t *testing.T) {
 		if result.Accepted != attempt+1 || result.Failed != 1-attempt {
 			t.Fatalf("result: %+v", result)
 		}
+		now = now.Add(time.Minute)
 	}
 	if len(sender.messages) != 3 || sender.attempts["admin"] != 1 || sender.attempts["member"] != 2 || sender.messages[0].Body != "Dinner is ready." {
 		t.Fatalf("messages: %v", sender.messages)
+	}
+	for _, expires := range sender.expires {
+		if !expires.Equal(started.Add(5 * time.Minute)) {
+			t.Fatalf("retry changed expiry: got %s, want %s", expires, started.Add(5*time.Minute))
+		}
 	}
 	call(`{"requestID":"`+identifier+`","message":"Different message"}`, "admin", 409)
 }

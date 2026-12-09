@@ -141,7 +141,7 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	householdHandler := handlers.NewHouseholdHandler(householdService, weatherProvider, departureService, shoppingapp.New(repository.NewShoppingRepository(database, repository.NewShoppingInventory), uuid.NewString, now))
 	reminderHandler := handlers.NewChoreReminderHandler(notifications.NewReminderManagement(reminderConfig, settingsRepo, notificationRepo, repository.HashToken), cfg.PushConfigured() || messageSender != nil)
 	binCollectionsHandler := handlers.NewBinCollectionsHandler(binService)
-	broadcastHandler := handlers.NewBroadcastHandler(notifications.NewBroadcastService(repository.NewBroadcastRepository(database), notificationRepo, messageSender), messageSender != nil)
+	broadcastHandler := handlers.NewBroadcastHandler(notifications.NewBroadcastService(repository.NewBroadcastRepository(database), notificationRepo, messageSender), messageSender != nil, now)
 	backupHandler := handlers.NewBackupHandler(database, cfg.DatabasePath)
 
 	router := chi.NewRouter()

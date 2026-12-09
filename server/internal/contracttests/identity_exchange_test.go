@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	app "github.com/bensuskins/family-hub/internal/application/identity"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -17,26 +16,26 @@ func (p *identityProviderFake) UserInfo(context.Context, string) (app.UserInfo, 
 	return app.UserInfo{Subject: p.subject, Email: p.subject + "@example.com", Name: p.subject}, nil
 }
 
-type identityUsersFake struct{ users map[string]models.User }
+type identityUsersFake struct{ users map[string]app.User }
 
-func (s *identityUsersFake) Lookup(_ context.Context, subject string) (models.User, bool, error) {
+func (s *identityUsersFake) LookupIdentityUser(_ context.Context, subject string) (app.User, bool, error) {
 	user, ok := s.users[subject]
 	return user, ok, nil
 }
 func (s *identityUsersFake) Count(context.Context) (int, error) { return len(s.users), nil }
-func (s *identityUsersFake) Create(_ context.Context, user models.User) (models.User, error) {
+func (s *identityUsersFake) CreateIdentityUser(_ context.Context, user app.User) (app.User, error) {
 	user.ID = user.OIDCSubject
 	s.users[user.OIDCSubject] = user
 	return user, nil
 }
 
 type identityTokensFake struct {
-	tokens []models.APIToken
+	tokens []app.TokenRecord
 	next   int
 }
 
-func (s *identityTokensFake) FindByUserIDAndName(_ context.Context, user, name string) ([]models.APIToken, error) {
-	var result []models.APIToken
+func (s *identityTokensFake) FindClientTokens(_ context.Context, user, name string) ([]app.TokenRecord, error) {
+	var result []app.TokenRecord
 	for _, token := range s.tokens {
 		if token.CreatedByUserID == user && token.Name == name {
 			result = append(result, token)
@@ -53,7 +52,7 @@ func (s *identityTokensFake) Delete(_ context.Context, id string) error {
 	}
 	return nil
 }
-func (s *identityTokensFake) Create(_ context.Context, token models.APIToken) (models.APIToken, error) {
+func (s *identityTokensFake) CreateManagedToken(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
 	s.next++
 	token.ID = fmt.Sprint(s.next)
 	s.tokens = append(s.tokens, token)
@@ -62,7 +61,7 @@ func (s *identityTokensFake) Create(_ context.Context, token models.APIToken) (m
 func TestIdentityExchangeContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.Users, app.Tokens){
 		"fake": func(*testing.T) (app.Users, app.Tokens) {
-			return &identityUsersFake{users: map[string]models.User{}}, &identityTokensFake{}
+			return &identityUsersFake{users: map[string]app.User{}}, &identityTokensFake{}
 		},
 		"sqlite": func(t *testing.T) (app.Users, app.Tokens) {
 			db := testutil.NewTestDatabase(t)
@@ -76,7 +75,7 @@ func TestIdentityExchangeContract(t *testing.T) {
 			next := 0
 			service := app.New(provider, users, tokens, func() (string, error) { next++; return fmt.Sprintf("secret-%d", next), nil }, repository.HashToken)
 			first, err := service.Exchange(context.Background(), "oidc", "")
-			if err != nil || first.User.Role != models.RoleAdmin {
+			if err != nil || first.User.Role != app.RoleAdmin {
 				t.Fatalf("first=%+v err=%v", first, err)
 			}
 			web, err := service.Exchange(context.Background(), "oidc", "web")
@@ -87,17 +86,17 @@ func TestIdentityExchangeContract(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ios, err := tokens.FindByUserIDAndName(context.Background(), first.User.ID, "iOS App")
+			ios, err := tokens.FindClientTokens(context.Background(), first.User.ID, "iOS App")
 			if err != nil || len(ios) != 1 || ios[0].TokenHash != repository.HashToken(first.Token) {
 				t.Fatalf("ios=%+v err=%v", ios, err)
 			}
-			webTokens, err := tokens.FindByUserIDAndName(context.Background(), first.User.ID, "Web App")
+			webTokens, err := tokens.FindClientTokens(context.Background(), first.User.ID, "Web App")
 			if err != nil || len(webTokens) != 1 || webTokens[0].TokenHash == repository.HashToken(web.Token) {
 				t.Fatalf("web=%+v err=%v", webTokens, err)
 			}
 			provider.subject = "second"
 			second, err := service.Exchange(context.Background(), "oidc", "")
-			if err != nil || second.User.Role != models.RoleMember {
+			if err != nil || second.User.Role != app.RoleMember {
 				t.Fatalf("second=%+v err=%v", second, err)
 			}
 		})

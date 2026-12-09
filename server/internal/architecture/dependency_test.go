@@ -44,7 +44,7 @@ func TestDomainAndApplicationDependencies(t *testing.T) {
 				if layer == "domain" && filepath.Dir(path) == filepath.Join(internal, "domain", "chores") && strings.HasSuffix(name, "/internal/models") {
 					t.Errorf("%s imports shared transport models %s", path, name)
 				}
-				for _, feature := range []string{"shopping", "inventory", "household", "scratchpad", "meals", "weather", "commute", "displays", "calendar"} {
+				for _, feature := range []string{"shopping", "inventory", "household", "scratchpad", "meals", "weather", "commute", "displays", "calendar", "identity"} {
 					if strings.Contains(path, string(filepath.Separator)+feature+string(filepath.Separator)) && strings.HasSuffix(name, "/internal/models") {
 						t.Errorf("%s imports shared transport models %s", path, name)
 					}

@@ -126,7 +126,7 @@ func (handler *APIHandler) ExchangeToken(w http.ResponseWriter, r *http.Request)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"token": result.Token, "user": result.User})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"token": result.Token, "user": mapIdentityUser(result.User)})
 }
 
 func (handler *APIHandler) Me(w http.ResponseWriter, r *http.Request) {

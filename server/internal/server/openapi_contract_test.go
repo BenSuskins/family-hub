@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -351,6 +352,28 @@ func TestOpenAPIIdentityExchangeContract(t *testing.T) {
 	response := fixture.request(t, http.MethodPost, "/api/auth/exchange?client=web", "oidc", "", true)
 	if response.Code != http.StatusOK {
 		t.Fatalf("exchange: %d %s", response.Code, response.Body.String())
+	}
+
+	var payload struct {
+		User map[string]json.RawMessage `json:"user"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	record, err := repository.NewUserRepository(fixture.database).FindByOIDCSubject(context.Background(), "contract-identity")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]json.RawMessage
+	if err := json.Unmarshal(data, &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(payload.User, want) {
+		t.Errorf("exchange user = %v; want the original user response fields", payload.User)
 	}
 }
 

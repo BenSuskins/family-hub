@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+const tokenScopeAPI = "api"
+
 type TokenRecord struct {
 	ID              string
 	Name            string
@@ -39,7 +41,7 @@ func (service *TokenAdministration) Create(ctx context.Context, name, userID str
 	if err != nil {
 		return CreatedToken{}, fmt.Errorf("%w: %w", ErrGenerateToken, err)
 	}
-	record, err := service.store.CreateManagedToken(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: "api", CreatedByUserID: userID})
+	record, err := service.store.CreateManagedToken(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: tokenScopeAPI, CreatedByUserID: userID})
 	if err != nil {
 		return CreatedToken{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}

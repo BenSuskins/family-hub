@@ -8,8 +8,6 @@ import (
 	"time"
 
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
-
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
 
@@ -21,7 +19,7 @@ func NewICalSubscriptionRepository(database *sql.DB) *SQLiteICalSubscriptionRepo
 	return &SQLiteICalSubscriptionRepository{database: database}
 }
 
-func (repository *SQLiteICalSubscriptionRepository) FindAll(ctx context.Context) ([]models.ICalSubscription, error) {
+func (repository *SQLiteICalSubscriptionRepository) FindAll(ctx context.Context) ([]calendarapp.Subscription, error) {
 	rows, err := repository.database.QueryContext(ctx,
 		`SELECT id, name, url, color, cached_data, last_fetched_at, created_at
 		FROM ical_subscriptions ORDER BY created_at ASC`,
@@ -31,9 +29,9 @@ func (repository *SQLiteICalSubscriptionRepository) FindAll(ctx context.Context)
 	}
 	defer rows.Close()
 
-	var subs []models.ICalSubscription
+	var subs []calendarapp.Subscription
 	for rows.Next() {
-		var sub models.ICalSubscription
+		var sub calendarapp.Subscription
 		if err := rows.Scan(&sub.ID, &sub.Name, &sub.URL, &sub.Color, &sub.CachedData, &sub.LastFetchedAt, &sub.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scanning ical subscription: %w", err)
 		}
@@ -42,22 +40,22 @@ func (repository *SQLiteICalSubscriptionRepository) FindAll(ctx context.Context)
 	return subs, rows.Err()
 }
 
-func (repository *SQLiteICalSubscriptionRepository) FindByID(ctx context.Context, id string) (models.ICalSubscription, error) {
-	var sub models.ICalSubscription
+func (repository *SQLiteICalSubscriptionRepository) FindByID(ctx context.Context, id string) (calendarapp.Subscription, error) {
+	var sub calendarapp.Subscription
 	err := repository.database.QueryRowContext(ctx,
 		`SELECT id, name, url, color, cached_data, last_fetched_at, created_at
 		FROM ical_subscriptions WHERE id = ?`, id,
 	).Scan(&sub.ID, &sub.Name, &sub.URL, &sub.Color, &sub.CachedData, &sub.LastFetchedAt, &sub.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
-		return models.ICalSubscription{}, calendarapp.ErrNotFound
+		return calendarapp.Subscription{}, calendarapp.ErrNotFound
 	}
 	if err != nil {
-		return models.ICalSubscription{}, fmt.Errorf("finding ical subscription by id: %w", err)
+		return calendarapp.Subscription{}, fmt.Errorf("finding ical subscription by id: %w", err)
 	}
 	return sub, nil
 }
 
-func (repository *SQLiteICalSubscriptionRepository) Create(ctx context.Context, sub models.ICalSubscription) error {
+func (repository *SQLiteICalSubscriptionRepository) Create(ctx context.Context, sub calendarapp.Subscription) error {
 	if sub.ID == "" {
 		sub.ID = uuid.New().String()
 	}

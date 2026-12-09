@@ -6,22 +6,21 @@ import (
 	"testing"
 
 	"github.com/bensuskins/family-hub/internal/application/calendar"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type subscriptionStoreFake struct {
-	item               models.ICalSubscription
+	item               calendar.Subscription
 	findErr, createErr error
 	updates, deletes   int
 }
 
-func (s *subscriptionStoreFake) FindAll(context.Context) ([]models.ICalSubscription, error) {
-	return []models.ICalSubscription{s.item}, nil
+func (s *subscriptionStoreFake) FindAll(context.Context) ([]calendar.Subscription, error) {
+	return []calendar.Subscription{s.item}, nil
 }
-func (s *subscriptionStoreFake) FindByID(context.Context, string) (models.ICalSubscription, error) {
+func (s *subscriptionStoreFake) FindByID(context.Context, string) (calendar.Subscription, error) {
 	return s.item, s.findErr
 }
-func (s *subscriptionStoreFake) Create(_ context.Context, item models.ICalSubscription) error {
+func (s *subscriptionStoreFake) Create(_ context.Context, item calendar.Subscription) error {
 	s.item = item
 	return s.createErr
 }
@@ -50,7 +49,7 @@ func TestSubscriptionCreateReportsReadFailure(t *testing.T) {
 
 func TestSubscriptionsReturnIndependentCachedValues(t *testing.T) {
 	cached := "original"
-	store := &subscriptionStoreFake{item: models.ICalSubscription{ID: "school", CachedData: &cached}}
+	store := &subscriptionStoreFake{item: calendar.Subscription{ID: "school", CachedData: &cached}}
 	service := calendar.NewSubscriptions(store, nil, nil)
 	subscriptions, err := service.List(context.Background())
 	if err != nil {

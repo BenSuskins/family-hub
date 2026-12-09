@@ -6,7 +6,6 @@ import (
 	"time"
 
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/observability"
 	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/go-chi/chi/v5"
@@ -119,7 +118,7 @@ func (handler *CalendarSubscriptionsAPIHandler) Delete(w http.ResponseWriter, r 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func calendarSubscriptionResponse(subscription models.ICalSubscription) CalendarSubscriptionResponse {
+func calendarSubscriptionResponse(subscription calendarapp.Subscription) CalendarSubscriptionResponse {
 	return CalendarSubscriptionResponse{
 		ID: subscription.ID, Name: subscription.Name, URL: subscription.URL,
 		Color: subscription.Color, LastFetchedAt: subscription.LastFetchedAt, CreatedAt: subscription.CreatedAt,

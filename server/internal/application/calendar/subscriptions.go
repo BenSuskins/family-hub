@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
 
@@ -16,9 +15,9 @@ var (
 )
 
 type SubscriptionStore interface {
-	FindAll(context.Context) ([]models.ICalSubscription, error)
-	FindByID(context.Context, string) (models.ICalSubscription, error)
-	Create(context.Context, models.ICalSubscription) error
+	FindAll(context.Context) ([]Subscription, error)
+	FindByID(context.Context, string) (Subscription, error)
+	Create(context.Context, Subscription) error
 	UpdateColor(context.Context, string, string) error
 	Delete(context.Context, string) error
 }
@@ -37,10 +36,10 @@ func NewSubscriptions(store SubscriptionStore, refresher Refresher, newID func()
 	}
 	return &Subscriptions{store: store, refresher: refresher, newID: newID}
 }
-func (service *Subscriptions) List(ctx context.Context) ([]models.ICalSubscription, error) {
+func (service *Subscriptions) List(ctx context.Context) ([]Subscription, error) {
 	items, err := service.store.FindAll(ctx)
 	if items != nil {
-		copied := make([]models.ICalSubscription, len(items))
+		copied := make([]Subscription, len(items))
 		for i, item := range items {
 			copied[i] = copySubscription(item)
 		}
@@ -48,24 +47,24 @@ func (service *Subscriptions) List(ctx context.Context) ([]models.ICalSubscripti
 	}
 	return items, err
 }
-func (service *Subscriptions) Create(ctx context.Context, name, url, color string) (models.ICalSubscription, error) {
-	item := models.ICalSubscription{ID: service.newID(), Name: name, URL: url, Color: color}
+func (service *Subscriptions) Create(ctx context.Context, name, url, color string) (Subscription, error) {
+	item := Subscription{ID: service.newID(), Name: name, URL: url, Color: color}
 	if err := service.store.Create(ctx, item); err != nil {
-		return models.ICalSubscription{}, fmt.Errorf("%w: %w", ErrWrite, err)
+		return Subscription{}, fmt.Errorf("%w: %w", ErrWrite, err)
 	}
 	result, err := service.store.FindByID(ctx, item.ID)
 	if err != nil {
-		return models.ICalSubscription{}, fmt.Errorf("%w: %w", ErrReadCreated, err)
+		return Subscription{}, fmt.Errorf("%w: %w", ErrReadCreated, err)
 	}
 	return copySubscription(result), nil
 }
-func (service *Subscriptions) UpdateColor(ctx context.Context, id, color string) (models.ICalSubscription, error) {
+func (service *Subscriptions) UpdateColor(ctx context.Context, id, color string) (Subscription, error) {
 	item, err := service.store.FindByID(ctx, id)
 	if err != nil {
-		return models.ICalSubscription{}, err
+		return Subscription{}, err
 	}
 	if err = service.store.UpdateColor(ctx, item.ID, color); err != nil {
-		return models.ICalSubscription{}, fmt.Errorf("%w: %w", ErrWrite, err)
+		return Subscription{}, fmt.Errorf("%w: %w", ErrWrite, err)
 	}
 	item.Color = color
 	return copySubscription(item), nil
@@ -83,7 +82,7 @@ func (service *Subscriptions) Refresh(ctx context.Context, id string) error {
 	return service.refresher.ForceRefreshByID(ctx, id)
 }
 
-func copySubscription(item models.ICalSubscription) models.ICalSubscription {
+func copySubscription(item Subscription) Subscription {
 	if item.CachedData != nil {
 		value := *item.CachedData
 		item.CachedData = &value

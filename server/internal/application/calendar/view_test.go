@@ -21,7 +21,7 @@ func (fake *viewFake) Chores(_ context.Context, start, end time.Time) ([]ViewCho
 func (fake *viewFake) Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error) {
 	return nil, fake.forecastErr
 }
-func (fake *viewFake) Events(context.Context, time.Time, time.Time) ([]ViewEvent, error) {
+func (fake *viewFake) Events(context.Context, time.Time, time.Time) ([]Event, error) {
 	return nil, fake.eventsErr
 }
 func (fake *viewFake) Meals(context.Context, string, string) ([]ViewMeal, error) {
@@ -48,7 +48,7 @@ func TestViewStopsOnForecastFailure(t *testing.T) {
 
 type viewCopies struct {
 	chore ViewChore
-	event ViewEvent
+	event Event
 	meal  ViewMeal
 }
 
@@ -58,8 +58,8 @@ func (fake *viewCopies) Chores(context.Context, time.Time, time.Time) ([]ViewCho
 func (fake *viewCopies) Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error) {
 	return nil, nil
 }
-func (fake *viewCopies) Events(context.Context, time.Time, time.Time) ([]ViewEvent, error) {
-	return []ViewEvent{fake.event}, nil
+func (fake *viewCopies) Events(context.Context, time.Time, time.Time) ([]Event, error) {
+	return []Event{fake.event}, nil
 }
 func (fake *viewCopies) Meals(context.Context, string, string) ([]ViewMeal, error) {
 	return []ViewMeal{fake.meal}, nil
@@ -67,14 +67,13 @@ func (fake *viewCopies) Meals(context.Context, string, string) ([]ViewMeal, erro
 func TestViewDefensivelyCopiesResults(t *testing.T) {
 	category, recipe := "category", "recipe"
 	end := time.Date(2026, 4, 1, 1, 0, 0, 0, time.UTC)
-	fake := &viewCopies{chore: ViewChore{CategoryID: &category, EligibleAssignees: []string{"first"}}, event: ViewEvent{EndTime: &end, CategoryID: &category}, meal: ViewMeal{RecipeID: &recipe}}
+	fake := &viewCopies{chore: ViewChore{CategoryID: &category, EligibleAssignees: []string{"first"}}, event: Event{EndTime: &end}, meal: ViewMeal{RecipeID: &recipe}}
 	result, err := NewView(nil, fake, fake, fake, time.Now).List(context.Background(), ViewQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	*result.Chores[0].CategoryID = "changed"
 	result.Chores[0].EligibleAssignees[0] = "changed"
-	*result.Events[0].CategoryID = "changed"
 	*result.Events[0].EndTime = result.Events[0].EndTime.Add(time.Hour)
 	*result.Meals[0].RecipeID = "changed"
 	if category != "category" || recipe != "recipe" || fake.chore.EligibleAssignees[0] != "first" || end.Hour() != 1 {

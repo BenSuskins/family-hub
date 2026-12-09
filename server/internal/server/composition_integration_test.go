@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	"github.com/bensuskins/family-hub/internal/config"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
@@ -118,7 +119,7 @@ func TestComposedShutdownCancelsWorkerAndCalendarRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	subscriptions := repository.NewICalSubscriptionRepository(database)
-	if err := subscriptions.Create(ctx, models.ICalSubscription{ID: "calendar", Name: "Calendar", URL: "https://8.8.8.8/calendar.ics"}); err != nil {
+	if err := subscriptions.Create(ctx, calendarapp.Subscription{ID: "calendar", Name: "Calendar", URL: "https://8.8.8.8/calendar.ics"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2001, time.March, 5, 12, 0, 0, 0, time.UTC)

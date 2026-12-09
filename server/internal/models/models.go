@@ -121,21 +121,6 @@ type ChoreSeries struct {
 	UpdatedAt time.Time
 }
 
-type Event struct {
-	ID              string
-	Title           string
-	Description     string
-	Location        string
-	StartTime       time.Time
-	EndTime         *time.Time
-	AllDay          bool
-	Color           string
-	CategoryID      *string
-	CreatedByUserID string
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-}
-
 type ChoreAssignment struct {
 	ID          string
 	ChoreID     string
@@ -201,13 +186,3 @@ const (
 	RecipeMealTypeSide      RecipeMealType = "side"
 	RecipeMealTypeDessert   RecipeMealType = "dessert"
 )
-
-type ICalSubscription struct {
-	ID            string
-	Name          string
-	URL           string
-	Color         string
-	CachedData    *string
-	LastFetchedAt *time.Time
-	CreatedAt     time.Time
-}

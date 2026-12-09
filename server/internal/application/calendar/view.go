@@ -35,16 +35,6 @@ type ViewChore struct {
 	CompletedByUserID                      *string
 	CreatedAt, UpdatedAt                   time.Time
 }
-type ViewEvent struct {
-	ID, Title, Description, Location string
-	StartTime                        time.Time
-	EndTime                          *time.Time
-	AllDay                           bool
-	Color                            string
-	CategoryID                       *string
-	CreatedByUserID                  string
-	CreatedAt, UpdatedAt             time.Time
-}
 type ViewMeal struct {
 	Date, MealType               string
 	RecipeID                     *string
@@ -59,7 +49,7 @@ type ViewChores interface {
 	Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error)
 }
 type ViewEvents interface {
-	Events(context.Context, time.Time, time.Time) ([]ViewEvent, error)
+	Events(context.Context, time.Time, time.Time) ([]Event, error)
 }
 type ViewMeals interface {
 	Meals(context.Context, string, string) ([]ViewMeal, error)
@@ -85,7 +75,7 @@ func (query ViewQuery) report(source ViewFailureSource, err error) {
 
 type ViewResult struct {
 	Chores                                 []ViewChore
-	Events                                 []ViewEvent
+	Events                                 []Event
 	Meals                                  []ViewMeal
 	LocationError, EventsError, MealsError error
 }
@@ -101,7 +91,7 @@ func NewView(location ViewLocation, chores ViewChores, events ViewEvents, meals 
 	return &ViewService{location, chores, events, meals, now}
 }
 func (service *ViewService) List(ctx context.Context, query ViewQuery) (ViewResult, error) {
-	result := ViewResult{Chores: []ViewChore{}, Events: []ViewEvent{}, Meals: []ViewMeal{}}
+	result := ViewResult{Chores: []ViewChore{}, Events: []Event{}, Meals: []ViewMeal{}}
 	location := time.UTC
 	if service.location != nil {
 		got, err := service.location.Location(ctx)
@@ -168,7 +158,6 @@ func (service *ViewService) List(ctx context.Context, query ViewQuery) (ViewResu
 		} else {
 			for _, event := range events {
 				event.EndTime = copyViewPointer(event.EndTime)
-				event.CategoryID = copyViewPointer(event.CategoryID)
 				result.Events = append(result.Events, event)
 			}
 		}

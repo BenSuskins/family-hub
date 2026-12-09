@@ -300,7 +300,7 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 		r.Get("/api/display/recipes/{id}", apiHandler.GetRecipe)
 	})
 
-	reminders := notifications.NewChoreReminderService(reminderConfig, choreRepo, notificationRepo, dependencies.ReminderSender, userRepo)
+	reminders := notifications.NewChoreReminderService(reminderConfig, services.NewReminderChores(choreRepo), notificationRepo, dependencies.ReminderSender, services.NewReminderPeople(userRepo))
 	bins := notifications.NewBinReminderService(reminderConfig, notificationRepo, messageSender)
 	workers := []Worker{
 		{Name: "sending chore reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return reminders.Check(ctx, now()) }},

@@ -23,7 +23,7 @@ type fakeBroadcastSender struct {
 	attempts map[string]int
 }
 
-func (sender *fakeBroadcastSender) SendMessage(ctx context.Context, device models.NotificationDevice, message notifications.PushMessage, id string, expires time.Time) error {
+func (sender *fakeBroadcastSender) SendMessage(ctx context.Context, device notifications.Device, message notifications.PushMessage, id string, expires time.Time) error {
 	sender.messages = append(sender.messages, message)
 	sender.attempts[device.ID]++
 	if device.ID == "member" && sender.attempts[device.ID] == 1 {
@@ -45,7 +45,7 @@ func TestAdminBroadcastIsValidatedAndDoesNotRepeatOnRetry(t *testing.T) {
 		if _, err := tokens.Create(ctx, models.APIToken{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
 			t.Fatal(err)
 		}
-		if err := repository.NewNotificationRepository(database).Register(ctx, models.NotificationDevice{ID: string(role), UserID: user.ID, Token: string(role), Environment: "sandbox"}); err != nil {
+		if err := repository.NewNotificationRepository(database).Register(ctx, notifications.Device{ID: string(role), UserID: user.ID, Token: string(role), Environment: "sandbox"}); err != nil {
 			t.Fatal(err)
 		}
 	}

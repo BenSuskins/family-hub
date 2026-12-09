@@ -44,12 +44,12 @@ func (handler *BroadcastHandler) Send(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	result, err := handler.service.Send(ctx, body.RequestID, middleware.GetUser(r.Context()).ID, body.Message, time.Now())
 	if err != nil {
-		if errors.Is(err, models.ErrBroadcastConflict) {
+		if errors.Is(err, notifications.ErrBroadcastConflict) {
 			writeJSONError(w, 409, "request identifier already used for another broadcast")
 			return
 		}
 		writeAPIError(w, r, 500, "failed to send family broadcast", err)
 		return
 	}
-	writeJSON(w, 200, result)
+	writeJSON(w, 200, models.BroadcastResult{Accepted: result.Accepted, Failed: result.Failed})
 }

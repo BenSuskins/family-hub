@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type PushMessage struct {
@@ -16,7 +14,7 @@ type PushMessage struct {
 }
 
 type MessageSender interface {
-	SendMessage(context.Context, models.NotificationDevice, PushMessage, string, time.Time) error
+	SendMessage(context.Context, Device, PushMessage, string, time.Time) error
 }
 
 type PushError struct {
@@ -39,7 +37,7 @@ const (
 
 type BroadcastDelivery struct {
 	ID     string
-	Device models.NotificationDevice
+	Device Device
 	State  DeliveryState
 }
 type BroadcastStore interface {
@@ -49,7 +47,7 @@ type BroadcastStore interface {
 	Finish(context.Context, string, DeliveryState) error
 }
 type DeviceInvalidator interface {
-	Invalidate(context.Context, models.NotificationDevice) error
+	Invalidate(context.Context, Device) error
 }
 
 type BroadcastService struct {
@@ -62,14 +60,14 @@ func NewBroadcastService(broadcasts BroadcastStore, devices DeviceInvalidator, s
 	return &BroadcastService{broadcasts: broadcasts, devices: devices, sender: sender}
 }
 
-func (service *BroadcastService) Send(ctx context.Context, identifier, userID, message string, now time.Time) (models.BroadcastResult, error) {
+func (service *BroadcastService) Send(ctx context.Context, identifier, userID, message string, now time.Time) (BroadcastResult, error) {
 	expires, err := service.broadcasts.Prepare(ctx, identifier, userID, message, now)
 	if err != nil {
-		return models.BroadcastResult{}, err
+		return BroadcastResult{}, err
 	}
 	deliveries, err := service.broadcasts.Deliveries(ctx, identifier)
 	if err != nil {
-		return models.BroadcastResult{}, err
+		return BroadcastResult{}, err
 	}
 	for _, delivery := range deliveries {
 		if !now.Before(expires) || delivery.Device.ID == "" {
@@ -77,7 +75,7 @@ func (service *BroadcastService) Send(ctx context.Context, identifier, userID, m
 		}
 		claimed, err := service.broadcasts.Claim(ctx, delivery.ID, now)
 		if err != nil {
-			return models.BroadcastResult{}, err
+			return BroadcastResult{}, err
 		}
 		if !claimed {
 			continue
@@ -93,20 +91,20 @@ func (service *BroadcastService) Send(ctx context.Context, identifier, userID, m
 				}
 				if failure.InvalidDevice {
 					if err := service.devices.Invalidate(ctx, delivery.Device); err != nil {
-						return models.BroadcastResult{}, err
+						return BroadcastResult{}, err
 					}
 				}
 			}
 		}
 		if err := service.broadcasts.Finish(ctx, delivery.ID, state); err != nil {
-			return models.BroadcastResult{}, err
+			return BroadcastResult{}, err
 		}
 	}
 	deliveries, err = service.broadcasts.Deliveries(ctx, identifier)
 	if err != nil {
-		return models.BroadcastResult{}, err
+		return BroadcastResult{}, err
 	}
-	result := models.BroadcastResult{}
+	result := BroadcastResult{}
 	for _, delivery := range deliveries {
 		if delivery.State == DeliveryAccepted {
 			result.Accepted++

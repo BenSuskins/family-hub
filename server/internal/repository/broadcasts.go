@@ -7,7 +7,6 @@ import (
 
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
 
@@ -40,7 +39,7 @@ func (repository *SQLiteBroadcastRepository) Prepare(ctx context.Context, identi
 		return time.Time{}, err
 	}
 	if owner != userID || storedMessage != message {
-		return time.Time{}, models.ErrBroadcastConflict
+		return time.Time{}, notifications.ErrBroadcastConflict
 	}
 	if changed > 0 {
 		rows, err := transaction.QueryContext(ctx, `SELECT d.id FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))`)

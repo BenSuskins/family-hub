@@ -6,25 +6,24 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/notifications"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type reminderConfigFake struct{}
 
-func (reminderConfigFake) ChoreSettings(context.Context) (models.ChoreReminders, error) {
-	return models.ChoreReminders{Enabled: true, Times: [2]string{"10:00", "16:30"}, Timezone: "UTC"}, nil
+func (reminderConfigFake) ChoreSettings(context.Context) (app.ChoreSettings, error) {
+	return app.ChoreSettings{Enabled: true, Times: [2]string{"10:00", "16:30"}, Timezone: "UTC"}, nil
 }
 
 type reminderChoresFake struct{}
 
-func (reminderChoresFake) ReminderChores(context.Context) ([]models.Chore, error) {
-	return []models.Chore{{ID: "chore", Name: "Bins", Status: models.ChoreStatusPending}}, nil
+func (reminderChoresFake) ReminderChores(context.Context) ([]app.ReminderChore, error) {
+	return []app.ReminderChore{{ID: "chore", Name: "Bins"}}, nil
 }
 
 type reminderDevicesFake struct{ events []string }
 
-func (f *reminderDevicesFake) Devices(context.Context) ([]models.NotificationDevice, error) {
-	return []models.NotificationDevice{{ID: "device"}}, nil
+func (f *reminderDevicesFake) Devices(context.Context) ([]app.Device, error) {
+	return []app.Device{{ID: "device"}}, nil
 }
 func (f *reminderDevicesFake) Claim(context.Context, string, string, int, time.Time) (string, error) {
 	f.events = append(f.events, "claim")
@@ -34,14 +33,14 @@ func (f *reminderDevicesFake) Finish(context.Context, string, bool) error {
 	f.events = append(f.events, "finish")
 	return nil
 }
-func (f *reminderDevicesFake) Invalidate(context.Context, models.NotificationDevice) error {
+func (f *reminderDevicesFake) Invalidate(context.Context, app.Device) error {
 	return nil
 }
 func (f *reminderDevicesFake) Prune(context.Context, string) error { return nil }
 
 type reminderSenderFake struct{ devices *reminderDevicesFake }
 
-func (f reminderSenderFake) Send(_ context.Context, _ models.NotificationDevice, _ app.ChoreReminderSummary, _ string, _ time.Time) error {
+func (f reminderSenderFake) Send(_ context.Context, _ app.Device, _ app.ChoreReminderSummary, _ string, _ time.Time) error {
 	f.devices.events = append(f.devices.events, "send")
 	return nil
 }

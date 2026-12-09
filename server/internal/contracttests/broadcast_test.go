@@ -27,10 +27,10 @@ func (f *broadcastStoreFake) Prepare(_ context.Context, _, owner, message string
 		f.owner = owner
 		f.message = message
 		f.created = now
-		f.delivery = app.BroadcastDelivery{ID: "delivery", Device: models.NotificationDevice{ID: "device"}, State: app.DeliveryPending}
+		f.delivery = app.BroadcastDelivery{ID: "delivery", Device: app.Device{ID: "device"}, State: app.DeliveryPending}
 	}
 	if f.owner != owner || f.message != message {
-		return time.Time{}, models.ErrBroadcastConflict
+		return time.Time{}, app.ErrBroadcastConflict
 	}
 	return f.created.Add(5 * time.Minute), nil
 }
@@ -64,7 +64,7 @@ func TestBroadcastStoreContract(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := repository.NewNotificationRepository(database).Register(ctx, models.NotificationDevice{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}); err != nil {
+			if err := repository.NewNotificationRepository(database).Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}); err != nil {
 				t.Fatal(err)
 			}
 			return repository.NewBroadcastRepository(database), user.ID
@@ -83,7 +83,7 @@ func TestBroadcastStoreContract(t *testing.T) {
 			if err != nil || !later.Equal(expires) {
 				t.Fatalf("retry expires=%s err=%v", later, err)
 			}
-			if _, err := store.Prepare(ctx, "broadcast", user, "different", now); !errors.Is(err, models.ErrBroadcastConflict) {
+			if _, err := store.Prepare(ctx, "broadcast", user, "different", now); !errors.Is(err, app.ErrBroadcastConflict) {
 				t.Fatalf("conflict=%v", err)
 			}
 			deliveries, err := store.Deliveries(ctx, "broadcast")

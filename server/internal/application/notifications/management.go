@@ -3,15 +3,13 @@ package notifications
 import (
 	"context"
 	"encoding/json"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type ReminderSettingsWriter interface {
 	Set(context.Context, string, string) error
 }
 type DeviceRegistry interface {
-	Register(context.Context, models.NotificationDevice) error
+	Register(context.Context, Device) error
 	Remove(context.Context, string, string) error
 }
 type ReminderManagement struct {
@@ -24,7 +22,7 @@ type ReminderManagement struct {
 func NewReminderManagement(config ChoreConfig, settings ReminderSettingsWriter, devices DeviceRegistry, hash func(string) string) *ReminderManagement {
 	return &ReminderManagement{config: config, settings: settings, devices: devices, hash: hash}
 }
-func (service *ReminderManagement) Settings(ctx context.Context) (models.ChoreReminders, error) {
+func (service *ReminderManagement) Settings(ctx context.Context) (ChoreSettings, error) {
 	return service.config.ChoreSettings(ctx)
 }
 func (service *ReminderManagement) SaveSettings(ctx context.Context, enabled bool, times []string) error {
@@ -38,7 +36,7 @@ func (service *ReminderManagement) SaveSettings(ctx context.Context, enabled boo
 	}
 	return service.settings.Set(ctx, "chore_reminders", string(value))
 }
-func (service *ReminderManagement) Register(ctx context.Context, device models.NotificationDevice, bearer *string) error {
+func (service *ReminderManagement) Register(ctx context.Context, device Device, bearer *string) error {
 	if bearer != nil {
 		hash := service.hash(*bearer)
 		device.APITokenHash = &hash

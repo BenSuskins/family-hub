@@ -129,7 +129,7 @@ func TestClassifyBinsMatchesWholeTermsAndExplicitWasteNames(t *testing.T) {
 }
 
 func TestBinReminderMessageGroupsCollectionNames(t *testing.T) {
-	collections := []models.BinCollection{
+	collections := []notifications.BinCollection{
 		{Name: "Food caddy"},
 		{Name: "Garden bin"},
 	}
@@ -147,7 +147,7 @@ type fakeBinMessageSender struct {
 	messages []notifications.PushMessage
 }
 
-func (sender *fakeBinMessageSender) SendMessage(_ context.Context, _ models.NotificationDevice, message notifications.PushMessage, _ string, _ time.Time) error {
+func (sender *fakeBinMessageSender) SendMessage(_ context.Context, _ notifications.Device, message notifications.PushMessage, _ string, _ time.Time) error {
 	sender.messages = append(sender.messages, message)
 	return nil
 }
@@ -168,7 +168,7 @@ func TestBinReminderSendsOnceAtSevenToRegisteredDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	devices := repository.NewNotificationRepository(database)
-	if err := devices.Register(ctx, models.NotificationDevice{ID: "phone", UserID: user.ID, Token: "device-token", Environment: "sandbox"}); err != nil {
+	if err := devices.Register(ctx, notifications.Device{ID: "phone", UserID: user.ID, Token: "device-token", Environment: "sandbox"}); err != nil {
 		t.Fatal(err)
 	}
 	sender := &fakeBinMessageSender{}

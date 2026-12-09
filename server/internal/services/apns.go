@@ -19,8 +19,6 @@ import (
 	"time"
 
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type APNsSender struct {
@@ -82,11 +80,11 @@ func (sender *APNsSender) authorization(now time.Time) (string, error) {
 	return sender.providerToken, nil
 }
 
-func (sender *APNsSender) Send(ctx context.Context, device models.NotificationDevice, summary notifications.ChoreReminderSummary, deliveryID string, expires time.Time) error {
+func (sender *APNsSender) Send(ctx context.Context, device notifications.Device, summary notifications.ChoreReminderSummary, deliveryID string, expires time.Time) error {
 	return sender.SendMessage(ctx, device, summary.Message(), deliveryID, expires)
 }
 
-func (sender *APNsSender) SendMessage(ctx context.Context, device models.NotificationDevice, message notifications.PushMessage, deliveryID string, expires time.Time) error {
+func (sender *APNsSender) SendMessage(ctx context.Context, device notifications.Device, message notifications.PushMessage, deliveryID string, expires time.Time) error {
 	if !time.Now().Before(expires) {
 		return &notifications.PushError{Reason: "notification expired"}
 	}

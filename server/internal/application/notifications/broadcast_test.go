@@ -7,7 +7,6 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/notifications"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type broadcastFake struct {
@@ -32,7 +31,7 @@ func (f *broadcastFake) Finish(_ context.Context, _ string, state app.DeliverySt
 	f.delivery.State = state
 	return nil
 }
-func (f *broadcastFake) Invalidate(context.Context, models.NotificationDevice) error {
+func (f *broadcastFake) Invalidate(context.Context, app.Device) error {
 	f.events = append(f.events, "invalidate")
 	return nil
 }
@@ -42,12 +41,12 @@ type senderFake struct {
 	err   error
 }
 
-func (f senderFake) SendMessage(_ context.Context, _ models.NotificationDevice, _ app.PushMessage, _ string, _ time.Time) error {
+func (f senderFake) SendMessage(_ context.Context, _ app.Device, _ app.PushMessage, _ string, _ time.Time) error {
 	f.store.events = append(f.store.events, "send")
 	return f.err
 }
 func TestBroadcastClaimsBeforeSendingAndFinishesAfter(t *testing.T) {
-	store := &broadcastFake{delivery: app.BroadcastDelivery{ID: "delivery", Device: models.NotificationDevice{ID: "device"}}}
+	store := &broadcastFake{delivery: app.BroadcastDelivery{ID: "delivery", Device: app.Device{ID: "device"}}}
 	service := app.NewBroadcastService(store, store, senderFake{store: store})
 	result, err := service.Send(context.Background(), "request", "user", "hello", time.Now())
 	if err != nil || result.Accepted != 1 || len(store.events) != 4 || store.events[0] != "prepare" || store.events[1] != "claim" || store.events[2] != "send" || store.events[3] != "finish" {
@@ -64,7 +63,7 @@ func TestBroadcastDoesNotSendWhenPrepareFails(t *testing.T) {
 }
 
 func TestBroadcastInvalidDeviceIsRemovedBeforeFinishing(t *testing.T) {
-	store := &broadcastFake{delivery: app.BroadcastDelivery{ID: "delivery", Device: models.NotificationDevice{ID: "device"}}}
+	store := &broadcastFake{delivery: app.BroadcastDelivery{ID: "delivery", Device: app.Device{ID: "device"}}}
 	sender := senderFake{store: store, err: &app.PushError{Reason: "invalid", InvalidDevice: true}}
 	result, err := app.NewBroadcastService(store, store, sender).Send(context.Background(), "request", "user", "hello", time.Now())
 	if err != nil || result.Failed != 1 || store.delivery.State != app.DeliveryFailed || len(store.events) != 5 || store.events[3] != "invalidate" || store.events[4] != "finish" {

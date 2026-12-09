@@ -29,8 +29,7 @@ func (handler *ChoreReminderHandler) Settings(w http.ResponseWriter, r *http.Req
 		writeAPIError(w, r, 500, "failed to load chore reminders", err)
 		return
 	}
-	settings.PushAvailable = handler.pushAvailable
-	writeJSON(w, 200, settings)
+	writeJSON(w, 200, models.ChoreReminders{Enabled: settings.Enabled, Times: settings.Times, Timezone: settings.Timezone, PushAvailable: handler.pushAvailable})
 }
 
 func (handler *ChoreReminderHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -64,12 +63,15 @@ func (handler *ChoreReminderHandler) Update(w http.ResponseWriter, r *http.Reque
 }
 
 func (handler *ChoreReminderHandler) Register(w http.ResponseWriter, r *http.Request) {
-	var device models.NotificationDevice
-	if !decodeJSONBody(w, r, &device) {
+	var input struct {
+		ID          string `json:"id"`
+		Token       string `json:"token"`
+		Environment string `json:"environment"`
+	}
+	if !decodeJSONBody(w, r, &input) {
 		return
 	}
-	device.ID = chi.URLParam(r, "id")
-	device.UserID = middleware.GetUser(r.Context()).ID
+	device := notifications.Device{ID: chi.URLParam(r, "id"), UserID: middleware.GetUser(r.Context()).ID, Token: input.Token, Environment: input.Environment}
 	var bearer *string
 	if authorization := r.Header.Get("Authorization"); strings.HasPrefix(authorization, "Bearer ") {
 		value := strings.TrimPrefix(authorization, "Bearer ")
@@ -82,7 +84,7 @@ func (handler *ChoreReminderHandler) Register(w http.ResponseWriter, r *http.Req
 	}
 	device.Token = hex.EncodeToString(token)
 	if err := handler.service.Register(r.Context(), device, bearer); err != nil {
-		if errors.Is(err, models.ErrDeviceOwnership) {
+		if errors.Is(err, notifications.ErrDeviceOwnership) {
 			writeJSONError(w, 409, "device is registered to another user")
 			return
 		}

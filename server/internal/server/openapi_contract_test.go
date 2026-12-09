@@ -72,9 +72,14 @@ func newContractFixture(t *testing.T) *contractFixture {
 	return &contractFixture{database: database, application: New(database, config.Config{APIDocsEnabled: true}), specification: specification, router: contractRouter}
 }
 
-func (fixture *contractFixture) request(t *testing.T, method, path, token, body string, validateRequest bool) *httptest.ResponseRecorder {
+func (fixture *contractFixture) request(t *testing.T, method, path, token, body string, validateRequest bool, headers ...http.Header) *httptest.ResponseRecorder {
 	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	for _, header := range headers {
+		for name, values := range header {
+			request.Header[name] = append([]string(nil), values...)
+		}
+	}
 	fixture.requests++
 	request.RemoteAddr = fmt.Sprintf("198.18.%d.%d:1234", fixture.requests/250, fixture.requests%250+1)
 	if token != "" {

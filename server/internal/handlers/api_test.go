@@ -9,17 +9,14 @@ import (
 	"testing"
 	"time"
 
-	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-
 	"github.com/bensuskins/family-hub/internal/application/bins"
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
-
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-
-	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
-
-	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/middleware"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
@@ -134,10 +131,10 @@ func TestCompleteChore_API(t *testing.T) {
 		Role:        models.RoleMember,
 	})
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Chore to complete",
 		CreatedByUserID: user.ID,
-		Status:          models.ChoreStatusPending,
+		Status:          choredomain.StatusPending,
 	})
 
 	choreService := choreapp.NewChoreService(choreRepo, assignmentRepo, userRepo, repository.NewChoreSeriesRepository(database))
@@ -161,7 +158,7 @@ func TestCompleteChore_API(t *testing.T) {
 	}
 
 	updated, _ := choreRepo.FindByID(ctx, chore.ID)
-	if updated.Status != models.ChoreStatusCompleted {
+	if updated.Status != choredomain.StatusCompleted {
 		t.Errorf("expected chore to be completed, got %s", updated.Status)
 	}
 }
@@ -215,10 +212,10 @@ func TestCompleteChore_API_AlreadyComplete(t *testing.T) {
 		Role:        models.RoleMember,
 	})
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Already completed chore",
 		CreatedByUserID: user.ID,
-		Status:          models.ChoreStatusCompleted,
+		Status:          choredomain.StatusCompleted,
 	})
 
 	choreService := choreapp.NewChoreService(choreRepo, assignmentRepo, userRepo, repository.NewChoreSeriesRepository(database))
@@ -654,11 +651,11 @@ func TestListCalendar_API(t *testing.T) {
 	})
 
 	dueDate, _ := time.Parse("2006-01-02", "2026-03-15")
-	_, _ = choreRepo.Create(ctx, models.Chore{
+	_, _ = choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "March chore",
 		CreatedByUserID: user.ID,
 		DueDate:         &dueDate,
-		Status:          models.ChoreStatusPending,
+		Status:          choredomain.StatusPending,
 	})
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, choreapp.NewChoreService(choreRepo, repository.NewChoreAssignmentRepository(database), repository.NewUserRepository(database), repository.NewChoreSeriesRepository(database)), nil, nil, nil, nil, nil, nil, nil, "", "")
@@ -941,19 +938,19 @@ func TestDashboardStats_IncludesChores(t *testing.T) {
 	})
 
 	today := time.Now().Truncate(24 * time.Hour)
-	_, _ = choreRepo.Create(ctx, models.Chore{
+	_, _ = choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Due today chore",
 		CreatedByUserID: user.ID,
 		DueDate:         &today,
-		Status:          models.ChoreStatusPending,
+		Status:          choredomain.StatusPending,
 	})
 
 	yesterday := today.AddDate(0, 0, -1)
-	_, _ = choreRepo.Create(ctx, models.Chore{
+	_, _ = choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Overdue chore",
 		CreatedByUserID: user.ID,
 		DueDate:         &yesterday,
-		Status:          models.ChoreStatusOverdue,
+		Status:          choredomain.StatusOverdue,
 	})
 
 	handler := NewAPIHandler(userapp.New(userRepo), nil, nil, nil, nil, choreapp.NewChoreService(choreRepo, repository.NewChoreAssignmentRepository(database), userRepo, repository.NewChoreSeriesRepository(database)), nil, nil, nil, nil, nil, nil, nil, "", "")
@@ -1297,12 +1294,12 @@ func TestCreateChore_API_FullOptions(t *testing.T) {
 		t.Fatalf("expected 201, got %d: %s", recorder.Code, recorder.Body.String())
 	}
 
-	var created models.Chore
+	var created choreapp.Chore
 	if err := json.NewDecoder(recorder.Body).Decode(&created); err != nil {
 		t.Fatalf("decoding response: %v", err)
 	}
 
-	if created.RecurrenceType != models.RecurrenceWeekly {
+	if created.RecurrenceType != choredomain.RecurrenceWeekly {
 		t.Errorf("expected weekly recurrence, got %q", created.RecurrenceType)
 	}
 	if created.CategoryID == nil || *created.CategoryID != category.ID {

@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 )
@@ -45,7 +46,7 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chore, err := repository.NewChoreRepository(fixture.database).Create(ctx, models.Chore{Name: "Wash dishes", Description: "Kitchen", CreatedByUserID: user.ID, Status: models.ChoreStatusPending})
+	chore, err := repository.NewChoreRepository(fixture.database).Create(ctx, choreapp.Chore{Name: "Wash dishes", Description: "Kitchen", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,21 +6,20 @@ import (
 	"time"
 
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
-func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time) ([]models.Chore, error) {
-	result := []models.Chore{}
+func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time) ([]Chore, error) {
+	result := []Chore{}
 	now, err := service.householdNow(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{Statuses: []models.ChoreStatus{models.ChoreStatusPending, models.ChoreStatusOverdue}})
+	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 	if err != nil {
 		return nil, err
 	}
 	for _, task := range tasks {
-		if task.RecurOnComplete || task.RecurrenceType == models.RecurrenceNone || task.DueDate == nil {
+		if task.RecurOnComplete || task.RecurrenceType == choredomain.RecurrenceNone || task.DueDate == nil {
 			continue
 		}
 		candidates, err := service.findCandidates(ctx, task.ID, service.loadSeries(ctx, task.SeriesID))
@@ -53,8 +52,8 @@ func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time)
 				break
 			}
 			if len(candidates) > 0 {
-				index = rotationStart(candidates, owner, index)
-				selected := candidates[index].ID
+				index = choredomain.RotationStart(candidates, owner, index)
+				selected := candidates[index]
 				owner = &selected
 			}
 			if date.Format("2006-01-02") >= start.Format("2006-01-02") {
@@ -64,10 +63,10 @@ func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time)
 				forecast.DueDate = date
 				forecast.AssignedToUserID = owner
 				forecast.IsForecast = true
-				forecast.Status = models.ChoreStatusPending
+				forecast.Status = choredomain.StatusPending
 				result = append(result, forecast)
 			}
-			next := choredomain.AdvanceToNextOccurrence(*date, choredomain.RecurrenceType(task.RecurrenceType), config)
+			next := choredomain.AdvanceToNextOccurrence(*date, task.RecurrenceType, config)
 			if !next.After(*date) {
 				break
 			}
@@ -77,20 +76,20 @@ func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time)
 	return result, nil
 }
 
-func (service *ChoreService) DueTasks(ctx context.Context) (today, overdue []models.Chore, err error) {
-	today = []models.Chore{}
-	overdue = []models.Chore{}
+func (service *ChoreService) DueTasks(ctx context.Context) (today, overdue []Chore, err error) {
+	today = []Chore{}
+	overdue = []Chore{}
 	now, err := service.householdNow(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{Statuses: []models.ChoreStatus{models.ChoreStatusPending, models.ChoreStatusOverdue}})
+	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, task := range tasks {
-		if task.Status == models.ChoreStatusOverdue || choredomain.IsOverdue(task.DueDate, task.DueTime, now) {
-			task.Status = models.ChoreStatusOverdue
+		if task.Status == choredomain.StatusOverdue || choredomain.IsOverdue(task.DueDate, task.DueTime, now) {
+			task.Status = choredomain.StatusOverdue
 			overdue = append(overdue, task)
 		} else if task.DueDate == nil || task.DueDate.Format("2006-01-02") == now.Format("2006-01-02") {
 			today = append(today, task)

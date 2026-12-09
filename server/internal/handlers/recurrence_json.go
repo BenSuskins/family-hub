@@ -3,7 +3,7 @@ package handlers
 import (
 	"encoding/json"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 )
 
 type recurrenceConfigJSON struct {
@@ -13,8 +13,8 @@ type recurrenceConfigJSON struct {
 	DayOfMonth int      `json:"day_of_month,omitempty"`
 }
 
-func buildRecurrenceValueFrom(recurrenceType models.RecurrenceType, interval int, days []string, dayOfMonth int, unit string) string {
-	if recurrenceType == models.RecurrenceNone || recurrenceType == models.RecurrenceDaily {
+func buildRecurrenceValueFrom(recurrenceType choredomain.RecurrenceType, interval int, days []string, dayOfMonth int, unit string) string {
+	if recurrenceType == choredomain.RecurrenceNone || recurrenceType == choredomain.RecurrenceDaily {
 		return ""
 	}
 
@@ -24,13 +24,13 @@ func buildRecurrenceValueFrom(recurrenceType models.RecurrenceType, interval int
 	}
 
 	switch recurrenceType {
-	case models.RecurrenceWeekly:
+	case choredomain.RecurrenceWeekly:
 		config.Days = days
-	case models.RecurrenceMonthly:
+	case choredomain.RecurrenceMonthly:
 		if dayOfMonth >= 1 && dayOfMonth <= 31 {
 			config.DayOfMonth = dayOfMonth
 		}
-	case models.RecurrenceCustom:
+	case choredomain.RecurrenceCustom:
 		config.Unit = unit
 		if config.Unit == "" {
 			config.Unit = "days"

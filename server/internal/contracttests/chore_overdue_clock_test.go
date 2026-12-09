@@ -2,13 +2,15 @@ package contracttests
 
 import (
 	"context"
+	"testing"
+	"time"
+
 	app "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/chorefakes"
-	"testing"
-	"time"
 )
 
 func TestChoreOverdueClockContract(t *testing.T) {
@@ -37,7 +39,7 @@ func TestChoreOverdueClockContract(t *testing.T) {
 				name string
 				due  *time.Time
 			}{{"past", &past}, {"future", &future}} {
-				if _, err := store.Create(ctx, models.Chore{Name: entry.name, CreatedByUserID: userID, DueDate: entry.due, Status: models.ChoreStatusPending}); err != nil {
+				if _, err := store.Create(ctx, app.Chore{Name: entry.name, CreatedByUserID: userID, DueDate: entry.due, Status: choredomain.StatusPending}); err != nil {
 					t.Fatal(err)
 				}
 			}

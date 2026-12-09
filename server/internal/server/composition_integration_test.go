@@ -12,7 +12,9 @@ import (
 	"time"
 
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	"github.com/bensuskins/family-hub/internal/config"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/server"
@@ -31,7 +33,7 @@ func TestCompositionSharesClockAcrossHTTPAndWorkers(t *testing.T) {
 		t.Fatal(err)
 	}
 	due := time.Date(2001, time.March, 15, 12, 0, 0, 0, time.UTC)
-	chore, err := repository.NewChoreRepository(database).Create(ctx, models.Chore{Name: "Future chore", CreatedByUserID: user.ID, DueDate: &due})
+	chore, err := repository.NewChoreRepository(database).Create(ctx, choreapp.Chore{Name: "Future chore", CreatedByUserID: user.ID, DueDate: &due})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +86,7 @@ func TestCompositionSharesClockAcrossHTTPAndWorkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.Status != models.ChoreStatusPending {
+	if saved.Status != choredomain.StatusPending {
 		t.Fatalf("worker did not use injected clock: status %q", saved.Status)
 	}
 }

@@ -10,7 +10,6 @@ import (
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
 
@@ -22,8 +21,8 @@ func NewChoreRepository(database *sql.DB) *SQLiteChoreRepository {
 	return &SQLiteChoreRepository{database: database}
 }
 
-func (repository *SQLiteChoreRepository) FindByID(ctx context.Context, id string) (models.Chore, error) {
-	var chore models.Chore
+func (repository *SQLiteChoreRepository) FindByID(ctx context.Context, id string) (choreapp.Chore, error) {
+	var chore choreapp.Chore
 	err := repository.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s %s WHERE c.id = ?", choreSelectColumns, choreJoin), id,
 	).Scan(
@@ -36,10 +35,10 @@ func (repository *SQLiteChoreRepository) FindByID(ctx context.Context, id string
 		&chore.CreatedAt, &chore.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
-		return models.Chore{}, choreapp.ErrChoreNotFound
+		return choreapp.Chore{}, choreapp.ErrChoreNotFound
 	}
 	if err != nil {
-		return models.Chore{}, fmt.Errorf("finding chore by id: %w", err)
+		return choreapp.Chore{}, fmt.Errorf("finding chore by id: %w", err)
 	}
 	return chore, nil
 }
@@ -70,7 +69,7 @@ const choreColumnNames = `id, name, description, created_by_user_id, category_id
 
 const choreJoin = `FROM chores c LEFT JOIN chore_series cs ON cs.id = c.series_id`
 
-func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter choreapp.ChoreFilter) ([]models.Chore, error) {
+func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter choreapp.ChoreFilter) ([]choreapp.Chore, error) {
 	where := "WHERE 1=1"
 	if !filter.IncludeHistory {
 		where += " AND cs.deleted_at IS NULL"
@@ -166,7 +165,7 @@ func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter cho
 	return scanChores(rows)
 }
 
-func (repository *SQLiteChoreRepository) Create(ctx context.Context, chore models.Chore) (models.Chore, error) {
+func (repository *SQLiteChoreRepository) Create(ctx context.Context, chore choreapp.Chore) (choreapp.Chore, error) {
 	if chore.ID == "" {
 		chore.ID = uuid.New().String()
 	}
@@ -174,10 +173,10 @@ func (repository *SQLiteChoreRepository) Create(ctx context.Context, chore model
 	chore.CreatedAt = now
 	chore.UpdatedAt = now
 	if chore.Status == "" {
-		chore.Status = models.ChoreStatusPending
+		chore.Status = choredomain.StatusPending
 	}
 	if chore.RecurrenceType == "" {
-		chore.RecurrenceType = models.RecurrenceNone
+		chore.RecurrenceType = choredomain.RecurrenceNone
 	}
 
 	// The recurrence rule lives in chore_series (migration 016); only occurrence
@@ -197,12 +196,12 @@ func (repository *SQLiteChoreRepository) Create(ctx context.Context, chore model
 		chore.CreatedAt, chore.UpdatedAt,
 	)
 	if err != nil {
-		return models.Chore{}, fmt.Errorf("creating chore: %w", err)
+		return choreapp.Chore{}, fmt.Errorf("creating chore: %w", err)
 	}
 	return chore, nil
 }
 
-func (repository *SQLiteChoreRepository) Update(ctx context.Context, chore models.Chore) error {
+func (repository *SQLiteChoreRepository) Update(ctx context.Context, chore choreapp.Chore) error {
 	chore.UpdatedAt = time.Now()
 	_, err := repository.database.ExecContext(ctx,
 		`UPDATE chores SET name = ?, description = ?, category_id = ?,
@@ -231,7 +230,7 @@ func (repository *SQLiteChoreRepository) Delete(ctx context.Context, id string) 
 	return nil
 }
 
-func (repository *SQLiteChoreRepository) FindOverdueChores(ctx context.Context, now time.Time) ([]models.Chore, error) {
+func (repository *SQLiteChoreRepository) FindOverdueChores(ctx context.Context, now time.Time) ([]choreapp.Chore, error) {
 	endOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Add(24 * time.Hour)
 
 	rows, err := repository.database.QueryContext(ctx,
@@ -250,7 +249,7 @@ func (repository *SQLiteChoreRepository) FindOverdueChores(ctx context.Context, 
 		return nil, err
 	}
 
-	var overdue []models.Chore
+	var overdue []choreapp.Chore
 	for _, chore := range candidates {
 		if choredomain.IsOverdue(chore.DueDate, chore.DueTime, now) {
 			overdue = append(overdue, chore)
@@ -273,7 +272,7 @@ func (repository *SQLiteChoreRepository) MarkOverdue(ctx context.Context, choreI
 	return nil
 }
 
-func (repository *SQLiteChoreRepository) FindDueToday(ctx context.Context) ([]models.Chore, error) {
+func (repository *SQLiteChoreRepository) FindDueToday(ctx context.Context) ([]choreapp.Chore, error) {
 	today := time.Now().Truncate(24 * time.Hour)
 	tomorrow := today.Add(24 * time.Hour)
 
@@ -291,7 +290,7 @@ func (repository *SQLiteChoreRepository) FindDueToday(ctx context.Context) ([]mo
 	return scanChores(rows)
 }
 
-func (repository *SQLiteChoreRepository) CountByStatusAndUser(ctx context.Context, status models.ChoreStatus, userID string) (int, error) {
+func (repository *SQLiteChoreRepository) CountByStatusAndUser(ctx context.Context, status choredomain.Status, userID string) (int, error) {
 	var count int
 	err := repository.database.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM chores WHERE status = ? AND assigned_to_user_id = ?",
@@ -350,10 +349,10 @@ func (repository *SQLiteChoreRepository) CountBySeries(ctx context.Context, seri
 	return count, nil
 }
 
-func scanChores(rows *sql.Rows) ([]models.Chore, error) {
-	var chores []models.Chore
+func scanChores(rows *sql.Rows) ([]choreapp.Chore, error) {
+	var chores []choreapp.Chore
 	for rows.Next() {
-		var chore models.Chore
+		var chore choreapp.Chore
 		if err := rows.Scan(
 			&chore.ID, &chore.Name, &chore.Description, &chore.CreatedByUserID, &chore.CategoryID,
 			&chore.AssignedToUserID, &chore.LastAssignedIndex,
@@ -370,6 +369,6 @@ func scanChores(rows *sql.Rows) ([]models.Chore, error) {
 	return chores, rows.Err()
 }
 
-func (repository *SQLiteChoreRepository) ReminderChores(ctx context.Context) ([]models.Chore, error) {
-	return repository.FindAll(ctx, choreapp.ChoreFilter{Statuses: []models.ChoreStatus{models.ChoreStatusPending, models.ChoreStatusOverdue}})
+func (repository *SQLiteChoreRepository) ReminderChores(ctx context.Context) ([]choreapp.Chore, error) {
+	return repository.FindAll(ctx, choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 }

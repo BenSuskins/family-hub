@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -35,11 +37,11 @@ func TestChoreSeriesRepository_CreateAndFindByID(t *testing.T) {
 	until := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
 	count := 12
 	cursor := user.ID
-	created, err := seriesRepo.Create(ctx, models.ChoreSeries{
+	created, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{
 		Name:                 "Bins",
 		Description:          "Take the bins out",
 		CreatedByUserID:      user.ID,
-		RecurrenceType:       models.RecurrenceWeekly,
+		RecurrenceType:       choredomain.RecurrenceWeekly,
 		RecurrenceValue:      `{"interval":1}`,
 		RecurOnComplete:      false,
 		RecurrenceUntil:      &until,
@@ -60,7 +62,7 @@ func TestChoreSeriesRepository_CreateAndFindByID(t *testing.T) {
 	if found == nil {
 		t.Fatal("expected series, got nil")
 	}
-	if found.Name != "Bins" || found.RecurrenceType != models.RecurrenceWeekly {
+	if found.Name != "Bins" || found.RecurrenceType != choredomain.RecurrenceWeekly {
 		t.Errorf("unexpected series: %+v", found)
 	}
 	if found.RecurrenceUntil == nil || !found.RecurrenceUntil.Equal(until) {
@@ -96,10 +98,10 @@ func TestChoreSeriesRepository_RotationCursorAndEligible(t *testing.T) {
 	u1 := createTestUserNamed(t, userRepo, "Ada")
 	u2 := createTestUserNamed(t, userRepo, "Bea")
 
-	series, err := seriesRepo.Create(ctx, models.ChoreSeries{
+	series, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{
 		Name:            "Dishes",
 		CreatedByUserID: u1.ID,
-		RecurrenceType:  models.RecurrenceDaily,
+		RecurrenceType:  choredomain.RecurrenceDaily,
 	})
 	if err != nil {
 		t.Fatalf("creating series: %v", err)

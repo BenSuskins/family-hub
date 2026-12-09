@@ -84,6 +84,18 @@ func scanUserFields(user *models.User) []any {
 	}
 }
 
+func (repository *SQLiteUserRepository) FindCandidateIDs(ctx context.Context) ([]string, error) {
+	users, err := repository.FindAll(ctx)
+	if users == nil {
+		return nil, err
+	}
+	ids := make([]string, len(users))
+	for i, user := range users {
+		ids[i] = user.ID
+	}
+	return ids, err
+}
+
 func (repository *SQLiteUserRepository) Create(ctx context.Context, user models.User) (models.User, error) {
 	if user.ID == "" {
 		user.ID = uuid.New().String()

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -20,7 +21,7 @@ func TestChoreTransactionRollsBackWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := repository.NewChoreRepository(db)
-	task, err := store.Create(ctx, models.Chore{Name: "Before", CreatedByUserID: user.ID, Status: models.ChoreStatusPending})
+	task, err := store.Create(ctx, choreapp.Chore{Name: "Before", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,13 +31,13 @@ func TestChoreTransactionRollsBackWrites(t *testing.T) {
 		if err := chores.Update(ctx, task); err != nil {
 			return err
 		}
-		if _, err := assignments.Create(ctx, models.ChoreAssignment{ChoreID: task.ID, UserID: user.ID, Status: models.AssignmentStatusAssigned}); err != nil {
+		if _, err := assignments.Create(ctx, choreapp.ChoreAssignment{ChoreID: task.ID, UserID: user.ID, Status: choreapp.AssignmentStatusAssigned}); err != nil {
 			return err
 		}
-		if _, err := series.Create(ctx, models.ChoreSeries{ID: task.ID, Name: "Definition", CreatedByUserID: user.ID}); err != nil {
+		if _, err := series.Create(ctx, choreapp.ChoreSeries{ID: task.ID, Name: "Definition", CreatedByUserID: user.ID}); err != nil {
 			return err
 		}
-		if _, err := users.FindAll(ctx); err != nil {
+		if _, err := users.FindCandidateIDs(ctx); err != nil {
 			return err
 		}
 		return failure

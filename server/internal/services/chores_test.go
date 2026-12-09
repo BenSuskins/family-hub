@@ -6,6 +6,7 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -44,7 +45,7 @@ func setupChoreService(t *testing.T) (
 // recurrence rule comes from `series`; occurrence state (due date, assignee,
 // status) from `occ`. Required now that the rule and the series_id foreign key
 // live in chore_series.
-func newRecurringChore(t *testing.T, choreRepo *repository.SQLiteChoreRepository, seriesRepo *repository.SQLiteChoreSeriesRepository, series models.ChoreSeries, occ models.Chore) models.Chore {
+func newRecurringChore(t *testing.T, choreRepo *repository.SQLiteChoreRepository, seriesRepo *repository.SQLiteChoreSeriesRepository, series choreapp.ChoreSeries, occ choreapp.Chore) choreapp.Chore {
 	t.Helper()
 	ctx := context.Background()
 	occ.SeriesID = nil
@@ -93,7 +94,7 @@ func TestChoreService_AssignNextUser_RoundRobin(t *testing.T) {
 	users := createUsers(t, userRepo, 3)
 	_ = users
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:              "Test Chore",
 		CreatedByUserID:   users[0].ID,
 		LastAssignedIndex: -1,
@@ -107,7 +108,7 @@ func TestChoreService_AssignNextUser_RoundRobin(t *testing.T) {
 		t.Fatal("expected assignment")
 	}
 
-	chore2, _ := choreRepo.Create(ctx, models.Chore{
+	chore2, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:              "Test Chore 2",
 		CreatedByUserID:   users[0].ID,
 		LastAssignedIndex: assigned1.LastAssignedIndex,
@@ -129,11 +130,11 @@ func TestChoreService_CompleteChore(t *testing.T) {
 
 	users := createUsers(t, userRepo, 2)
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:             "Complete Me",
 		CreatedByUserID:  users[0].ID,
 		AssignedToUserID: &users[0].ID,
-		Status:           models.ChoreStatusPending,
+		Status:           choredomain.StatusPending,
 	})
 
 	if err := service.CompleteChore(ctx, chore.ID, users[0].ID); err != nil {
@@ -141,7 +142,7 @@ func TestChoreService_CompleteChore(t *testing.T) {
 	}
 
 	completed, _ := choreRepo.FindByID(ctx, chore.ID)
-	if completed.Status != models.ChoreStatusCompleted {
+	if completed.Status != choredomain.StatusCompleted {
 		t.Errorf("expected completed status, got '%s'", completed.Status)
 	}
 	if completed.CompletedAt == nil {
@@ -155,11 +156,11 @@ func TestChoreService_CompleteChore_AnyUser(t *testing.T) {
 
 	users := createUsers(t, userRepo, 2)
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:             "Not Yours",
 		CreatedByUserID:  users[0].ID,
 		AssignedToUserID: &users[0].ID,
-		Status:           models.ChoreStatusPending,
+		Status:           choredomain.StatusPending,
 	})
 
 	if err := service.CompleteChore(ctx, chore.ID, users[1].ID); err != nil {
@@ -167,7 +168,7 @@ func TestChoreService_CompleteChore_AnyUser(t *testing.T) {
 	}
 
 	completed, _ := choreRepo.FindByID(ctx, chore.ID)
-	if completed.Status != models.ChoreStatusCompleted {
+	if completed.Status != choredomain.StatusCompleted {
 		t.Errorf("expected completed status, got '%s'", completed.Status)
 	}
 	if completed.CompletedByUserID == nil || *completed.CompletedByUserID != users[1].ID {
@@ -182,11 +183,11 @@ func TestChoreService_CompleteChore_AlreadyComplete(t *testing.T) {
 	users := createUsers(t, userRepo, 1)
 
 	now := time.Now()
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:             "Already Done",
 		CreatedByUserID:  users[0].ID,
 		AssignedToUserID: &users[0].ID,
-		Status:           models.ChoreStatusCompleted,
+		Status:           choredomain.StatusCompleted,
 		CompletedAt:      &now,
 	})
 
@@ -207,12 +208,12 @@ func TestChoreService_CompleteChore_CreatesRecurrence(t *testing.T) {
 
 	dueDate := time.Now()
 	chore := newRecurringChore(t, choreRepo, seriesRepo,
-		models.ChoreSeries{RecurrenceType: models.RecurrenceDaily, RecurrenceValue: `{"interval": 1}`, RecurOnComplete: true},
-		models.Chore{
+		choreapp.ChoreSeries{RecurrenceType: choredomain.RecurrenceDaily, RecurrenceValue: `{"interval": 1}`, RecurOnComplete: true},
+		choreapp.Chore{
 			Name:             "Recurring",
 			CreatedByUserID:  users[0].ID,
 			AssignedToUserID: &users[0].ID,
-			Status:           models.ChoreStatusPending,
+			Status:           choredomain.StatusPending,
 			DueDate:          &dueDate,
 		})
 
@@ -223,7 +224,7 @@ func TestChoreService_CompleteChore_CreatesRecurrence(t *testing.T) {
 	allChores, _ := choreRepo.FindAll(ctx, choreapp.ChoreFilter{})
 	pendingCount := 0
 	for _, c := range allChores {
-		if c.Status == models.ChoreStatusPending {
+		if c.Status == choredomain.StatusPending {
 			pendingCount++
 		}
 	}
@@ -238,7 +239,7 @@ func TestChoreService_AssignNextUser_ScopedPool(t *testing.T) {
 
 	users := createUsers(t, userRepo, 3)
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:              "Scoped Chore",
 		CreatedByUserID:   users[0].ID,
 		LastAssignedIndex: -1,
@@ -269,7 +270,7 @@ func TestChoreService_AssignNextUser_PoolChange(t *testing.T) {
 
 	users := createUsers(t, userRepo, 3)
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:              "Pool Change Chore",
 		CreatedByUserID:   users[0].ID,
 		LastAssignedIndex: -1,
@@ -287,7 +288,7 @@ func TestChoreService_AssignNextUser_PoolChange(t *testing.T) {
 
 	choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{users[1].ID, users[2].ID})
 
-	chore2, _ := choreRepo.Create(ctx, models.Chore{
+	chore2, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:              "Pool Change Chore 2",
 		CreatedByUserID:   users[0].ID,
 		LastAssignedIndex: assigned.LastAssignedIndex,
@@ -317,22 +318,22 @@ func TestChoreService_AssignNextUser_AllOverdueStillRotates(t *testing.T) {
 	past := time.Now().AddDate(0, 0, -1)
 	for _, u := range users {
 		uid := u.ID
-		choreRepo.Create(ctx, models.Chore{
+		choreRepo.Create(ctx, choreapp.Chore{
 			Name:             "Old",
 			CreatedByUserID:  u.ID,
 			AssignedToUserID: &uid,
 			DueDate:          &past,
-			Status:           models.ChoreStatusOverdue,
+			Status:           choredomain.StatusOverdue,
 		})
 	}
 
-	c1, _ := choreRepo.Create(ctx, models.Chore{Name: "A", CreatedByUserID: users[0].ID, LastAssignedIndex: -1})
+	c1, _ := choreRepo.Create(ctx, choreapp.Chore{Name: "A", CreatedByUserID: users[0].ID, LastAssignedIndex: -1})
 	a1, err := service.AssignNextUser(ctx, c1)
 	if err != nil {
 		t.Fatalf("first assign: %v", err)
 	}
 
-	c2, _ := choreRepo.Create(ctx, models.Chore{Name: "B", CreatedByUserID: users[0].ID, LastAssignedIndex: a1.LastAssignedIndex})
+	c2, _ := choreRepo.Create(ctx, choreapp.Chore{Name: "B", CreatedByUserID: users[0].ID, LastAssignedIndex: a1.LastAssignedIndex})
 	a2, err := service.AssignNextUser(ctx, c2)
 	if err != nil {
 		t.Fatalf("second assign: %v", err)
@@ -355,11 +356,11 @@ func TestChoreService_CompleteChore_UsesSeriesRule(t *testing.T) {
 	users := createUsers(t, userRepo, 2)
 
 	seriesID := "s-rule"
-	seriesRepo.Create(ctx, models.ChoreSeries{
+	seriesRepo.Create(ctx, choreapp.ChoreSeries{
 		ID:              seriesID,
 		Name:            "Daily",
 		CreatedByUserID: users[0].ID,
-		RecurrenceType:  models.RecurrenceDaily,
+		RecurrenceType:  choredomain.RecurrenceDaily,
 		RecurrenceValue: `{"interval":1}`,
 		RecurOnComplete: true,
 	})
@@ -368,14 +369,14 @@ func TestChoreService_CompleteChore_UsesSeriesRule(t *testing.T) {
 	uid := users[0].ID
 	// The occurrence's own rule columns are stale (look non-recurring); only the
 	// series says it recurs. Completion must honor the series rule.
-	occ, _ := choreRepo.Create(ctx, models.Chore{
+	occ, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:             "Daily",
 		CreatedByUserID:  users[0].ID,
 		AssignedToUserID: &uid,
 		SeriesID:         &seriesID,
 		DueDate:          &now,
-		Status:           models.ChoreStatusPending,
-		RecurrenceType:   models.RecurrenceNone,
+		Status:           choredomain.StatusPending,
+		RecurrenceType:   choredomain.RecurrenceNone,
 	})
 
 	if err := service.CompleteChore(ctx, occ.ID, users[0].ID); err != nil {
@@ -383,7 +384,7 @@ func TestChoreService_CompleteChore_UsesSeriesRule(t *testing.T) {
 	}
 
 	pending, _ := choreRepo.FindAll(ctx, choreapp.ChoreFilter{
-		Statuses: []models.ChoreStatus{models.ChoreStatusPending},
+		Statuses: []choredomain.Status{choredomain.StatusPending},
 	})
 	if len(pending) == 0 {
 		t.Error("series rule should have created a next occurrence despite stale occurrence rule columns")
@@ -402,16 +403,16 @@ func TestChoreService_Assignment_UsesSeriesPoolAndCursor(t *testing.T) {
 	users := createUsers(t, userRepo, 3)
 
 	seriesID := "s1"
-	seriesRepo.Create(ctx, models.ChoreSeries{
+	seriesRepo.Create(ctx, choreapp.ChoreSeries{
 		ID:              seriesID,
 		Name:            "X",
 		CreatedByUserID: users[0].ID,
-		RecurrenceType:  models.RecurrenceDaily,
+		RecurrenceType:  choredomain.RecurrenceDaily,
 	})
 	// Series pool restricts to a single user.
 	seriesRepo.SetEligibleAssignees(ctx, seriesID, []string{users[1].ID})
 
-	c1, _ := choreRepo.Create(ctx, models.Chore{
+	c1, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name: "occ1", CreatedByUserID: users[0].ID, SeriesID: &seriesID, LastAssignedIndex: -1,
 	})
 	// Give the occurrence a DIFFERENT per-chore pool to prove the series wins.
@@ -431,13 +432,13 @@ func TestChoreService_Assignment_UsesSeriesPoolAndCursor(t *testing.T) {
 	}
 
 	// Resolve the first task before creating another outstanding task.
-	a1.Status = models.ChoreStatusCompleted
+	a1.Status = choredomain.StatusCompleted
 	if err := choreRepo.Update(ctx, a1); err != nil {
 		t.Fatal(err)
 	}
 	// Widen the pool; the next occurrence continues from the cursor.
 	seriesRepo.SetEligibleAssignees(ctx, seriesID, []string{users[0].ID, users[1].ID, users[2].ID})
-	c2, _ := choreRepo.Create(ctx, models.Chore{
+	c2, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name: "occ2", CreatedByUserID: users[0].ID, SeriesID: &seriesID, LastAssignedIndex: -1,
 	})
 	a2, err := service.AssignNextUser(ctx, c2)
@@ -456,11 +457,11 @@ func TestChoreService_UpdateOverdueChores(t *testing.T) {
 	users := createUsers(t, userRepo, 1)
 
 	pastDate := time.Now().AddDate(0, 0, -2)
-	choreRepo.Create(ctx, models.Chore{
+	choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Overdue",
 		CreatedByUserID: users[0].ID,
 		DueDate:         &pastDate,
-		Status:          models.ChoreStatusPending,
+		Status:          choredomain.StatusPending,
 	})
 
 	if err := service.UpdateOverdueChores(ctx); err != nil {
@@ -469,7 +470,7 @@ func TestChoreService_UpdateOverdueChores(t *testing.T) {
 
 	allChores, _ := choreRepo.FindAll(ctx, choreapp.ChoreFilter{})
 	for _, c := range allChores {
-		if c.Name == "Overdue" && c.Status != models.ChoreStatusOverdue {
+		if c.Name == "Overdue" && c.Status != choredomain.StatusOverdue {
 			t.Errorf("expected overdue status, got '%s'", c.Status)
 		}
 	}
@@ -482,11 +483,11 @@ func TestChoreService_UpdateOverdueChores_DoesNotRewriteAlreadyOverdue(t *testin
 	users := createUsers(t, userRepo, 1)
 
 	pastDate := time.Now().AddDate(0, 0, -2)
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Overdue",
 		CreatedByUserID: users[0].ID,
 		DueDate:         &pastDate,
-		Status:          models.ChoreStatusPending,
+		Status:          choredomain.StatusPending,
 	})
 
 	// First pass flips pending -> overdue and stamps updated_at.
@@ -494,7 +495,7 @@ func TestChoreService_UpdateOverdueChores_DoesNotRewriteAlreadyOverdue(t *testin
 		t.Fatalf("first pass: %v", err)
 	}
 	afterFirst, _ := choreRepo.FindByID(ctx, chore.ID)
-	if afterFirst.Status != models.ChoreStatusOverdue {
+	if afterFirst.Status != choredomain.StatusOverdue {
 		t.Fatalf("expected overdue after first pass, got %s", afterFirst.Status)
 	}
 

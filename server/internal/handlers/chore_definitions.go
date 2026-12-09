@@ -7,7 +7,6 @@ import (
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -17,7 +16,7 @@ func (handler *APIHandler) ListChoreDefinitions(w http.ResponseWriter, r *http.R
 		writeAPIError(w, r, http.StatusInternalServerError, "failed to load chore definitions", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, result)
+	writeJSON(w, http.StatusOK, mapChoreDefinitions(result))
 }
 
 func (handler *APIHandler) GetChoreDefinition(w http.ResponseWriter, r *http.Request) {
@@ -26,7 +25,7 @@ func (handler *APIHandler) GetChoreDefinition(w http.ResponseWriter, r *http.Req
 		choreDefinitionError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, detail)
+	writeJSON(w, http.StatusOK, mapChoreDefinition(detail))
 }
 
 func choreDefinitionError(w http.ResponseWriter, r *http.Request, err error) {
@@ -46,7 +45,7 @@ func (handler *APIHandler) CreateChoreDefinition(w http.ResponseWriter, r *http.
 		writeJSONError(w, http.StatusBadRequest, "name is required")
 		return
 	}
-	task := models.Chore{Name: body.Name, Description: body.Description, CreatedByUserID: middleware.GetUser(r.Context()).ID}
+	task := choreapp.Chore{Name: body.Name, Description: body.Description, CreatedByUserID: middleware.GetUser(r.Context()).ID}
 	body.applyTo(&task)
 	created, err := handler.choreService.CreateChore(r.Context(), task, body.Assignees)
 	if err != nil {
@@ -58,7 +57,7 @@ func (handler *APIHandler) CreateChoreDefinition(w http.ResponseWriter, r *http.
 		choreDefinitionError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, detail)
+	writeJSON(w, http.StatusCreated, mapChoreDefinition(detail))
 }
 
 func (handler *APIHandler) UpdateChoreDefinition(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +95,7 @@ func (handler *APIHandler) UpdateChoreDefinition(w http.ResponseWriter, r *http.
 		choreDefinitionError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, updated)
+	writeJSON(w, http.StatusOK, mapChoreDefinition(updated))
 }
 
 func (handler *APIHandler) DeleteChoreDefinition(w http.ResponseWriter, r *http.Request) {
@@ -140,5 +139,5 @@ func (handler *APIHandler) ChoreHistory(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, r, http.StatusInternalServerError, "failed to load chore history", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, history)
+	writeJSON(w, http.StatusOK, mapChoreHistory(history))
 }

@@ -9,35 +9,6 @@ const (
 	RoleMember Role = "member"
 )
 
-type ChoreStatus string
-
-const (
-	ChoreStatusPending    ChoreStatus = "pending"
-	ChoreStatusCompleted  ChoreStatus = "completed"
-	ChoreStatusOverdue    ChoreStatus = "overdue"
-	ChoreStatusSkipped    ChoreStatus = "skipped"
-	ChoreStatusSuperseded ChoreStatus = "superseded"
-)
-
-type RecurrenceType string
-
-const (
-	RecurrenceNone     RecurrenceType = "none"
-	RecurrenceDaily    RecurrenceType = "daily"
-	RecurrenceWeekly   RecurrenceType = "weekly"
-	RecurrenceMonthly  RecurrenceType = "monthly"
-	RecurrenceCustom   RecurrenceType = "custom"
-	RecurrenceCalendar RecurrenceType = "calendar"
-)
-
-type AssignmentStatus string
-
-const (
-	AssignmentStatusAssigned   AssignmentStatus = "assigned"
-	AssignmentStatusCompleted  AssignmentStatus = "completed"
-	AssignmentStatusReassigned AssignmentStatus = "reassigned"
-)
-
 type User struct {
 	ID          string
 	OIDCSubject string
@@ -55,79 +26,6 @@ type Category struct {
 	Name            string
 	CreatedByUserID string
 	CreatedAt       time.Time
-}
-
-type Chore struct {
-	IsForecast      bool
-	ID              string
-	Name            string
-	Description     string
-	CreatedByUserID string
-	CategoryID      *string
-
-	AssignedToUserID  *string
-	LastAssignedIndex int
-	EligibleAssignees []string
-
-	DueDate *time.Time
-	DueTime *string
-
-	RecurrenceType  RecurrenceType
-	RecurrenceValue string
-	RecurOnComplete bool
-	SeriesID        *string
-
-	// Optional end conditions for a recurring series. RecurrenceUntil stops
-	// generating occurrences due after the given instant; RecurrenceCount caps
-	// the number of completed or skipped tasks in the series. Nil means no limit.
-	RecurrenceUntil *time.Time
-	RecurrenceCount *int
-
-	Status            ChoreStatus
-	ResolvedAt        *time.Time
-	ResolvedByUserID  *string
-	CompletedAt       *time.Time
-	CompletedByUserID *string
-
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-// ChoreSeries is the definition/template for a recurring chore. It owns the
-// recurrence rule, end conditions, eligible-assignee pool and a durable rotation
-// cursor (the last user assigned within the series). Individual occurrences in
-// the chores table reference it via their SeriesID.
-type ChoreSeries struct {
-	ID              string
-	Name            string
-	Description     string
-	CreatedByUserID string
-	CategoryID      *string
-
-	DueTime *string
-
-	RecurrenceType  RecurrenceType
-	RecurrenceValue string
-	RecurOnComplete bool
-	RecurrenceUntil *time.Time
-	RecurrenceCount *int
-
-	RotationCursorUserID *string
-	DeletedAt            *time.Time
-
-	EligibleAssignees []string
-
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type ChoreAssignment struct {
-	ID          string
-	ChoreID     string
-	UserID      string
-	AssignedAt  time.Time
-	CompletedAt *time.Time
-	Status      AssignmentStatus
 }
 
 type TokenScope string

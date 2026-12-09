@@ -2,10 +2,11 @@ package services_test
 
 import (
 	"context"
-	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"testing"
 	"time"
+
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 )
 
 func TestOverdueWorkerUsesInjectedClock(t *testing.T) {
@@ -18,7 +19,7 @@ func TestOverdueWorkerUsesInjectedClock(t *testing.T) {
 		name string
 		due  *time.Time
 	}{{"past", &past}, {"future", &future}} {
-		if _, err := chores.Create(context.Background(), models.Chore{Name: entry.name, CreatedByUserID: user.ID, DueDate: entry.due, Status: models.ChoreStatusPending}); err != nil {
+		if _, err := chores.Create(context.Background(), choreapp.Chore{Name: entry.name, CreatedByUserID: user.ID, DueDate: entry.due, Status: choredomain.StatusPending}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -31,9 +32,9 @@ func TestOverdueWorkerUsesInjectedClock(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range items {
-		want := models.ChoreStatusPending
+		want := choredomain.StatusPending
 		if item.Name == "past" {
-			want = models.ChoreStatusOverdue
+			want = choredomain.StatusOverdue
 		}
 		if item.Status != want {
 			t.Fatalf("%s status = %s, want %s", item.Name, item.Status, want)

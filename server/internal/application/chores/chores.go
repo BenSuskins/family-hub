@@ -5,11 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sort"
+	"slices"
 	"time"
 
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
 
@@ -46,12 +45,12 @@ func NewChoreService(
 	return service
 }
 
-func (service *ChoreService) AssignNextUser(ctx context.Context, chore models.Chore) (models.Chore, error) {
+func (service *ChoreService) AssignNextUser(ctx context.Context, chore Chore) (Chore, error) {
 	return service.assignNextUser(ctx, chore, chore.AssignedToUserID)
 }
 
 // Anchor rotation to immutable user IDs so name changes do not change the order.
-func (service *ChoreService) assignNextUser(ctx context.Context, chore models.Chore, lastAssignedUserID *string) (models.Chore, error) {
+func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, lastAssignedUserID *string) (Chore, error) {
 	series := service.loadSeries(ctx, chore.SeriesID)
 
 	candidates, err := service.findCandidates(ctx, chore.ID, series)
@@ -70,11 +69,9 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore models.Ch
 		lastAssignedUserID = series.RotationCursorUserID
 	}
 
-	start := rotationStart(candidates, lastAssignedUserID, chore.LastAssignedIndex)
+	chosenIndex := choredomain.RotationStart(candidates, lastAssignedUserID, chore.LastAssignedIndex)
 
-	chosenIndex := start
-
-	assignedUser := candidates[chosenIndex]
+	assigneeID := candidates[chosenIndex]
 
 	if chore.AssignedToUserID != nil {
 		if err := service.assignmentRepo.MarkReassigned(ctx, chore.ID); err != nil {
@@ -82,13 +79,13 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore models.Ch
 		}
 	}
 
-	chore.AssignedToUserID = &assignedUser.ID
+	chore.AssignedToUserID = &assigneeID
 	chore.LastAssignedIndex = chosenIndex
 
-	_, err = service.assignmentRepo.Create(ctx, models.ChoreAssignment{
+	_, err = service.assignmentRepo.Create(ctx, ChoreAssignment{
 		ChoreID: chore.ID,
-		UserID:  assignedUser.ID,
-		Status:  models.AssignmentStatusAssigned,
+		UserID:  assigneeID,
+		Status:  AssignmentStatusAssigned,
 	})
 	if err != nil {
 		return chore, fmt.Errorf("creating assignment: %w", err)
@@ -101,7 +98,7 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore models.Ch
 	// Advance the durable rotation cursor on the series so the next occurrence
 	// continues from this assignee regardless of which row it lives on.
 	if series != nil {
-		if err := service.seriesRepo.SetRotationCursor(ctx, series.ID, assignedUser.ID); err != nil {
+		if err := service.seriesRepo.SetRotationCursor(ctx, series.ID, assigneeID); err != nil {
 			return chore, fmt.Errorf("updating rotation cursor: %w", err)
 		}
 	}
@@ -119,10 +116,10 @@ func WithChoreTimezone(timezone func(context.Context) (string, error)) ChoreOpti
 }
 
 func (service *ChoreService) CompleteChore(ctx context.Context, choreID, userID string) error {
-	return service.resolve(ctx, choreID, userID, models.ChoreStatusCompleted)
+	return service.resolve(ctx, choreID, userID, choredomain.StatusCompleted)
 }
 func (service *ChoreService) SkipChore(ctx context.Context, choreID, userID string) error {
-	return service.resolve(ctx, choreID, userID, models.ChoreStatusSkipped)
+	return service.resolve(ctx, choreID, userID, choredomain.StatusSkipped)
 }
 func (service *ChoreService) householdNow(ctx context.Context) (time.Time, error) {
 	timezone := "Europe/London"
@@ -139,7 +136,7 @@ func (service *ChoreService) householdNow(ctx context.Context) (time.Time, error
 	}
 	return service.now().In(location), nil
 }
-func (service *ChoreService) resolve(ctx context.Context, choreID, userID string, status models.ChoreStatus) error {
+func (service *ChoreService) resolve(ctx context.Context, choreID, userID string, status choredomain.Status) error {
 	now, err := service.householdNow(ctx)
 	if err != nil {
 		return err
@@ -154,9 +151,9 @@ func (service *ChoreService) resolve(ctx context.Context, choreID, userID string
 		if err != nil {
 			return err
 		}
-		state := choredomain.Restore(choredomain.Status(task.Status))
+		state := choredomain.Restore(task.Status)
 		var resolved choredomain.Resolution
-		if status == models.ChoreStatusCompleted {
+		if status == choredomain.StatusCompleted {
 			resolved, err = state.Complete(userID, now)
 		} else {
 			resolved, err = state.Skip(userID, now)
@@ -164,7 +161,7 @@ func (service *ChoreService) resolve(ctx context.Context, choreID, userID string
 		if err != nil {
 			return err
 		}
-		var definition *models.ChoreSeries
+		var definition *ChoreSeries
 		if task.SeriesID != nil {
 			definition, err = definitions.FindByID(ctx, *task.SeriesID)
 			if err != nil {
@@ -174,22 +171,22 @@ func (service *ChoreService) resolve(ctx context.Context, choreID, userID string
 		if definition != nil && definition.DeletedAt != nil {
 			return ErrChoreAlreadyComplete
 		}
-		task.Status = models.ChoreStatus(resolved.Status())
+		task.Status = resolved.Status()
 		resolvedAt, resolvedBy := resolved.ResolvedAt(), resolved.UserID()
 		task.ResolvedAt = &resolvedAt
 		task.ResolvedByUserID = &resolvedBy
-		if status == models.ChoreStatusCompleted {
+		if status == choredomain.StatusCompleted {
 			task.CompletedAt = &now
 			task.CompletedByUserID = &userID
 		}
 		if err := chores.Update(ctx, task); err != nil {
 			return err
 		}
-		if status == models.ChoreStatusCompleted {
+		if status == choredomain.StatusCompleted {
 			if err := assignments.MarkReassigned(ctx, choreID); err != nil {
 				return err
 			}
-			if _, err := assignments.Create(ctx, models.ChoreAssignment{ChoreID: choreID, UserID: userID, Status: models.AssignmentStatusCompleted, CompletedAt: &now}); err != nil {
+			if _, err := assignments.Create(ctx, ChoreAssignment{ChoreID: choreID, UserID: userID, Status: AssignmentStatusCompleted, CompletedAt: &now}); err != nil {
 				return err
 			}
 		} else if err := assignments.MarkReassigned(ctx, choreID); err != nil {
@@ -241,11 +238,11 @@ func (service *ChoreService) resolve(ctx context.Context, choreID, userID string
 	})
 }
 
-func nextTaskDate(task models.Chore, now time.Time) (*time.Time, error) {
-	if task.RecurrenceType == models.RecurrenceNone || task.RecurrenceType == "" {
+func nextTaskDate(task Chore, now time.Time) (*time.Time, error) {
+	if task.RecurrenceType == choredomain.RecurrenceNone || task.RecurrenceType == "" {
 		return nil, nil
 	}
-	recurrence := choredomain.RecurrenceType(task.RecurrenceType)
+	recurrence := task.RecurrenceType
 	if task.RecurOnComplete {
 		return choredomain.CalculateNextDueDate(choredomain.Schedule{
 			RecurrenceType:  recurrence,
@@ -278,7 +275,7 @@ func nextTaskDate(task models.Chore, now time.Time) (*time.Time, error) {
 // loadSeries returns the chore_series definition for a chore, or nil when there
 // is no series repository, no series id, or no definition row yet (the latter
 // keeps pre-Phase-4 occurrences working via per-occurrence fields).
-func (service *ChoreService) loadSeries(ctx context.Context, seriesID *string) *models.ChoreSeries {
+func (service *ChoreService) loadSeries(ctx context.Context, seriesID *string) *ChoreSeries {
 	if service.seriesRepo == nil || seriesID == nil {
 		return nil
 	}
@@ -292,7 +289,7 @@ func (service *ChoreService) loadSeries(ctx context.Context, seriesID *string) *
 
 // SeriesByID exposes the series definition to handlers (e.g. to render the
 // authoritative eligible pool on the edit form). Returns (nil, nil) when absent.
-func (service *ChoreService) SeriesByID(ctx context.Context, seriesID string) (*models.ChoreSeries, error) {
+func (service *ChoreService) SeriesByID(ctx context.Context, seriesID string) (*ChoreSeries, error) {
 	if service.seriesRepo == nil {
 		return nil, nil
 	}
@@ -302,7 +299,7 @@ func (service *ChoreService) SeriesByID(ctx context.Context, seriesID string) (*
 // applySeriesRule overlays the recurrence rule, end conditions and timing from
 // the series definition onto a chore copy, making the series the source of truth
 // for behaviour. Historical task names and owners remain unchanged.
-func applySeriesRule(chore models.Chore, series *models.ChoreSeries) models.Chore {
+func applySeriesRule(chore Chore, series *ChoreSeries) Chore {
 	if series == nil {
 		return chore
 	}
@@ -320,7 +317,7 @@ func applySeriesRule(chore models.Chore, series *models.ChoreSeries) models.Chor
 // belongs to a series with a definition row, the series pool is authoritative
 // (so pool edits apply to every occurrence, including already-seeded ones);
 // otherwise it falls back to the per-occurrence pool.
-func (service *ChoreService) findCandidates(ctx context.Context, choreID string, series *models.ChoreSeries) ([]models.User, error) {
+func (service *ChoreService) findCandidates(ctx context.Context, choreID string, series *ChoreSeries) ([]string, error) {
 	var eligibleIDs []string
 	if series != nil {
 		eligibleIDs = series.EligibleAssignees
@@ -332,29 +329,30 @@ func (service *ChoreService) findCandidates(ctx context.Context, choreID string,
 		eligibleIDs = ids
 	}
 
-	allUsers, err := service.userRepo.FindAll(ctx)
+	allUsers, err := service.userRepo.FindCandidateIDs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("finding users: %w", err)
 	}
 
-	candidates := allUsers
-	if len(eligibleIDs) > 0 {
+	var candidates []string
+	if len(eligibleIDs) == 0 {
+		candidates = slices.Clone(allUsers)
+	} else {
 		eligibleSet := make(map[string]bool, len(eligibleIDs))
 		for _, id := range eligibleIDs {
 			eligibleSet[id] = true
 		}
 
-		candidates = nil
-		for _, user := range allUsers {
-			if eligibleSet[user.ID] {
-				candidates = append(candidates, user)
+		for _, userID := range allUsers {
+			if eligibleSet[userID] {
+				candidates = append(candidates, userID)
 			}
 		}
 	}
 
 	// Rotation anchors on candidate position, so the order must be stable and
 	// independent of query plan or display name. Sort by immutable ID.
-	sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
+	slices.Sort(candidates)
 	return candidates, nil
 }
 
@@ -371,7 +369,7 @@ func (service *ChoreService) copyEligibleAssignees(ctx context.Context, sourceCh
 	return nil
 }
 
-func (service *ChoreService) ensureSeriesID(ctx context.Context, chore *models.Chore) error {
+func (service *ChoreService) ensureSeriesID(ctx context.Context, chore *Chore) error {
 	if chore.SeriesID != nil {
 		// A series row must exist before chores.series_id can reference it (FK).
 		return service.ensureSeriesRow(ctx, *chore)
@@ -387,7 +385,7 @@ func (service *ChoreService) ensureSeriesID(ctx context.Context, chore *models.C
 // one does not yet exist, satisfying the chores.series_id foreign key. The rule
 // is taken from the chore's own fields (which, for in-memory chores, still carry
 // the intended rule). No-op when the definition already exists.
-func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore models.Chore) error {
+func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore Chore) error {
 	if service.seriesRepo == nil || chore.SeriesID == nil {
 		return nil
 	}
@@ -398,7 +396,7 @@ func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore models.C
 	if existing != nil {
 		return nil
 	}
-	_, err = service.seriesRepo.Create(ctx, models.ChoreSeries{
+	_, err = service.seriesRepo.Create(ctx, ChoreSeries{
 		ID:                   *chore.SeriesID,
 		Name:                 chore.Name,
 		Description:          chore.Description,
@@ -418,8 +416,8 @@ func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore models.C
 	return nil
 }
 
-func newChoreFromTemplate(template models.Chore, dueDate *time.Time, lastAssignedIndex int) models.Chore {
-	return models.Chore{
+func newChoreFromTemplate(template Chore, dueDate *time.Time, lastAssignedIndex int) Chore {
+	return Chore{
 		Name:              template.Name,
 		Description:       template.Description,
 		CreatedByUserID:   template.CreatedByUserID,
@@ -433,7 +431,7 @@ func newChoreFromTemplate(template models.Chore, dueDate *time.Time, lastAssigne
 		RecurOnComplete:   template.RecurOnComplete,
 		RecurrenceUntil:   template.RecurrenceUntil,
 		RecurrenceCount:   template.RecurrenceCount,
-		Status:            models.ChoreStatusPending,
+		Status:            choredomain.StatusPending,
 	}
 }
 
@@ -441,7 +439,7 @@ func newChoreFromTemplate(template models.Chore, dueDate *time.Time, lastAssigne
 // chore's series from the chore's current fields and eligible pool. On first
 // creation the rotation cursor is seeded from the chore's current assignee.
 // No-op when there is no series repository or the chore has no series id.
-func (service *ChoreService) SyncSeriesDefinition(ctx context.Context, chore models.Chore, eligibleIDs []string) error {
+func (service *ChoreService) SyncSeriesDefinition(ctx context.Context, chore Chore, eligibleIDs []string) error {
 	if service.seriesRepo == nil || chore.SeriesID == nil {
 		return nil
 	}
@@ -452,7 +450,7 @@ func (service *ChoreService) SyncSeriesDefinition(ctx context.Context, chore mod
 		return fmt.Errorf("loading series for sync: %w", err)
 	}
 
-	def := models.ChoreSeries{
+	def := ChoreSeries{
 		ID:              seriesID,
 		Name:            chore.Name,
 		Description:     chore.Description,
@@ -504,7 +502,7 @@ func (service *ChoreService) UpdateOverdueChores(ctx context.Context) error {
 		// FindOverdueChores returns rows already marked overdue too; skip them
 		// so we don't rewrite unchanged rows every cycle. MarkOverdue is
 		// additionally guarded by status = 'pending' in SQL.
-		if chore.Status == models.ChoreStatusOverdue {
+		if chore.Status == choredomain.StatusOverdue {
 			continue
 		}
 		if err := service.choreRepo.MarkOverdue(ctx, chore.ID); err != nil {
@@ -515,8 +513,8 @@ func (service *ChoreService) UpdateOverdueChores(ctx context.Context) error {
 	return nil
 }
 
-func (service *ChoreService) CreateChore(ctx context.Context, task models.Chore, eligible []string) (models.Chore, error) {
-	var created models.Chore
+func (service *ChoreService) CreateChore(ctx context.Context, task Chore, eligible []string) (Chore, error) {
+	var created Chore
 	err := service.choreRepo.Transact(ctx, func(chores ChoreRepository, assignments ChoreAssignmentRepository, users UserRepository, definitions ChoreSeriesRepository) error {
 		scoped := *service
 		scoped.choreRepo = chores
@@ -541,7 +539,7 @@ func (service *ChoreService) CreateChore(ctx context.Context, task models.Chore,
 	return created, err
 }
 
-func (service *ChoreService) UpdateDefinition(ctx context.Context, task models.Chore, eligible []string) error {
+func (service *ChoreService) UpdateDefinition(ctx context.Context, task Chore, eligible []string) error {
 	return service.choreRepo.Transact(ctx, func(chores ChoreRepository, assignments ChoreAssignmentRepository, users UserRepository, definitions ChoreSeriesRepository) error {
 		scoped := *service
 		scoped.choreRepo = chores
@@ -549,7 +547,7 @@ func (service *ChoreService) UpdateDefinition(ctx context.Context, task models.C
 		if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
 			return err
 		}
-		current, err := chores.FindAll(ctx, ChoreFilter{SeriesID: task.SeriesID, Statuses: []models.ChoreStatus{models.ChoreStatusPending, models.ChoreStatusOverdue}})
+		current, err := chores.FindAll(ctx, ChoreFilter{SeriesID: task.SeriesID, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 		if err != nil {
 			return err
 		}
@@ -564,12 +562,4 @@ func (service *ChoreService) UpdateDefinition(ctx context.Context, task models.C
 		}
 		return nil
 	})
-}
-
-func rotationStart(candidates []models.User, previous *string, index int) int {
-	ids := make([]string, len(candidates))
-	for position, candidate := range candidates {
-		ids[position] = candidate.ID
-	}
-	return choredomain.RotationStart(ids, previous, index)
 }

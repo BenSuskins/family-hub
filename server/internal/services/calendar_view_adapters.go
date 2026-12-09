@@ -45,7 +45,7 @@ func (adapter calendarChores) Forecast(ctx context.Context, start, end time.Time
 	items, err := adapter.service.Forecast(ctx, start, end)
 	return calendarChoreValues(items), err
 }
-func calendarChoreValues(items []models.Chore) []calendarapp.ViewChore {
+func calendarChoreValues(items []choreapp.Chore) []calendarapp.ViewChore {
 	mapped := dashboardChores(items)
 	if mapped == nil {
 		return nil

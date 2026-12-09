@@ -13,12 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-
-	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-
 	"github.com/bensuskins/family-hub/internal/apidocs"
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
 	"github.com/bensuskins/family-hub/internal/config"
+	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -203,7 +202,7 @@ func TestOpenAPIChoreLifecycleContract(t *testing.T) {
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", created.Code, created.Body.String())
 	}
-	var chore models.Chore
+	var chore choreapp.Chore
 	if err := json.Unmarshal(created.Body.Bytes(), &chore); err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +245,7 @@ func TestOpenAPIChoreDefinitionLifecycleContract(t *testing.T) {
 	}
 	var definition struct {
 		ID          string
-		CurrentTask *models.Chore
+		CurrentTask *choreapp.Chore
 	}
 	if err := json.Unmarshal(created.Body.Bytes(), &definition); err != nil {
 		t.Fatal(err)

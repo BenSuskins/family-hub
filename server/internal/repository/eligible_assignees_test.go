@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -23,7 +24,7 @@ func TestChoreRepository_SetAndGetEligibleAssignees(t *testing.T) {
 		Role:        models.RoleMember,
 	})
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
 	})
@@ -57,7 +58,7 @@ func TestChoreRepository_SetEligibleAssignees_ReplaceExisting(t *testing.T) {
 		Role:        models.RoleMember,
 	})
 
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
 	})
@@ -85,7 +86,7 @@ func TestChoreRepository_GetEligibleAssignees_Empty(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
 	})
@@ -106,7 +107,7 @@ func TestChoreRepository_SetEligibleAssignees_ClearAll(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	chore, _ := choreRepo.Create(ctx, models.Chore{
+	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
 	})

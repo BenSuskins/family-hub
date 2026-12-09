@@ -5,8 +5,9 @@ import (
 	"testing"
 	"time"
 
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
-
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -45,13 +46,13 @@ func TestChoreReminderSendsFamilyCountOncePerSlotAcrossRestart(t *testing.T) {
 	tomorrow := today.AddDate(0, 0, 1)
 	yesterday := today.AddDate(0, 0, -1)
 	late := "23:00"
-	for _, chore := range []models.Chore{
-		{Name: "Today", DueDate: &today, DueTime: &late, Status: models.ChoreStatusPending},
-		{Name: "Past pending", DueDate: &yesterday, Status: models.ChoreStatusPending},
-		{Name: "Overdue", Status: models.ChoreStatusOverdue},
-		{Name: "Done", DueDate: &today, Status: models.ChoreStatusCompleted},
-		{Name: "Future", DueDate: &tomorrow, Status: models.ChoreStatusPending},
-		{Name: "Undated", Status: models.ChoreStatusPending},
+	for _, chore := range []choreapp.Chore{
+		{Name: "Today", DueDate: &today, DueTime: &late, Status: choredomain.StatusPending},
+		{Name: "Past pending", DueDate: &yesterday, Status: choredomain.StatusPending},
+		{Name: "Overdue", Status: choredomain.StatusOverdue},
+		{Name: "Done", DueDate: &today, Status: choredomain.StatusCompleted},
+		{Name: "Future", DueDate: &tomorrow, Status: choredomain.StatusPending},
+		{Name: "Undated", Status: choredomain.StatusPending},
 	} {
 		chore.CreatedByUserID = user.ID
 		chore.AssignedToUserID = &user.ID
@@ -99,7 +100,7 @@ func TestChoreReminderSkipsCompletedChoresOnRetryAndExpires(t *testing.T) {
 	}
 	chores := repository.NewChoreRepository(database)
 	due := time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)
-	chore, err := chores.Create(ctx, models.Chore{Name: "Dishes", CreatedByUserID: user.ID, DueDate: &due, Status: models.ChoreStatusPending})
+	chore, err := chores.Create(ctx, choreapp.Chore{Name: "Dishes", CreatedByUserID: user.ID, DueDate: &due, Status: choredomain.StatusPending})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestChoreReminderSkipsCompletedChoresOnRetryAndExpires(t *testing.T) {
 	if err := service.Check(ctx, now); err == nil {
 		t.Fatal("missing delivery error")
 	}
-	chore.Status = models.ChoreStatusCompleted
+	chore.Status = choredomain.StatusCompleted
 	if err := chores.Update(ctx, chore); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +121,7 @@ func TestChoreReminderSkipsCompletedChoresOnRetryAndExpires(t *testing.T) {
 	if len(sender.counts) != 1 {
 		t.Fatalf("completed chore sent again: %v", sender.counts)
 	}
-	chore.Status = models.ChoreStatusPending
+	chore.Status = choredomain.StatusPending
 	if err := chores.Update(ctx, chore); err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +163,7 @@ func TestChoreReminderUsesHouseholdDateAndDaylightSaving(t *testing.T) {
 			local := now.In(location)
 			date := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 			chores := repository.NewChoreRepository(database)
-			if _, err := chores.Create(ctx, models.Chore{Name: "Today", CreatedByUserID: user.ID, DueDate: &date, Status: models.ChoreStatusPending}); err != nil {
+			if _, err := chores.Create(ctx, choreapp.Chore{Name: "Today", CreatedByUserID: user.ID, DueDate: &date, Status: choredomain.StatusPending}); err != nil {
 				t.Fatal(err)
 			}
 			sender := &fakeReminderSender{}
@@ -196,7 +197,7 @@ func TestChoreReminderSkipsDisabledAndEmptySchedules(t *testing.T) {
 		t.Fatal(err)
 	}
 	chores := repository.NewChoreRepository(database)
-	chore, err := chores.Create(ctx, models.Chore{Name: "Overdue", CreatedByUserID: user.ID, Status: models.ChoreStatusOverdue})
+	chore, err := chores.Create(ctx, choreapp.Chore{Name: "Overdue", CreatedByUserID: user.ID, Status: choredomain.StatusOverdue})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +210,7 @@ func TestChoreReminderSkipsDisabledAndEmptySchedules(t *testing.T) {
 	if len(sender.counts) != 0 {
 		t.Fatal("disabled schedule sent a notification")
 	}
-	chore.Status = models.ChoreStatusCompleted
+	chore.Status = choredomain.StatusCompleted
 	if err := chores.Update(ctx, chore); err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +243,7 @@ func TestChoreReminderRetriesOnlyFailedDevices(t *testing.T) {
 		}
 	}
 	chores := repository.NewChoreRepository(database)
-	if _, err := chores.Create(ctx, models.Chore{Name: "Overdue", CreatedByUserID: user.ID, Status: models.ChoreStatusOverdue}); err != nil {
+	if _, err := chores.Create(ctx, choreapp.Chore{Name: "Overdue", CreatedByUserID: user.ID, Status: choredomain.StatusOverdue}); err != nil {
 		t.Fatal(err)
 	}
 	sender := &partialReminderSender{attempts: map[string]int{}}

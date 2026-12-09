@@ -7,7 +7,7 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
-	"github.com/bensuskins/family-hub/internal/models"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -22,8 +22,8 @@ func TestCurrentTaskResolvesOnceAndRotatesFromOwner(t *testing.T) {
 	service := choreapp.NewChoreService(chores, assignments, people, definitions, choreapp.WithChoreClock(func() time.Time { return now }))
 	users := createUsers(t, people, 2)
 	due := time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC)
-	task := newRecurringChore(t, chores, definitions, models.ChoreSeries{Name: "Bins", RecurrenceType: models.RecurrenceDaily}, models.Chore{Name: "Bins", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
-	if _, err := assignments.Create(context.Background(), models.ChoreAssignment{ChoreID: task.ID, UserID: users[0].ID}); err != nil {
+	task := newRecurringChore(t, chores, definitions, choreapp.ChoreSeries{Name: "Bins", RecurrenceType: choredomain.RecurrenceDaily}, choreapp.Chore{Name: "Bins", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
+	if _, err := assignments.Create(context.Background(), choreapp.ChoreAssignment{ChoreID: task.ID, UserID: users[0].ID}); err != nil {
 		t.Fatal(err)
 	}
 	var workers sync.WaitGroup
@@ -45,7 +45,7 @@ func TestCurrentTaskResolvesOnceAndRotatesFromOwner(t *testing.T) {
 	if successes != 1 {
 		t.Fatalf("successful actions: %d", successes)
 	}
-	current, err := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []models.ChoreStatus{models.ChoreStatusPending, models.ChoreStatusOverdue}})
+	current, err := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestCurrentTaskResolvesOnceAndRotatesFromOwner(t *testing.T) {
 	if _, err := service.Forecast(context.Background(), now, now.AddDate(0, 0, 7)); err != nil {
 		t.Fatal(err)
 	}
-	currentAfter, _ := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []models.ChoreStatus{models.ChoreStatusPending}})
+	currentAfter, _ := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending}})
 	if len(currentAfter) != 1 {
 		t.Fatal("forecast created tasks")
 	}
@@ -91,11 +91,11 @@ func TestTaskDatesPreserveRepeatRules(t *testing.T) {
 			due, _ := time.Parse("2006-01-02", test.due)
 			service := choreapp.NewChoreService(chores, assignments, people, definitions, choreapp.WithChoreClock(func() time.Time { return now }))
 			users := createUsers(t, people, 1)
-			task := newRecurringChore(t, chores, definitions, models.ChoreSeries{Name: "Routine", RecurrenceType: models.RecurrenceType(test.rule), RecurrenceValue: test.config, RecurOnComplete: test.afterCompletion}, models.Chore{Name: "Routine", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
+			task := newRecurringChore(t, chores, definitions, choreapp.ChoreSeries{Name: "Routine", RecurrenceType: choredomain.RecurrenceType(test.rule), RecurrenceValue: test.config, RecurOnComplete: test.afterCompletion}, choreapp.Chore{Name: "Routine", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
 			if err := service.CompleteChore(context.Background(), task.ID, users[0].ID); err != nil {
 				t.Fatal(err)
 			}
-			current, err := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []models.ChoreStatus{models.ChoreStatusPending}})
+			current, err := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -110,8 +110,8 @@ func TestResolutionFailureRollsBackTheTask(t *testing.T) {
 	service, chores, assignments, people, definitions := setupChoreServiceWithSeries(t)
 	users := createUsers(t, people, 1)
 	due := time.Now()
-	task := newRecurringChore(t, chores, definitions, models.ChoreSeries{Name: "Invalid", RecurrenceType: models.RecurrenceDaily, RecurrenceValue: "invalid"}, models.Chore{Name: "Invalid", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
-	if _, err := assignments.Create(context.Background(), models.ChoreAssignment{ChoreID: task.ID, UserID: users[0].ID}); err != nil {
+	task := newRecurringChore(t, chores, definitions, choreapp.ChoreSeries{Name: "Invalid", RecurrenceType: choredomain.RecurrenceDaily, RecurrenceValue: "invalid"}, choreapp.Chore{Name: "Invalid", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
+	if _, err := assignments.Create(context.Background(), choreapp.ChoreAssignment{ChoreID: task.ID, UserID: users[0].ID}); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.CompleteChore(context.Background(), task.ID, users[0].ID); err == nil {
@@ -121,14 +121,14 @@ func TestResolutionFailureRollsBackTheTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.Status != models.ChoreStatusPending || current.CompletedAt != nil {
+	if current.Status != choredomain.StatusPending || current.CompletedAt != nil {
 		t.Fatal("failed completion changed task")
 	}
 	history, err := assignments.FindByChoreID(context.Background(), task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(history) != 1 || history[0].Status != models.AssignmentStatusAssigned {
+	if len(history) != 1 || history[0].Status != choreapp.AssignmentStatusAssigned {
 		t.Fatalf("failed completion changed assignment: %+v", history)
 	}
 }
@@ -143,7 +143,7 @@ func TestForecastHonoursLimitsWithoutCreatingTasks(t *testing.T) {
 	users := createUsers(t, people, 2)
 	due := time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)
 	limit := 3
-	task := newRecurringChore(t, chores, definitions, models.ChoreSeries{Name: "Bins", RecurrenceType: models.RecurrenceDaily, RecurrenceCount: &limit}, models.Chore{Name: "Bins", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
+	task := newRecurringChore(t, chores, definitions, choreapp.ChoreSeries{Name: "Bins", RecurrenceType: choredomain.RecurrenceDaily, RecurrenceCount: &limit}, choreapp.Chore{Name: "Bins", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
 	predictions, err := service.Forecast(context.Background(), now, now.AddDate(0, 0, 7))
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +184,7 @@ func TestForecastHonoursLimitsWithoutCreatingTasks(t *testing.T) {
 func TestUndatedTasksAppearOnHomeAndCanRepeat(t *testing.T) {
 	service, chores, _, people, _ := setupChoreServiceWithSeries(t)
 	users := createUsers(t, people, 1)
-	task, err := service.CreateChore(context.Background(), models.Chore{Name: "Undated", CreatedByUserID: users[0].ID, RecurrenceType: models.RecurrenceDaily}, nil)
+	task, err := service.CreateChore(context.Background(), choreapp.Chore{Name: "Undated", CreatedByUserID: users[0].ID, RecurrenceType: choredomain.RecurrenceDaily}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestUndatedTasksAppearOnHomeAndCanRepeat(t *testing.T) {
 	if err := service.SkipChore(context.Background(), task.ID, users[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	pending, err := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []models.ChoreStatus{models.ChoreStatusPending}})
+	pending, err := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending}})
 	if err != nil {
 		t.Fatal(err)
 	}

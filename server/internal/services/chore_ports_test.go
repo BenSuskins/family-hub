@@ -5,15 +5,16 @@ import (
 	"testing"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
 
-type choreUsersFake struct{ users []models.User }
+type choreUsersFake struct{ ids []string }
 
-func (fake choreUsersFake) FindAll(context.Context) ([]models.User, error) {
-	return append([]models.User(nil), fake.users...), nil
+func (fake choreUsersFake) FindCandidateIDs(context.Context) ([]string, error) {
+	return append([]string(nil), fake.ids...), nil
 }
 
 func TestChoreAssignmentUsesUserCapability(t *testing.T) {
@@ -24,11 +25,11 @@ func TestChoreAssignmentUsesUserCapability(t *testing.T) {
 		t.Fatal(err)
 	}
 	chores := repository.NewChoreRepository(database)
-	chore, err := chores.Create(context.Background(), models.Chore{Name: "Wash up", CreatedByUserID: user.ID, Status: models.ChoreStatusPending})
+	chore, err := chores.Create(context.Background(), choreapp.Chore{Name: "Wash up", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := choreapp.NewChoreService(chores, repository.NewChoreAssignmentRepository(database), choreUsersFake{users: []models.User{user}}, nil)
+	service := choreapp.NewChoreService(chores, repository.NewChoreAssignmentRepository(database), choreUsersFake{ids: []string{user.ID}}, nil)
 	assigned, err := service.AssignNextUser(context.Background(), chore)
 	if err != nil {
 		t.Fatal(err)

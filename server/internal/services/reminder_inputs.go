@@ -3,12 +3,14 @@ package services
 import (
 	"context"
 
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	"github.com/bensuskins/family-hub/internal/application/notifications"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type storedReminderChores interface {
-	ReminderChores(context.Context) ([]models.Chore, error)
+	ReminderChores(context.Context) ([]choreapp.Chore, error)
 }
 
 type ReminderChores struct{ source storedReminderChores }
@@ -24,7 +26,7 @@ func (adapter ReminderChores) ReminderChores(ctx context.Context) ([]notificatio
 	for _, chore := range chores {
 		result = append(result, notifications.ReminderChore{
 			ID: chore.ID, Name: chore.Name, DueDate: chore.DueDate, AssignedToUserID: chore.AssignedToUserID,
-			Overdue: chore.Status == models.ChoreStatusOverdue, Completed: chore.Status == models.ChoreStatusCompleted,
+			Overdue: chore.Status == choredomain.StatusOverdue, Completed: chore.Status == choredomain.StatusCompleted,
 		})
 	}
 	return result, nil

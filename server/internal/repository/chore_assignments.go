@@ -6,17 +6,17 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	"github.com/google/uuid"
 )
 
 type ChoreAssignmentRepository interface {
-	Create(ctx context.Context, assignment models.ChoreAssignment) (models.ChoreAssignment, error)
-	FindByChoreID(ctx context.Context, choreID string) ([]models.ChoreAssignment, error)
+	Create(ctx context.Context, assignment choreapp.ChoreAssignment) (choreapp.ChoreAssignment, error)
+	FindByChoreID(ctx context.Context, choreID string) ([]choreapp.ChoreAssignment, error)
 	MarkCompleted(ctx context.Context, choreID string, userID string) error
 	MarkReassigned(ctx context.Context, choreID string) error
 	CompletedCountByUser(ctx context.Context, userID string, since time.Time) (int, error)
-	RecentCompleted(ctx context.Context, limit int) ([]models.ChoreAssignment, error)
+	RecentCompleted(ctx context.Context, limit int) ([]choreapp.ChoreAssignment, error)
 	DeleteCompleted(ctx context.Context) error
 }
 
@@ -28,13 +28,13 @@ func NewChoreAssignmentRepository(database *sql.DB) *SQLiteChoreAssignmentReposi
 	return &SQLiteChoreAssignmentRepository{database: database}
 }
 
-func (repository *SQLiteChoreAssignmentRepository) Create(ctx context.Context, assignment models.ChoreAssignment) (models.ChoreAssignment, error) {
+func (repository *SQLiteChoreAssignmentRepository) Create(ctx context.Context, assignment choreapp.ChoreAssignment) (choreapp.ChoreAssignment, error) {
 	if assignment.ID == "" {
 		assignment.ID = uuid.New().String()
 	}
 	assignment.AssignedAt = time.Now()
 	if assignment.Status == "" {
-		assignment.Status = models.AssignmentStatusAssigned
+		assignment.Status = choreapp.AssignmentStatusAssigned
 	}
 
 	_, err := repository.database.ExecContext(ctx,
@@ -44,12 +44,12 @@ func (repository *SQLiteChoreAssignmentRepository) Create(ctx context.Context, a
 		assignment.AssignedAt, assignment.CompletedAt, assignment.Status,
 	)
 	if err != nil {
-		return models.ChoreAssignment{}, fmt.Errorf("creating chore assignment: %w", err)
+		return choreapp.ChoreAssignment{}, fmt.Errorf("creating chore assignment: %w", err)
 	}
 	return assignment, nil
 }
 
-func (repository *SQLiteChoreAssignmentRepository) FindByChoreID(ctx context.Context, choreID string) ([]models.ChoreAssignment, error) {
+func (repository *SQLiteChoreAssignmentRepository) FindByChoreID(ctx context.Context, choreID string) ([]choreapp.ChoreAssignment, error) {
 	rows, err := repository.database.QueryContext(ctx,
 		`SELECT id, chore_id, user_id, assigned_at, completed_at, status
 		FROM chore_assignments WHERE chore_id = ? ORDER BY assigned_at DESC`, choreID,
@@ -67,7 +67,7 @@ func (repository *SQLiteChoreAssignmentRepository) MarkCompleted(ctx context.Con
 	_, err := repository.database.ExecContext(ctx,
 		`UPDATE chore_assignments SET status = ?, completed_at = ?
 		WHERE chore_id = ? AND user_id = ? AND status = 'assigned'`,
-		models.AssignmentStatusCompleted, now, choreID, userID,
+		choreapp.AssignmentStatusCompleted, now, choreID, userID,
 	)
 	if err != nil {
 		return fmt.Errorf("marking assignment completed: %w", err)
@@ -79,7 +79,7 @@ func (repository *SQLiteChoreAssignmentRepository) MarkReassigned(ctx context.Co
 	_, err := repository.database.ExecContext(ctx,
 		`UPDATE chore_assignments SET status = ?
 		WHERE chore_id = ? AND status = 'assigned'`,
-		models.AssignmentStatusReassigned, choreID,
+		choreapp.AssignmentStatusReassigned, choreID,
 	)
 	if err != nil {
 		return fmt.Errorf("marking assignment reassigned: %w", err)
@@ -109,7 +109,7 @@ func (repository *SQLiteChoreAssignmentRepository) DeleteCompleted(ctx context.C
 	return nil
 }
 
-func (repository *SQLiteChoreAssignmentRepository) RecentCompleted(ctx context.Context, limit int) ([]models.ChoreAssignment, error) {
+func (repository *SQLiteChoreAssignmentRepository) RecentCompleted(ctx context.Context, limit int) ([]choreapp.ChoreAssignment, error) {
 	rows, err := repository.database.QueryContext(ctx,
 		`SELECT id, chore_id, user_id, assigned_at, completed_at, status
 		FROM chore_assignments WHERE status = 'completed'
@@ -123,10 +123,10 @@ func (repository *SQLiteChoreAssignmentRepository) RecentCompleted(ctx context.C
 	return scanChoreAssignments(rows)
 }
 
-func scanChoreAssignments(rows *sql.Rows) ([]models.ChoreAssignment, error) {
-	var assignments []models.ChoreAssignment
+func scanChoreAssignments(rows *sql.Rows) ([]choreapp.ChoreAssignment, error) {
+	var assignments []choreapp.ChoreAssignment
 	for rows.Next() {
-		var assignment models.ChoreAssignment
+		var assignment choreapp.ChoreAssignment
 		if err := rows.Scan(
 			&assignment.ID, &assignment.ChoreID, &assignment.UserID,
 			&assignment.AssignedAt, &assignment.CompletedAt, &assignment.Status,

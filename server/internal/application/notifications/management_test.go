@@ -5,12 +5,11 @@ import (
 	"testing"
 
 	app "github.com/bensuskins/family-hub/internal/application/notifications"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
-type managementStoreFake struct{ device models.NotificationDevice }
+type managementStoreFake struct{ device app.Device }
 
-func (s *managementStoreFake) Register(_ context.Context, device models.NotificationDevice) error {
+func (s *managementStoreFake) Register(_ context.Context, device app.Device) error {
 	s.device = device
 	return nil
 }
@@ -26,7 +25,7 @@ func TestRegisterDeviceStoresHashedCredential(t *testing.T) {
 	store := &managementStoreFake{}
 	service := app.NewReminderManagement(reminderConfigFake{}, &settingsWriterFake{}, store, func(string) string { return "hashed" })
 	token := "token"
-	if err := service.Register(context.Background(), models.NotificationDevice{ID: "device", UserID: "user"}, &token); err != nil {
+	if err := service.Register(context.Background(), app.Device{ID: "device", UserID: "user"}, &token); err != nil {
 		t.Fatal(err)
 	}
 	if store.device.APITokenHash == nil || *store.device.APITokenHash != "hashed" {

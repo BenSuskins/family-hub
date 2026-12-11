@@ -7,29 +7,27 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type ChoreConfig interface {
-	ChoreSettings(context.Context) (models.ChoreReminders, error)
+	ChoreSettings(context.Context) (ChoreSettings, error)
 }
 type ReminderUsers interface {
-	FindAll(context.Context) ([]models.User, error)
+	ReminderPeople(context.Context) ([]ReminderPerson, error)
 }
 type ReminderDevices interface {
-	Devices(context.Context) ([]models.NotificationDevice, error)
+	Devices(context.Context) ([]Device, error)
 	Claim(context.Context, string, string, int, time.Time) (string, error)
 	Finish(context.Context, string, bool) error
-	Invalidate(context.Context, models.NotificationDevice) error
+	Invalidate(context.Context, Device) error
 	Prune(context.Context, string) error
 }
 type ReminderSender interface {
-	Send(context.Context, models.NotificationDevice, ChoreReminderSummary, string, time.Time) error
+	Send(context.Context, Device, ChoreReminderSummary, string, time.Time) error
 }
 
 type reminderChoreReader interface {
-	ReminderChores(context.Context) ([]models.Chore, error)
+	ReminderChores(context.Context) ([]ReminderChore, error)
 }
 
 type ChoreReminderService struct {
@@ -91,7 +89,7 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 			}
 			names := map[string]string{}
 			if service.users != nil {
-				people, err := service.users.FindAll(ctx)
+				people, err := service.users.ReminderPeople(ctx)
 				if err != nil {
 					return err
 				}
@@ -101,8 +99,8 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 			}
 			sort.SliceStable(chores, func(first, second int) bool {
 				a, b := chores[first], chores[second]
-				overdue := func(task models.Chore) bool {
-					return task.Status == models.ChoreStatusOverdue || task.DueDate != nil && task.DueDate.Format("2006-01-02") < local.Format("2006-01-02")
+				overdue := func(task ReminderChore) bool {
+					return task.Overdue || task.DueDate != nil && task.DueDate.Format("2006-01-02") < local.Format("2006-01-02")
 				}
 				if overdue(a) != overdue(b) {
 					return overdue(a)
@@ -117,11 +115,11 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 			})
 			summary := ChoreReminderSummary{}
 			for _, chore := range chores {
-				if chore.Status == models.ChoreStatusCompleted {
+				if chore.Completed {
 					continue
 				}
 				// Chore due dates store calendar dates, rather than instants in the household timezone.
-				if chore.Status == models.ChoreStatusOverdue || chore.DueDate == nil || chore.DueDate.Format("2006-01-02") <= local.Format("2006-01-02") {
+				if chore.Overdue || chore.DueDate == nil || chore.DueDate.Format("2006-01-02") <= local.Format("2006-01-02") {
 					summary.Count++
 					name := "Unassigned"
 					if chore.AssignedToUserID != nil && names[*chore.AssignedToUserID] != "" {

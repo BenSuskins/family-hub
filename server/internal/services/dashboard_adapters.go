@@ -8,7 +8,6 @@ import (
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	dashboardapp "github.com/bensuskins/family-hub/internal/application/dashboard"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 )
 
@@ -50,7 +49,7 @@ func (adapter *DashboardChores) Due(ctx context.Context) ([]dashboardapp.Chore, 
 	}
 	return dashboardChores(today), dashboardChores(overdue), nil
 }
-func dashboardChores(chores []models.Chore) []dashboardapp.Chore {
+func dashboardChores(chores []choreapp.Chore) []dashboardapp.Chore {
 	if chores == nil {
 		return nil
 	}

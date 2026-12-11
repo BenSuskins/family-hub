@@ -18,8 +18,8 @@ type reminderDeliveryFake struct {
 	lease           time.Time
 }
 
-func (f *reminderDeliveryFake) Devices(context.Context) ([]models.NotificationDevice, error) {
-	return []models.NotificationDevice{{ID: "device"}}, nil
+func (f *reminderDeliveryFake) Devices(context.Context) ([]app.Device, error) {
+	return []app.Device{{ID: "device"}}, nil
 }
 func (f *reminderDeliveryFake) Claim(_ context.Context, _, date string, _ int, now time.Time) (string, error) {
 	f.mutex.Lock()
@@ -44,7 +44,7 @@ func (f *reminderDeliveryFake) Finish(_ context.Context, _ string, retry bool) e
 	}
 	return nil
 }
-func (f *reminderDeliveryFake) Invalidate(context.Context, models.NotificationDevice) error {
+func (f *reminderDeliveryFake) Invalidate(context.Context, app.Device) error {
 	return nil
 }
 func (f *reminderDeliveryFake) Prune(_ context.Context, before string) error {
@@ -67,7 +67,7 @@ func TestReminderDeliveryStoreContract(t *testing.T) {
 				t.Fatal(err)
 			}
 			store := repository.NewNotificationRepository(db)
-			if err := store.Register(ctx, models.NotificationDevice{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}); err != nil {
+			if err := store.Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}); err != nil {
 				t.Fatal(err)
 			}
 			return store

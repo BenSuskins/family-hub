@@ -6,12 +6,10 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type BinConfig interface {
-	BinSchedule(context.Context) (models.BinSchedule, error)
+	BinSchedule(context.Context) (BinSchedule, error)
 	HouseholdLocation(context.Context) (*time.Location, error)
 }
 
@@ -48,7 +46,7 @@ func (service *BinReminderService) Check(ctx context.Context, now time.Time) err
 		return nil
 	}
 	tomorrow := local.AddDate(0, 0, 1).Format("2006-01-02")
-	due := make([]models.BinCollection, 0)
+	due := make([]BinCollection, 0)
 	for _, collection := range schedule.Collections {
 		if collection.Date == tomorrow {
 			due = append(due, collection)
@@ -97,7 +95,7 @@ func (service *BinReminderService) Check(ctx context.Context, now time.Time) err
 	return errors.Join(failures...)
 }
 
-func BinReminderMessage(collections []models.BinCollection, date time.Time) PushMessage {
+func BinReminderMessage(collections []BinCollection, date time.Time) PushMessage {
 	labels := make([]string, 0, len(collections))
 	seen := map[string]bool{}
 	for _, collection := range collections {

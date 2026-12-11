@@ -45,7 +45,7 @@ func TestCalendarIncludesTheLastDayAndOverlappingEvents(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := chores.Create(ctx, models.Chore{Name: value, DueDate: &due, CreatedByUserID: user.ID}); err != nil {
+		if _, err := chores.Create(ctx, choreapp.Chore{Name: value, DueDate: &due, CreatedByUserID: user.ID}); err != nil {
 			t.Fatal(err)
 		}
 		if err := meals.Upsert(ctx, mealapp.Meal{Date: due.Format(DateFormat), MealType: mealapp.Type("dinner"), Name: value, CreatedByUserID: user.ID}); err != nil {
@@ -66,7 +66,7 @@ func TestCalendarIncludesTheLastDayAndOverlappingEvents(t *testing.T) {
 	}
 	var calendar struct {
 		Events []struct{ Title string } `json:"events"`
-		Chores []models.Chore           `json:"chores"`
+		Chores []choreapp.Chore         `json:"chores"`
 		Meals  []mealapp.Meal           `json:"meals"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &calendar); err != nil {

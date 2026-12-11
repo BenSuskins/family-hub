@@ -6,17 +6,17 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	"github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/google/uuid"
 )
 
 type NotificationRepository interface {
-	Register(context.Context, models.NotificationDevice) error
+	Register(context.Context, notifications.Device) error
 	Remove(context.Context, string, string) error
-	Devices(context.Context) ([]models.NotificationDevice, error)
+	Devices(context.Context) ([]notifications.Device, error)
 	Claim(context.Context, string, string, int, time.Time) (string, error)
 	Finish(context.Context, string, bool) error
-	Invalidate(context.Context, models.NotificationDevice) error
+	Invalidate(context.Context, notifications.Device) error
 	Prune(context.Context, string) error
 }
 
@@ -26,7 +26,7 @@ func NewNotificationRepository(database *sql.DB) *SQLiteNotificationRepository {
 	return &SQLiteNotificationRepository{database: database}
 }
 
-func (repository *SQLiteNotificationRepository) Register(ctx context.Context, device models.NotificationDevice) error {
+func (repository *SQLiteNotificationRepository) Register(ctx context.Context, device notifications.Device) error {
 	transaction, err := repository.database.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -38,7 +38,7 @@ func (repository *SQLiteNotificationRepository) Register(ctx context.Context, de
 		return err
 	}
 	if conflictingOwners != 0 {
-		return models.ErrDeviceOwnership
+		return notifications.ErrDeviceOwnership
 	}
 	// A token can change while the installation identifier remains stable.
 	if _, err := transaction.ExecContext(ctx, `DELETE FROM notification_devices WHERE token = ? AND environment = ? AND id != ? AND user_id = ?`, device.Token, device.Environment, device.ID, device.UserID); err != nil {
@@ -55,15 +55,15 @@ func (repository *SQLiteNotificationRepository) Remove(ctx context.Context, iden
 	return err
 }
 
-func (repository *SQLiteNotificationRepository) Devices(ctx context.Context) ([]models.NotificationDevice, error) {
+func (repository *SQLiteNotificationRepository) Devices(ctx context.Context) ([]notifications.Device, error) {
 	rows, err := repository.database.QueryContext(ctx, `SELECT d.id,d.user_id,d.token,d.environment FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP)) ORDER BY d.id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	devices := []models.NotificationDevice{}
+	devices := []notifications.Device{}
 	for rows.Next() {
-		var device models.NotificationDevice
+		var device notifications.Device
 		if err := rows.Scan(&device.ID, &device.UserID, &device.Token, &device.Environment); err != nil {
 			return nil, err
 		}
@@ -95,7 +95,7 @@ func (repository *SQLiteNotificationRepository) Finish(ctx context.Context, iden
 	return err
 }
 
-func (repository *SQLiteNotificationRepository) Invalidate(ctx context.Context, device models.NotificationDevice) error {
+func (repository *SQLiteNotificationRepository) Invalidate(ctx context.Context, device notifications.Device) error {
 	_, err := repository.database.ExecContext(ctx, `DELETE FROM notification_devices WHERE id=? AND token=? AND environment=?`, device.ID, device.Token, device.Environment)
 	return err
 }

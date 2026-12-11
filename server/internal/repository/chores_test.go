@@ -13,62 +13,6 @@ import (
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
 
-func stringPtr(s string) *string     { return &s }
-func timePtr(t time.Time) *time.Time { return &t }
-
-func TestIsOverdue(t *testing.T) {
-	now := time.Date(2025, 6, 15, 14, 30, 0, 0, time.UTC)
-	today := time.Date(2025, 6, 15, 0, 0, 0, 0, time.UTC)
-	yesterday := today.AddDate(0, 0, -1)
-	tomorrow := today.AddDate(0, 0, 1)
-
-	tests := []struct {
-		name  string
-		chore models.Chore
-		want  bool
-	}{
-		{
-			name:  "due yesterday no DueTime",
-			chore: models.Chore{DueDate: timePtr(yesterday)},
-			want:  true,
-		},
-		{
-			name:  "due today no DueTime",
-			chore: models.Chore{DueDate: timePtr(today)},
-			want:  false,
-		},
-		{
-			name:  "due today DueTime in past",
-			chore: models.Chore{DueDate: timePtr(today), DueTime: stringPtr("10:00")},
-			want:  true,
-		},
-		{
-			name:  "due today DueTime in future",
-			chore: models.Chore{DueDate: timePtr(today), DueTime: stringPtr("16:00")},
-			want:  false,
-		},
-		{
-			name:  "due tomorrow",
-			chore: models.Chore{DueDate: timePtr(tomorrow)},
-			want:  false,
-		},
-		{
-			name:  "nil DueDate",
-			chore: models.Chore{},
-			want:  false,
-		},
-	}
-
-	for _, testCase := range tests {
-		t.Run(testCase.name, func(t *testing.T) {
-			got := choredomain.IsOverdue(testCase.chore, now)
-			if got != testCase.want {
-				t.Errorf("IsOverdue() = %v, want %v", got, testCase.want)
-			}
-		})
-	}
-}
-
 func createTestUser(t *testing.T, repo *repository.SQLiteUserRepository) models.User {
 	t.Helper()
 	user, err := repo.Create(context.Background(), models.User{
@@ -86,7 +30,7 @@ func createTestUser(t *testing.T, repo *repository.SQLiteUserRepository) models.
 // makeChoreSeries creates a chore_series row so occurrences can reference it
 // (the recurrence rule and the chores.series_id foreign key live there as of
 // migration 016). Returns the series id.
-func makeChoreSeries(t *testing.T, db *sql.DB, createdBy string, rule models.ChoreSeries) string {
+func makeChoreSeries(t *testing.T, db *sql.DB, createdBy string, rule choreapp.ChoreSeries) string {
 	t.Helper()
 	rule.CreatedByUserID = createdBy
 	created, err := repository.NewChoreSeriesRepository(db).Create(context.Background(), rule)
@@ -105,12 +49,12 @@ func TestChoreRepository_CreateAndFindByID(t *testing.T) {
 	user := createTestUser(t, userRepo)
 
 	// The recurrence rule lives on the series; FindByID projects it back.
-	seriesID := makeChoreSeries(t, db, user.ID, models.ChoreSeries{
-		Name: "Clean kitchen", RecurrenceType: models.RecurrenceWeekly, RecurrenceValue: `{"interval": 1}`,
+	seriesID := makeChoreSeries(t, db, user.ID, choreapp.ChoreSeries{
+		Name: "Clean kitchen", RecurrenceType: choredomain.RecurrenceWeekly, RecurrenceValue: `{"interval": 1}`,
 	})
 
 	dueDate := time.Date(2025, 6, 15, 0, 0, 0, 0, time.UTC)
-	chore := models.Chore{
+	chore := choreapp.Chore{
 		Name:            "Clean kitchen",
 		Description:     "Wipe counters and mop",
 		CreatedByUserID: user.ID,
@@ -125,7 +69,7 @@ func TestChoreRepository_CreateAndFindByID(t *testing.T) {
 	if created.ID == "" {
 		t.Fatal("expected non-empty ID")
 	}
-	if created.Status != models.ChoreStatusPending {
+	if created.Status != choredomain.StatusPending {
 		t.Errorf("expected pending status, got '%s'", created.Status)
 	}
 
@@ -136,14 +80,14 @@ func TestChoreRepository_CreateAndFindByID(t *testing.T) {
 	if found.Name != "Clean kitchen" {
 		t.Errorf("expected name 'Clean kitchen', got '%s'", found.Name)
 	}
-	if found.RecurrenceType != models.RecurrenceWeekly {
+	if found.RecurrenceType != choredomain.RecurrenceWeekly {
 		t.Errorf("expected weekly recurrence from series, got '%s'", found.RecurrenceType)
 	}
 
 	// A chore with no series resolves to a non-recurring rule.
-	plain, _ := choreRepo.Create(ctx, models.Chore{Name: "One off", CreatedByUserID: user.ID})
+	plain, _ := choreRepo.Create(ctx, choreapp.Chore{Name: "One off", CreatedByUserID: user.ID})
 	foundPlain, _ := choreRepo.FindByID(ctx, plain.ID)
-	if foundPlain.RecurrenceType != models.RecurrenceNone {
+	if foundPlain.RecurrenceType != choredomain.RecurrenceNone {
 		t.Errorf("expected none recurrence for seriesless chore, got '%s'", foundPlain.RecurrenceType)
 	}
 }
@@ -155,13 +99,13 @@ func TestChoreRepository_CountBySeries(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	seriesID := makeChoreSeries(t, db, user.ID, models.ChoreSeries{Name: "S", RecurrenceType: models.RecurrenceDaily})
-	for _, status := range []models.ChoreStatus{models.ChoreStatusCompleted, models.ChoreStatusSkipped, models.ChoreStatusPending, models.ChoreStatusSuperseded} {
-		if _, err := choreRepo.Create(ctx, models.Chore{Name: "S", CreatedByUserID: user.ID, SeriesID: &seriesID, Status: status}); err != nil {
+	seriesID := makeChoreSeries(t, db, user.ID, choreapp.ChoreSeries{Name: "S", RecurrenceType: choredomain.RecurrenceDaily})
+	for _, status := range []choredomain.Status{choredomain.StatusCompleted, choredomain.StatusSkipped, choredomain.StatusPending, choredomain.StatusSuperseded} {
+		if _, err := choreRepo.Create(ctx, choreapp.Chore{Name: "S", CreatedByUserID: user.ID, SeriesID: &seriesID, Status: status}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	choreRepo.Create(ctx, models.Chore{Name: "Other", CreatedByUserID: user.ID})
+	choreRepo.Create(ctx, choreapp.Chore{Name: "Other", CreatedByUserID: user.ID})
 
 	count, err := choreRepo.CountBySeries(ctx, seriesID)
 	if err != nil {
@@ -180,20 +124,20 @@ func TestChoreRepository_FindAll_WithFilters(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	choreRepo.Create(ctx, models.Chore{
+	choreRepo.Create(ctx, choreapp.Chore{
 		Name: "Pending chore", CreatedByUserID: user.ID,
-		Status: models.ChoreStatusPending,
+		Status: choredomain.StatusPending,
 	})
-	completedChore := models.Chore{
+	completedChore := choreapp.Chore{
 		Name: "Completed chore", CreatedByUserID: user.ID,
 	}
 	created, _ := choreRepo.Create(ctx, completedChore)
 	now := time.Now()
-	created.Status = models.ChoreStatusCompleted
+	created.Status = choredomain.StatusCompleted
 	created.CompletedAt = &now
 	choreRepo.Update(ctx, created)
 
-	pending := models.ChoreStatusPending
+	pending := choredomain.StatusPending
 	chores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{Status: &pending})
 	if err != nil {
 		t.Fatalf("finding chores: %v", err)
@@ -214,7 +158,7 @@ func TestChoreRepository_Update(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	created, _ := choreRepo.Create(ctx, models.Chore{
+	created, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name: "Original", CreatedByUserID: user.ID,
 	})
 
@@ -237,7 +181,7 @@ func TestChoreRepository_Delete(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	created, _ := choreRepo.Create(ctx, models.Chore{
+	created, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name: "To Delete", CreatedByUserID: user.ID,
 	})
 
@@ -259,28 +203,28 @@ func TestChoreRepository_FindAll_WithStatuses(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	choreRepo.Create(ctx, models.Chore{
+	choreRepo.Create(ctx, choreapp.Chore{
 		Name: "Pending chore", CreatedByUserID: user.ID,
-		Status: models.ChoreStatusPending,
+		Status: choredomain.StatusPending,
 	})
-	overdue := models.Chore{
+	overdue := choreapp.Chore{
 		Name: "Overdue chore", CreatedByUserID: user.ID,
 	}
 	created, _ := choreRepo.Create(ctx, overdue)
-	created.Status = models.ChoreStatusOverdue
+	created.Status = choredomain.StatusOverdue
 	choreRepo.Update(ctx, created)
 
-	completed := models.Chore{
+	completed := choreapp.Chore{
 		Name: "Completed chore", CreatedByUserID: user.ID,
 	}
 	createdCompleted, _ := choreRepo.Create(ctx, completed)
 	now := time.Now()
-	createdCompleted.Status = models.ChoreStatusCompleted
+	createdCompleted.Status = choredomain.StatusCompleted
 	createdCompleted.CompletedAt = &now
 	choreRepo.Update(ctx, createdCompleted)
 
 	chores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{
-		Statuses: []models.ChoreStatus{models.ChoreStatusPending, models.ChoreStatusOverdue},
+		Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue},
 	})
 	if err != nil {
 		t.Fatalf("finding chores: %v", err)
@@ -289,7 +233,7 @@ func TestChoreRepository_FindAll_WithStatuses(t *testing.T) {
 		t.Fatalf("expected 2 chores (pending+overdue), got %d", len(chores))
 	}
 	for _, chore := range chores {
-		if chore.Status != models.ChoreStatusPending && chore.Status != models.ChoreStatusOverdue {
+		if chore.Status != choredomain.StatusPending && chore.Status != choredomain.StatusOverdue {
 			t.Errorf("unexpected status: %s", chore.Status)
 		}
 	}
@@ -306,22 +250,22 @@ func TestChoreRepository_FindAll_WithOrderBy(t *testing.T) {
 	earlier := time.Now().Add(-2 * time.Hour)
 	later := time.Now().Add(-1 * time.Hour)
 
-	first, _ := choreRepo.Create(ctx, models.Chore{
+	first, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name: "First completed", CreatedByUserID: user.ID,
 	})
-	first.Status = models.ChoreStatusCompleted
+	first.Status = choredomain.StatusCompleted
 	first.CompletedAt = &earlier
 	choreRepo.Update(ctx, first)
 
-	second, _ := choreRepo.Create(ctx, models.Chore{
+	second, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name: "Second completed", CreatedByUserID: user.ID,
 	})
-	second.Status = models.ChoreStatusCompleted
+	second.Status = choredomain.StatusCompleted
 	second.CompletedAt = &later
 	choreRepo.Update(ctx, second)
 
 	chores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{
-		Statuses: []models.ChoreStatus{models.ChoreStatusCompleted},
+		Statuses: []choredomain.Status{choredomain.StatusCompleted},
 		OrderBy:  choreapp.OrderCompleted,
 	})
 	if err != nil {
@@ -347,10 +291,10 @@ func TestChoreRepository_FindAll_WithLimit(t *testing.T) {
 	user := createTestUser(t, userRepo)
 
 	for i := 0; i < 5; i++ {
-		choreRepo.Create(ctx, models.Chore{
+		choreRepo.Create(ctx, choreapp.Chore{
 			Name:            "Chore " + time.Now().String(),
 			CreatedByUserID: user.ID,
-			Status:          models.ChoreStatusPending,
+			Status:          choredomain.StatusPending,
 		})
 	}
 
@@ -380,10 +324,10 @@ func TestChoreRepository_FindAll_LimitZeroReturnsAll(t *testing.T) {
 	user := createTestUser(t, userRepo)
 
 	for i := 0; i < 4; i++ {
-		choreRepo.Create(ctx, models.Chore{
+		choreRepo.Create(ctx, choreapp.Chore{
 			Name:            "Chore " + time.Now().String(),
 			CreatedByUserID: user.ID,
-			Status:          models.ChoreStatusPending,
+			Status:          choredomain.StatusPending,
 		})
 	}
 
@@ -404,16 +348,16 @@ func TestChoreRepository_CountByStatusAndUser(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	choreRepo.Create(ctx, models.Chore{
+	choreRepo.Create(ctx, choreapp.Chore{
 		Name: "Chore 1", CreatedByUserID: user.ID,
-		AssignedToUserID: &user.ID, Status: models.ChoreStatusPending,
+		AssignedToUserID: &user.ID, Status: choredomain.StatusPending,
 	})
-	choreRepo.Create(ctx, models.Chore{
+	choreRepo.Create(ctx, choreapp.Chore{
 		Name: "Chore 2", CreatedByUserID: user.ID,
-		AssignedToUserID: &user.ID, Status: models.ChoreStatusPending,
+		AssignedToUserID: &user.ID, Status: choredomain.StatusPending,
 	})
 
-	count, err := choreRepo.CountByStatusAndUser(ctx, models.ChoreStatusPending, user.ID)
+	count, err := choreRepo.CountByStatusAndUser(ctx, choredomain.StatusPending, user.ID)
 	if err != nil {
 		t.Fatalf("counting chores: %v", err)
 	}
@@ -433,7 +377,7 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 	day3 := time.Date(2025, 1, 15, 0, 0, 0, 0, time.UTC)
 	day4 := time.Date(2025, 1, 22, 0, 0, 0, 0, time.UTC)
 
-	mustCreate := func(t *testing.T, repo *repository.SQLiteChoreRepository, chore models.Chore) {
+	mustCreate := func(t *testing.T, repo *repository.SQLiteChoreRepository, chore choreapp.Chore) {
 		t.Helper()
 		if _, err := repo.Create(ctx, chore); err != nil {
 			t.Fatalf("Create: %v", err)
@@ -449,9 +393,9 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 		{
 			name: "multiple occurrences in one series returns only earliest",
 			setup: func(t *testing.T, repo *repository.SQLiteChoreRepository, userID string) {
-				mustCreate(t, repo, models.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: models.ChoreStatusCompleted, RecurrenceType: models.RecurrenceWeekly})
-				mustCreate(t, repo, models.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: models.ChoreStatusPending, RecurrenceType: models.RecurrenceWeekly})
-				mustCreate(t, repo, models.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day3, Status: models.ChoreStatusCompleted, RecurrenceType: models.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day3, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
 			},
 			wantCount:        1,
 			wantEarliestDate: &day1,
@@ -459,27 +403,27 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 		{
 			name: "two separate series each return one row",
 			setup: func(t *testing.T, repo *repository.SQLiteChoreRepository, userID string) {
-				mustCreate(t, repo, models.Chore{Name: "Dishes", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: models.ChoreStatusPending, RecurrenceType: models.RecurrenceWeekly})
-				mustCreate(t, repo, models.Chore{Name: "Dishes", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: models.ChoreStatusCompleted, RecurrenceType: models.RecurrenceWeekly})
-				mustCreate(t, repo, models.Chore{Name: "Laundry", CreatedByUserID: userID, SeriesID: &seriesB, DueDate: &day3, Status: models.ChoreStatusPending, RecurrenceType: models.RecurrenceWeekly})
-				mustCreate(t, repo, models.Chore{Name: "Laundry", CreatedByUserID: userID, SeriesID: &seriesB, DueDate: &day4, Status: models.ChoreStatusCompleted, RecurrenceType: models.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Dishes", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Dishes", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Laundry", CreatedByUserID: userID, SeriesID: &seriesB, DueDate: &day3, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Laundry", CreatedByUserID: userID, SeriesID: &seriesB, DueDate: &day4, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
 			},
 			wantCount: 2,
 		},
 		{
 			name: "non-recurring chores each appear independently",
 			setup: func(t *testing.T, repo *repository.SQLiteChoreRepository, userID string) {
-				mustCreate(t, repo, models.Chore{Name: "One-off A", CreatedByUserID: userID, DueDate: &day1, Status: models.ChoreStatusPending, RecurrenceType: models.RecurrenceNone})
-				mustCreate(t, repo, models.Chore{Name: "One-off B", CreatedByUserID: userID, DueDate: &day2, Status: models.ChoreStatusPending, RecurrenceType: models.RecurrenceNone})
+				mustCreate(t, repo, choreapp.Chore{Name: "One-off A", CreatedByUserID: userID, DueDate: &day1, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceNone})
+				mustCreate(t, repo, choreapp.Chore{Name: "One-off B", CreatedByUserID: userID, DueDate: &day2, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceNone})
 			},
 			wantCount: 2,
 		},
 		{
 			name: "mixed recurring and non-recurring correct deduplication",
 			setup: func(t *testing.T, repo *repository.SQLiteChoreRepository, userID string) {
-				mustCreate(t, repo, models.Chore{Name: "Weekly clean", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: models.ChoreStatusPending, RecurrenceType: models.RecurrenceWeekly})
-				mustCreate(t, repo, models.Chore{Name: "Weekly clean", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: models.ChoreStatusCompleted, RecurrenceType: models.RecurrenceWeekly})
-				mustCreate(t, repo, models.Chore{Name: "Take out trash", CreatedByUserID: userID, DueDate: &day3, Status: models.ChoreStatusPending, RecurrenceType: models.RecurrenceNone})
+				mustCreate(t, repo, choreapp.Chore{Name: "Weekly clean", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Weekly clean", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
+				mustCreate(t, repo, choreapp.Chore{Name: "Take out trash", CreatedByUserID: userID, DueDate: &day3, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceNone})
 			},
 			wantCount: 2,
 		},
@@ -503,14 +447,14 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 			// Series rows must exist for occurrences to reference them (FK).
 			seriesRepo := repository.NewChoreSeriesRepository(db)
 			for _, sid := range []string{seriesA, seriesB} {
-				if _, err := seriesRepo.Create(ctx, models.ChoreSeries{ID: sid, Name: "S", CreatedByUserID: user.ID, RecurrenceType: models.RecurrenceWeekly}); err != nil {
+				if _, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{ID: sid, Name: "S", CreatedByUserID: user.ID, RecurrenceType: choredomain.RecurrenceWeekly}); err != nil {
 					t.Fatalf("creating series %s: %v", sid, err)
 				}
 			}
 
 			testCase.setup(t, repo, user.ID)
 
-			results, err := repo.FindAll(ctx, choreapp.ChoreFilter{OnlyNextPerSeries: true, Statuses: []models.ChoreStatus{models.ChoreStatusPending, models.ChoreStatusOverdue}})
+			results, err := repo.FindAll(ctx, choreapp.ChoreFilter{OnlyNextPerSeries: true, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 			if err != nil {
 				t.Fatalf("FindAll: %v", err)
 			}

@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,12 +38,34 @@ func TestChoreDefinitionsSeparateSetupTasksAndHistory(t *testing.T) {
 		}
 		return response.Body.Bytes()
 	}
+	if got := strings.TrimSpace(string(call("GET", "/api/chores", "", 200))); got != "[]" {
+		t.Fatalf("empty chore list = %s, want []", got)
+	}
 	var definition choreapp.ChoreDefinition
-	if err := json.Unmarshal(call("POST", "/api/chore-definitions", `{"name":"Bins","dueDate":"2020-01-01","recurrenceType":"daily","recurrenceCount":2}`, 201), &definition); err != nil {
+	created := call("POST", "/api/chore-definitions", `{"name":"Bins","dueDate":"2020-01-01","recurrenceType":"daily","recurrenceCount":2}`, 201)
+	if err := json.Unmarshal(created, &definition); err != nil {
 		t.Fatal(err)
 	}
-	var tasks []models.Chore
-	json.Unmarshal(call("GET", "/api/chores", "", 200), &tasks)
+	var definitionWire map[string]json.RawMessage
+	if err := json.Unmarshal(created, &definitionWire); err != nil {
+		t.Fatal(err)
+	}
+	if got := slices.Sorted(maps.Keys(definitionWire)); !slices.Equal(got, []string{"Active", "Chore", "CurrentTask", "DeletedAt", "ID"}) || string(definitionWire["DeletedAt"]) != "null" {
+		t.Fatalf("definition payload changed: %s", created)
+	}
+	assertChoreWire(t, definitionWire["Chore"])
+	assertChoreWire(t, definitionWire["CurrentTask"])
+
+	listed := call("GET", "/api/chores", "", 200)
+	var tasks []choreapp.Chore
+	if err := json.Unmarshal(listed, &tasks); err != nil {
+		t.Fatal(err)
+	}
+	var listWire []json.RawMessage
+	if err := json.Unmarshal(listed, &listWire); err != nil || len(listWire) != 1 {
+		t.Fatalf("expected a single chore payload, got %s (%v)", listed, err)
+	}
+	assertChoreWire(t, listWire[0])
 	if len(tasks) != 1 || definition.CurrentTask == nil {
 		t.Fatalf("expected one task: %+v", tasks)
 	}
@@ -65,7 +89,7 @@ func TestChoreDefinitionsSeparateSetupTasksAndHistory(t *testing.T) {
 		t.Fatal("finished definition remains active")
 	}
 	var history struct {
-		Items      []models.Chore
+		Items      []choreapp.Chore
 		NextCursor string
 	}
 	json.Unmarshal(call("GET", "/api/chore-history?definition_id="+definition.ID+"&limit=1", "", 200), &history)
@@ -80,4 +104,19 @@ func TestChoreDefinitionsSeparateSetupTasksAndHistory(t *testing.T) {
 	call("GET", "/api/chore-history?definition_id="+definition.ID, "", 200)
 	call("GET", "/api/chore-history?limit=0", "", 400)
 	call("POST", "/api/chore-definitions", `{"name":"One off"}`, 201)
+}
+
+func assertChoreWire(t *testing.T, payload json.RawMessage) {
+	t.Helper()
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &fields); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"AssignedToUserID", "CategoryID", "CompletedAt", "CompletedByUserID", "CreatedAt", "CreatedByUserID", "Description", "DueDate", "DueTime", "EligibleAssignees", "ID", "IsForecast", "LastAssignedIndex", "Name", "RecurOnComplete", "RecurrenceCount", "RecurrenceType", "RecurrenceUntil", "RecurrenceValue", "ResolvedAt", "ResolvedByUserID", "SeriesID", "Status", "UpdatedAt"}
+	if got := slices.Sorted(maps.Keys(fields)); !slices.Equal(got, want) {
+		t.Errorf("chore response keys = %v; want %v", got, want)
+	}
+	if string(fields["RecurrenceType"]) != `"daily"` || string(fields["Status"]) != `"pending"` || string(fields["CompletedAt"]) != "null" {
+		t.Errorf("recurrence, status or null completion changed: %s", payload)
+	}
 }

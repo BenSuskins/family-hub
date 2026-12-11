@@ -5,15 +5,15 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 )
 
 var ErrDefinitionNotFound = errors.New("chore definition not found")
 
 type ChoreDefinition struct {
 	ID          string
-	Chore       models.Chore
-	CurrentTask *models.Chore
+	Chore       Chore
+	CurrentTask *Chore
 	Active      bool
 	DeletedAt   *time.Time
 }
@@ -43,13 +43,13 @@ func (service *ChoreService) Definition(ctx context.Context, identifier string) 
 	if definition == nil {
 		return ChoreDefinition{}, ErrDefinitionNotFound
 	}
-	task := models.Chore{ID: identifier, Name: definition.Name, Description: definition.Description, CreatedByUserID: definition.CreatedByUserID, SeriesID: &identifier, EligibleAssignees: definition.EligibleAssignees, Status: models.ChoreStatusPending}
+	task := Chore{ID: identifier, Name: definition.Name, Description: definition.Description, CreatedByUserID: definition.CreatedByUserID, SeriesID: &identifier, EligibleAssignees: definition.EligibleAssignees, Status: choredomain.StatusPending}
 	task = applySeriesRule(task, definition)
 	result := ChoreDefinition{ID: identifier, Chore: task, DeletedAt: definition.DeletedAt}
 	if definition.DeletedAt != nil {
 		return result, nil
 	}
-	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{SeriesID: &identifier, Statuses: []models.ChoreStatus{models.ChoreStatusPending, models.ChoreStatusOverdue}})
+	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{SeriesID: &identifier, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 	if err != nil {
 		return result, err
 	}

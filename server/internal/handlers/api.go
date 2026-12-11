@@ -10,21 +10,18 @@ import (
 	"strings"
 	"time"
 
+	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	dashboardapp "github.com/bensuskins/family-hub/internal/application/dashboard"
 	householdapp "github.com/bensuskins/family-hub/internal/application/household"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
-	userapp "github.com/bensuskins/family-hub/internal/application/users"
-
-	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
-
-	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
-
-	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
+	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/observability"
 	"github.com/go-chi/chi/v5"
 )
@@ -126,7 +123,7 @@ func (handler *APIHandler) ExchangeToken(w http.ResponseWriter, r *http.Request)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"token": result.Token, "user": result.User})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"token": result.Token, "user": mapIdentityUser(result.User)})
 }
 
 func (handler *APIHandler) Me(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +137,7 @@ func (handler *APIHandler) ListChores(w http.ResponseWriter, r *http.Request) {
 	filter := choreapp.ChoreFilter{}
 
 	if status := r.URL.Query().Get("status"); status != "" {
-		s := models.ChoreStatus(status)
+		s := choredomain.Status(status)
 		filter.Status = &s
 	}
 	if assignedTo := r.URL.Query().Get("assigned_to"); assignedTo != "" {
@@ -152,10 +149,7 @@ func (handler *APIHandler) ListChores(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, http.StatusInternalServerError, "failed to load chores", err)
 		return
 	}
-	if chores == nil {
-		chores = []models.Chore{}
-	}
-	writeJSON(w, http.StatusOK, chores)
+	writeJSON(w, http.StatusOK, mapChores(chores))
 }
 
 func (handler *APIHandler) GetChore(w http.ResponseWriter, r *http.Request) {
@@ -165,11 +159,11 @@ func (handler *APIHandler) GetChore(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusNotFound, "chore not found")
 		return
 	}
-	if chore.Status == models.ChoreStatusSkipped || chore.Status == models.ChoreStatusSuperseded {
+	if chore.Status == choredomain.StatusSkipped || chore.Status == choredomain.StatusSuperseded {
 		writeJSONError(w, 409, "chore is no longer outstanding")
 		return
 	}
-	writeJSON(w, http.StatusOK, chore)
+	writeJSON(w, http.StatusOK, mapChore(chore))
 }
 
 func (handler *APIHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
@@ -467,10 +461,10 @@ type choreAPIBody struct {
 // applyTo writes the body's schedule, category and recurrence fields onto a
 // chore. Name/Description are set by the caller. Absent optional fields clear
 // their target so an edit can remove a value.
-func (b choreAPIBody) applyTo(chore *models.Chore) {
-	recurrenceType := models.RecurrenceNone
+func (b choreAPIBody) applyTo(chore *choreapp.Chore) {
+	recurrenceType := choredomain.RecurrenceNone
 	if b.RecurrenceType != "" {
-		recurrenceType = models.RecurrenceType(b.RecurrenceType)
+		recurrenceType = choredomain.RecurrenceType(b.RecurrenceType)
 	}
 	chore.RecurrenceType = recurrenceType
 	chore.RecurrenceValue = buildRecurrenceValueFrom(
@@ -526,7 +520,7 @@ func (handler *APIHandler) CreateChore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	chore := models.Chore{
+	chore := choreapp.Chore{
 		Name:            body.Name,
 		Description:     body.Description,
 		CreatedByUserID: user.ID,
@@ -538,7 +532,7 @@ func (handler *APIHandler) CreateChore(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, 500, "failed to create chore", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, created)
+	writeJSON(w, http.StatusCreated, mapChore(created))
 }
 
 func (handler *APIHandler) UpdateChore(w http.ResponseWriter, r *http.Request) {
@@ -555,7 +549,7 @@ func (handler *APIHandler) UpdateChore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if chore.Status == models.ChoreStatusSkipped || chore.Status == models.ChoreStatusSuperseded {
+	if chore.Status == choredomain.StatusSkipped || chore.Status == choredomain.StatusSuperseded {
 		writeJSONError(w, http.StatusConflict, "chore is no longer outstanding")
 		return
 	}
@@ -580,7 +574,7 @@ func (handler *APIHandler) UpdateChore(w http.ResponseWriter, r *http.Request) {
 		choreDefinitionError(w, r, err)
 		return
 	}
-	writeJSON(w, 200, updated)
+	writeJSON(w, http.StatusOK, mapChore(updated))
 }
 
 func (handler *APIHandler) DeleteChore(w http.ResponseWriter, r *http.Request) {

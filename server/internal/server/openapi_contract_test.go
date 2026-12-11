@@ -8,16 +8,16 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 
-	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-
-	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-
 	"github.com/bensuskins/family-hub/internal/apidocs"
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
 	"github.com/bensuskins/family-hub/internal/config"
+	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -71,9 +71,14 @@ func newContractFixture(t *testing.T) *contractFixture {
 	return &contractFixture{database: database, application: New(database, config.Config{APIDocsEnabled: true}), specification: specification, router: contractRouter}
 }
 
-func (fixture *contractFixture) request(t *testing.T, method, path, token, body string, validateRequest bool) *httptest.ResponseRecorder {
+func (fixture *contractFixture) request(t *testing.T, method, path, token, body string, validateRequest bool, headers ...http.Header) *httptest.ResponseRecorder {
 	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	for _, header := range headers {
+		for name, values := range header {
+			request.Header[name] = append([]string(nil), values...)
+		}
+	}
 	fixture.requests++
 	request.RemoteAddr = fmt.Sprintf("198.18.%d.%d:1234", fixture.requests/250, fixture.requests%250+1)
 	if token != "" {
@@ -197,7 +202,7 @@ func TestOpenAPIChoreLifecycleContract(t *testing.T) {
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", created.Code, created.Body.String())
 	}
-	var chore models.Chore
+	var chore choreapp.Chore
 	if err := json.Unmarshal(created.Body.Bytes(), &chore); err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +245,7 @@ func TestOpenAPIChoreDefinitionLifecycleContract(t *testing.T) {
 	}
 	var definition struct {
 		ID          string
-		CurrentTask *models.Chore
+		CurrentTask *choreapp.Chore
 	}
 	if err := json.Unmarshal(created.Body.Bytes(), &definition); err != nil {
 		t.Fatal(err)
@@ -351,6 +356,28 @@ func TestOpenAPIIdentityExchangeContract(t *testing.T) {
 	response := fixture.request(t, http.MethodPost, "/api/auth/exchange?client=web", "oidc", "", true)
 	if response.Code != http.StatusOK {
 		t.Fatalf("exchange: %d %s", response.Code, response.Body.String())
+	}
+
+	var payload struct {
+		User map[string]json.RawMessage `json:"user"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	record, err := repository.NewUserRepository(fixture.database).FindByOIDCSubject(context.Background(), "contract-identity")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]json.RawMessage
+	if err := json.Unmarshal(data, &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(payload.User, want) {
+		t.Errorf("exchange user = %v; want the original user response fields", payload.User)
 	}
 }
 

@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 
@@ -57,14 +56,6 @@ func (repository *SQLiteUserRepository) FindByOIDCSubject(ctx context.Context, s
 	return user, nil
 }
 
-func (repository *SQLiteUserRepository) Lookup(ctx context.Context, subject string) (models.User, bool, error) {
-	user, err := repository.FindByOIDCSubject(ctx, subject)
-	if errors.Is(err, sql.ErrNoRows) {
-		return models.User{}, false, nil
-	}
-	return user, err == nil, err
-}
-
 func (repository *SQLiteUserRepository) FindAll(ctx context.Context) ([]models.User, error) {
 	rows, err := repository.database.QueryContext(ctx,
 		fmt.Sprintf("SELECT %s FROM users ORDER BY name, id", userColumns),
@@ -91,6 +82,18 @@ func scanUserFields(user *models.User) []any {
 		&user.AvatarURL, &user.Role, &user.CreatedAt, &user.UpdatedAt,
 		&user.OnboardedAt,
 	}
+}
+
+func (repository *SQLiteUserRepository) FindCandidateIDs(ctx context.Context) ([]string, error) {
+	users, err := repository.FindAll(ctx)
+	if users == nil {
+		return nil, err
+	}
+	ids := make([]string, len(users))
+	for i, user := range users {
+		ids[i] = user.ID
+	}
+	return ids, err
 }
 
 func (repository *SQLiteUserRepository) Create(ctx context.Context, user models.User) (models.User, error) {

@@ -17,6 +17,13 @@ type userResponse struct {
 func mapUser(user userapp.User) userResponse {
 	return userResponse{user.ID, user.OIDCSubject, user.Email, user.Name, user.AvatarURL, user.Role, user.CreatedAt, user.UpdatedAt, user.OnboardedAt}
 }
+func mapIdentityUser(user identityapp.User) userResponse {
+	return userResponse{
+		ID: user.ID, OIDCSubject: user.OIDCSubject, Email: user.Email,
+		Name: user.Name, AvatarURL: user.AvatarURL, Role: userapp.Role(user.Role),
+		CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt, OnboardedAt: user.OnboardedAt,
+	}
+}
 func mapUsers(users []userapp.User) []userResponse {
 	if users == nil {
 		return nil

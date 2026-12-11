@@ -20,8 +20,6 @@ import (
 	"time"
 
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 func TestAPNsSendsSignedAlertAndClassifiesRejections(t *testing.T) {
@@ -84,7 +82,7 @@ func TestAPNsSendsSignedAlertAndClassifiesRejections(t *testing.T) {
 		t.Fatal(err)
 	}
 	sender.endpoint = func(string) string { return server.URL }
-	device := models.NotificationDevice{Token: "abcdef", Environment: "sandbox"}
+	device := notifications.Device{Token: "abcdef", Environment: "sandbox"}
 	if err := sender.Send(context.Background(), device, notifications.ChoreReminderSummary{Count: 3, Tasks: []notifications.ChoreReminderTask{{Assignee: "Ben", Name: "Empty bins"}}}, "delivery-id", expires); err != nil {
 		t.Fatal(err)
 	}

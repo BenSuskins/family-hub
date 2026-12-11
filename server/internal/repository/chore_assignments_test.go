@@ -5,7 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -19,30 +20,30 @@ func TestChoreAssignmentRepository_DeleteCompleted(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	chore, err := choreRepo.Create(ctx, models.Chore{
+	chore, err := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
-		Status:          models.ChoreStatusPending,
+		Status:          choredomain.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("creating chore: %v", err)
 	}
 
-	_, err = assignmentRepo.Create(ctx, models.ChoreAssignment{
+	_, err = assignmentRepo.Create(ctx, choreapp.ChoreAssignment{
 		ChoreID:    chore.ID,
 		UserID:     user.ID,
 		AssignedAt: time.Now(),
-		Status:     models.AssignmentStatusCompleted,
+		Status:     choreapp.AssignmentStatusCompleted,
 	})
 	if err != nil {
 		t.Fatalf("creating completed assignment: %v", err)
 	}
 
-	assigned, err := assignmentRepo.Create(ctx, models.ChoreAssignment{
+	assigned, err := assignmentRepo.Create(ctx, choreapp.ChoreAssignment{
 		ChoreID:    chore.ID,
 		UserID:     user.ID,
 		AssignedAt: time.Now(),
-		Status:     models.AssignmentStatusAssigned,
+		Status:     choreapp.AssignmentStatusAssigned,
 	})
 	if err != nil {
 		t.Fatalf("creating assigned assignment: %v", err)
@@ -83,20 +84,20 @@ func TestChoreAssignmentRepository_DeleteCompleted_PreservesReassigned(t *testin
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	chore, err := choreRepo.Create(ctx, models.Chore{
+	chore, err := choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
-		Status:          models.ChoreStatusPending,
+		Status:          choredomain.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("creating chore: %v", err)
 	}
 
-	reassigned, err := assignmentRepo.Create(ctx, models.ChoreAssignment{
+	reassigned, err := assignmentRepo.Create(ctx, choreapp.ChoreAssignment{
 		ChoreID:    chore.ID,
 		UserID:     user.ID,
 		AssignedAt: time.Now(),
-		Status:     models.AssignmentStatusReassigned,
+		Status:     choreapp.AssignmentStatusReassigned,
 	})
 	if err != nil {
 		t.Fatalf("creating reassigned assignment: %v", err)

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 var (
@@ -26,18 +24,18 @@ type Provider interface {
 	UserInfo(context.Context, string) (UserInfo, error)
 }
 type Users interface {
-	Lookup(context.Context, string) (models.User, bool, error)
+	LookupIdentityUser(context.Context, string) (User, bool, error)
 	Count(context.Context) (int, error)
-	Create(context.Context, models.User) (models.User, error)
+	CreateIdentityUser(context.Context, User) (User, error)
 }
 type Tokens interface {
-	FindByUserIDAndName(context.Context, string, string) ([]models.APIToken, error)
+	FindClientTokens(context.Context, string, string) ([]TokenRecord, error)
 	Delete(context.Context, string) error
-	Create(context.Context, models.APIToken) (models.APIToken, error)
+	CreateManagedToken(context.Context, TokenRecord) (TokenRecord, error)
 }
 type Result struct {
 	Token string
-	User  models.User
+	User  User
 }
 type Service struct {
 	provider Provider
@@ -55,7 +53,7 @@ func (service *Service) Exchange(ctx context.Context, oidcToken, client string) 
 	if err != nil {
 		return Result{}, err
 	}
-	user, exists, err := service.users.Lookup(ctx, info.Subject)
+	user, exists, err := service.users.LookupIdentityUser(ctx, info.Subject)
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrLookup, err)
 	}
@@ -71,11 +69,11 @@ func (service *Service) Exchange(ctx context.Context, oidcToken, client string) 
 		if err != nil {
 			return Result{}, fmt.Errorf("%w: %w", ErrCount, err)
 		}
-		role := models.RoleMember
+		role := RoleMember
 		if count == 0 {
-			role = models.RoleAdmin
+			role = RoleAdmin
 		}
-		user, err = service.users.Create(ctx, models.User{OIDCSubject: info.Subject, Email: info.Email, Name: name, AvatarURL: info.Picture, Role: role})
+		user, err = service.users.CreateIdentityUser(ctx, User{OIDCSubject: info.Subject, Email: info.Email, Name: name, AvatarURL: info.Picture, Role: role})
 		if err != nil {
 			return Result{}, fmt.Errorf("%w: %w", ErrCreateUser, err)
 		}
@@ -84,7 +82,7 @@ func (service *Service) Exchange(ctx context.Context, oidcToken, client string) 
 	if client == "web" {
 		name = "Web App"
 	}
-	existing, err := service.tokens.FindByUserIDAndName(ctx, user.ID, name)
+	existing, err := service.tokens.FindClientTokens(ctx, user.ID, name)
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrReplaceToken, err)
 	}
@@ -97,7 +95,7 @@ func (service *Service) Exchange(ctx context.Context, oidcToken, client string) 
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrGenerateToken, err)
 	}
-	if _, err := service.tokens.Create(ctx, models.APIToken{Name: name, TokenHash: service.hash(secret), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
+	if _, err := service.tokens.CreateManagedToken(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: tokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}
 	return Result{Token: secret, User: user}, nil

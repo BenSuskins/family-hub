@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -20,7 +21,7 @@ func TestChoreTransactionCommitAndNestedRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := repository.NewChoreRepository(db)
-	task, err := store.Create(ctx, models.Chore{Name: "Original", CreatedByUserID: user.ID, Status: models.ChoreStatusPending})
+	task, err := store.Create(ctx, choreapp.Chore{Name: "Original", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
 	if err != nil {
 		t.Fatal(err)
 	}

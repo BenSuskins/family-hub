@@ -7,6 +7,7 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -17,7 +18,7 @@ type choreFixture struct {
 	store       choreapp.ChoreRepository
 	user        models.User
 	assignments interface {
-		FindByChoreID(context.Context, string) ([]models.ChoreAssignment, error)
+		FindByChoreID(context.Context, string) ([]choreapp.ChoreAssignment, error)
 	}
 }
 
@@ -47,7 +48,7 @@ func TestChoreStoreContract(t *testing.T) {
 				t.Fatalf("missing chore: %v", err)
 			}
 			due := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-			task, err := fixture.store.Create(ctx, models.Chore{Name: "Wash up", CreatedByUserID: user.ID, Status: models.ChoreStatusPending, DueDate: &due})
+			task, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Wash up", CreatedByUserID: user.ID, Status: choredomain.StatusPending, DueDate: &due})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -78,7 +79,7 @@ func TestChoreStoreContract(t *testing.T) {
 
 			resolvedAt := fixedChoreTime()
 			resolvedUser := user.ID
-			legacy, err := fixture.store.Create(ctx, models.Chore{Name: "Imported", CreatedByUserID: user.ID, ResolvedAt: &resolvedAt, ResolvedByUserID: &resolvedUser})
+			legacy, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Imported", CreatedByUserID: user.ID, ResolvedAt: &resolvedAt, ResolvedByUserID: &resolvedUser})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -92,10 +93,10 @@ func TestChoreStoreContract(t *testing.T) {
 				if err := chores.Update(ctx, saved); err != nil {
 					return err
 				}
-				if _, err := assignments.Create(ctx, models.ChoreAssignment{ChoreID: task.ID, UserID: user.ID, Status: models.AssignmentStatusAssigned}); err != nil {
+				if _, err := assignments.Create(ctx, choreapp.ChoreAssignment{ChoreID: task.ID, UserID: user.ID, Status: choreapp.AssignmentStatusAssigned}); err != nil {
 					return err
 				}
-				if _, err := definitions.Create(ctx, models.ChoreSeries{ID: task.ID, Name: "Series", CreatedByUserID: user.ID}); err != nil {
+				if _, err := definitions.Create(ctx, choreapp.ChoreSeries{ID: task.ID, Name: "Series", CreatedByUserID: user.ID}); err != nil {
 					return err
 				}
 				return abort
@@ -142,29 +143,29 @@ func TestChoreStoreContract(t *testing.T) {
 				t.Fatalf("expired transaction changed state: %+v %v", saved, err)
 			}
 
-			if _, err := fixture.store.Create(ctx, models.Chore{Name: "Invalid", CreatedByUserID: "missing-user"}); err == nil {
+			if _, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Invalid", CreatedByUserID: "missing-user"}); err == nil {
 				t.Fatal("accepted a missing creator")
 			}
 
-			if _, err := fixture.store.Create(ctx, models.Chore{Name: "Invalid status", CreatedByUserID: user.ID, Status: models.ChoreStatus("invalid")}); err == nil {
+			if _, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Invalid status", CreatedByUserID: user.ID, Status: choredomain.Status("invalid")}); err == nil {
 				t.Fatal("accepted invalid chore status")
 			}
 			missingCategory := "missing-category"
-			if _, err := fixture.store.Create(ctx, models.Chore{Name: "Invalid category", CreatedByUserID: user.ID, CategoryID: &missingCategory}); err == nil {
+			if _, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Invalid category", CreatedByUserID: user.ID, CategoryID: &missingCategory}); err == nil {
 				t.Fatal("accepted missing category")
 			}
 			if err := fixture.store.Transact(ctx, func(_ choreapp.ChoreRepository, assignments choreapp.ChoreAssignmentRepository, _ choreapp.UserRepository, definitions choreapp.ChoreSeriesRepository) error {
-				if _, err := assignments.Create(ctx, models.ChoreAssignment{ChoreID: "missing-chore", UserID: user.ID}); err == nil {
+				if _, err := assignments.Create(ctx, choreapp.ChoreAssignment{ChoreID: "missing-chore", UserID: user.ID}); err == nil {
 					t.Error("accepted an assignment for a missing chore")
 				}
-				if _, err := definitions.Create(ctx, models.ChoreSeries{Name: "Invalid", CreatedByUserID: "missing-user"}); err == nil {
+				if _, err := definitions.Create(ctx, choreapp.ChoreSeries{Name: "Invalid", CreatedByUserID: "missing-user"}); err == nil {
 					t.Error("accepted a series with a missing creator")
 				}
 
-				if _, err := definitions.Create(ctx, models.ChoreSeries{Name: "Invalid recurrence", CreatedByUserID: user.ID, RecurrenceType: models.RecurrenceType("invalid")}); err == nil {
+				if _, err := definitions.Create(ctx, choreapp.ChoreSeries{Name: "Invalid recurrence", CreatedByUserID: user.ID, RecurrenceType: choredomain.RecurrenceType("invalid")}); err == nil {
 					t.Error("accepted invalid recurrence")
 				}
-				if _, err := assignments.Create(ctx, models.ChoreAssignment{ChoreID: task.ID, UserID: user.ID, Status: models.AssignmentStatus("invalid")}); err == nil {
+				if _, err := assignments.Create(ctx, choreapp.ChoreAssignment{ChoreID: task.ID, UserID: user.ID, Status: choreapp.AssignmentStatus("invalid")}); err == nil {
 					t.Error("accepted invalid assignment status")
 				}
 				return nil
@@ -174,7 +175,7 @@ func TestChoreStoreContract(t *testing.T) {
 
 			err = fixture.store.Transact(ctx, func(_ choreapp.ChoreRepository, _ choreapp.ChoreAssignmentRepository, _ choreapp.UserRepository, definitions choreapp.ChoreSeriesRepository) error {
 				initial := []string{user.ID}
-				created, err := definitions.Create(ctx, models.ChoreSeries{ID: "contract-series", Name: "Series", CreatedByUserID: user.ID, EligibleAssignees: initial})
+				created, err := definitions.Create(ctx, choreapp.ChoreSeries{ID: "contract-series", Name: "Series", CreatedByUserID: user.ID, EligibleAssignees: initial})
 				if err != nil {
 					return err
 				}
@@ -228,7 +229,7 @@ func TestChoreStoreContract(t *testing.T) {
 				t.Fatalf("eligible output alias: %v %v", eligible, err)
 			}
 			earlier := original.Add(-24 * time.Hour)
-			second, err := fixture.store.Create(ctx, models.Chore{Name: "Earlier", CreatedByUserID: user.ID, DueDate: &earlier})
+			second, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Earlier", CreatedByUserID: user.ID, DueDate: &earlier})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -236,7 +237,7 @@ func TestChoreStoreContract(t *testing.T) {
 			if err != nil || len(tasks) != 1 || tasks[0].ID != second.ID {
 				t.Fatalf("ordering and limit: %+v %v", tasks, err)
 			}
-			missingStatus := models.ChoreStatusSkipped
+			missingStatus := choredomain.StatusSkipped
 			tasks, err = fixture.store.FindAll(ctx, choreapp.ChoreFilter{Status: &missingStatus})
 			if err != nil || len(tasks) != 0 {
 				t.Fatalf("status filter: %+v %v", tasks, err)
@@ -282,7 +283,7 @@ func TestChoreLifecycleContract(t *testing.T) {
 			service, store, users := factory(t)
 			ctx := context.Background()
 			due := fixedChoreTime()
-			task, err := service.CreateChore(ctx, models.Chore{Name: "Dishes", CreatedByUserID: users[0].ID, DueDate: &due, RecurrenceType: models.RecurrenceDaily, RecurOnComplete: true}, nil)
+			task, err := service.CreateChore(ctx, choreapp.Chore{Name: "Dishes", CreatedByUserID: users[0].ID, DueDate: &due, RecurrenceType: choredomain.RecurrenceDaily, RecurOnComplete: true}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -296,7 +297,7 @@ func TestChoreLifecycleContract(t *testing.T) {
 			if !errors.Is(service.CompleteChore(ctx, task.ID, users[0].ID), choreapp.ErrChoreAlreadyComplete) {
 				t.Fatal("repeated completion succeeded")
 			}
-			tasks, err := store.FindAll(ctx, choreapp.ChoreFilter{Statuses: []models.ChoreStatus{models.ChoreStatusPending}})
+			tasks, err := store.FindAll(ctx, choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -307,7 +308,7 @@ func TestChoreLifecycleContract(t *testing.T) {
 				t.Fatal(err)
 			}
 			skipped, err := store.FindByID(ctx, tasks[0].ID)
-			if err != nil || skipped.Status != models.ChoreStatusSkipped {
+			if err != nil || skipped.Status != choredomain.StatusSkipped {
 				t.Fatalf("skip: %+v %v", skipped, err)
 			}
 
@@ -330,7 +331,7 @@ func TestChoreLifecycleContract(t *testing.T) {
 				t.Fatalf("history second page: %+v %v", nextPage, err)
 			}
 
-			broken, err := service.CreateChore(ctx, models.Chore{Name: "Invalid rule", CreatedByUserID: users[0].ID, DueDate: &due, RecurrenceType: models.RecurrenceDaily, RecurrenceValue: "{", RecurOnComplete: true}, nil)
+			broken, err := service.CreateChore(ctx, choreapp.Chore{Name: "Invalid rule", CreatedByUserID: users[0].ID, DueDate: &due, RecurrenceType: choredomain.RecurrenceDaily, RecurrenceValue: "{", RecurOnComplete: true}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -338,7 +339,7 @@ func TestChoreLifecycleContract(t *testing.T) {
 				t.Fatal("invalid recurrence was accepted")
 			}
 			afterFailure, err := store.FindByID(ctx, broken.ID)
-			if err != nil || afterFailure.Status != models.ChoreStatusPending || afterFailure.CompletedAt != nil {
+			if err != nil || afterFailure.Status != choredomain.StatusPending || afterFailure.CompletedAt != nil {
 				t.Fatalf("failed resolution was not rolled back: %+v %v", afterFailure, err)
 			}
 		})
@@ -369,7 +370,7 @@ func TestChoreConcurrentCompletionContract(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			service, store, user := factory(t)
 			ctx := context.Background()
-			task, err := service.CreateChore(ctx, models.Chore{Name: "Clean", CreatedByUserID: user.ID}, nil)
+			task, err := service.CreateChore(ctx, choreapp.Chore{Name: "Clean", CreatedByUserID: user.ID}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -395,7 +396,7 @@ func TestChoreConcurrentCompletionContract(t *testing.T) {
 				t.Fatalf("success=%d already resolved=%d", success, alreadyResolved)
 			}
 			saved, err := store.FindByID(ctx, task.ID)
-			if err != nil || saved.Status != models.ChoreStatusCompleted {
+			if err != nil || saved.Status != choredomain.StatusCompleted {
 				t.Fatalf("saved chore: %+v %v", saved, err)
 			}
 		})
@@ -425,24 +426,24 @@ func TestChoreFilteringContract(t *testing.T) {
 			firstDate := fixedChoreTime()
 			secondDate := firstDate.AddDate(0, 0, 1)
 			err := fixture.store.Transact(ctx, func(_ choreapp.ChoreRepository, _ choreapp.ChoreAssignmentRepository, _ choreapp.UserRepository, definitions choreapp.ChoreSeriesRepository) error {
-				_, err := definitions.Create(ctx, models.ChoreSeries{ID: seriesID, Name: "Daily", CreatedByUserID: fixture.user.ID, RecurrenceType: models.RecurrenceDaily})
+				_, err := definitions.Create(ctx, choreapp.ChoreSeries{ID: seriesID, Name: "Daily", CreatedByUserID: fixture.user.ID, RecurrenceType: choredomain.RecurrenceDaily})
 				return err
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			first, err := fixture.store.Create(ctx, models.Chore{Name: "First", CreatedByUserID: fixture.user.ID, AssignedToUserID: &fixture.user.ID, SeriesID: &seriesID, DueDate: &firstDate})
+			first, err := fixture.store.Create(ctx, choreapp.Chore{Name: "First", CreatedByUserID: fixture.user.ID, AssignedToUserID: &fixture.user.ID, SeriesID: &seriesID, DueDate: &firstDate})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := fixture.store.Create(ctx, models.Chore{Name: "Duplicate pending", CreatedByUserID: fixture.user.ID, SeriesID: &seriesID}); err == nil {
+			if _, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Duplicate pending", CreatedByUserID: fixture.user.ID, SeriesID: &seriesID}); err == nil {
 				t.Fatal("accepted two outstanding chores in one series")
 			}
-			_, err = fixture.store.Create(ctx, models.Chore{Name: "Second", CreatedByUserID: fixture.user.ID, SeriesID: &seriesID, DueDate: &secondDate, Status: models.ChoreStatusCompleted})
+			_, err = fixture.store.Create(ctx, choreapp.Chore{Name: "Second", CreatedByUserID: fixture.user.ID, SeriesID: &seriesID, DueDate: &secondDate, Status: choredomain.StatusCompleted})
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = fixture.store.Create(ctx, models.Chore{Name: "Skipped", CreatedByUserID: fixture.user.ID, SeriesID: &seriesID, Status: models.ChoreStatusSkipped})
+			_, err = fixture.store.Create(ctx, choreapp.Chore{Name: "Skipped", CreatedByUserID: fixture.user.ID, SeriesID: &seriesID, Status: choredomain.StatusSkipped})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -458,7 +459,7 @@ func TestChoreFilteringContract(t *testing.T) {
 				{"assignee", choreapp.ChoreFilter{AssignedToUser: &fixture.user.ID}, 1},
 				{"due by", choreapp.ChoreFilter{DueBefore: &firstDate}, 1},
 				{"due from", choreapp.ChoreFilter{DueAfter: &secondDate}, 1},
-				{"recurrence", choreapp.ChoreFilter{RecurrenceTypes: []models.RecurrenceType{models.RecurrenceDaily}}, 2},
+				{"recurrence", choreapp.ChoreFilter{RecurrenceTypes: []choredomain.RecurrenceType{choredomain.RecurrenceDaily}}, 2},
 				{"next in series", choreapp.ChoreFilter{OnlyNextPerSeries: true}, 1},
 			}
 			for _, test := range tests {

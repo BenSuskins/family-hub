@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/google/uuid"
 )
 
@@ -18,12 +19,12 @@ const choreSeriesColumns = `id, name, description, created_by_user_id, category_
 		created_at, updated_at`
 
 type ChoreSeriesRepository interface {
-	FindAll(context.Context) ([]models.ChoreSeries, error)
+	FindAll(context.Context) ([]choreapp.ChoreSeries, error)
 	// FindByID returns the series, or (nil, nil) when no such series exists, so
 	// callers can fall back to per-occurrence fields during the migration window.
-	FindByID(ctx context.Context, id string) (*models.ChoreSeries, error)
-	Create(ctx context.Context, series models.ChoreSeries) (models.ChoreSeries, error)
-	Update(ctx context.Context, series models.ChoreSeries) error
+	FindByID(ctx context.Context, id string) (*choreapp.ChoreSeries, error)
+	Create(ctx context.Context, series choreapp.ChoreSeries) (choreapp.ChoreSeries, error)
+	Update(ctx context.Context, series choreapp.ChoreSeries) error
 	SetRotationCursor(ctx context.Context, seriesID string, userID string) error
 	MarkDeleted(ctx context.Context, seriesID string) error
 	SetEligibleAssignees(ctx context.Context, seriesID string, userIDs []string) error
@@ -38,8 +39,8 @@ func NewChoreSeriesRepository(database *sql.DB) *SQLiteChoreSeriesRepository {
 	return &SQLiteChoreSeriesRepository{database: database}
 }
 
-func (repository *SQLiteChoreSeriesRepository) FindByID(ctx context.Context, id string) (*models.ChoreSeries, error) {
-	var series models.ChoreSeries
+func (repository *SQLiteChoreSeriesRepository) FindByID(ctx context.Context, id string) (*choreapp.ChoreSeries, error) {
+	var series choreapp.ChoreSeries
 	err := repository.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s FROM chore_series WHERE id = ?", choreSeriesColumns), id,
 	).Scan(
@@ -64,7 +65,7 @@ func (repository *SQLiteChoreSeriesRepository) FindByID(ctx context.Context, id 
 	return &series, nil
 }
 
-func (repository *SQLiteChoreSeriesRepository) Create(ctx context.Context, series models.ChoreSeries) (models.ChoreSeries, error) {
+func (repository *SQLiteChoreSeriesRepository) Create(ctx context.Context, series choreapp.ChoreSeries) (choreapp.ChoreSeries, error) {
 	if series.ID == "" {
 		series.ID = uuid.New().String()
 	}
@@ -72,7 +73,7 @@ func (repository *SQLiteChoreSeriesRepository) Create(ctx context.Context, serie
 	series.CreatedAt = now
 	series.UpdatedAt = now
 	if series.RecurrenceType == "" {
-		series.RecurrenceType = models.RecurrenceNone
+		series.RecurrenceType = choredomain.RecurrenceNone
 	}
 
 	_, err := repository.database.ExecContext(ctx,
@@ -89,12 +90,12 @@ func (repository *SQLiteChoreSeriesRepository) Create(ctx context.Context, serie
 		series.CreatedAt, series.UpdatedAt,
 	)
 	if err != nil {
-		return models.ChoreSeries{}, fmt.Errorf("creating chore series: %w", err)
+		return choreapp.ChoreSeries{}, fmt.Errorf("creating chore series: %w", err)
 	}
 	return series, nil
 }
 
-func (repository *SQLiteChoreSeriesRepository) Update(ctx context.Context, series models.ChoreSeries) error {
+func (repository *SQLiteChoreSeriesRepository) Update(ctx context.Context, series choreapp.ChoreSeries) error {
 	series.UpdatedAt = time.Now()
 	_, err := repository.database.ExecContext(ctx,
 		`UPDATE chore_series SET name = ?, description = ?, category_id = ?,
@@ -172,7 +173,7 @@ func (repository *SQLiteChoreSeriesRepository) GetEligibleAssignees(ctx context.
 	return userIDs, rows.Err()
 }
 
-func (repository *SQLiteChoreSeriesRepository) FindAll(ctx context.Context) ([]models.ChoreSeries, error) {
+func (repository *SQLiteChoreSeriesRepository) FindAll(ctx context.Context) ([]choreapp.ChoreSeries, error) {
 	rows, err := repository.database.QueryContext(ctx, "SELECT id FROM chore_series ORDER BY name COLLATE NOCASE,id")
 	if err != nil {
 		return nil, err
@@ -191,7 +192,7 @@ func (repository *SQLiteChoreSeriesRepository) FindAll(ctx context.Context) ([]m
 		return nil, err
 	}
 	rows.Close()
-	result := []models.ChoreSeries{}
+	result := []choreapp.ChoreSeries{}
 	for _, identifier := range identifiers {
 		definition, err := repository.FindByID(ctx, identifier)
 		if err != nil {

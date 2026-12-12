@@ -73,7 +73,7 @@ func TestMealPlanRepository_UpsertOverwrites(t *testing.T) {
 	}
 }
 
-func TestMealPlanRepository_FindByDate_Ordered(t *testing.T) {
+func TestMealPlanRepository_FindAll_SingleDayOrdered(t *testing.T) {
 	db := testutil.NewTestDatabase(t)
 	userRepo := repository.NewUserRepository(db)
 	mealRepo := repository.NewMealPlanRepository(db)
@@ -95,7 +95,7 @@ func TestMealPlanRepository_FindByDate_Ordered(t *testing.T) {
 		Name: "Sandwich", CreatedByUserID: user.ID,
 	})
 
-	meals, err := mealRepo.FindByDate(ctx, "2025-06-15")
+	meals, err := mealRepo.FindAll(ctx, mealapp.Filter{DateFrom: "2025-06-15", DateTo: "2025-06-15"})
 	if err != nil {
 		t.Fatalf("finding meals: %v", err)
 	}

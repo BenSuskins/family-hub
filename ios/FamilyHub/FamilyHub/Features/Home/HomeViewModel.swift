@@ -9,13 +9,17 @@ final class HomeViewModel {
     var state: ViewState<DashboardStats> = .idle
     var users: [String: User] = [:]
     var currentUser: User?
-    var todayEvents: [CalendarEvent] = []
+    var todayEvents: [CalendarEvent] { dashboard?.events ?? [] }
     private(set) var pendingChoreIDs: Set<String> = []
     private(set) var confirmingChoreIDs: Set<String> = []
-    private(set) var hasLoadedAgenda = false
     var completedChoreIDs: Set<String> = []
     private(set) var refreshErrors: [String: APIError] = [:]
     private(set) var snapshotMetadata: SnapshotMetadata?
+    var dashboard: DashboardStats? {
+        if case .loaded(let stats) = state { return stats }
+        return nil
+    }
+
     private var loadTask: Task<Void, Never>?
 
     let apiClient: any APIClientProtocol
@@ -43,32 +47,31 @@ final class HomeViewModel {
     }
 
     private func performLoad(forceRefresh: Bool) async {
-        if case .loaded = state {} else { state = .loading }
+        if dashboard?.isCurrentDay(at: Date()) != true { state = .loading }
         refreshErrors = [:]
-        async let dashboard: Void = loadDashboard(forceRefresh: forceRefresh)
         async let users: Void = loadUsers(forceRefresh: forceRefresh)
         async let profile: Void = loadProfile(forceRefresh: forceRefresh)
-        async let calendar: Void = loadCalendar(forceRefresh: forceRefresh)
-        _ = await (dashboard, users, profile, calendar)
+        await loadDashboard(forceRefresh: forceRefresh)
+        _ = await (users, profile)
+        if let stats = dashboard, stats.canPublishWidget, refreshErrors["dashboard"] == nil {
+            WidgetPublisher.publish(stats: stats, events: todayEvents, users: self.users)
+        }
     }
 
     private func loadDashboard(forceRefresh: Bool) async {
         do {
             let stats = try await apiClient.fetchDashboardStats(forceRefresh: forceRefresh)
             guard !Task.isCancelled else { return }
-            snapshotMetadata = await apiClient.snapshotMetadata(for: "dashboard-\(APIDate.dayString(Date()))")
+            snapshotMetadata = await apiClient.snapshotMetadata(for: "today-\(APIDate.dayString(Date()))")
             state = .loaded(stats)
             let activeIDs = Set((stats.choresOverdueList + stats.choresDueTodayList).map(\.id))
             completedChoreIDs.formIntersection(activeIDs)
-            WidgetPublisher.publish(stats: stats, events: todayEvents, users: users)
         } catch { record(error, section: "dashboard") }
     }
 
     private func loadUsers(forceRefresh: Bool) async {
         do {
             users = try await apiClient.fetchUsers(forceRefresh: forceRefresh).keyedByID
-            guard !Task.isCancelled else { return }
-            if case .loaded(let stats) = state { WidgetPublisher.publish(stats: stats, events: todayEvents, users: users) }
         } catch { record(error, section: "users") }
     }
 
@@ -77,22 +80,25 @@ final class HomeViewModel {
         catch { record(error, section: "profile") }
     }
 
-    private func loadCalendar(forceRefresh: Bool) async {
-        do {
-            let response = try await apiClient.fetchCalendar(view: "day", date: Date(), forceRefresh: forceRefresh)
-            guard !Task.isCancelled else { return }
-            todayEvents = response.events
-            hasLoadedAgenda = true
-            if case .loaded(let stats) = state { WidgetPublisher.publish(stats: stats, events: todayEvents, users: users) }
-        } catch { record(error, section: "calendar") }
-    }
-
     private func record(_ error: Error, section: String) {
         guard !Task.isCancelled else { return }
         let apiError = APIError.from(error)
         refreshErrors[section] = apiError
         if section == "dashboard", case .idle = state { state = .failed(apiError) }
         if section == "dashboard", case .loading = state { state = .failed(apiError) }
+    }
+
+    func outstanding(_ chores: [Chore]) -> [Chore] {
+        let pending = chores.filter { !completedChoreIDs.contains($0.id) }
+        guard let id = currentUser?.id else { return pending }
+        let mine = pending.filter { $0.assignedToUserID == id }
+        let others = pending.filter { $0.assignedToUserID != nil && $0.assignedToUserID != id }
+        return mine + others + pending.filter { $0.assignedToUserID == nil }
+    }
+
+    func myOverdueChores(_ chores: [Chore]) -> [Chore] {
+        guard let id = currentUser?.id else { return [] }
+        return chores.filter { $0.assignedToUserID == id && !completedChoreIDs.contains($0.id) }
     }
 
     func completeChore(id: String) async -> Bool {

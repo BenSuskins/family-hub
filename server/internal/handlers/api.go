@@ -197,21 +197,13 @@ func (handler *APIHandler) ListCategories(w http.ResponseWriter, r *http.Request
 }
 
 func (handler *APIHandler) DashboardStats(w http.ResponseWriter, r *http.Request) {
-	stats, err := handler.dashboard.Stats(r.Context())
+	stats, err := handler.dashboard.Stats(r.Context(), r.URL.Query().Get("departures") == "true")
 	if err != nil {
-		message := "failed to load due chores"
-		switch {
-		case errors.Is(err, dashboardapp.ErrLocation):
-			message = "failed to load household time zone"
-		case errors.Is(err, dashboardapp.ErrBins):
-			message = "failed to load bin schedule"
-		case errors.Is(err, dashboardapp.ErrWeeklyMeals):
-			message = "failed to load weekly meals"
-		case errors.Is(err, dashboardapp.ErrTodayMeals):
-			message = "failed to load today's meals"
+		if len(stats.Unavailable) == 0 {
+			writeAPIError(w, r, http.StatusInternalServerError, "failed to load household dashboard", err)
+			return
 		}
-		writeAPIError(w, r, http.StatusInternalServerError, message, err)
-		return
+		slog.WarnContext(r.Context(), "partial dashboard", "sections", stats.Unavailable, "error", err)
 	}
 	writeJSON(w, http.StatusOK, mapDashboard(stats))
 }

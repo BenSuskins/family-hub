@@ -126,8 +126,6 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	identityService := identityapp.New(services.NewOIDCProvider(cfg.OIDCUserInfoURL, oidcClient), userRepo, tokenRepo, services.NewCredentialSecret, repository.HashToken)
 	recipeCatalogue := recipeapp.NewCatalogue(recipeRepo, recipeRepo, mealService)
 	binService := binsapp.New(services.NewBinScheduleAdapter(settingsRepo), services.BinCalendarParser{}, cfg.PushConfigured() || messageSender != nil, now)
-	dashboard := dashboardapp.New(services.NewDashboardLocation(settingsRepo), services.NewDashboardBins(binService), services.NewDashboardChores(choreService), services.NewDashboardMeals(mealService), now)
-	apiHandler := handlers.NewAPIHandler(userapp.New(userRepo), categoryapp.New(categoryRepo), services.NewCalendarView(settingsRepo, choreService, icalFetcher, mealService, now), identityapp.NewTokenAdministration(tokenRepo, services.NewCredentialSecret, repository.HashToken), householdService, choreService, mealService, recipeCatalogue, inventoryService, stockService, recipeExtractor, identityService, dashboard, cfg.OIDCClientID, cfg.OIDCIssuer)
 	calendarSubscriptionsHandler := handlers.NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(icalSubRepo, icalFetcher, nil))
 	imageHandler := handlers.NewImageHandler(recipeRepo)
 	profileHandler := handlers.NewProfileHandler(userRepo)
@@ -138,6 +136,16 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	weatherProvider := weatherapp.New(services.NewOpenMeteo(providerClient, "https://api.open-meteo.com/v1/forecast", now), now)
 	drivingProvider := services.NewGoogleDriving(providerClient, cfg.GoogleMapsAPIKey, "https://maps.googleapis.com/maps/api/geocode/json", "https://routes.googleapis.com/directions/v2:computeRoutes")
 	departureService := commuteapp.NewDepartureService(services.NewDepartureCalendar(icalFetcher), drivingProvider, now)
+	sources := dashboardapp.Sources{
+		Home: householdService, Bins: services.NewDashboardBins(binService),
+		Chores: services.NewDashboardChores(choreService), Meals: services.NewDashboardMeals(mealService),
+		Calendar: services.DashboardCalendar{Calendar: icalFetcher}, Weather: weatherProvider,
+	}
+	if cfg.GoogleMapsAPIKey != "" {
+		sources.Departures = departureService
+	}
+	dashboard := dashboardapp.New(sources, now)
+	apiHandler := handlers.NewAPIHandler(userapp.New(userRepo), categoryapp.New(categoryRepo), services.NewCalendarView(settingsRepo, choreService, icalFetcher, mealService, now), identityapp.NewTokenAdministration(tokenRepo, services.NewCredentialSecret, repository.HashToken), householdService, choreService, mealService, recipeCatalogue, inventoryService, stockService, recipeExtractor, identityService, dashboard, cfg.OIDCClientID, cfg.OIDCIssuer)
 	householdHandler := handlers.NewHouseholdHandler(householdService, weatherProvider, departureService, shoppingapp.New(repository.NewShoppingRepository(database, repository.NewShoppingInventory), uuid.NewString, now))
 	reminderHandler := handlers.NewChoreReminderHandler(notifications.NewReminderManagement(reminderConfig, settingsRepo, notificationRepo, repository.HashToken), cfg.PushConfigured() || messageSender != nil)
 	binCollectionsHandler := handlers.NewBinCollectionsHandler(binService)

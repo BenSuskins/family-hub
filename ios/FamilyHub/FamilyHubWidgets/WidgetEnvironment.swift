@@ -40,23 +40,17 @@ enum WidgetEnvironment {
     /// often unreachable away from home, so that is an ordinary outcome rather
     /// than a failure worth surfacing.
     ///
-    /// Three requests in parallel. Only the dashboard is load-bearing: it
-    /// carries the outstanding chores and today's meals, and there is no
-    /// honest day to draw without it. The calendar and the user list each
-    /// degrade a part of the widget rather than the whole of it, so a failure
-    /// in either is swallowed — a day with its events missing still beats
-    /// "can't reach the hub".
+    /// Publish only when every section rendered by the widget is available.
     static func fetchSnapshot() async -> TodayWidgetData? {
         guard let client = client() else { return nil }
 
-        async let statsTask = client.fetchDashboardStats()
-        async let calendarTask = client.fetchCalendar(view: "day", date: Date())
+        async let statsTask = client.fetchWidgetDashboard()
         async let usersTask = client.fetchUsers()
         do {
             let stats = try await statsTask
-            let events = (try? await calendarTask)?.events ?? []
+            guard stats.canPublishWidget else { return nil }
             let users = (try? await usersTask) ?? []
-            return TodayWidgetData.from(stats: stats, events: events, users: users.keyedByID)
+            return TodayWidgetData.from(stats: stats, events: stats.events, users: users.keyedByID)
         } catch {
             return nil
         }

@@ -23,9 +23,8 @@ func (fake *mealFake) FindByDateAndType(context.Context, string, app.Type) (app.
 func (fake *mealFake) FindAll(context.Context, app.Filter) ([]app.Meal, error) {
 	return nil, nil
 }
-func (fake *mealFake) FindByDate(context.Context, string) ([]app.Meal, error) { return nil, nil }
-func (fake *mealFake) Delete(context.Context, string, app.Type) error         { return nil }
-func (fake *mealFake) ClearRecipeID(context.Context, string) error            { return nil }
+func (fake *mealFake) Delete(context.Context, string, app.Type) error { return nil }
+func (fake *mealFake) ClearRecipeID(context.Context, string) error    { return nil }
 func TestSaveDistinguishesWriteAndReadFailures(t *testing.T) {
 	store := &mealFake{}
 	service := app.New(store)

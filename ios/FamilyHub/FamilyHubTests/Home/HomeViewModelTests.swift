@@ -54,6 +54,25 @@ final class HomeViewModelTests: XCTestCase {
         }
     }
 
+    func testPersonalChoresComeFirstWithoutHidingHouseholdWork() {
+        let model = HomeViewModel(apiClient: FakeAPIClient())
+        model.currentUser = User(id: "me", name: "Me", email: "", avatarURL: "", role: "member")
+        model.completedChoreIDs = ["done"]
+        let chores = ["shared", "other", "me", "done"].map { id in
+            Chore(id: id, name: id, description: "", status: .pending, assignedToUserID: id == "shared" ? nil : id)
+        }
+        XCTAssertEqual(model.outstanding(chores).map(\.id), ["me", "other", "shared"])
+        XCTAssertEqual(model.myOverdueChores(chores).map(\.id), ["me"])
+
+        model.currentUser = User(id: "other", name: "Partner", email: "", avatarURL: "", role: "member")
+        XCTAssertEqual(model.outstanding(chores).map(\.id), ["other", "me", "shared"])
+        XCTAssertEqual(model.myOverdueChores(chores).map(\.id), ["other"])
+
+        model.currentUser = nil
+        XCTAssertEqual(model.outstanding(chores).map(\.id), ["shared", "other", "me"])
+        XCTAssertTrue(model.myOverdueChores(chores).isEmpty)
+    }
+
     func testInitialStateIsIdle() {
         let viewModel = HomeViewModel(apiClient: FakeAPIClient())
         guard case .idle = viewModel.state else {
@@ -78,14 +97,16 @@ final class HomeViewModelTests: XCTestCase {
     func testIndependentHomeFailuresKeepDashboardVisible() async {
         let fake = FakeAPIClient()
         fake.usersResult = .failure(APIError.offline)
-        fake.calendarResult = .failure(APIError.server(status: 500, serverMessage: nil))
+        fake.dashboardResult = .success(DashboardStats(choresDueToday: 0, choresOverdue: 0,
+            choresDueTodayList: [], choresOverdueList: [], mealsThisWeek: 0, todayMeals: [], unavailable: ["calendar"]))
         let viewModel = HomeViewModel(apiClient: fake)
 
         await viewModel.load()
 
         guard case .loaded(let stats) = viewModel.state else { return XCTFail("Dashboard remains visible") }
         XCTAssertEqual(stats.choresDueToday, 0)
-        XCTAssertEqual(Set(viewModel.refreshErrors.keys), ["users", "calendar"])
+        XCTAssertEqual(Set(viewModel.refreshErrors.keys), ["users"])
+        XCTAssertFalse(stats.canPublishWidget)
     }
 
     func testCompleteChoreSuccess() async {

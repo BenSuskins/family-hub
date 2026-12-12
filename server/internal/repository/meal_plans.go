@@ -62,10 +62,6 @@ func (repository *SQLiteMealPlanRepository) FindAll(ctx context.Context, filter 
 	return scanMealPlans(rows)
 }
 
-func (repository *SQLiteMealPlanRepository) FindByDate(ctx context.Context, date string) ([]mealapp.Meal, error) {
-	return repository.FindAll(ctx, mealapp.Filter{DateFrom: date, DateTo: date})
-}
-
 func (repository *SQLiteMealPlanRepository) Upsert(ctx context.Context, input mealapp.Meal) error {
 	meal := mealToRecord(input)
 	now := time.Now()

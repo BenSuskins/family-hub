@@ -255,7 +255,10 @@ final class DemoAPIClient: APIClientProtocol {
             choresDueTodayList: dueToday,
             choresOverdueList: overdue,
             mealsThisWeek: meals.count,
-            todayMeals: todayMeals
+            todayMeals: todayMeals,
+            events: try await fetchCalendar(view: "day", date: Date()).events,
+            weather: try await fetchWeather(),
+            departures: try await fetchDepartures()
         )
     }
 

@@ -1,35 +1,22 @@
 import SwiftUI
 import FamilyHubKit
 
-struct HouseholdCardsView: View {
-    let model: HouseholdViewModel
+struct DepartureLink: View {
+    let departure: Departure
+    let now: Date
+    let event: CalendarEvent?
     let apiClient: any APIClientProtocol
-    let events: [CalendarEvent]
-
-    private func modelEvent(_ departure: Departure) -> CalendarEvent? {
-        events.first { $0.id == departure.eventID }
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                if let departure = model.departures?.items.first(where: { $0.countdown(at: context.date) != nil }) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        DepartureCard(departure: departure, now: context.date, compact: true)
-                        Divider().padding(.horizontal, 20)
-                        NavigationLink {
-                            DepartureEventView(departure: departure, initialEvent: modelEvent(departure), apiClient: apiClient)
-                        } label: {
-                            HStack { Text("View event"); Spacer(); Image(systemName: "chevron.right") }
-                                .padding(20).frame(minHeight: 44)
-                        }.buttonStyle(.plain).foregroundStyle(AppTheme.accent)
-                    }
-                    .background(AppTheme.departure, in: RoundedRectangle(cornerRadius: 28))
-                }
-            }
+        NavigationLink {
+            DepartureEventView(departure: departure, initialEvent: event, apiClient: apiClient)
+        } label: {
+            DepartureCard(departure: departure, now: now, compact: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppTheme.departure, in: RoundedRectangle(cornerRadius: 28))
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 16)
+        .buttonStyle(.plain)
+        .accessibilityHint("View event")
     }
 }
 

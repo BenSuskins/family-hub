@@ -188,7 +188,7 @@ func TestUndatedTasksAppearOnHomeAndCanRepeat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	today, overdue, err := service.DueTasks(context.Background())
+	today, overdue, err := service.DueTasks(context.Background(), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -37,6 +37,15 @@ import {
   type DisplayEvent,
 } from "@/lib/display-logic";
 
+type Dashboard = {
+  unavailable?: string[];
+  household_date: string;
+  chores_due_today_list: DisplayChore[];
+  chores_overdue_list: DisplayChore[];
+  weather?: Weather;
+  departures?: Snapshot["departures"];
+};
+
 type DisplaySnapshotState = {
   snapshot: Snapshot | null;
   householdName: string;
@@ -136,21 +145,34 @@ export function useDisplaySnapshot(
           "meals",
           displayRequest(`/api/display/meals?week=${today}`, token),
         ]);
-      if (sections.has("chores"))
-        fetches.push([
-          "dashboard-chores",
-          displayRequest("/api/display/dashboard", token),
-        ]);
-      if (sections.has("weather"))
-        fetches.push([
-          "weather",
-          displayRequest("/api/display/weather", token),
-        ]);
-      if (sections.has("departures"))
-        fetches.push([
-          "departures",
-          displayRequest("/api/display/departures", token),
-        ]);
+      const shared = ["chores", "weather", "departures"] as const;
+      const enabled = shared.filter((key) => sections.has(key));
+      if (enabled.length) {
+        const dashboard = displayRequest<Dashboard>(
+          sections.has("departures")
+            ? "/api/display/dashboard?departures=true"
+            : "/api/display/dashboard",
+          token,
+        );
+        for (const key of enabled) {
+          fetches.push([
+            key,
+            dashboard.then((day) => {
+              if (
+                day.household_date !== today ||
+                day.unavailable?.includes(key)
+              )
+                throw new Error(resourceName(key));
+              if (key === "chores")
+                return [
+                  ...day.chores_overdue_list,
+                  ...day.chores_due_today_list,
+                ];
+              return day[key];
+            }),
+          ]);
+        }
+      }
       if (sections.has("bins"))
         fetches.push([
           "bins",
@@ -187,13 +209,6 @@ export function useDisplaySnapshot(
           successfulResources.push(resource);
         } else nextFailures.push(resourceName(resource));
       });
-      const dashboardChores = values.get("dashboard-chores") as
-        | {
-            chores_due_today_list?: DisplayChore[];
-            chores_overdue_list?: DisplayChore[];
-          }
-        | undefined;
-      const dashboardChoresAvailable = values.has("dashboard-chores");
       const calendarResponses = calendarWeeks.map(
         (week) =>
           values.get(`calendar-week-${week}`) as
@@ -229,7 +244,7 @@ export function useDisplaySnapshot(
           : resourceKey;
         if (result.status === "fulfilled")
           resourceAvailability[resource] = "available";
-        else if (previous?.availability[resource])
+        else if (previous?.resourceUpdatedAt[resource])
           resourceAvailability[resource] = "stale";
         else resourceAvailability[resource] = "unavailable";
       }
@@ -251,25 +266,13 @@ export function useDisplaySnapshot(
           resourceAvailability.meals = "available";
         }
       }
-      if (sections.has("chores")) {
-        if (dashboardChoresAvailable) {
-          resourceAvailability.chores = "available";
-        } else if (previous?.resourceUpdatedAt.chores) {
-          resourceAvailability.chores = "stale";
-        } else {
-          resourceAvailability.chores = "unavailable";
-        }
-      }
       const next: Snapshot = {
         schemaVersion: 2,
         displayId: displaySettings.id,
         householdName: nextHouseholdName,
         events: weekEvents,
-        chores: dashboardChoresAvailable
-          ? [
-              ...(dashboardChores?.chores_overdue_list ?? []),
-              ...(dashboardChores?.chores_due_today_list ?? []),
-            ]
+        chores: values.has("chores")
+          ? (values.get("chores") as DisplayChore[])
           : (previous?.chores ?? []).filter(
               (chore) =>
                 chore.Status === "overdue" ||
@@ -304,8 +307,6 @@ export function useDisplaySnapshot(
         next.resourceUpdatedAt.events = now.toISOString();
       if (sections.has("meals") && resourceAvailability.meals === "available")
         next.resourceUpdatedAt.meals = now.toISOString();
-      if (dashboardChoresAvailable)
-        next.resourceUpdatedAt.chores = now.toISOString();
       snapshotRef.current = next;
       setSnapshot(next);
       setFailures([...new Set(nextFailures)]);

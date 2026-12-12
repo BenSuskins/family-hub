@@ -5,19 +5,24 @@ import (
 	"time"
 
 	binsapp "github.com/bensuskins/family-hub/internal/application/bins"
+	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	dashboardapp "github.com/bensuskins/family-hub/internal/application/dashboard"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-	"github.com/bensuskins/family-hub/internal/repository"
 )
 
-type DashboardLocation struct{ settings repository.SettingsRepository }
+type DashboardCalendar struct{ Calendar *calendarapp.Service }
 
-func NewDashboardLocation(settings repository.SettingsRepository) *DashboardLocation {
-	return &DashboardLocation{settings: settings}
-}
-func (adapter *DashboardLocation) Location(ctx context.Context) (*time.Location, error) {
-	return HouseholdLocation(ctx, adapter.settings)
+func (adapter DashboardCalendar) Events(ctx context.Context, start, end time.Time) ([]dashboardapp.Event, error) {
+	events, err := adapter.Calendar.Events(ctx, start, end)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]dashboardapp.Event, len(events))
+	for i, event := range events {
+		result[i] = dashboardapp.Event{ID: event.ID, Title: event.Title, Description: event.Description, Location: event.Location, StartTime: event.StartTime, EndTime: event.EndTime, AllDay: event.AllDay, Color: event.Color}
+	}
+	return result, nil
 }
 
 type DashboardBins struct{ service *binsapp.Service }
@@ -42,8 +47,8 @@ type DashboardChores struct{ service *choreapp.ChoreService }
 func NewDashboardChores(service *choreapp.ChoreService) *DashboardChores {
 	return &DashboardChores{service: service}
 }
-func (adapter *DashboardChores) Due(ctx context.Context) ([]dashboardapp.Chore, []dashboardapp.Chore, error) {
-	today, overdue, err := adapter.service.DueTasks(ctx)
+func (adapter *DashboardChores) Due(ctx context.Context, now time.Time) ([]dashboardapp.Chore, []dashboardapp.Chore, error) {
+	today, overdue, err := adapter.service.DueTasks(ctx, now)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -67,10 +72,6 @@ func NewDashboardMeals(service *mealapp.Service) *DashboardMeals {
 }
 func (adapter *DashboardMeals) Between(ctx context.Context, from, to string) ([]dashboardapp.Meal, error) {
 	meals, err := adapter.service.FindAll(ctx, mealapp.Filter{DateFrom: from, DateTo: to})
-	return dashboardMeals(meals), err
-}
-func (adapter *DashboardMeals) On(ctx context.Context, date string) ([]dashboardapp.Meal, error) {
-	meals, err := adapter.service.FindByDate(ctx, date)
 	return dashboardMeals(meals), err
 }
 func dashboardMeals(meals []mealapp.Meal) []dashboardapp.Meal {

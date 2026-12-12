@@ -59,6 +59,7 @@ public final class APIClient: APIClientProtocol {
         key: String,
         freshness: TimeInterval,
         forceRefresh: Bool = false,
+        canCache: (T) -> Bool = { _ in true },
         operation: @MainActor @escaping () async throws -> T
     ) async throws -> T {
         guard let namespace = await cacheNamespace() else { return try await operation() }
@@ -66,7 +67,7 @@ public final class APIClient: APIClientProtocol {
         let snapshot = await snapshotCache.read(namespace: namespace, key: key)
         guard cacheGeneration == generation, lastCacheNamespace == namespace else { return try await operation() }
         if !forceRefresh, let snapshot, snapshot.metadata.isFresh,
-           let value = try? JSONDecoder().decode(T.self, from: snapshot.data) { return value }
+           let value = try? JSONDecoder().decode(T.self, from: snapshot.data), canCache(value) { return value }
         do {
             let requestKey = "\(namespace)|\(key)"
             let requestID: UUID
@@ -87,14 +88,15 @@ public final class APIClient: APIClientProtocol {
                 throw error
             }
             if inFlightGets[requestKey]?.id == requestID { inFlightGets[requestKey] = nil }
-            if cacheGeneration == generation, lastCacheNamespace == namespace {
+            let value = try JSONDecoder().decode(T.self, from: data)
+            if canCache(value), cacheGeneration == generation, lastCacheNamespace == namespace {
                 await snapshotCache.write(data, namespace: namespace, key: key, freshness: freshness, generation: generation)
             }
-            return try JSONDecoder().decode(T.self, from: data)
+            return value
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            if let snapshot, let value = try? JSONDecoder().decode(T.self, from: snapshot.data) { return value }
+            if let snapshot, let value = try? JSONDecoder().decode(T.self, from: snapshot.data), canCache(value) { return value }
             throw error
         }
     }
@@ -186,7 +188,7 @@ public final class APIClient: APIClientProtocol {
     }
 
     private func invalidateDashboardAndCalendar(on date: Date = Date()) async {
-        await removeSnapshot(key: "dashboard-\(APIDate.dayString(date))")
+        await removeSnapshot(key: "today-\(APIDate.dayString(date))")
         await removeSnapshot(key: "calendar-\(CalendarSchedule().monthKey(date))")
     }
 
@@ -507,14 +509,20 @@ public final class APIClient: APIClientProtocol {
 
     // MARK: - APIClientProtocol
 
+    /// WidgetKit holds its own last good snapshot and never needs driving estimates.
+    public func fetchWidgetDashboard() async throws -> DashboardStats {
+        try await get("api/dashboard", decoder: Self.isoDecoder)
+    }
+
     public func fetchDashboardStats() async throws -> DashboardStats {
         try await fetchDashboardStats(forceRefresh: false)
     }
 
     public func fetchDashboardStats(forceRefresh: Bool) async throws -> DashboardStats {
         let date = APIDate.dayString(Date())
-        return try await cached(key: "dashboard-\(date)", freshness: freshness.dashboard, forceRefresh: forceRefresh) {
-            try await self.get("api/dashboard")
+        return try await cached(key: "today-\(date)", freshness: freshness.dashboard, forceRefresh: forceRefresh,
+                                canCache: { $0.unavailable.isEmpty && $0.isCurrentDay(at: Date()) }) {
+            try await self.get("api/dashboard", queryItems: [URLQueryItem(name: "departures", value: "true")], decoder: Self.isoDecoder)
         }
     }
 

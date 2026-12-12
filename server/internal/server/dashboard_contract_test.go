@@ -34,7 +34,7 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &data); err != nil {
 				t.Fatal(err)
 			}
-			for _, field := range []string{"chores_due_today_list", "chores_overdue_list", "today_meals", "bin_collections_tomorrow"} {
+			for _, field := range []string{"events", "tomorrow_events", "chores_due_today_list", "chores_overdue_list", "today_meals", "bin_collections_tomorrow"} {
 				if string(data[field]) != "[]" {
 					t.Fatalf("%s = %s, want []", field, data[field])
 				}
@@ -50,16 +50,20 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	anchor := time.Now()
-	date := anchor.Format("2006-01-02")
-	if err := repository.NewMealPlanRepository(fixture.database).Upsert(ctx, mealapp.Meal{Date: date, MealType: mealapp.Dinner, Name: "Soup", Notes: "Warm", CreatedByUserID: user.ID}); err != nil {
-		t.Fatal(err)
-	}
 	location, err := time.LoadLocation("Europe/London")
 	if err != nil {
 		t.Fatal(err)
 	}
-	tomorrow := anchor.In(location).AddDate(0, 0, 1).Format("2006-01-02")
+	anchor := time.Now().In(location)
+	date := anchor.Format(time.DateOnly)
+	meals := repository.NewMealPlanRepository(fixture.database)
+	for offset, name := range map[int]string{-1: "Yesterday", 0: "Soup", 6: "Last day", 7: "Next week"} {
+		day := anchor.AddDate(0, 0, offset).Format(time.DateOnly)
+		if err := meals.Upsert(ctx, mealapp.Meal{Date: day, MealType: mealapp.Dinner, Name: name, Notes: "Warm", CreatedByUserID: user.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tomorrow := anchor.AddDate(0, 0, 1).Format("2006-01-02")
 	schedule, err := json.Marshal(models.BinSchedule{Enabled: true, Collections: []models.BinCollection{{Date: tomorrow, Type: "food_caddy", Name: "Food caddy"}, {Date: "1900-01-01", Type: "grey", Name: "Waste"}}})
 	if err != nil {
 		t.Fatal(err)
@@ -70,8 +74,7 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 	for _, route := range routes {
 		t.Run(route.path+" populated", func(t *testing.T) {
 			response := fixture.request(t, http.MethodGet, route.path, route.token, "", true)
-			now := time.Now()
-			if now.Format("2006-01-02") != date || now.In(location).AddDate(0, 0, 1).Format("2006-01-02") != tomorrow {
+			if time.Now().In(location).Format(time.DateOnly) != date {
 				t.Skip("date changed during dashboard request")
 			}
 			if response.Code != http.StatusOK {
@@ -81,6 +84,7 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 				ChoresDueToday int                          `json:"chores_due_today"`
 				ChoresOverdue  int                          `json:"chores_overdue"`
 				Chores         []map[string]json.RawMessage `json:"chores_due_today_list"`
+				MealsThisWeek  int                          `json:"meals_this_week"`
 				Meals          []map[string]json.RawMessage `json:"today_meals"`
 				Bins           []map[string]string          `json:"bin_collections_tomorrow"`
 			}
@@ -104,7 +108,7 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 			if actualID != chore.ID {
 				t.Fatalf("chore ID %q", actualID)
 			}
-			if len(body.Meals) != 1 {
+			if body.MealsThisWeek != 2 || len(body.Meals) != 1 {
 				t.Fatalf("meals: %s", response.Body.String())
 			}
 			mealFields := []string{"Date", "MealType", "RecipeID", "Name", "Notes", "CreatedByUserID", "CreatedAt", "UpdatedAt"}
@@ -123,5 +127,23 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 				t.Fatalf("bins: %+v", body.Bins)
 			}
 		})
+	}
+}
+
+func TestDashboardIsolatesMalformedBinSchedule(t *testing.T) {
+	f := newContractFixture(t)
+	if err := repository.NewSettingsRepository(f.database).Set(t.Context(), "bin_schedule", "{"); err != nil {
+		t.Fatal(err)
+	}
+	for path, token := range map[string]string{"/api/dashboard": "member", "/api/display/dashboard": "display"} {
+		got := f.request(t, http.MethodGet, path, token, "", true)
+		var body struct {
+			Date        string `json:"household_date"`
+			Timezone    string
+			Unavailable []string
+		}
+		if err := json.Unmarshal(got.Body.Bytes(), &body); err != nil || got.Code != 200 || body.Date == "" || body.Timezone != "Europe/London" || !reflect.DeepEqual(body.Unavailable, []string{"bins"}) {
+			t.Fatalf("%s: %d %s %v", path, got.Code, got.Body, err)
+		}
 	}
 }

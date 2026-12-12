@@ -40,6 +40,12 @@ func (service *DepartureService) Departures(ctx context.Context, home Home) (Dep
 	if err != nil {
 		return result, errors.New("calendar unavailable")
 	}
+	return service.Estimate(ctx, home, now, end, events)
+}
+
+// Estimate uses the same event list and day boundary as the caller.
+func (service *DepartureService) Estimate(ctx context.Context, home Home, now, end time.Time, events []Event) (Departures, error) {
+	result := Departures{Status: "ok", Items: []Departure{}}
 	counts := departureEvaluationCounts{calendarEvents: len(events)}
 	defer func() {
 		slog.Info("departure estimates evaluated",
@@ -57,6 +63,9 @@ func (service *DepartureService) Departures(ctx context.Context, home Home) (Dep
 	events = append([]Event(nil), events...)
 	sort.SliceStable(events, func(first, second int) bool { return events[first].StartTime.Before(events[second].StartTime) })
 	for _, event := range events {
+		if err := ctx.Err(); err != nil {
+			return Departures{}, err
+		}
 		if event.AllDay {
 			counts.skippedAllDay++
 			continue

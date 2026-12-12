@@ -215,7 +215,7 @@ These routes accept only a display-scoped Bearer token. The token cannot authent
 | `GET /api/display/departures` | Read today's departure context. | Wall display | Display token |
 | `GET /api/display/bin-collections` | Read the household bin collection schedule. | Wall display | Display token |
 | `GET /api/display/chores` | Read household chores. | Wall display | Display token |
-| `GET /api/display/dashboard` | Read dashboard counts and today's/overdue chores for the display overview. | Wall display | Display token |
+| `GET /api/display/dashboard` | Same household dates and counts as `GET /api/dashboard` for the wall display. | Wall display | Display token |
 | `POST /api/display/chores/{id}/complete` | Complete a chore and attribute it to a selected household member. | Wall display | Display token |
 | `GET /api/display/meals` | Read the current meal week. | Wall display | Display token |
 | `POST /api/display/meals` | Add or replace a meal for its date and meal type. | Wall display | Display token |
@@ -427,7 +427,14 @@ curl -s $BASE_URL/api/categories -H "Authorization: Bearer $API_TOKEN" | jq
 ```
 
 ### `GET /api/dashboard`
-- **Usecase:** Counts + lists for today/overdue chores and today/week meals.
+
+Both dashboard routes return the same household snapshot. `household_date` and `timezone` apply to all sections. `events` and `tomorrow_events` cover two local calendar days, including events that span midnight. `meals_this_week` counts planned meals from today through the next six days.
+
+`weather` requires configured home coordinates. Add `?departures=true` to request driving estimates. This requires a Google Maps key and uses today’s events. Personal train preferences stay on the device. Display train settings use the display commute API.
+
+If a read fails, ignore its counts and lists and check `unavailable` for `chores`, `meals`, `bins`, `calendar`, `weather` or `departures`. An unconfigured optional section is omitted. Missing home settings use the household defaults. A failed settings read or failure of every attempted section fails the request. Settings, concurrent section reads and dependent driving estimates each have a two-second budget.
+
+- **Usecase:** Show the household day, upcoming appointments and preparation for tomorrow.
 - **Callers:** iOS app dashboard and iOS Today widget.
 - **Security:** API token.
 

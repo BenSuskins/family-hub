@@ -235,6 +235,19 @@ export const handlers = [
     );
     calendar.meals = calendar.meals.filter((meal) => inWeek(meal.Date));
     const resources: Record<string, unknown> = {
+      dashboard: {
+        household_date: dateAtOffset(0),
+        chores_due_today_list: calendar.chores.filter(
+          (item) =>
+            item.Status === "pending" &&
+            (!item.DueDate || item.DueDate.slice(0, 10) === dateAtOffset(0)),
+        ),
+        chores_overdue_list: calendar.chores.filter(
+          (item) => item.Status === "overdue",
+        ),
+        weather: resolveFixture(data.weather),
+        departures: resolveFixture(data.departures),
+      },
       settings: data.settings,
       "home-info": data.home,
       people: data.people,

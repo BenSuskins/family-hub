@@ -17,6 +17,16 @@ guide together when the visual system changes.
   settings.
 - Use the wall display layout from the [interactive handoff](prototypes/wall-display.html).
 
+## Today
+
+Use the household clock and one shared Today view. Keep the date, weather and quick actions in place throughout the day. Show the signed-in person’s chores first, followed by other household members’ chores and unassigned work. Within each group, show overdue work first. Only the signed-in person’s overdue chores can lead the page.
+
+Use personal train preferences. Combine all household calendars in the agenda and tomorrow preview, using each subscription’s configured colour. Give each person’s feeds a distinct colour to distinguish schedules. Meals, shopping, bins and weather stay shared.
+
+Show one prominent action. Give a departure in the next hour priority when it precedes the next event. Otherwise surface an imminent event, dinner from 16:00 until 20:00, overdue work, or the next available appointment. Morning starts at 05:00 with commute and agenda, afternoon at noon with agenda and food, and evening at 17:00 with food and preparation for tomorrow. The evening layout continues until morning.
+
+Unavailable sections appear in the refresh notice. Only show empty states for successful reads. Shopping opens the existing shared list with the item field ready for input and returns to Today on dismissal.
+
 ## Color palette
 
 Use these light appearance values as the shared Warm Sage base. The iOS app

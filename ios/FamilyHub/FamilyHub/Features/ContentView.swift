@@ -67,7 +67,7 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: Binding(get: { navigation.selectedTab }, set: { navigation.select($0) })) {
             Tab("Today", systemImage: "house", value: AppTab.today) {
-                HomeView(apiClient: apiClient, navigation: navigation)
+                HomeView(apiClient: apiClient, navigation: navigation, shopping: shoppingModel)
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
                 CalendarView(apiClient: apiClient)

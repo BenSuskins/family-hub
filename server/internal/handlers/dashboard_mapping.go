@@ -37,6 +37,13 @@ type dashboardBinResponse struct {
 	Name string `json:"name"`
 }
 type dashboardResponse struct {
+	Events                 []calendarEventResponse  `json:"events"`
+	TomorrowEvents         []calendarEventResponse  `json:"tomorrow_events"`
+	Weather                *weatherResponse         `json:"weather,omitempty"`
+	Departures             *departuresResponse      `json:"departures,omitempty"`
+	HouseholdDate          string                   `json:"household_date"`
+	Timezone               string                   `json:"timezone"`
+	Unavailable            []string                 `json:"unavailable,omitempty"`
 	ChoresDueToday         int                      `json:"chores_due_today"`
 	ChoresOverdue          int                      `json:"chores_overdue"`
 	ChoresDueTodayList     []dashboardChoreResponse `json:"chores_due_today_list"`
@@ -47,21 +54,44 @@ type dashboardResponse struct {
 }
 
 func mapDashboard(stats dashboardapp.Stats) dashboardResponse {
-	response := dashboardResponse{ChoresDueToday: len(stats.ChoresToday), ChoresOverdue: len(stats.ChoresOverdue), MealsThisWeek: stats.MealsThisWeek, ChoresDueTodayList: make([]dashboardChoreResponse, 0, len(stats.ChoresToday)), ChoresOverdueList: make([]dashboardChoreResponse, 0, len(stats.ChoresOverdue)), TodayMeals: make([]dashboardMealResponse, 0, len(stats.TodayMeals)), BinCollectionsTomorrow: make([]dashboardBinResponse, 0, len(stats.BinCollectionsTomorrow))}
+	response := dashboardResponse{
+		HouseholdDate: stats.HouseholdDate, Timezone: stats.Timezone, Unavailable: stats.Unavailable,
+		ChoresDueToday: len(stats.ChoresToday), ChoresOverdue: len(stats.ChoresOverdue),
+		MealsThisWeek:          stats.MealsThisWeek,
+		ChoresDueTodayList:     make([]dashboardChoreResponse, 0, len(stats.ChoresToday)),
+		ChoresOverdueList:      make([]dashboardChoreResponse, 0, len(stats.ChoresOverdue)),
+		TodayMeals:             make([]dashboardMealResponse, 0, len(stats.TodayMeals)),
+		BinCollectionsTomorrow: make([]dashboardBinResponse, 0, len(stats.BinCollectionsTomorrow)),
+	}
+	response.Events = mapDashboardEvents(stats.Events)
+	response.TomorrowEvents = mapDashboardEvents(stats.TomorrowEvents)
+	if stats.Weather != nil {
+		value := weatherResponseFor(*stats.Weather)
+		response.Weather = &value
+	}
+	if stats.Departures != nil {
+		value := departureResponseFor(*stats.Departures)
+		response.Departures = &value
+	}
 	for _, item := range stats.ChoresToday {
-		response.ChoresDueTodayList = append(response.ChoresDueTodayList, mapDashboardChore(item))
+		response.ChoresDueTodayList = append(response.ChoresDueTodayList, dashboardChoreResponse(item))
 	}
 	for _, item := range stats.ChoresOverdue {
-		response.ChoresOverdueList = append(response.ChoresOverdueList, mapDashboardChore(item))
+		response.ChoresOverdueList = append(response.ChoresOverdueList, dashboardChoreResponse(item))
 	}
 	for _, item := range stats.TodayMeals {
-		response.TodayMeals = append(response.TodayMeals, dashboardMealResponse{item.Date, item.MealType, item.RecipeID, item.Name, item.Notes, item.CreatedByUserID, item.CreatedAt, item.UpdatedAt})
+		response.TodayMeals = append(response.TodayMeals, dashboardMealResponse(item))
 	}
 	for _, item := range stats.BinCollectionsTomorrow {
 		response.BinCollectionsTomorrow = append(response.BinCollectionsTomorrow, dashboardBinResponse{item.Date, item.Type, item.Name})
 	}
 	return response
 }
-func mapDashboardChore(item dashboardapp.Chore) dashboardChoreResponse {
-	return dashboardChoreResponse{IsForecast: item.IsForecast, ID: item.ID, Name: item.Name, Description: item.Description, CreatedByUserID: item.CreatedByUserID, CategoryID: item.CategoryID, AssignedToUserID: item.AssignedToUserID, LastAssignedIndex: item.LastAssignedIndex, EligibleAssignees: item.EligibleAssignees, DueDate: item.DueDate, DueTime: item.DueTime, RecurrenceType: item.RecurrenceType, RecurrenceValue: item.RecurrenceValue, RecurOnComplete: item.RecurOnComplete, SeriesID: item.SeriesID, RecurrenceUntil: item.RecurrenceUntil, RecurrenceCount: item.RecurrenceCount, Status: item.Status, ResolvedAt: item.ResolvedAt, ResolvedByUserID: item.ResolvedByUserID, CompletedAt: item.CompletedAt, CompletedByUserID: item.CompletedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+
+func mapDashboardEvents(events []dashboardapp.Event) []calendarEventResponse {
+	result := make([]calendarEventResponse, len(events))
+	for i, event := range events {
+		result[i] = calendarEventResponse(event)
+	}
+	return result
 }

@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "test": "bun test",
+    "test": "bun test --isolate",
     "lint": "eslint .",
     "format": "prettier --write 'src/**/*.tsx'",
     "format:check": "prettier --check 'src/**/*.tsx'"

@@ -2836,6 +2836,14 @@
         ],
         "x-access": "member",
         "x-handler": "APIHandler.DashboardStats",
+        "parameters": [
+          {
+            "name": "departures",
+            "in": "query",
+            "description": "Request driving estimates for today's events when configured.",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -3623,6 +3631,14 @@
         ],
         "x-access": "display",
         "x-handler": "APIHandler.DashboardStats",
+        "parameters": [
+          {
+            "name": "departures",
+            "in": "query",
+            "description": "Request driving estimates for today's events when configured.",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -11142,6 +11158,30 @@
       "Dashboard": {
         "type": "object",
         "properties": {
+          "events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Event" }
+          },
+          "tomorrow_events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Event" }
+          },
+          "weather": { "$ref": "#/components/schemas/Weather" },
+          "departures": { "$ref": "#/components/schemas/Departures" },
+          "household_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["chores", "meals", "bins", "calendar", "weather", "departures"]
+            }
+          },
           "chores_due_today": {
             "type": "integer"
           },
@@ -11177,6 +11217,10 @@
           }
         },
         "required": [
+          "events",
+          "tomorrow_events",
+          "household_date",
+          "timezone",
           "chores_due_today",
           "chores_overdue",
           "chores_due_today_list",

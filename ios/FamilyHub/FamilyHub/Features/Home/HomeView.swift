@@ -5,7 +5,6 @@ struct HomeView: View {
     @State private var viewModel: HomeViewModel
     @State private var mealsViewModel: MealsViewModel
     @State private var recipesViewModel: RecipesViewModel
-    @State private var householdViewModel: HouseholdViewModel
     @State private var commuteViewModel: CommuteViewModel
     @State private var commuteRefreshID = 0
     @State private var avatarRefreshID = UUID()
@@ -14,10 +13,11 @@ struct HomeView: View {
     @State private var activeSheet: ActiveSheet?
 
     private enum ActiveSheet: Identifiable {
-        case profile, meal(EditingMeal)
+        case profile, shopping, meal(EditingMeal)
         var id: String {
             switch self {
             case .profile: return "profile"
+            case .shopping: return "shopping"
             case .meal(let meal): return meal.id
             }
         }
@@ -27,13 +27,15 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let apiClient: any APIClientProtocol
 
-    init(apiClient: any APIClientProtocol, navigation: AppNavigation) {
+    private let shopping: ShoppingViewModel
+
+    init(apiClient: any APIClientProtocol, navigation: AppNavigation, shopping: ShoppingViewModel) {
+        self.shopping = shopping
         self.apiClient = apiClient
         self.navigation = navigation
         _viewModel = State(wrappedValue: HomeViewModel(apiClient: apiClient))
         _mealsViewModel = State(wrappedValue: MealsViewModel(apiClient: apiClient))
         _recipesViewModel = State(wrappedValue: RecipesViewModel(apiClient: apiClient))
-        _householdViewModel = State(wrappedValue: HouseholdViewModel(apiClient: apiClient))
         _commuteViewModel = State(wrappedValue: CommuteViewModel(apiClient: apiClient))
     }
 
@@ -44,33 +46,25 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if !viewModel.refreshErrors.isEmpty || viewModel.snapshotMetadata?.isFresh == false {
+                        if viewModel.dashboard?.unavailable.isEmpty == false || !viewModel.refreshErrors.isEmpty || viewModel.snapshotMetadata?.isFresh == false {
                             refreshNotice(refreshNoticeTitle) { await viewModel.load(forceRefresh: true) }
                                 .padding(.horizontal, 16)
                                 .padding(.top, 8)
                         }
                         homeHeader
-                        if householdViewModel.departures?.items.isEmpty == false {
-                            HouseholdCardsView(model: householdViewModel, apiClient: apiClient, events: viewModel.todayEvents)
-                                .padding(.top, 20)
-                        }
+                        dayControls
                         StateContentView(state: viewModel.state, retry: { await viewModel.load(forceRefresh: true) }) { stats in
-                            mealsSection(stats)
-                        }
-                        CommuteCardsView(model: commuteViewModel)
-                        agendaSection
-                        if case .loaded(let stats) = viewModel.state {
-                            binsSection(stats)
-                            choresSection(stats)
+                            TimelineView(.periodic(from: .now, by: 30)) { context in
+                                dayContent(stats, at: context.date)
+                            }
                         }
                     }
                     .padding(.bottom, 24)
                 }
                 .refreshable {
                     async let dashboard: Void = viewModel.load(forceRefresh: true)
-                    async let household: Void = householdViewModel.load(force: true)
                     async let commute: Void = commuteViewModel.refresh(force: true)
-                    _ = await (dashboard, household, commute)
+                    _ = await (dashboard, commute)
                 }
                 .onAppear { isVisible = true }
                 .onDisappear {
@@ -84,10 +78,13 @@ struct HomeView: View {
                 .task(id: scenePhase == .active && isVisible) { [shouldRefresh = scenePhase == .active && isVisible] in
                     guard shouldRefresh else { return }
                     await viewModel.load()
-                    await householdViewModel.load(force: true)
+                    var refreshed = Date()
                     while !Task.isCancelled {
                         do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                        await householdViewModel.load()
+                        if viewModel.dashboard?.isCurrentDay(at: Date()) == false || Date().timeIntervalSince(refreshed) >= 300 {
+                            await viewModel.load(forceRefresh: true)
+                            refreshed = Date()
+                        }
                     }
                 }
             }
@@ -115,6 +112,15 @@ struct HomeView: View {
                 Task { await viewModel.load() }
             }) { sheet in
                 switch sheet {
+                case .shopping:
+                    NavigationStack {
+                        ShoppingListView(apiClient: apiClient, model: shopping, focusNewItem: true)
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Done") { activeSheet = nil }
+                                }
+                            }
+                    }
                 case .profile: ProfileView(apiClient: apiClient)
                 case .meal(let meal): MealEditSheet(meal: meal, viewModel: mealsViewModel, apiClient: apiClient)
                 }
@@ -151,6 +157,9 @@ struct HomeView: View {
     }
 
     private var refreshNoticeTitle: String {
+        if let missing = viewModel.dashboard?.unavailable, !missing.isEmpty {
+            return "Unavailable · " + missing.map { $0.capitalized }.joined(separator: ", ")
+        }
         guard let snapshot = viewModel.snapshotMetadata, !snapshot.isFresh else {
             return "Some Home details couldn’t refresh"
         }
@@ -185,7 +194,7 @@ struct HomeView: View {
     }
 
     private var homeDate: some View {
-        Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+        Text((viewModel.dashboard?.calendarDay ?? Date()).formatted(.dateTime.weekday(.wide).day().month(.wide)))
             .foregroundStyle(AppTheme.secondary)
             .accessibilityIdentifier("home-date")
     }
@@ -195,11 +204,11 @@ struct HomeView: View {
             WeatherDetailView(apiClient: apiClient)
         } label: {
             Group {
-                if let weather = householdViewModel.weather {
+                if let weather = viewModel.dashboard?.weather, weather.status == "ok" {
                     Label("\(weather.current.temperature, specifier: "%.0f")°C", systemImage: weather.current.symbol)
                         .accessibilityLabel("Weather at home: \(weather.current.temperature, specifier: "%.0f") degrees Celsius, \(weather.current.condition)")
                 } else {
-                    Label(householdViewModel.weatherMessage == "Loading weather…" ? "Loading weather…" : "Weather unavailable",
+                    Label(viewModel.dashboard == nil ? "Loading weather…" : "Weather",
                           systemImage: "cloud.sun")
                 }
             }
@@ -208,6 +217,124 @@ struct HomeView: View {
         .buttonStyle(.borderless)
         .foregroundStyle(AppTheme.accent)
         .accessibilityIdentifier("home-weather")
+    }
+
+    private func openMeal(_ plan: MealPlan?, type mealType: String, date todayKey: String) {
+        if let recipeID = plan?.recipeID {
+            selectedRecipe = Recipe(
+                id: recipeID,
+                title: plan?.name ?? "",
+                steps: nil, ingredients: nil, mealType: nil,
+                servings: nil, prepTime: nil, cookTime: nil,
+                sourceURL: nil, categoryID: nil, hasImage: true
+            )
+        } else {
+            activeSheet = .meal(EditingMeal(
+                date: todayKey,
+                mealType: mealType,
+                name: plan?.name ?? "",
+                recipeID: plan?.recipeID
+            ))
+        }
+    }
+
+    private var dayControls: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+        return layout {
+            Button { activeSheet = .shopping } label: {
+                Label("Shopping", systemImage: "cart.badge.plus").frame(maxWidth: .infinity, minHeight: 32)
+            }
+            Button { navigation.openMealPlan() } label: {
+                Label("Plan meals", systemImage: "fork.knife").frame(maxWidth: .infinity, minHeight: 32)
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .buttonStyle(.bordered)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    private func dayContent(_ stats: DashboardStats, at now: Date) -> some View {
+        let hour = stats.householdHour(at: now)
+        let overdue = viewModel.myOverdueChores(stats.choresOverdueList)
+        let focus = TodayFocus.next(in: stats, overdue: overdue, at: now)
+        return VStack(alignment: .leading, spacing: 0) {
+            if let focus {
+                focusCard(focus, stats: stats, now: now)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+            }
+            ForEach(TodaySection.order(hour: hour), id: \.self) { section in
+                switch section {
+                case .commute: CommuteCardsView(model: commuteViewModel)
+                case .agenda: agendaSection
+                case .chores:
+                    if !stats.unavailable.contains("chores") { choresSection(stats, focus: focus) }
+                case .meals:
+                    if !stats.unavailable.contains("meals") { mealsSection(stats, hour: hour) }
+                case .bins: binsSection(stats)
+                case .tomorrow:
+                    if !stats.tomorrowEvents.isEmpty {
+                        HomeSectionHeader(title: "Tomorrow") { EmptyView() }
+                        VStack(spacing: 0) {
+                            ForEach(stats.tomorrowEvents.prefix(3)) { event in
+                                NavigationLink {
+                                    EventDetailsView(event: event, apiClient: apiClient)
+                                } label: { EventRow(event: event, now: now) }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .groupedCard()
+                        .padding(.horizontal, 20)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func focusCard(_ focus: TodayFocus, stats: DashboardStats, now: Date) -> some View {
+        switch focus {
+        case .leave(let departure):
+            DepartureLink(departure: departure, now: now,
+                          event: stats.events.first { $0.id == departure.eventID }, apiClient: apiClient)
+        case .event(let event):
+            eventLink(event, heading: "Up next")
+        case .tomorrow(let event):
+            eventLink(event, heading: "Tomorrow")
+        case .dinner(let meal):
+            Button {
+                openMeal(meal, type: "dinner", date: meal.date)
+            } label: {
+                focusLabel("Tonight’s dinner", meal.name, icon: "fork.knife")
+            }.buttonStyle(.plain)
+        case .overdue(let chore):
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Overdue").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.clay)
+                    .padding(.horizontal, 16).padding(.top, 14)
+                choreRow(chore)
+            }
+            .groupedCard()
+        }
+    }
+
+    private func eventLink(_ event: CalendarEvent, heading: String) -> some View {
+        NavigationLink {
+            EventDetailsView(event: event, apiClient: apiClient)
+        } label: {
+            let time = event.allDay ? "All day" : event.startTime.formatted(date: .omitted, time: .shortened)
+            focusLabel(heading + " · " + time, event.title, icon: "calendar")
+        }.buttonStyle(.plain)
+    }
+
+    private func focusLabel(_ heading: String, _ title: String, icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(heading, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.accent)
+            Text(title).font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .background(AppTheme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
     }
 
     // MARK: - Agenda
@@ -228,7 +355,7 @@ struct HomeView: View {
                 }
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     VStack(spacing: 0) {
-                        ForEach(Array(viewModel.todayEvents.prefix(3).enumerated()), id: \.element.id) { index, event in
+                        ForEach(Array(HomeAgendaEventPresentation.preview(viewModel.todayEvents, at: context.date).enumerated()), id: \.element.id) { index, event in
                             if index > 0 {
                                 Divider().padding(.leading, 20)
                             }
@@ -249,14 +376,12 @@ struct HomeView: View {
         } else {
             VStack(alignment: .leading) {
                 HomeSectionHeader(title: "Agenda") { EmptyView() }
-                if viewModel.hasLoadedAgenda {
+                if viewModel.dashboard?.unavailable.contains("calendar") == false {
                     Text("No events today").foregroundStyle(AppTheme.secondary)
                         .padding(.horizontal, 20)
-                } else if viewModel.refreshErrors["calendar"] != nil {
+                } else {
                     Text("Agenda unavailable").foregroundStyle(AppTheme.secondary)
                         .padding(.horizontal, 20)
-                } else {
-                    ProgressView("Loading agenda").padding(.horizontal, 20)
                 }
             }
         }
@@ -264,8 +389,9 @@ struct HomeView: View {
 
     // MARK: - Today's Meals
 
-    private func mealsSection(_ stats: DashboardStats) -> some View {
-        let todayKey = APIDate.dayString(Date())
+    private func mealsSection(_ stats: DashboardStats, hour: Int) -> some View {
+        let todayKey = stats.householdDate ?? APIDate.dayString(Date())
+        let focus = hour < 11 ? "breakfast" : hour < 15 ? "lunch" : "dinner"
         return VStack(alignment: .leading, spacing: 0) {
             HomeSectionHeader(title: "Meal plan") {
                 Button {
@@ -284,23 +410,8 @@ struct HomeView: View {
                 ForEach(["breakfast", "lunch", "dinner"], id: \.self) { mealType in
                     if mealType != "breakfast" && UIDevice.current.userInterfaceIdiom == .phone { Divider().padding(.leading, 16) }
                     let plan = stats.todayMeals.first(where: { $0.mealType == mealType })
-                    TodayMealCard(mealType: mealType, mealPlan: plan, apiClient: apiClient) {
-                        if let recipeID = plan?.recipeID {
-                            selectedRecipe = Recipe(
-                                id: recipeID,
-                                title: plan?.name ?? "",
-                                steps: nil, ingredients: nil, mealType: nil,
-                                servings: nil, prepTime: nil, cookTime: nil,
-                                sourceURL: nil, categoryID: nil, hasImage: true
-                            )
-                        } else {
-                            activeSheet = .meal(EditingMeal(
-                                date: todayKey,
-                                mealType: mealType,
-                                name: plan?.name ?? "",
-                                recipeID: plan?.recipeID
-                            ))
-                        }
+                    TodayMealCard(mealType: mealType, isCurrent: mealType == focus, mealPlan: plan, apiClient: apiClient) {
+                        openMeal(plan, type: mealType, date: todayKey)
                     }
                 }
             }
@@ -311,21 +422,23 @@ struct HomeView: View {
 
     // MARK: - Today's Chores
 
-    private func choresSection(_ stats: DashboardStats) -> some View {
-        let overdue = stats.choresOverdueList.filter { !viewModel.completedChoreIDs.contains($0.id) }
-        let today = stats.choresDueTodayList.filter { !viewModel.completedChoreIDs.contains($0.id) }
+    private func choresSection(_ stats: DashboardStats, focus: TodayFocus?) -> some View {
+        let outstanding = viewModel.outstanding(stats.choresOverdueList + stats.choresDueTodayList)
+        let rows = outstanding.filter { chore in
+            if case .overdue(let featured) = focus { return featured.id != chore.id }
+            return true
+        }
         return VStack(alignment: .leading, spacing: 0) {
-            if !overdue.isEmpty { choreGroup("Overdue", chores: overdue) }
-            if !today.isEmpty { choreGroup("Today’s chores", chores: today) }
-            if overdue.isEmpty && today.isEmpty {
+            if !rows.isEmpty {
+                choreGroup("Chores", chores: rows)
+            } else if outstanding.isEmpty {
                 HomeSectionHeader(title: "Chores") { EmptyView() }
                 Label("No chores due", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(AppTheme.secondary)
                     .padding(.horizontal, 20)
             }
         }
-        .animation(reduceMotion ? nil : .snappy, value: overdue.map(\.id))
-        .animation(reduceMotion ? nil : .snappy, value: today.map(\.id))
+        .animation(reduceMotion ? nil : .snappy, value: rows.map(\.id))
     }
 
     @ViewBuilder
@@ -357,21 +470,25 @@ struct HomeView: View {
         }
     }
 
+    private func choreRow(_ chore: Chore) -> some View {
+        ChoreRowView(
+            chore: chore,
+            user: viewModel.users[chore.assignedToUserID ?? ""],
+            apiClient: apiClient,
+            onComplete: { Task { await viewModel.completeChore(id: chore.id) } },
+            onSkip: { Task { await viewModel.skipChore(id: chore.id) } },
+            isPending: viewModel.pendingChoreIDs.contains(chore.id),
+            isConfirmed: viewModel.confirmingChoreIDs.contains(chore.id)
+        )
+    }
+
     private func choreGroup(_ title: String, chores: [Chore]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HomeSectionHeader(title: title) { EmptyView() }
             VStack(spacing: 0) {
                 ForEach(Array(chores.enumerated()), id: \.element.id) { index, chore in
                     if index > 0 { Divider().padding(.leading, 64) }
-                    ChoreRowView(
-                        chore: chore,
-                        user: viewModel.users[chore.assignedToUserID ?? ""],
-                        apiClient: apiClient,
-                        onComplete: { Task { await viewModel.completeChore(id: chore.id) } },
-                        onSkip: { Task { await viewModel.skipChore(id: chore.id) } },
-                        isPending: viewModel.pendingChoreIDs.contains(chore.id),
-                        isConfirmed: viewModel.confirmingChoreIDs.contains(chore.id)
-                    )
+                    choreRow(chore)
                 }
             }
             .groupedCard()
@@ -410,6 +527,7 @@ struct HomeSectionHeader<Action: View>: View {
 
 private struct TodayMealCard: View {
     let mealType: String
+    let isCurrent: Bool
     let mealPlan: MealPlan?
     let apiClient: any APIClientProtocol
     var onTap: () -> Void
@@ -448,6 +566,7 @@ private struct TodayMealCard: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+            .background(isCurrent ? AppTheme.accent.opacity(0.08) : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

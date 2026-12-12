@@ -38,7 +38,6 @@ type Filter struct {
 type Store interface {
 	FindByDateAndType(context.Context, string, Type) (Meal, error)
 	FindAll(context.Context, Filter) ([]Meal, error)
-	FindByDate(context.Context, string) ([]Meal, error)
 	Upsert(context.Context, Meal) error
 	Delete(context.Context, string, Type) error
 	ClearRecipeID(context.Context, string) error
@@ -48,10 +47,6 @@ type Service struct{ store Store }
 func New(store Store) *Service { return &Service{store: store} }
 func (service *Service) FindAll(ctx context.Context, filter Filter) ([]Meal, error) {
 	meals, err := service.store.FindAll(ctx, filter)
-	return copyMeals(meals), err
-}
-func (service *Service) FindByDate(ctx context.Context, date string) ([]Meal, error) {
-	meals, err := service.store.FindByDate(ctx, date)
 	return copyMeals(meals), err
 }
 func (service *Service) Save(ctx context.Context, meal Meal) (Meal, error) {

@@ -76,13 +76,9 @@ func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time)
 	return result, nil
 }
 
-func (service *ChoreService) DueTasks(ctx context.Context) (today, overdue []Chore, err error) {
+func (service *ChoreService) DueTasks(ctx context.Context, now time.Time) (today, overdue []Chore, err error) {
 	today = []Chore{}
 	overdue = []Chore{}
-	now, err := service.householdNow(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
 	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 	if err != nil {
 		return nil, nil, err

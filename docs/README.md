@@ -171,3 +171,7 @@ RUN_HOUSEHOLD_PROVIDER_CHECK=1 go test ./internal/services -run TestHouseholdPro
 
 The check calls Open-Meteo. It also checks Google when `GOOGLE_MAPS_API_KEY` is
 present in the test process environment. It never prints the key.
+
+## Future plans
+
+- [From meal plan to shopping list](food-workflow.md)

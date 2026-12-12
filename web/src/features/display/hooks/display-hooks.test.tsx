@@ -1,3 +1,4 @@
+import { dayKeyAt } from "@/lib/display-logic";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { Profiler } from "react";
@@ -247,4 +248,44 @@ test("scratchpad pointer moves draw on canvas without rerendering React", async 
 
   assert.equal(renderCount, rendersDuringStroke);
   assert.equal(context.strokeCount - strokesBeforeMoves, 8);
+});
+
+test("a partial dashboard never marks missing chores as complete", async () => {
+  let reads = 0;
+  function ChoreProbe() {
+    const clock = useRef<Date | null>(null);
+    const { snapshot } = useDisplaySnapshot("test-token", clock, doNothing);
+    return (
+      <p>
+        {snapshot?.availability.chores} · {snapshot?.availability.weather} ·{" "}
+        {snapshot?.availability.departures}
+      </p>
+    );
+  }
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input), "http://localhost");
+    switch (url.pathname) {
+      case "/api/display/settings":
+        return Response.json({
+          id: "partial",
+          enabledSections: ["chores", "weather", "departures"],
+        });
+      case "/api/display/home-info":
+        return Response.json({ timezone: "Europe/London" });
+      case "/api/display/dashboard":
+        assert.equal(url.searchParams.get("departures"), "true");
+        reads++;
+        return Response.json({
+          household_date: dayKeyAt(new Date(), "Europe/London"),
+          unavailable: ["chores"],
+          weather: { status: "ok" },
+          departures: { status: "ok", items: [] },
+        });
+      default:
+        return Response.json([]);
+    }
+  };
+  render(<ChoreProbe />);
+  await screen.findByText("unavailable · available · available");
+  assert.equal(reads, 1);
 });

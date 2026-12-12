@@ -62,9 +62,6 @@ func (fake *mealStoreFake) FindAll(ctx context.Context, filter app.Filter) ([]ap
 	})
 	return result, nil
 }
-func (fake *mealStoreFake) FindByDate(ctx context.Context, date string) ([]app.Meal, error) {
-	return fake.FindAll(ctx, app.Filter{DateFrom: date, DateTo: date})
-}
 func (fake *mealStoreFake) Upsert(ctx context.Context, meal app.Meal) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -163,7 +160,7 @@ func TestMealStoreContract(t *testing.T) {
 			if err := store.Upsert(ctx, app.Meal{Date: initial.Date, MealType: app.Breakfast, Name: "Toast", CreatedByUserID: creator}); err != nil {
 				t.Fatal(err)
 			}
-			list, err := store.FindByDate(ctx, initial.Date)
+			list, err := store.FindAll(ctx, app.Filter{DateFrom: initial.Date, DateTo: initial.Date})
 			if err != nil || len(list) != 2 || list[0].MealType != app.Breakfast || list[1].MealType != app.Dinner {
 				t.Fatalf("order: %+v %v", list, err)
 			}

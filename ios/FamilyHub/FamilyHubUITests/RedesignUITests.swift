@@ -18,13 +18,19 @@ final class RedesignUITests: XCTestCase {
         let field = app.textFields["Rename item inline"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["Shopping List"].exists)
-        capture(app, "small-shopping-inline")
+        let save = app.buttons["Save item name"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+        XCTAssertFalse(save.isEnabled)
+        field.typeText("Oat milk")
         app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "to buy")).firstMatch.tap()
-        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
-        renameMilk.tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "Oat milk")
-        app.buttons["Save item name"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(field.exists)
+        XCTAssertEqual(field.value as? String, "Oat milk")
+        XCTAssertTrue(save.isHittable)
+        XCTAssertTrue(save.isEnabled)
+        capture(app, "small-shopping-inline")
+        save.tap()
         let purchase = app.buttons["Purchase Oat milk"]
         XCTAssertTrue(purchase.waitForExistence(timeout: 5))
         purchase.tap()
@@ -39,6 +45,40 @@ final class RedesignUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Rename Oat milk"].exists)
         XCTAssertFalse(app.navigationBars["Restock inventory"].exists)
     }
+    @MainActor
+    func testShoppingRenameCanBeCancelledAtLargestText() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let demo = app.buttons["Try Demo"]
+        reveal(demo, in: app)
+        demo.tap()
+        selectFamilyTab("Household", in: app)
+        openShoppingListIfNeeded(in: app)
+        let rename = app.buttons["Rename Milk"]
+        reveal(rename, in: app)
+        XCTAssertTrue(rename.isHittable)
+        rename.tap()
+        let field = app.textFields["Rename item inline"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "Oat milk")
+        app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "to buy")).firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
+        let save = app.buttons["Save item name"]
+        let cancel = app.buttons["Cancel"]
+        reveal(save, in: app)
+        XCTAssertTrue(save.isHittable)
+        XCTAssertTrue(cancel.isHittable)
+        XCTAssertGreaterThanOrEqual(save.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+        XCTAssertLessThanOrEqual(cancel.frame.maxY, save.frame.minY)
+        capture(app, "large-shopping-rename")
+        cancel.tap()
+        XCTAssertTrue(rename.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Rename Oat milk"].exists)
+    }
+
     @MainActor
     func testCookingAndEmptyTokensRemainReadableAtLargestText() {
         continueAfterFailure = false

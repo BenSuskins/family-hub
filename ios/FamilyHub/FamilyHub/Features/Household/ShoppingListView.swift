@@ -124,8 +124,7 @@ struct ShoppingListView: View {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { saveRename(item) }
-                        .accessibilityIdentifier("Save item name")
-                        .disabled(!model.canEdit || renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count > 200 || model.changingIDs.contains(item.id))
+                        .disabled(!canSaveRename(item))
                 }
             }
         }
@@ -263,6 +262,7 @@ struct ShoppingListView: View {
                         .accessibilityIdentifier("Rename item inline")
                         .submitLabel(.done)
                         .onSubmit { saveRename(item) }
+                        .disabled(isSavingRename)
                 } else {
                     Button { beginRename(item) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -285,12 +285,9 @@ struct ShoppingListView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Rename \(item.name)")
-                    .disabled(!model.canEdit || model.changingIDs.contains(item.id))
+                    .disabled(!model.canEdit || isSavingRename || model.changingIDs.contains(item.id))
                 }
-                if renameID == item.id {
-                    Button("Cancel") { renameID = nil; renameFocused = false }
-                        .buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
-                } else if model.isPurchased(item) {
+                if renameID != item.id && model.isPurchased(item) {
                     Button("Undo") { Task { _ = await model.toggle(item) } }
                         .buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
                         .disabled(!model.canEdit)
@@ -302,8 +299,11 @@ struct ShoppingListView: View {
                     .disabled(!model.canEdit || model.changingIDs.contains(item.id))
                 }
             }
-            if renameID == item.id && renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count > 200 {
-                Text("Use a shorter item name.").font(.footnote).foregroundStyle(AppTheme.destructive)
+            if renameID == item.id {
+                if trimmedRename.utf8.count > 200 {
+                    Text("Use a shorter item name.").font(.footnote).foregroundStyle(AppTheme.destructive)
+                }
+                renameActions(item)
             }
             if model.changingIDs.contains(item.id) && !model.isPurchased(item) { ProgressView("Saving…").font(.caption) }
             if let error = model.rowErrors[item.id] {
@@ -313,14 +313,58 @@ struct ShoppingListView: View {
         .padding(.vertical, 4)
     }
 
+    private var trimmedRename: String {
+        renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isSavingRename: Bool {
+        guard let renameID else { return false }
+        return model.changingIDs.contains(renameID)
+    }
+
+    private func canSaveRename(_ item: ShoppingItem) -> Bool {
+        renameID == item.id && model.canEdit && !isSavingRename &&
+            !trimmedRename.isEmpty && trimmedRename.utf8.count <= 200
+    }
+
+    private func renameActions(_ item: ShoppingItem) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Button {
+                renameID = nil
+                renameFocused = false
+            } label: {
+                Text("Cancel").frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .disabled(isSavingRename)
+            Button {
+                saveRename(item)
+            } label: {
+                Text("Save").fontWeight(.semibold).frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("Save item name")
+            .disabled(!canSaveRename(item))
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
     private func saveRename(_ item: ShoppingItem) {
         Task {
-            if await model.rename(item, name: renameDraft) { renameID = nil; renameFocused = false }
+            guard canSaveRename(item) else { return }
+            let name = trimmedRename
+            if await model.rename(item, name: name), renameID == item.id {
+                renameID = nil
+                renameFocused = false
+            }
         }
     }
 
     private func beginRename(_ item: ShoppingItem) {
-        guard model.canEdit, !model.changingIDs.contains(item.id) else { return }
+        guard model.canEdit, !isSavingRename, !model.changingIDs.contains(item.id) else { return }
         renameID = item.id
         renameDraft = item.name
         renameFocused = true

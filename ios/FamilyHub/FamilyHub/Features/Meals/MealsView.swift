@@ -205,32 +205,38 @@ struct MealsView: View {
         let planned = plan?.name.isEmpty == false
         return HStack(alignment: .center, spacing: 8) {
             if let plan, let recipeID = plan.recipeID {
-                // Keep editing on the thumbnail, and make the entire text area a recipe link.
-                Button {
-                    editingMeal = EditingMeal(date: dateKey, mealType: mealType, name: plan.name, recipeID: recipeID)
-                } label: {
-                    RecipeThumbView(recipeID: recipeID, apiClient: apiClient, size: 42, placeholderSymbol: "book.closed")
-                        .frame(minWidth: 44, minHeight: 52)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Edit \(mealType): \(plan.name)")
-                .accessibilityValue("Recipe linked")
-
                 NavigationLink {
                     RecipeDetailView(recipe: recipe ?? Recipe(id: recipeID, title: plan.name), apiClient: apiClient, viewModel: recipesViewModel)
                 } label: {
                     HStack(spacing: 8) {
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            RecipeThumbView(recipeID: recipeID, apiClient: apiClient, size: 42, placeholderSymbol: "book.closed")
+                                .accessibilityHidden(true)
+                        }
                         mealDescription(mealType, plan: plan, recipe: recipe)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
                             .foregroundStyle(AppTheme.secondary)
+                            .accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("View recipe for \(plan.name)")
+
+                Button {
+                    editingMeal = EditingMeal(date: dateKey, mealType: mealType, name: plan.name, recipeID: recipeID)
+                } label: {
+                    Image(systemName: "pencil")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Edit \(mealType): \(plan.name)")
+                .accessibilityValue("Recipe linked")
             } else {
                 Button {
                     editingMeal = EditingMeal(date: dateKey, mealType: mealType, name: plan?.name ?? "", recipeID: nil)

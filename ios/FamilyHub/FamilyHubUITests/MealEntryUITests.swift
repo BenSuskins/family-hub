@@ -51,14 +51,19 @@ final class MealEntryUITests: XCTestCase {
         let recipe = app.buttons["View recipe for Chicken Stir Fry"]
         XCTAssertTrue(recipe.waitForExistence(timeout: 5))
         let editLinkedMeal = app.buttons["Edit breakfast: Chicken Stir Fry"]
+        XCTAssertTrue(editLinkedMeal.exists)
         XCTAssertEqual(editLinkedMeal.value as? String, "Recipe linked")
         XCTAssertGreaterThanOrEqual(editLinkedMeal.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(editLinkedMeal.frame.height, 44)
         XCTAssertGreaterThanOrEqual(recipe.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(recipe.frame.height, 44)
+        XCTAssertFalse(recipe.frame.intersects(editLinkedMeal.frame))
+        XCTAssertGreaterThan(editLinkedMeal.frame.minX, recipe.frame.minX)
         let linkedMeal = XCTAttachment(screenshot: app.screenshot())
         linkedMeal.name = "food-linked-recipe-icon"
         linkedMeal.lifetime = .keepAlways
         add(linkedMeal)
-        recipe.tap()
+        recipe.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Start cooking"].waitForExistence(timeout: 5))
         app.navigationBars.buttons["BackButton"].tap()
         app.buttons["Edit breakfast: Chicken Stir Fry"].tap()

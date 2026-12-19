@@ -7,6 +7,9 @@ final class DatabaseRestoreSelection {
     private(set) var selectedFileURL: URL?
     var actionError: APIError?
 
+    // Avoid the Swift 6 isolated deinit runtime crash in synchronous callers.
+    nonisolated deinit {}
+
     var requiresConfirmation: Bool { selectedFileURL != nil }
 
     @discardableResult

@@ -215,9 +215,6 @@ struct MealsView: View {
                         }
                         mealDescription(mealType, plan: plan, recipe: recipe)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .foregroundStyle(AppTheme.secondary)
-                            .accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     .contentShape(Rectangle())

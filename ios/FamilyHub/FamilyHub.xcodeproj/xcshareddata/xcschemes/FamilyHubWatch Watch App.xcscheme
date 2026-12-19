@@ -46,7 +46,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "543195BF3055B9210030BBA7"
             BuildableName = "FamilyHubWatch Watch App.app"
-            BlueprintName = "FamilyHubWatch Watch App"
             ReferencedContainer = "container:FamilyHub.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -63,7 +62,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "543195BF3055B9210030BBA7"
             BuildableName = "FamilyHubWatch Watch App.app"
-            BlueprintName = "FamilyHubWatch Watch App"
             ReferencedContainer = "container:FamilyHub.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

@@ -1,4 +1,3 @@
-// ios/FamilyHub/Features/Recipes/RecipesViewModel.swift
 import Foundation
 import Observation
 import FamilyHubKit
@@ -32,9 +31,7 @@ final class RecipesViewModel: @MainActor MutableListViewModel {
         return result
     }
 
-    /// Up to 8 recipes for the featured carousel. Deterministic (no per-render
-    /// shuffle) so the cards stay stable across redraws, with image-backed
-    /// recipes preferred so featured cards always look their best.
+    /// Keep the cards stable across redraws.
     var featuredRecipes: [Recipe] {
         let recipes = filteredRecipes
         let withImages = recipes.filter { $0.hasImage }

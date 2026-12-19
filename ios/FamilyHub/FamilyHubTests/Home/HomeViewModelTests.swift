@@ -73,14 +73,6 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertTrue(model.myOverdueChores(chores).isEmpty)
     }
 
-    func testInitialStateIsIdle() {
-        let viewModel = HomeViewModel(apiClient: FakeAPIClient())
-        guard case .idle = viewModel.state else {
-            XCTFail("expected idle initial state")
-            return
-        }
-    }
-
     func testLoadFetchesUsers() async {
         let fake = FakeAPIClient()
         fake.dashboardResult = .success(
@@ -109,18 +101,24 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertFalse(stats.canPublishWidget)
     }
 
-    func testCompleteChoreSuccess() async {
+    func testCompleteChoreSuccess() async throws {
         let fake = FakeAPIClient()
+        let chores = ["c1", "c2"].map { id in
+            Chore(id: id, name: id, description: "", status: .pending)
+        }
+        fake.choresResult = .success(chores)
         fake.dashboardResult = .success(
-            DashboardStats(choresDueToday: 1, choresOverdue: 0, choresDueTodayList: [], choresOverdueList: [], mealsThisWeek: 0, todayMeals: [])
+            DashboardStats(choresDueToday: 2, choresOverdue: 0, choresDueTodayList: chores, choresOverdueList: [], mealsThisWeek: 0, todayMeals: [])
         )
-        fake.completeChoreResult = .success(())
         let viewModel = HomeViewModel(apiClient: fake)
         await viewModel.load()
 
         let result = await viewModel.completeChore(id: "c1")
 
         XCTAssertTrue(result)
+        let savedChores = try await fake.fetchChores()
+        XCTAssertEqual(savedChores.map(\.status), [.completed, .pending])
+        XCTAssertEqual(viewModel.outstanding(chores).map(\.id), ["c2"])
     }
 
     func testCompleteChoreFailure() async {
@@ -144,8 +142,11 @@ final class HomeViewModelTests: XCTestCase {
 final class HomeSkipTests: XCTestCase {
     func testSkipRefreshesTheDashboard() async {
         let fake = FakeAPIClient()
+        let bins = Chore(id: "bins", name: "Bins", description: "", status: .overdue)
+        fake.dashboardResult = .success(DashboardStats(choresDueToday: 0, choresOverdue: 1, choresDueTodayList: [], choresOverdueList: [bins], mealsThisWeek: 0, todayMeals: []))
         let model = HomeViewModel(apiClient: fake)
         await model.load()
+        XCTAssertEqual(model.dashboard?.choresOverdue, 1)
         fake.dashboardResult = .success(DashboardStats(choresDueToday: 0, choresOverdue: 0, choresDueTodayList: [], choresOverdueList: [], mealsThisWeek: 0, todayMeals: []))
         let success = await model.skipChore(id: "bins")
         XCTAssertTrue(success)

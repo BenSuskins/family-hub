@@ -125,7 +125,6 @@ func TestChoreSeriesRepository_RotationCursorAndEligible(t *testing.T) {
 		t.Errorf("expected cursor %s, got %v", u2.ID, found.RotationCursorUserID)
 	}
 
-	// Soft delete sets deleted_at.
 	if err := seriesRepo.MarkDeleted(ctx, series.ID); err != nil {
 		t.Fatalf("mark deleted: %v", err)
 	}

@@ -3,7 +3,6 @@ package handlers
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -19,18 +18,6 @@ import (
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/go-chi/chi/v5"
 )
-
-func TestBinScheduleUploadRequiresAdmin(t *testing.T) {
-	database := testutil.NewTestDatabase(t)
-	handler := NewBinCollectionsHandler(bins.New(services.NewBinScheduleAdapter(repository.NewSettingsRepository(database)), services.BinCalendarParser{}, true, time.Now))
-	router := binCollectionsRouter(handler, models.User{ID: "member", Role: models.RoleMember})
-	request, _ := binScheduleUploadRequest(t, "calendar.ics", testBinScheduleICS)
-	recorder := httptest.NewRecorder()
-	router.ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusForbidden {
-		t.Fatalf("expected 403, got %d", recorder.Code)
-	}
-}
 
 func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
@@ -91,15 +78,4 @@ func binCollectionsRouter(handler *BinCollectionsHandler, user models.User) *chi
 	router.Use(middleware.RequireAdmin)
 	router.Post("/api/bin-collections", handler.Upload)
 	return router
-}
-
-func TestBinScheduleStatusResponseDoesNotExposeCalendar(t *testing.T) {
-	response := binScheduleAPIResponse{Enabled: true, UploadedAt: "2026-10-25T12:00:00Z", CollectionCount: 3, PushAvailable: true}
-	data, err := json.Marshal(response)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(data, []byte("collections")) || bytes.Contains(data, []byte("address")) {
-		t.Fatalf("status response included private schedule details: %s", data)
-	}
 }

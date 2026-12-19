@@ -2,12 +2,6 @@ import SwiftUI
 import UIKit
 import FamilyHubKit
 
-/// Rounded thumbnail for a recipe slot in meal rows.
-///
-/// - Recipe with loaded image: shows the image.
-/// - Recipe loading: filled quaternary background.
-/// - No recipe, placeholderText provided: first letter on a muted background.
-/// - No recipe, no text: a book symbol on a warm background.
 struct RecipeThumbView: View {
     let recipeID: String?
     let apiClient: any APIClientProtocol

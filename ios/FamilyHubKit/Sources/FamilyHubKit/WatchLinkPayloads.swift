@@ -55,7 +55,6 @@ public struct CookHandoff: Codable, Equatable, Sendable {
 // property-list type, which makes the payload valid by construction and
 // independent of whatever optionality the models grow later.
 
-/// The one key both payloads use.
 nonisolated private let watchPayloadKey = "json"
 
 extension Encodable {
@@ -66,7 +65,6 @@ extension Encodable {
 }
 
 extension Decodable {
-    /// Decode from a WatchConnectivity payload dictionary.
     public static func fromWatchPayload(_ payload: [String: Any]) throws -> Self {
         let data: Data
         if let wrapped = payload[watchPayloadKey] as? Data {

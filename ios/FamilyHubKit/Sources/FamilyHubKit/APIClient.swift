@@ -362,7 +362,6 @@ public final class APIClient: APIClientProtocol {
 
     // MARK: - Unified request core
 
-    /// Build, send (with retries for idempotent methods), validate, and decode.
     private func send<T: Decodable>(
         path: String,
         method: String,
@@ -381,7 +380,6 @@ public final class APIClient: APIClientProtocol {
         return try decode(T.self, from: data, decoder: decoder)
     }
 
-    /// Same as `send` but for endpoints that return no body to decode.
     private func sendVoid(
         path: String,
         method: String,
@@ -398,8 +396,6 @@ public final class APIClient: APIClientProtocol {
         )
     }
 
-    /// Perform a request, retrying transient failures for idempotent methods, and
-    /// map non-2xx responses to `APIError` (signaling 401 globally).
     private func performValidated(
         path: String,
         method: String,
@@ -475,8 +471,6 @@ public final class APIClient: APIClientProtocol {
         throw error
     }
 
-    /// Map an HTTP status to an `APIError`, capturing the plain-text server body
-    /// for 4xx/5xx responses. Returns `nil` for 2xx (success).
     private static func mapStatus(_ data: Data, _ response: HTTPURLResponse) -> APIError? {
         switch response.statusCode {
         case 200...299: return nil

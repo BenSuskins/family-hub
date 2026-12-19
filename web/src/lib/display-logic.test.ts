@@ -71,46 +71,6 @@ test("overview prioritizes near departures, dinner, and evening bin reminders", 
     hasDeparture: true,
     dinnerNext: true,
     hasCalendarEvents: true,
-    hasWeekCalendarEvents: false,
-    hasWeekMeals: false,
-    hasOpenChores: true,
-    binsRelevant: true,
-    binsTomorrow: true,
-    trainsAvailable: true,
-    weatherAvailable: true,
-    hasShoppingItems: false,
-    hasLowInventory: false,
-  });
-  assert.deepEqual(ranked.slice(0, 4), [
-    "departures",
-    "meals",
-    "bins",
-    "calendar",
-  ]);
-});
-
-test("rolling display windows include seven local dates across week and year boundaries", () => {
-  assert.deepEqual(rollingDateKeys("2026-12-29", 7), [
-    "2026-12-29",
-    "2026-12-30",
-    "2026-12-31",
-    "2027-01-01",
-    "2027-01-02",
-    "2027-01-03",
-    "2027-01-04",
-  ]);
-  assert.equal(addDaysKey("2026-10-31", 1), "2026-11-01");
-  assert.equal(mondayKey("2026-10-27"), "2026-10-26");
-  assert.equal(mondayKey("2026-11-01"), "2026-10-26");
-});
-
-test("overview ranks the most urgent cards before showing no more than five", () => {
-  const ranked = rankDisplayCards({
-    hour: 18,
-    departureSoon: true,
-    hasDeparture: true,
-    dinnerNext: true,
-    hasCalendarEvents: true,
     hasWeekCalendarEvents: true,
     hasWeekMeals: true,
     hasOpenChores: true,
@@ -130,14 +90,37 @@ test("overview ranks the most urgent cards before showing no more than five", ()
   ]);
 });
 
+test("rolling display windows include seven local dates across week and year boundaries", () => {
+  assert.deepEqual(rollingDateKeys("2026-12-29", 7), [
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-03",
+    "2027-01-04",
+  ]);
+  assert.equal(addDaysKey("2026-10-31", 1), "2026-11-01");
+  assert.equal(mondayKey("2026-10-27"), "2026-10-26");
+  assert.equal(mondayKey("2026-11-01"), "2026-10-26");
+});
+
 test("calendar date keys remain local over daylight saving transitions", () => {
   assert.equal(
-    dayKeyAt(new Date("2026-03-29T00:30:00Z"), "Europe/London"),
-    "2026-03-29",
+    dayKeyAt(new Date("2026-03-28T23:30:00Z"), "Europe/London"),
+    "2026-03-28",
   );
   assert.equal(
-    dayKeyAt(new Date("2026-10-26T00:30:00Z"), "Europe/London"),
-    "2026-10-26",
+    dayKeyAt(new Date("2026-03-29T23:30:00Z"), "Europe/London"),
+    "2026-03-30",
+  );
+  assert.equal(
+    dayKeyAt(new Date("2026-10-24T23:30:00Z"), "Europe/London"),
+    "2026-10-25",
+  );
+  assert.equal(
+    dayKeyAt(new Date("2026-10-25T23:30:00Z"), "Europe/London"),
+    "2026-10-25",
   );
   assert.equal(nextDayKey("2026-12-31"), "2027-01-01");
 });

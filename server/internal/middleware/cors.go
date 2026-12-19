@@ -2,7 +2,6 @@ package middleware
 
 import "net/http"
 
-// BrowserCORS permits one explicitly configured web origin to call the API.
 func BrowserCORS(allowedOrigin string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

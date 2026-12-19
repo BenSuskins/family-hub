@@ -18,7 +18,6 @@ public struct CookTimer: Equatable, Sendable {
         self.firesAt = startedAt.addingTimeInterval(TimeInterval(duration))
     }
 
-    /// Seconds left, floored at zero.
     public func remaining(at now: Date = Date()) -> Int {
         max(0, Int(firesAt.timeIntervalSince(now).rounded(.up)))
     }

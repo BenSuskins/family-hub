@@ -16,7 +16,6 @@ import (
 	"github.com/bensuskins/family-hub/internal/repository"
 )
 
-// RequireDisplay accepts only revocable display-scoped bearer credentials.
 func RequireDisplay(tokenRepo repository.APITokenRepository) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

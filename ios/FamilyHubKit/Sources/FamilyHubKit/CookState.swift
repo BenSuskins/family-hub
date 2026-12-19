@@ -41,7 +41,6 @@ public struct CookState: Equatable, Sendable {
     public var steps: [String] { recipe.steps ?? [] }
     public var ingredientGroups: [IngredientGroup] { recipe.ingredients ?? [] }
 
-    /// Ingredients page plus one page per step.
     public var pageCount: Int { 1 + steps.count }
 
     public var isOnIngredients: Bool { currentPage == 0 }
@@ -52,7 +51,6 @@ public struct CookState: Equatable, Sendable {
 
     // MARK: - Navigation
 
-    /// The step shown on `page`, or nil for the ingredients page or out of range.
     public func stepIndex(forPage page: Int) -> Int? {
         guard page >= 1, page <= steps.count else { return nil }
         return page - 1

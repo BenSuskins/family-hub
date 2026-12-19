@@ -1,9 +1,11 @@
 package services_test
 
 import (
-	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,12 +20,12 @@ func TestValidateExternalURL(t *testing.T) {
 	}{
 		{
 			name:    "valid HTTPS URL",
-			url:     "https://example.com/recipe",
+			url:     "https://8.8.8.8/recipe",
 			wantErr: false,
 		},
 		{
 			name:    "valid HTTP URL",
-			url:     "http://example.com/recipe",
+			url:     "http://8.8.8.8/recipe",
 			wantErr: false,
 		},
 		{
@@ -91,45 +93,63 @@ func TestValidateExternalURL(t *testing.T) {
 	}
 }
 
+type redirectTransport func(*http.Request) *http.Response
+
+func (transport redirectTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return transport(request), nil
+}
+
+func redirectResponse(location string) *http.Response {
+	return &http.Response{
+		StatusCode: http.StatusFound,
+		Header:     http.Header{"Location": {location}},
+		Body:       io.NopCloser(strings.NewReader("")),
+	}
+}
+
 func TestSafeHTTPClient_BlocksRedirectToPrivateIP(t *testing.T) {
 	client := services.NewSafeHTTPClient(5 * time.Second)
-
-	internalServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("internal secret data"))
-	}))
-	defer internalServer.Close()
-
-	redirectServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, internalServer.URL, http.StatusFound)
-	}))
-	defer redirectServer.Close()
-
-	_, err := client.Get(redirectServer.URL)
-	if err == nil {
-		t.Error("expected error when following redirect to private IP, got nil")
+	requests := 0
+	client.Transport = redirectTransport(func(request *http.Request) *http.Response {
+		requests++
+		if request.URL.Hostname() != "8.8.8.8" {
+			t.Fatalf("transport reached redirected host %s", request.URL)
+		}
+		return redirectResponse("http://127.0.0.1/secret")
+	})
+	_, err := client.Get("http://8.8.8.8/recipe")
+	if err == nil || requests != 1 {
+		t.Fatalf("redirect guard: requests=%d, error=%v", requests, err)
 	}
 }
 
 func TestSafeHTTPClient_BlocksDirectPrivateIP(t *testing.T) {
 	client := services.NewSafeHTTPClient(5 * time.Second)
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.Write([]byte("internal secret data"))
+	}))
+	defer server.Close()
 
-	_, err := client.Get("http://127.0.0.1:1/should-not-connect")
-	if err == nil {
-		t.Error("expected error when connecting to private IP, got nil")
+	response, err := client.Get(server.URL)
+	if response != nil {
+		response.Body.Close()
+	}
+	if err == nil || requests.Load() != 0 {
+		t.Fatalf("private connection: requests=%d, error=%v", requests.Load(), err)
 	}
 }
 
 func TestSafeHTTPClient_BlocksTooManyRedirects(t *testing.T) {
-	var redirectCount int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		redirectCount++
-		http.Redirect(w, r, fmt.Sprintf("/?n=%d", redirectCount), http.StatusFound)
-	}))
-	defer server.Close()
-
 	client := services.NewSafeHTTPClient(5 * time.Second)
-	_, err := client.Get(server.URL)
-	if err == nil {
-		t.Error("expected error after too many redirects, got nil")
+	requests := 0
+	client.Transport = redirectTransport(func(request *http.Request) *http.Response {
+		requests++
+		return redirectResponse(request.URL.String())
+	})
+	_, err := client.Get("http://8.8.8.8/recipe")
+	if err == nil || requests != 10 {
+		t.Fatalf("redirect limit: requests=%d, error=%v", requests, err)
 	}
 }

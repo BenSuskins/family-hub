@@ -33,7 +33,6 @@ final class CookStateTests: XCTestCase {
         state.advance()
         XCTAssertTrue(state.isOnLastStep)
 
-        // Past the end is a no-op, not a crash.
         state.advance()
         XCTAssertEqual(state.currentPage, 3)
     }

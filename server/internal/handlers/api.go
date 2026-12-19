@@ -431,8 +431,6 @@ func (handler *APIHandler) DeleteMeal(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// choreAPIBody is the JSON request body shared by CreateChore and UpdateChore.
-// It exposes the chore options needed by the iOS app.
 type choreAPIBody struct {
 	Name                 string   `json:"name"`
 	Description          string   `json:"description"`
@@ -450,9 +448,7 @@ type choreAPIBody struct {
 	RecurOnComplete      bool     `json:"recurOnComplete,omitempty"`
 }
 
-// applyTo writes the body's schedule, category and recurrence fields onto a
-// chore. Name/Description are set by the caller. Absent optional fields clear
-// their target so an edit can remove a value.
+// Absent optional fields clear their target so an edit can remove a value.
 func (b choreAPIBody) applyTo(chore *choreapp.Chore) {
 	recurrenceType := choredomain.RecurrenceNone
 	if b.RecurrenceType != "" {
@@ -905,7 +901,6 @@ func writeAPIError(w http.ResponseWriter, r *http.Request, status int, message s
 	writeJSONError(w, status, message)
 }
 
-// decodeJSONBody decodes a size-limited JSON body into dest.
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, dest interface{}) bool {
 	return decodeJSONBodyWithLimit(w, r, dest, maxJSONRequestBytes)
 }

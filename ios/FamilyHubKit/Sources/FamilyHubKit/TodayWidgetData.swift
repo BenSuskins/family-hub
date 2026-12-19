@@ -154,7 +154,6 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
                 }
             }
 
-            /// Order within the day.
             var order: Int {
                 switch self {
                 case .breakfast: return 0
@@ -201,14 +200,11 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
     public var chores: [Item] { choreItems ?? items.filter { $0.kind == .chore } }
     public var events: [Item] { eventItems ?? items.filter { $0.kind == .event } }
 
-    /// Nothing planned, nothing outstanding, nothing cooking — the one state
-    /// where the widget has nothing to list.
     public var isClear: Bool { totalItemCount == 0 && meals.isEmpty }
 
     /// The meal the widget leads with when it has room for only one.
     public var dinner: Meal? { meals.first { $0.slot == .dinner } }
 
-    /// The first future timed event. All-day events and past rows do not count.
     public func nextTimedEvent(after date: Date) -> Item? {
         events
             .filter { $0.kind == .event && $0.isAllDay != true && ($0.eventEnd ?? $0.eventStart ?? .distantPast) > date }
@@ -225,7 +221,6 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             .sorted()
     }
 
-    /// Rows the day holds that a view showing `shown` of them had no room for.
     public func hiddenCount(shown: Int) -> Int { max(0, totalItemCount - shown) }
 
     public init(
@@ -382,7 +377,6 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
 
     // MARK: - Ordering
 
-    /// Where a row sits in the day, before any clock time is compared.
     private enum Band {
         static let overdue = 0
         static let allDay = 1
@@ -444,14 +438,11 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
         .sorted { $0.slot.order < $1.slot.order }
     }
 
-    /// Minutes from local midnight. Used only to order rows against each other.
     private static func minutesFromMidnight(_ date: Date) -> Int {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
-    /// Minutes from midnight for an `HH:mm` chore due time, or nil when the
-    /// chore has no time of day and belongs in the untimed band.
     @MainActor
     private static func minutesFromMidnight(clock value: String?) -> Int? {
         guard let value, !value.isEmpty, let date = APIDate.time.date(from: value) else { return nil }
@@ -472,8 +463,6 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
         clockFormatter.string(from: date)
     }
 
-    /// Re-writes a chore's wire-format `HH:mm` due time in the phone's clock
-    /// format, falling back to the raw value if it won't parse.
     @MainActor
     fileprivate static func clockLabel(clock value: String?) -> String? {
         guard let value, !value.isEmpty else { return nil }

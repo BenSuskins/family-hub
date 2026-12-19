@@ -63,8 +63,6 @@ func cleanSocialCaption(text string) string {
 	return strings.TrimSpace(strings.Trim(strings.TrimSpace(caption), `"“”`))
 }
 
-// applyCaption fills in whatever of recipe is still missing from a caption.
-// Existing structured data always wins.
 func applyCaption(recipe *recipeapp.Recipe, caption string) {
 	if strings.TrimSpace(caption) == "" {
 		return
@@ -92,9 +90,7 @@ func applyCaption(recipe *recipeapp.Recipe, caption string) {
 	}
 }
 
-// parseCaption splits a caption into a recipe. Ingredients and steps are only
-// returned when the caption labels them, because guessing at unlabelled lines
-// produces more noise than it saves.
+// Guessing ingredients and steps from unlabelled lines produces noisy recipes.
 func parseCaption(caption string) recipeapp.Recipe {
 	lines := captionLines(caption)
 
@@ -195,8 +191,6 @@ func captionLines(caption string) []string {
 	return lines
 }
 
-// splitNumberedSteps breaks "1. Sear the chicken 2. Add cream" into one entry
-// per step, leaving unnumbered text as a single step.
 func splitNumberedSteps(text string) []string {
 	markers := numberedStepMark.FindAllStringIndex(text, -1)
 	if len(markers) < 2 {
@@ -231,8 +225,6 @@ func splitOnBullets(line string) []string {
 	})
 }
 
-// matchHeading reports whether a line is a section heading, returning any
-// content that followed it on the same line.
 func matchHeading(line string, heading *regexp.Regexp) (string, bool) {
 	location := heading.FindStringIndex(line)
 	if location == nil || location[0] != 0 {
@@ -250,7 +242,6 @@ func matchHeading(line string, heading *regexp.Regexp) (string, bool) {
 	return "", false
 }
 
-// splitInlineItems handles "Ingredients: 200g flour, 2 eggs, a pinch of salt".
 func splitInlineItems(text string) []string {
 	if !strings.Contains(text, ",") {
 		if cleaned := cleanCaptionLine(text); cleaned != "" {
@@ -272,7 +263,6 @@ func stripStepNumber(line string) string {
 	return strings.TrimSpace(stepNumberPrefix.ReplaceAllString(line, ""))
 }
 
-// cleanCaptionLine removes hashtags and collapses whitespace.
 func cleanCaptionLine(line string) string {
 	cleaned := hashtagToken.ReplaceAllString(line, "")
 	cleaned = whitespaceRun.ReplaceAllString(cleaned, " ")
@@ -293,7 +283,6 @@ func captionTitle(candidates []string) string {
 	return ""
 }
 
-// stripTrailingServings removes a "Serves 4" tacked onto a dish name.
 func stripTrailingServings(title string) string {
 	location := servingsPattern.FindStringIndex(title)
 	if location == nil || location[0] == 0 || strings.TrimSpace(title[location[1]:]) != "" {

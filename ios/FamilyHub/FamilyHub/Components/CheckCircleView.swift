@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Animated circle checkbox indicator. Wrap in a Button when tappable.
+/// Wrap in a Button when tappable.
 struct CheckCircleView: View {
     let isSelected: Bool
     var size: CGFloat = 28

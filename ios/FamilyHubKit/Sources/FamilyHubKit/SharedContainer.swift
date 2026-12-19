@@ -41,7 +41,6 @@ public enum SharedContainer {
         nonEmpty(defaults?.string(forKey: Key.apiToken))
     }
 
-    /// The configured server root, or `nil` when unset or unparseable.
     public nonisolated static var baseURL: URL? {
         guard let raw = nonEmpty(defaults?.string(forKey: Key.baseURL)) else { return nil }
         return URL(string: raw)

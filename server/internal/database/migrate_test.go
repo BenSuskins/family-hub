@@ -95,7 +95,6 @@ func TestMigrate_LegacyTableConversion(t *testing.T) {
 	}
 	defer db.Close()
 
-	// Simulate old-format schema_migrations table already present
 	if _, err := db.Exec(`
 		CREATE TABLE schema_migrations (
 			version INTEGER PRIMARY KEY,
@@ -112,7 +111,6 @@ func TestMigrate_LegacyTableConversion(t *testing.T) {
 		t.Fatalf("convertLegacyMigrationsTable: %v", err)
 	}
 
-	// Old rows should be gone; new table should have one row with version=7
 	var version int
 	var dirty bool
 	err = db.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty)
@@ -134,7 +132,6 @@ func TestMigrate_LegacyTableConversion_NoOpWhenAlreadyNew(t *testing.T) {
 	}
 	defer db.Close()
 
-	// New-format table already present — convertLegacyMigrationsTable should leave it alone
 	if _, err := db.Exec(`
 		CREATE TABLE schema_migrations (version bigint not null primary key, dirty boolean not null)
 	`); err != nil {
@@ -157,7 +154,6 @@ func TestMigrate_LegacyTableConversion_NoOpWhenAlreadyNew(t *testing.T) {
 	}
 }
 
-// latestMigrationVersion returns the highest version number found in the migrations directory.
 func latestMigrationVersion() (int, error) {
 	_, thisFile, _, _ := runtime.Caller(0)
 	migrationsDir := filepath.Join(filepath.Dir(thisFile), "migrations")

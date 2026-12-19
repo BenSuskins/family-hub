@@ -43,7 +43,6 @@ func (service *DepartureService) Departures(ctx context.Context, home Home) (Dep
 	return service.Estimate(ctx, home, now, end, events)
 }
 
-// Estimate uses the same event list and day boundary as the caller.
 func (service *DepartureService) Estimate(ctx context.Context, home Home, now, end time.Time, events []Event) (Departures, error) {
 	result := Departures{Status: "ok", Items: []Departure{}}
 	counts := departureEvaluationCounts{calendarEvents: len(events)}

@@ -14,10 +14,7 @@ var allowedImageContentTypes = map[string]struct{}{
 	"image/webp": {},
 }
 
-// detectImageContentType sniffs imageBytes and returns the MIME type only if
-// it is in the allow-list. The client-supplied Content-Type is deliberately
-// ignored — otherwise an attacker can upload HTML/JS under an image route and
-// have the browser execute it (stored XSS).
+// Ignore the client-supplied Content-Type to prevent stored XSS via image routes.
 func detectImageContentType(imageBytes []byte) (string, bool) {
 	contentType := http.DetectContentType(imageBytes)
 	if _, ok := allowedImageContentTypes[contentType]; !ok {
@@ -30,9 +27,7 @@ func encodeDataURI(contentType string, imageBytes []byte) string {
 	return "data:" + contentType + ";base64," + base64.StdEncoding.EncodeToString(imageBytes)
 }
 
-// decodeDataURI parses a `data:<mime>;base64,<payload>` URI and returns the
-// decoded payload bytes. The stored MIME is intentionally discarded — callers
-// must re-validate via detectImageContentType before serving.
+// Callers must re-validate the decoded image via detectImageContentType before serving.
 func decodeDataURI(dataURI string) ([]byte, bool) {
 	withoutPrefix, ok := strings.CutPrefix(dataURI, "data:")
 	if !ok {
@@ -49,9 +44,6 @@ func decodeDataURI(dataURI string) ([]byte, bool) {
 	return imageBytes, true
 }
 
-// readUploadedImage reads the named multipart form file, enforces the size
-// limit, validates the MIME via byte-sniffing, and writes an HTTP error on
-// failure. Returns ok=false if the caller should stop.
 func readUploadedImage(w http.ResponseWriter, r *http.Request, field string, maxBytes int) (imageBytes []byte, contentType string, ok bool) {
 	file, _, err := r.FormFile(field)
 	if err != nil {

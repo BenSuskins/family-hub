@@ -21,7 +21,6 @@ import WatchConnectivity
 final class PhoneWatchLink: NSObject, WCSessionDelegate {
     static let shared = PhoneWatchLink()
 
-    /// Whether a "Cook on Watch" action is worth showing at all.
     private(set) var canSendToWatch = false
 
     /// Why the last handoff did not arrive, if it did not.
@@ -84,8 +83,6 @@ final class PhoneWatchLink: NSObject, WCSessionDelegate {
 
     // MARK: - Recipe handoff
 
-    /// Hand a recipe to the watch to cook. Returns false when there is nothing
-    /// to send to, so the caller can keep the button hidden.
     @discardableResult
     func send(recipe: Recipe) -> Bool {
         guard let session, session.activationState == .activated,

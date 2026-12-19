@@ -1,9 +1,6 @@
 import SwiftUI
 import FamilyHubKit
 
-/// Presents a dismissible alert whenever a bound `APIError` becomes non-nil.
-/// Used for mutation failures (create/update/delete) across the app so every
-/// action surfaces the same friendly copy.
 private struct ErrorAlertModifier: ViewModifier {
     @Binding var error: APIError?
 
@@ -24,7 +21,6 @@ private struct ErrorAlertModifier: ViewModifier {
 }
 
 extension View {
-    /// Show a standard error alert driven by a bound optional `APIError`.
     func errorAlert(_ error: Binding<APIError?>) -> some View {
         modifier(ErrorAlertModifier(error: error))
     }

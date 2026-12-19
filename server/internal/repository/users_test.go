@@ -236,7 +236,6 @@ func TestUserRepository_MarkOnboarded(t *testing.T) {
 		t.Fatal("expected OnboardedAt to be set after onboarding")
 	}
 
-	// Assert idempotency — second call must not overwrite onboarded_at
 	firstOnboardedAt := *updated.OnboardedAt
 	if err := repo.MarkOnboarded(ctx, user.ID); err != nil {
 		t.Fatalf("second MarkOnboarded call: %v", err)

@@ -16,7 +16,6 @@ struct WatchLinkDiagnostics: Equatable {
     var lastError: String?
     var lastEventAt: Date?
 
-    /// A single line short enough for a watch face, listing only what is known.
     var summary: String {
         var parts = ["Link: \(activation)"]
         if handoffsReceived > 0 || contextsReceived > 0 {
@@ -40,7 +39,6 @@ struct WatchLinkDiagnostics: Equatable {
 final class WatchSessionStore: NSObject, WCSessionDelegate {
     static let shared = WatchSessionStore()
 
-    /// The recipe to cook, if one has ever arrived.
     private(set) var handoff: CookHandoff?
     /// Synced from the phone and stored ready for network features. Cook mode
     /// itself never needs it — the whole recipe travels, so the watch cooks
@@ -89,7 +87,6 @@ final class WatchSessionStore: NSObject, WCSessionDelegate {
         diagnostics.activation = "activating"
     }
 
-    /// Forget the current recipe, returning the app to its empty state.
     func clearHandoff() {
         handoff = nil
         store.clearLastHandoff()

@@ -443,8 +443,6 @@ func TestGetRecipe_API(t *testing.T) {
 	}
 }
 
-// getRecipeJSON creates a recipe, fetches it through the API handler and
-// returns the decoded response.
 func getRecipeJSON(t *testing.T, seed recipeapp.SavedRecipe) models.Recipe {
 	t.Helper()
 
@@ -1208,7 +1206,6 @@ func TestUpdateRecipe_API_ImageHandling(t *testing.T) {
 	router := chi.NewRouter()
 	router.Put("/api/recipes/{id}", handler.UpdateRecipe)
 
-	// Add image
 	body := `{"title":"Img Recipe","imageData":"data:image/png;base64,iVBORw0KGgo="}`
 	request := httptest.NewRequest(http.MethodPut, "/api/recipes/"+created.ID, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -1225,7 +1222,6 @@ func TestUpdateRecipe_API_ImageHandling(t *testing.T) {
 		t.Error("expected HasImage true after setting image")
 	}
 
-	// Clear image with empty string
 	body = `{"title":"Img Recipe","imageData":""}`
 	request = httptest.NewRequest(http.MethodPut, "/api/recipes/"+created.ID, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -1315,7 +1311,6 @@ func TestCreateChore_API_FullOptions(t *testing.T) {
 		t.Errorf("expected interval 2 in value, got %q", created.RecurrenceValue)
 	}
 
-	// Series-owned fields are persisted on the chore_series row.
 	if created.SeriesID == nil {
 		t.Fatalf("expected series id to be set for recurring chore")
 	}

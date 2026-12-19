@@ -88,8 +88,6 @@ func extractStructuredRecipe(document *html.Node) (recipeapp.Recipe, bool) {
 	return recipeapp.Recipe{}, false
 }
 
-// --- JSON-LD extraction ---
-
 func extractFromJSONLD(document *html.Node) (recipeapp.Recipe, bool) {
 	var scripts []string
 	findJSONLDScripts(document, &scripts)
@@ -350,8 +348,6 @@ func FormatDuration(iso string) string {
 	return strings.Join(parts, " ")
 }
 
-// --- Microdata extraction ---
-
 func extractFromMicrodata(document *html.Node) (recipeapp.Recipe, bool) {
 	var ingredients []string
 	var steps []string
@@ -438,8 +434,6 @@ func extractFromMicrodata(document *html.Node) (recipeapp.Recipe, bool) {
 		ImageURL:    imageURL,
 	}, true
 }
-
-// --- HTML helpers ---
 
 func getAttr(node *html.Node, key string) string {
 	for _, attr := range node.Attr {

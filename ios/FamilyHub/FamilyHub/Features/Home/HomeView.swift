@@ -596,7 +596,6 @@ private struct EventRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         layout {
-            // Time block
             VStack(alignment: .trailing, spacing: 1) {
                 if event.allDay {
                     Text("All day")
@@ -615,13 +614,11 @@ private struct EventRow: View {
             .foregroundStyle(isPast ? AppTheme.secondary : AppTheme.ink)
             .frame(minWidth: 62, alignment: .trailing)
 
-            // Colored dot
             if !dynamicTypeSize.isAccessibilitySize {
                 Circle().fill(dotColor.opacity(isPast ? 0.45 : 1)).frame(width: 8, height: 8)
                     .accessibilityHidden(true)
             }
 
-            // Title + calendar name
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.title)
                     .font(.body.weight(.semibold))

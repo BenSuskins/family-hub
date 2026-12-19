@@ -16,9 +16,6 @@ import Foundation
 /// `APIError.errorDescription`.
 enum ShareAPIError {
 
-    /// Friendly message for a non-2xx HTTP response, capturing the server's
-    /// plain-text body for 4xx/5xx where it's reasonable to show. Returns `nil`
-    /// for success (2xx).
     static func message(forStatus statusCode: Int, body: Data) -> String? {
         switch statusCode {
         case 200...299:
@@ -40,7 +37,6 @@ enum ShareAPIError {
         }
     }
 
-    /// Friendly message for a thrown transport error (offline, timeout, etc.).
     static func message(for error: Error) -> String {
         guard let urlError = error as? URLError else {
             return "Couldn't reach the server. Please try again."

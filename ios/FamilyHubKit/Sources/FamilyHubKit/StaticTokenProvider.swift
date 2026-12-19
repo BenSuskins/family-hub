@@ -23,7 +23,6 @@ public final class StaticTokenProvider: TokenProviding {
         self.init(read: { token })
     }
 
-    /// Reads whatever the app last mirrored into the shared app group.
     public convenience init() {
         self.init(read: { SharedContainer.apiToken })
     }

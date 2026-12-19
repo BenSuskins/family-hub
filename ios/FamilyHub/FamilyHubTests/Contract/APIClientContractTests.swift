@@ -2,26 +2,14 @@ import XCTest
 @testable import FamilyHub
 import FamilyHubKit
 
-/// Behavioural contract every `APIClientProtocol` implementation must satisfy.
-///
-/// This is an *abstract* base: it owns the assertions but no client. Concrete
-/// subclasses supply a client via `makeClient()`, and XCTest re-runs the whole
-/// suite against each one. Running the same invariants against the
-/// `DemoAPIClient` fake is what keeps the fake honest — it must behave like the
-/// real backend, not just compile against the same protocol.
-///
-/// The base class skips itself (no client), so it contributes no failures.
 @MainActor
-class APIClientContractTests: XCTestCase {
-
-    /// Override to provide the implementation under test. Throw `XCTSkip` to opt
-    /// a suite out (the abstract base and the not-yet-wired live client do this).
-    func makeClient() throws -> any APIClientProtocol {
-        throw XCTSkip("Abstract contract base — no client to exercise.")
+final class DemoAPIClientContractTests: XCTestCase {
+    private func makeClient() -> any APIClientProtocol {
+        DemoAPIClient()
     }
 
     func test_commuteReturnsTheRequestedRouteAndCount() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         for (origin, destination) in [("KEL", "LST"), ("LST", "KEL")] {
             let board = try await client.fetchCommuteTrains(from: origin, to: destination, count: 2)
             XCTAssertEqual(board.origin.code, origin)
@@ -34,7 +22,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_shoppingPurchaseRestockIsAppliedOnce() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Shopping contract", icon: "box", tint: "blue"))
         let inventory = try await client.createItem(areaID: area.id, ItemRequest(name: "Soap", quantity: 1, unit: "", lowAt: 1))
         let first = try await client.addShopping(name: "Soap", inventoryItemID: inventory.id)
@@ -51,7 +39,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_shoppingItemSurvivesInventoryDeletion() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Disposable area", icon: "box", tint: "blue"))
         let inventory = try await client.createItem(areaID: area.id, ItemRequest(name: "Soap", quantity: 1, unit: "", lowAt: 1))
         let shopping = try await client.addShopping(name: "Soap", inventoryItemID: inventory.id)
@@ -62,7 +50,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_stockChangesPreserveDetailsAndRejectWrongMode() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Stock contract", icon: "box", tint: "blue"))
         let item = try await client.createItem(areaID: area.id, ItemRequest(name: "Pods", quantity: 12, unit: "pods", lowAt: 3))
         let changed = try await client.changeStock(id: item.id, change: .quantityDelta(-2))
@@ -79,7 +67,7 @@ class APIClientContractTests: XCTestCase {
     // MARK: - Chores
 
     func test_createChore_isReturnedByFetch_asPending() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createChore(choreRequest(name: "Water the plants"))
 
         XCTAssertEqual(created.status, .pending)
@@ -88,7 +76,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_updateChore_reflectedByFetch() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createChore(choreRequest(name: "Original"))
 
         _ = try await client.updateChore(id: created.id, choreRequest(name: "Renamed"))
@@ -98,7 +86,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_completeChore_marksItCompleted() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createChore(choreRequest(name: "Take out bins"))
 
         try await client.completeChore(id: created.id)
@@ -108,7 +96,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_deleteChore_removesItFromFetch() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createChore(choreRequest(name: "Temp"))
 
         try await client.deleteChore(id: created.id)
@@ -120,7 +108,7 @@ class APIClientContractTests: XCTestCase {
     // MARK: - Recipes
 
     func test_createRecipe_isFetchableByListAndID() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createRecipe(recipeRequest(title: "Soup"))
 
         let list = try await client.fetchRecipes(forceRefresh: true)
@@ -131,7 +119,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_updateRecipe_reflectedByFetch() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createRecipe(recipeRequest(title: "Before"))
 
         _ = try await client.updateRecipe(id: created.id, recipeRequest(title: "After"))
@@ -141,7 +129,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_deleteRecipe_removesItAndDetailFails() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createRecipe(recipeRequest(title: "Doomed"))
 
         try await client.deleteRecipe(id: created.id)
@@ -154,7 +142,7 @@ class APIClientContractTests: XCTestCase {
     // MARK: - Meals
 
     func test_saveMeal_isReturnedByFetch_andReplacesSameSlot() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let date = "2099-01-01"
 
         _ = try await client.saveMeal(date: date, mealType: "dinner", name: "Pasta", recipeID: nil)
@@ -167,7 +155,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_deleteMeal_removesIt() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let date = "2099-02-02"
         _ = try await client.saveMeal(date: date, mealType: "lunch", name: "Salad", recipeID: nil)
 
@@ -180,7 +168,7 @@ class APIClientContractTests: XCTestCase {
     // MARK: - Categories
 
     func test_categoryLifecycle() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createCategory(name: "Snacks")
         var all = try await client.fetchCategories()
         XCTAssertTrue(all.contains { $0.id == created.id && $0.name == "Snacks" })
@@ -198,7 +186,7 @@ class APIClientContractTests: XCTestCase {
     // MARK: - Tokens
 
     func test_tokenLifecycle() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createToken(name: "iPad")
         XCTAssertFalse(created.plaintext.isEmpty, "A freshly created token must expose its plaintext once")
 
@@ -213,7 +201,7 @@ class APIClientContractTests: XCTestCase {
     // MARK: - Inventory
 
     func test_createArea_isReturnedByFetch() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let created = try await client.createArea(AreaRequest(name: "Garage", icon: "box", tint: "indigo"))
 
         XCTAssertEqual(created.name, "Garage")
@@ -222,7 +210,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_createItem_isNestedUnderItsArea() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Office", icon: "box", tint: "blue"))
 
         let item = try await client.createItem(areaID: area.id, ItemRequest(name: "Printer paper", quantity: 5, unit: "reams", lowAt: 2))
@@ -234,7 +222,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_updateItem_quantityReflectedByFetch() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Pantry", icon: "cart", tint: "orange"))
         let item = try await client.createItem(areaID: area.id, ItemRequest(name: "Rice", quantity: 4, unit: "bags", lowAt: 2))
 
@@ -248,7 +236,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_createLevelItem_roundTripsPercentageAndLowFlag() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Cleaning", icon: "drop", tint: "blue"))
 
         let item = try await client.createItem(areaID: area.id,
@@ -264,7 +252,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_deleteArea_cascadesItems() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Shed", icon: "box", tint: "green"))
         let item = try await client.createItem(areaID: area.id, ItemRequest(name: "Nails", quantity: 100, unit: "pcs", lowAt: 50))
 
@@ -276,7 +264,7 @@ class APIClientContractTests: XCTestCase {
     }
 
     func test_deleteItem_removesItFromFetch() async throws {
-        let client = try makeClient()
+        let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Bathroom", icon: "pills", tint: "teal"))
         let item = try await client.createItem(areaID: area.id, ItemRequest(name: "Soap", quantity: 3, unit: "bars", lowAt: 1))
 
@@ -289,16 +277,19 @@ class APIClientContractTests: XCTestCase {
     // MARK: - User roles
 
     func test_promoteThenDemote_returnsUpdatedRole() async throws {
-        let client = try makeClient()
-        guard let user = try await client.fetchUsers().first else {
-            throw XCTSkip("Implementation has no seed users to promote/demote")
-        }
+        let client = makeClient()
+        let users = try await client.fetchUsers()
+        let user = try XCTUnwrap(users.first { $0.role == "member" })
 
         let promoted = try await client.promoteUser(id: user.id)
         XCTAssertEqual(promoted.role, "admin")
+        let promotedUsers = try await client.fetchUsers()
+        XCTAssertEqual(promotedUsers.first { $0.id == user.id }?.role, "admin")
 
         let demoted = try await client.demoteUser(id: user.id)
         XCTAssertEqual(demoted.role, "member")
+        let demotedUsers = try await client.fetchUsers()
+        XCTAssertEqual(demotedUsers.first { $0.id == user.id }?.role, "member")
     }
 
     // MARK: - Fixtures
@@ -330,28 +321,7 @@ class APIClientContractTests: XCTestCase {
             try await operation()
             XCTFail("Expected an error to be thrown", file: file, line: line)
         } catch {
-            // Expected.
+            return
         }
-    }
-}
-
-/// Runs the contract against the in-app fake used for demo mode and SwiftUI
-/// previews, proving it stays behaviourally faithful to the real backend.
-final class DemoAPIClientContractTests: APIClientContractTests {
-    override func makeClient() throws -> any APIClientProtocol {
-        DemoAPIClient()
-    }
-}
-
-/// Seam for running the same contract against the real `APIClient`.
-///
-/// TODO: provide an in-memory `URLProtocol` stub server that emulates the REST
-/// endpoints (capitalised JSON keys per the models' `CodingKeys`) plus a stub
-/// `TokenProviding` returning a token, then return
-/// `APIClient(baseURL:session:tokenProvider:)` here. Until then this suite skips,
-/// keeping the wiring point visible without standing up the stub server.
-final class LiveAPIClientContractTests: APIClientContractTests {
-    override func makeClient() throws -> any APIClientProtocol {
-        throw XCTSkip("Pending: APIClient over a URLProtocol stub server — see plans/ios-architecture-cleanup.md")
     }
 }

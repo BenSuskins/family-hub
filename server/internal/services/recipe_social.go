@@ -54,7 +54,6 @@ var crawlerUserAgentHosts = map[string]bool{
 	"pin.it":        true,
 }
 
-// hostOf returns the lowercased hostname of rawURL without any "www." prefix.
 func hostOf(rawURL string) string {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
@@ -63,8 +62,6 @@ func hostOf(rawURL string) string {
 	return strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
 }
 
-// registrableHost trims subdomains down to the last two labels, so
-// "m.tiktok.com" matches a "tiktok.com" provider entry.
 func registrableHost(host string) string {
 	labels := strings.Split(host, ".")
 	if len(labels) <= 2 {
@@ -81,8 +78,6 @@ func userAgentForURL(rawURL string) string {
 	return defaultUserAgent
 }
 
-// --- oEmbed ---
-
 type oembedResponse struct {
 	Title        string `json:"title"`
 	AuthorName   string `json:"author_name"`
@@ -98,9 +93,7 @@ func (extractor *RecipeExtractor) oembedEndpointFor(rawURL string) (string, bool
 	return endpoint, ok
 }
 
-// extractViaOEmbed asks the platform for the post's caption and thumbnail. The
-// caption doubles as the recipe body on TikTok, so it is run through the same
-// caption parser as an Open Graph description.
+// On TikTok, the oEmbed caption contains the recipe.
 func (extractor *RecipeExtractor) extractViaOEmbed(ctx context.Context, endpoint, rawURL string) (recipeapp.Recipe, bool) {
 	requestURL := endpoint + "?url=" + url.QueryEscape(rawURL)
 
@@ -195,17 +188,12 @@ func shortLinkRequestURL(rawURL string) (string, bool) {
 	return "", false
 }
 
-// --- Open Graph / meta tags ---
-
 type pageMetadata struct {
 	Title       string
 	ImageURL    string
 	Description string
 }
 
-// extractMetadata reads the Open Graph / Twitter card tags, falling back to the
-// document title. This is the "if nothing else, find a title and an image" path
-// and applies to every site, not just social ones.
 func extractMetadata(document *html.Node) pageMetadata {
 	properties := map[string]string{}
 	var documentTitle string
@@ -259,7 +247,6 @@ func extractMetadata(document *html.Node) pageMetadata {
 	}
 }
 
-// resolveURL turns a possibly relative image URL into an absolute one.
 func resolveURL(baseURL, reference string) string {
 	if reference == "" {
 		return ""
@@ -277,8 +264,6 @@ func resolveURL(baseURL, reference string) string {
 	}
 	return resolved.String()
 }
-
-// --- Video JSON-LD ---
 
 // extractFromVideoJSONLD handles pages whose only structured data describes a
 // video (common on TikTok, Instagram Reels and YouTube).
@@ -355,8 +340,6 @@ func objectHasType(dict map[string]any, wanted string) bool {
 	return false
 }
 
-// --- Instagram embed fallback ---
-
 // Instagram's post page is a login wall for signed-out clients, but its embed
 // page is server rendered and public. It carries the caption and the poster
 // image, which is everything we can hope for from a Reel.
@@ -401,8 +384,6 @@ func (extractor *RecipeExtractor) captionEmbedOriginFor(rawURL string) (string, 
 // strict: it is the only part of the shared link that reaches the request.
 var postPathPattern = regexp.MustCompile(`^/(p|reel|reels|tv)/([A-Za-z0-9_-]{1,64})(?:/|$)`)
 
-// captionEmbedPath turns "/p/ABC123/" into "p/ABC123/embed/captioned/", to be
-// appended to a constant origin. Query and fragment are dropped.
 func captionEmbedPath(rawURL string) (string, bool) {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {

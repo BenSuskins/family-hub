@@ -1,8 +1,6 @@
 import SwiftUI
 import FamilyHubKit
 
-/// A meal slot row for recipe-linked plans: thumbnail taps open the edit sheet,
-/// name taps navigate to the recipe detail.
 struct RecipeMealRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let mealType: String

@@ -12,8 +12,6 @@ import FamilyHubKit
 /// rendering data the app fetched rather than spending its own budget.
 enum WidgetPublisher {
 
-    /// Publish the day Home just loaded. Called from the one place in the app
-    /// that has all three halves the widget needs.
     static func publish(stats: DashboardStats, events: [CalendarEvent], users: [String: User]) {
         TodayWidgetCache.save(TodayWidgetData.from(stats: stats, events: events, users: users))
         TodayWidgetCache.clearChoreFailure()

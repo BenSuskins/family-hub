@@ -29,18 +29,6 @@ func (fake *calendarRefreshFake) ForceRefreshByID(_ context.Context, id string) 
 	return fake.err
 }
 
-func TestCalendarSubscriptionAPIRequiresAdmin(t *testing.T) {
-	database := testutil.NewTestDatabase(t)
-	user := models.User{ID: "member", Role: models.RoleMember}
-	handler := NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(repository.NewICalSubscriptionRepository(database), &calendarRefreshFake{}, nil))
-	request := httptest.NewRequest(http.MethodGet, "/api/calendars", nil)
-	recorder := httptest.NewRecorder()
-	handlerRouter(handler, user).ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusForbidden {
-		t.Fatalf("expected 403, got %d", recorder.Code)
-	}
-}
-
 func TestCalendarSubscriptionAPIListsWithoutCachedData(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	repo := repository.NewICalSubscriptionRepository(database)

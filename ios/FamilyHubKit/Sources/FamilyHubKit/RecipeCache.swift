@@ -30,7 +30,6 @@ public actor RecipeCache {
         }
     }
 
-    /// Insert or replace a recipe in both stores (used after a create).
     public func upsert(_ recipe: Recipe) {
         details[recipe.id] = recipe
         if list == nil {

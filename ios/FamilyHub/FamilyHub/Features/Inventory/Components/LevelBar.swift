@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// A compact horizontal fill bar for level-tracked items (e.g. how full a bottle
-/// is). The fill turns orange when the item is low, otherwise green; the trailing
-/// label shows the percentage.
 struct LevelBar: View {
     let level: Int
     var isLow: Bool = false

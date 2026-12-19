@@ -6,10 +6,8 @@ import (
 	"strings"
 )
 
-// SplitIntoSteps splits a legacy free-text instructions blob into one step per
-// non-empty line. Recipes created before the `steps` column existed still carry
-// their method in Recipe.Instructions, and the JSON API falls back to this so
-// those recipes remain cookable in iOS cook mode.
+// Recipes created before the steps column store their method in Recipe.Instructions.
+// The JSON API uses this fallback to preserve iOS cook mode for those recipes.
 func SplitIntoSteps(text string) []string {
 	var steps []string
 	for _, line := range strings.Split(text, "\n") {
@@ -21,14 +19,11 @@ func SplitIntoSteps(text string) []string {
 	return steps
 }
 
-// durationPattern matches a quantity and a time unit, optionally as a range
-// ("10-12 minutes"). Bare "m" and "s" are deliberately excluded: they collide
-// with ordinary recipe prose far too often to be worth the extra coverage.
+// Bare "m" and "s" are excluded because they often collide with ordinary recipe prose.
 var durationPattern = regexp.MustCompile(
 	`(?i)\b(\d+(?:\.\d+)?)\s*(?:-|–|to)?\s*(?:\d+(?:\.\d+)?)?\s*(hours?|hrs?|h|minutes?|mins?|seconds?|secs?)\b`,
 )
 
-// unitSeconds maps a matched unit to its length in seconds.
 var unitSeconds = map[string]int{
 	"h": 3600, "hr": 3600, "hrs": 3600, "hour": 3600, "hours": 3600,
 	"min": 60, "mins": 60, "minute": 60, "minutes": 60,
@@ -58,7 +53,6 @@ func ParseStepDuration(step string) *int {
 		return nil
 	}
 
-	// Sum an immediately adjacent smaller unit, so "1 hr 30 mins" is one timer.
 	if len(matches) > 1 {
 		gap := step[matches[0][1]:matches[1][0]]
 		if joinPattern.MatchString(gap) {
@@ -74,7 +68,6 @@ func ParseStepDuration(step string) *int {
 	return &seconds
 }
 
-// matchSeconds converts one durationPattern match into seconds.
 func matchSeconds(step string, match []int) (int, bool) {
 	quantity, err := strconv.ParseFloat(step[match[2]:match[3]], 64)
 	if err != nil {
@@ -87,10 +80,8 @@ func matchSeconds(step string, match []int) (int, bool) {
 	return int(quantity * float64(unit)), true
 }
 
-// StepDurations parses every step in order, returning a slice positionally
-// aligned with steps where a nil entry means "no timer for this step". It
-// returns nil for an empty step list so the field is omitted rather than
-// serialising as an empty array.
+// A nil entry means "no timer for this step". An empty step list returns nil
+// so the field is omitted when serialised.
 func StepDurations(steps []string) []*int {
 	if len(steps) == 0 {
 		return nil

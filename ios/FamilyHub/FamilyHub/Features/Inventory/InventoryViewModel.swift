@@ -33,8 +33,6 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
         return areas
     }
 
-    /// Every low item across all areas, each carrying its area for display and
-    /// navigation — backs the home screen's "Running low" rollup.
     var runningLow: [RunningLowItem] {
         areas.flatMap { area in
             area.lowItems.map { RunningLowItem(area: area, item: $0) }
@@ -43,7 +41,6 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
 
     var totalRunningLow: Int { runningLow.count }
 
-    /// The current snapshot of an area by id (so detail screens reflect edits).
     func area(id: String) -> InventoryArea? {
         areas.first { $0.id == id }
     }
@@ -127,17 +124,13 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
         }
     }
 
-    /// Step an item's quantity by `delta`. Applies the change locally first so the
-    /// stepper feels instant, then persists; on failure the local value is
-    /// reverted and `actionError` surfaced.
     func adjustQuantity(item: InventoryItem, by delta: Int) async {
         guard let item = area(id: item.areaID)?.items.first(where: { $0.id == item.id }) else { return }
         let target = item.adjusting(by: delta)
-        if target.quantity == item.quantity { return } // already clamped at 0
+        if target.quantity == item.quantity { return }
         await persistOptimistically(target, previous: item)
     }
 
-    /// Set a level item's fill percentage, optimistically and then persisted.
     func adjustLevel(item: InventoryItem, by delta: Int) async {
         guard let current = area(id: item.areaID)?.items.first(where: { $0.id == item.id }) else { return }
         await setLevel(item: current, to: current.level + delta)
@@ -149,8 +142,6 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
         await persistOptimistically(target, previous: item)
     }
 
-    /// Apply `target` locally so the control feels instant, persist it, then
-    /// revert to `previous` and surface `actionError` if the save fails.
     private func persistOptimistically(_ target: InventoryItem, previous: InventoryItem) async {
         stockRevision += 1
         pendingStock[target.id] = target

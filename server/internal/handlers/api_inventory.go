@@ -9,14 +9,12 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// areaAPIBody is the JSON request body for creating/updating an area.
 type areaAPIBody struct {
 	Name string `json:"name"`
 	Icon string `json:"icon,omitempty"`
 	Tint string `json:"tint,omitempty"`
 }
 
-// itemAPIBody is the JSON request body for creating/updating an item.
 type itemAPIBody struct {
 	Name         string `json:"name"`
 	TrackingMode string `json:"trackingMode,omitempty"`

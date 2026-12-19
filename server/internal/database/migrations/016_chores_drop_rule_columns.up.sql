@@ -1,15 +1,10 @@
--- Phase 4d: make chore_series the sole owner of the recurrence rule. Backfill
--- any missing series definitions from the rule columns, then rebuild the chores
--- table to drop those now-redundant columns and add a real foreign key on
--- series_id. Runs without a transaction wrapper (NoTxWrap) so foreign_keys can
--- be toggled off during the rebuild — otherwise DROP TABLE chores would
--- cascade-delete chore_assignments and chore_eligible_assignees.
+-- Runs without a transaction wrapper (NoTxWrap) so foreign_keys can be disabled
+-- during the rebuild. Otherwise DROP TABLE chores would cascade-delete
+-- chore_assignments and chore_eligible_assignees.
 
 PRAGMA foreign_keys=OFF;
 
--- Backfill a series definition for every recurring series that lacks one, taken
--- from the series anchor (earliest occurrence). Must precede the column drop so
--- no recurrence data is lost.
+-- Backfill before dropping recurrence columns to preserve existing data.
 INSERT INTO chore_series (
     id, name, description, created_by_user_id, category_id, due_time,
     recurrence_type, recurrence_value, recur_on_complete, recurrence_until, recurrence_count,
@@ -27,7 +22,6 @@ FROM (
 WHERE a.rn = 1
   AND a.sid NOT IN (SELECT id FROM chore_series);
 
--- Copy the anchor's eligible pool onto the (newly) backfilled series.
 INSERT INTO chore_series_eligible_assignees (series_id, user_id)
 SELECT a.sid, cea.user_id
 FROM (
@@ -43,11 +37,8 @@ WHERE a.rn = 1
     WHERE x.series_id = a.sid AND x.user_id = cea.user_id
   );
 
--- Ensure every recurring occurrence references its series.
 UPDATE chores SET series_id = id WHERE recurrence_type != 'none' AND series_id IS NULL;
 
--- Rebuild chores: drop the series-owned recurrence columns and add a real
--- foreign key on series_id (nullable: non-recurring chores have no series).
 CREATE TABLE chores_new (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,

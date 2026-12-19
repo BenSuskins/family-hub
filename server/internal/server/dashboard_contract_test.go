@@ -10,6 +10,7 @@ import (
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
+	"github.com/bensuskins/family-hub/internal/config"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
@@ -17,6 +18,8 @@ import (
 
 func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 	fixture := newContractFixture(t)
+	now := time.Date(2026, 4, 30, 12, 0, 0, 0, time.UTC)
+	fixture.application, _ = Compose(t.Context(), fixture.database, config.Config{APIDocsEnabled: true}, Dependencies{Now: func() time.Time { return now }})
 	routes := []struct{ path, token, wrong string }{{"/api/dashboard", "member", "display"}, {"/api/display/dashboard", "display", "member"}}
 	for _, route := range routes {
 		t.Run(route.path+" auth and empty", func(t *testing.T) {
@@ -54,8 +57,7 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	anchor := time.Now().In(location)
-	date := anchor.Format(time.DateOnly)
+	anchor := now.In(location)
 	meals := repository.NewMealPlanRepository(fixture.database)
 	for offset, name := range map[int]string{-1: "Yesterday", 0: "Soup", 6: "Last day", 7: "Next week"} {
 		day := anchor.AddDate(0, 0, offset).Format(time.DateOnly)
@@ -74,9 +76,6 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 	for _, route := range routes {
 		t.Run(route.path+" populated", func(t *testing.T) {
 			response := fixture.request(t, http.MethodGet, route.path, route.token, "", true)
-			if time.Now().In(location).Format(time.DateOnly) != date {
-				t.Skip("date changed during dashboard request")
-			}
 			if response.Code != http.StatusOK {
 				t.Fatalf("%d %s", response.Code, response.Body.String())
 			}

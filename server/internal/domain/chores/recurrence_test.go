@@ -25,21 +25,21 @@ func TestCalculateNextDueDate_Daily(t *testing.T) {
 		recurOnComplete bool
 		dueDate         time.Time
 		completedAt     time.Time
-		expectedDays    int
+		expectedDate    time.Time
 	}{
 		{
 			name:            "daily default interval",
 			recurrenceValue: `{}`,
 			recurOnComplete: true,
 			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDays:    1,
+			expectedDate:    time.Date(2025, 1, 16, 10, 0, 0, 0, time.UTC),
 		},
 		{
 			name:            "every 3 days",
 			recurrenceValue: `{"interval": 3}`,
 			recurOnComplete: true,
 			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDays:    3,
+			expectedDate:    time.Date(2025, 1, 18, 10, 0, 0, 0, time.UTC),
 		},
 		{
 			name:            "daily fixed schedule from due date",
@@ -47,7 +47,7 @@ func TestCalculateNextDueDate_Daily(t *testing.T) {
 			recurOnComplete: false,
 			dueDate:         time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
 			completedAt:     time.Date(2025, 1, 16, 10, 0, 0, 0, time.UTC),
-			expectedDays:    1,
+			expectedDate:    time.Date(2025, 1, 16, 10, 0, 0, 0, time.UTC),
 		},
 	}
 
@@ -71,18 +71,8 @@ func TestCalculateNextDueDate_Daily(t *testing.T) {
 				t.Fatalf("expected non-nil result")
 			}
 
-			var baseDate time.Time
-			if test.recurOnComplete {
-				baseDate = test.completedAt
-			} else {
-				baseDate = dueDate
-			}
-			expectedDate := baseDate.AddDate(0, 0, test.expectedDays)
-
-			if test.recurOnComplete {
-				if result.Day() != expectedDate.Day() || result.Month() != expectedDate.Month() {
-					t.Errorf("expected %v, got %v", expectedDate, *result)
-				}
+			if !result.Equal(test.expectedDate) {
+				t.Errorf("expected %v, got %v", test.expectedDate, *result)
 			}
 		})
 	}
@@ -93,18 +83,25 @@ func TestCalculateNextDueDate_Weekly(t *testing.T) {
 		name            string
 		recurrenceValue string
 		completedAt     time.Time
-		expectedWeekday time.Weekday
+		expectedDate    time.Time
 	}{
 		{
 			name:            "weekly default",
 			recurrenceValue: `{}`,
 			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
+			expectedDate:    time.Date(2025, 1, 22, 10, 0, 0, 0, time.UTC),
 		},
 		{
 			name:            "specific days",
 			recurrenceValue: `{"days": ["monday", "friday"]}`,
 			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedWeekday: time.Friday,
+			expectedDate:    time.Date(2025, 1, 17, 10, 0, 0, 0, time.UTC),
+		},
+		{
+			name:            "following Monday",
+			recurrenceValue: `{"days": ["monday"]}`,
+			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
+			expectedDate:    time.Date(2025, 1, 20, 10, 0, 0, 0, time.UTC),
 		},
 	}
 
@@ -124,14 +121,8 @@ func TestCalculateNextDueDate_Weekly(t *testing.T) {
 				t.Fatalf("expected non-nil result")
 			}
 
-			if result.Before(test.completedAt) {
-				t.Errorf("next due date %v should be after completion %v", *result, test.completedAt)
-			}
-
-			if test.expectedWeekday != 0 {
-				if result.Weekday() != test.expectedWeekday {
-					t.Errorf("expected weekday %v, got %v", test.expectedWeekday, result.Weekday())
-				}
+			if !result.Equal(test.expectedDate) {
+				t.Errorf("expected %v, got %v", test.expectedDate, *result)
 			}
 		})
 	}
@@ -153,8 +144,9 @@ func TestCalculateNextDueDate_Monthly(t *testing.T) {
 		t.Fatalf("expected non-nil result")
 	}
 
-	if result.Month() != time.February {
-		t.Errorf("expected February, got %v", result.Month())
+	expected := time.Date(2025, 2, 15, 10, 0, 0, 0, time.UTC)
+	if !result.Equal(expected) {
+		t.Errorf("expected %v, got %v", expected, *result)
 	}
 }
 
@@ -163,19 +155,19 @@ func TestCalculateNextDueDate_Custom(t *testing.T) {
 		name            string
 		recurrenceValue string
 		completedAt     time.Time
-		expectedOffset  int
+		expectedDate    time.Time
 	}{
 		{
 			name:            "every 5 days",
 			recurrenceValue: `{"interval": 5, "unit": "days"}`,
 			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedOffset:  5,
+			expectedDate:    time.Date(2025, 1, 20, 10, 0, 0, 0, time.UTC),
 		},
 		{
 			name:            "every 2 weeks",
 			recurrenceValue: `{"interval": 2, "unit": "weeks"}`,
 			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedOffset:  14,
+			expectedDate:    time.Date(2025, 1, 29, 10, 0, 0, 0, time.UTC),
 		},
 	}
 
@@ -195,28 +187,10 @@ func TestCalculateNextDueDate_Custom(t *testing.T) {
 				t.Fatalf("expected non-nil result")
 			}
 
-			expectedDate := test.completedAt.AddDate(0, 0, test.expectedOffset)
-			if result.Day() != expectedDate.Day() || result.Month() != expectedDate.Month() {
-				t.Errorf("expected %v, got %v", expectedDate, *result)
+			if !result.Equal(test.expectedDate) {
+				t.Errorf("expected %v, got %v", test.expectedDate, *result)
 			}
 		})
-	}
-}
-
-func TestFindNextWeekday(t *testing.T) {
-	wednesday := time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC)
-
-	result := findNextWeekday(wednesday, []string{"friday"}, 1)
-	if result.Weekday() != time.Friday {
-		t.Errorf("expected Friday, got %v", result.Weekday())
-	}
-
-	result = findNextWeekday(wednesday, []string{"monday"}, 1)
-	if result.Weekday() != time.Monday {
-		t.Errorf("expected Monday, got %v", result.Weekday())
-	}
-	if result.Before(wednesday) {
-		t.Errorf("result should be after base date")
 	}
 }
 
@@ -279,7 +253,6 @@ func TestAdvanceMonthly_Overflow(t *testing.T) {
 }
 
 func TestAdvanceWeekly_MultiDayWithInterval(t *testing.T) {
-	// Every 2 weeks on Monday & Thursday, starting Monday 2025-01-06.
 	config := RecurrenceConfig{Interval: 2, Days: []string{"monday", "thursday"}}
 	cursor := time.Date(2025, time.January, 6, 8, 0, 0, 0, time.UTC) // Monday
 
@@ -299,7 +272,6 @@ func TestAdvanceWeekly_MultiDayWithInterval(t *testing.T) {
 }
 
 func TestAdvanceWeekly_SingleDayWithInterval(t *testing.T) {
-	// Every 2 weeks on Monday.
 	config := RecurrenceConfig{Interval: 2, Days: []string{"monday"}}
 	from := time.Date(2025, time.January, 6, 8, 0, 0, 0, time.UTC) // Monday
 	got := AdvanceToNextOccurrence(from, RecurrenceWeekly, config)

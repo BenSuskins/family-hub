@@ -66,7 +66,6 @@ final class CookTimerScheduler {
         active = nil
     }
 
-    /// Whether the timer on screen belongs to the step being shown.
     func isRunning(forStep index: Int) -> Bool {
         active?.stepIndex == index
     }

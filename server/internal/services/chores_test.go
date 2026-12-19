@@ -409,7 +409,6 @@ func TestChoreService_Assignment_UsesSeriesPoolAndCursor(t *testing.T) {
 		CreatedByUserID: users[0].ID,
 		RecurrenceType:  choredomain.RecurrenceDaily,
 	})
-	// Series pool restricts to a single user.
 	seriesRepo.SetEligibleAssignees(ctx, seriesID, []string{users[1].ID})
 
 	c1, _ := choreRepo.Create(ctx, choreapp.Chore{
@@ -431,12 +430,10 @@ func TestChoreService_Assignment_UsesSeriesPoolAndCursor(t *testing.T) {
 		t.Errorf("rotation cursor should advance to users[1], got %v", series.RotationCursorUserID)
 	}
 
-	// Resolve the first task before creating another outstanding task.
 	a1.Status = choredomain.StatusCompleted
 	if err := choreRepo.Update(ctx, a1); err != nil {
 		t.Fatal(err)
 	}
-	// Widen the pool; the next occurrence continues from the cursor.
 	seriesRepo.SetEligibleAssignees(ctx, seriesID, []string{users[0].ID, users[1].ID, users[2].ID})
 	c2, _ := choreRepo.Create(ctx, choreapp.Chore{
 		Name: "occ2", CreatedByUserID: users[0].ID, SeriesID: &seriesID, LastAssignedIndex: -1,
@@ -490,7 +487,6 @@ func TestChoreService_UpdateOverdueChores_DoesNotRewriteAlreadyOverdue(t *testin
 		Status:          choredomain.StatusPending,
 	})
 
-	// First pass flips pending -> overdue and stamps updated_at.
 	if err := service.UpdateOverdueChores(ctx); err != nil {
 		t.Fatalf("first pass: %v", err)
 	}

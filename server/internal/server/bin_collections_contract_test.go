@@ -77,6 +77,12 @@ func TestOpenAPIBinCollectionsContract(t *testing.T) {
 	if uploaded.Code != http.StatusOK {
 		t.Fatalf("upload: %d %s", uploaded.Code, uploaded.Body.String())
 	}
+	for _, response := range []*httptest.ResponseRecorder{uploaded, fixture.request(t, http.MethodGet, path, "member", "", true)} {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(response.Body.Bytes(), &fields); response.Code != http.StatusOK || err != nil || fields["collections"] != nil || fields["address"] != nil {
+			t.Fatalf("private schedule details in status: %d %s (%v)", response.Code, response.Body.String(), err)
+		}
+	}
 	var status struct {
 		Enabled       bool   `json:"enabled"`
 		Count         int    `json:"collection_count"`

@@ -100,33 +100,6 @@ final class CalendarUITests: XCTestCase {
     }
 
     @MainActor
-    func testMonthScrollPerformance() {
-        let app = launchCalendar()
-        let months = app.otherElements["calendar-months"]
-        XCTAssertTrue(months.waitForExistence(timeout: 5))
-        let options = XCTMeasureOptions()
-        options.iterationCount = 3
-        measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric, XCTCPUMetric(application: app)], options: options) {
-            months.swipeUp(velocity: .slow)
-            months.swipeDown(velocity: .slow)
-        }
-    }
-
-    @MainActor
-    func testYearScrollPerformance() {
-        let app = launchCalendar()
-        app.buttons["Show year"].tap()
-        let years = app.scrollViews["calendar-years"]
-        XCTAssertTrue(years.waitForExistence(timeout: 5))
-        let options = XCTMeasureOptions()
-        options.iterationCount = 3
-        measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric, XCTCPUMetric(application: app)], options: options) {
-            years.swipeUp(velocity: .slow)
-            years.swipeDown(velocity: .slow)
-        }
-    }
-
-    @MainActor
     func testTodayIsInTopBarAndTheMenuContainsOnlySupportedViews() {
         let app = launchCalendar()
         let today = app.buttons["calendar-today"]

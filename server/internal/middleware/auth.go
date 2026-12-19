@@ -28,8 +28,6 @@ func GetDisplayTokenID(ctx context.Context) string {
 	return id
 }
 
-// RequireUser authenticates the request using a Bearer API token, populates
-// the user into the request context, and delegates to the next handler.
 func RequireUser(
 	tokenRepo repository.APITokenRepository,
 	userRepo repository.UserRepository,

@@ -20,8 +20,7 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-// thumbMaxEdge is the longest edge, in pixels, of a `?size=thumb` variant.
-// Sized for a recipe row on a phone or a watch, not for a hero image.
+// Sized for a recipe row on a phone or a watch.
 const thumbMaxEdge = 200
 
 // thumbJPEGQuality trades a little fidelity for a much smaller payload; these
@@ -45,15 +44,11 @@ func parseImageVariant(size string) imageVariant {
 	return imageVariantFull
 }
 
-// imageETag derives a strong validator from the stored bytes and the variant,
-// so the full image and its thumbnail never share a cache entry.
 func imageETag(imageBytes []byte, variant imageVariant) string {
 	sum := sha256.Sum256(imageBytes)
 	return `"` + string(variant) + "-" + hex.EncodeToString(sum[:16]) + `"`
 }
 
-// etagMatches reports whether the request's If-None-Match header already covers
-// etag, in which case the caller should answer 304.
 func etagMatches(r *http.Request, etag string) bool {
 	header := r.Header.Get("If-None-Match")
 	if header == "" {
@@ -73,10 +68,8 @@ func etagMatches(r *http.Request, etag string) bool {
 	return false
 }
 
-// thumbnailCache memoises rendered thumbnails by ETag. Rendering is the only
-// expensive part of serving an image, and a family hub has tens of recipes, so
-// a small map is enough. When it fills it is dropped wholesale rather than
-// evicted one entry at a time — crude, but predictable and allocation-free.
+// A family hub has tens of recipes, so a small map is enough. Wholesale
+// eviction is predictable and allocation-free.
 type thumbnailCache struct {
 	mutex   sync.Mutex
 	entries map[string]thumbnail
@@ -106,9 +99,7 @@ func (cache *thumbnailCache) put(key string, entry thumbnail) {
 	cache.entries[key] = entry
 }
 
-// thumbnailFor renders (or returns a cached) downscaled copy of imageBytes.
-// It reports ok=false when the image cannot be decoded, so callers can fall
-// back to serving the original rather than 404-ing a perfectly good image.
+// On decode failure, callers should serve the original image.
 func thumbnailFor(cacheKey string, imageBytes []byte) (thumbBytes []byte, contentType string, ok bool) {
 	if entry, hit := thumbnails.get(cacheKey); hit {
 		return entry.bytes, entry.contentType, true
@@ -122,8 +113,7 @@ func thumbnailFor(cacheKey string, imageBytes []byte) (thumbBytes []byte, conten
 	return thumbBytes, contentType, true
 }
 
-// renderThumbnail decodes, downscales and re-encodes an image. PNGs stay PNGs
-// so transparency survives; everything else (JPEG, GIF, WebP) becomes JPEG.
+// Keep PNG encoding to preserve transparency.
 func renderThumbnail(imageBytes []byte) (thumbBytes []byte, contentType string, ok bool) {
 	source, format, err := image.Decode(bytes.NewReader(imageBytes))
 	if err != nil {
@@ -149,8 +139,6 @@ func renderThumbnail(imageBytes []byte) (thumbBytes []byte, contentType string, 
 	return buffer.Bytes(), "image/jpeg", true
 }
 
-// scaledBounds fits width x height inside a maxEdge square, preserving aspect
-// ratio and never upscaling. Both dimensions stay at least 1px.
 func scaledBounds(width, height, maxEdge int) (int, int) {
 	if width <= 0 || height <= 0 {
 		return 1, 1

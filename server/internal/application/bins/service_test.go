@@ -8,21 +8,16 @@ import (
 )
 
 type storeFake struct {
-	schedule                    Schedule
-	loadErr, saveErr, updateErr error
-	loads, saves, updates       int
-	savedAt                     time.Time
-	savedEnabled                bool
+	schedule         Schedule
+	loadErr, saveErr error
+	saves            int
 }
 
 func (fake *storeFake) Load(context.Context) (Schedule, error) {
-	fake.loads++
 	return fake.schedule, fake.loadErr
 }
 func (fake *storeFake) Save(_ context.Context, schedule Schedule) error {
 	fake.saves++
-	fake.savedEnabled = schedule.Enabled
-	fake.savedAt, _ = time.Parse(time.RFC3339, schedule.UploadedAt)
 	if fake.saveErr != nil {
 		return fake.saveErr
 	}
@@ -34,10 +29,14 @@ type parserFake struct {
 	collections []Collection
 	err         error
 	parsedAt    time.Time
+	afterParse  func()
 }
 
 func (fake *parserFake) Parse(_ string, now time.Time) ([]Collection, error) {
 	fake.parsedAt = now
+	if fake.afterParse != nil {
+		fake.afterParse()
+	}
 	return fake.collections, fake.err
 }
 func TestUploadDoesNotSaveInvalidCalendar(t *testing.T) {
@@ -50,51 +49,51 @@ func TestUploadDoesNotSaveInvalidCalendar(t *testing.T) {
 	}
 }
 
-func TestUploadSavesEnabledStateAndUsesTwoClockReadings(t *testing.T) {
-	first := time.Date(2026, 1, 1, 23, 59, 59, 0, time.UTC)
-	second := first.Add(time.Second)
-	calls := 0
-	clock := func() time.Time {
-		calls++
-		if calls == 1 {
-			return first
-		}
-		return second
-	}
+func TestUploadSavesEnabledStateAndTimestamp(t *testing.T) {
+	beforeParse := time.Date(2026, 1, 1, 23, 59, 59, 0, time.UTC)
+	afterParse := beforeParse.Add(time.Second)
+	now := beforeParse
 	store := &storeFake{}
-	parser := &parserFake{collections: []Collection{{Date: "2026-01-02", Type: "food", Name: "Food"}}}
-	schedule, err := New(store, parser, true, clock).Upload(context.Background(), "calendar")
+	parser := &parserFake{
+		collections: []Collection{{Date: "2026-01-02", Type: "food", Name: "Food"}},
+		afterParse:  func() { now = afterParse },
+	}
+	schedule, err := New(store, parser, true, func() time.Time { return now }).Upload(context.Background(), "calendar")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls != 2 || parser.parsedAt != first || store.savedAt != second || !store.savedEnabled || store.loads != 1 {
-		t.Fatalf("clock/operation order: calls=%d parsed=%v store=%+v", calls, parser.parsedAt, store)
+	if parser.parsedAt != beforeParse || !store.schedule.Enabled || store.schedule.UploadedAt != afterParse.Format(time.RFC3339) || !schedule.Enabled || schedule.UploadedAt != store.schedule.UploadedAt {
+		t.Fatalf("parsed=%v stored=%+v returned=%+v", parser.parsedAt, store.schedule, schedule)
+	}
+	if len(schedule.Collections) != 1 || schedule.Collections[0].Name != "Food" {
+		t.Fatalf("unexpected collections: %+v", schedule.Collections)
 	}
 	schedule.Collections[0].Name = "changed"
 	if store.schedule.Collections[0].Name != "Food" {
 		t.Fatal("response aliases stored schedule")
 	}
 }
+
 func TestSetEnabledPreconditionsAndWrites(t *testing.T) {
 	for _, test := range []struct {
 		name          string
 		push, enabled bool
 		collections   []Collection
 		wantErr       error
-		loads, saves  int
+		saves         int
 	}{
 		{name: "unavailable", enabled: true, wantErr: ErrPushUnavailable},
-		{name: "empty", push: true, enabled: true, wantErr: ErrNoCollections, loads: 1},
-		{name: "enable", push: true, enabled: true, collections: []Collection{{Date: "2099-01-01"}}, loads: 2, saves: 1},
-		{name: "disable", enabled: false, loads: 1, saves: 1},
+		{name: "empty", push: true, enabled: true, wantErr: ErrNoCollections},
+		{name: "enable", push: true, enabled: true, collections: []Collection{{Date: "2099-01-01"}}, saves: 1},
+		{name: "disable", enabled: false, saves: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			store := &storeFake{schedule: Schedule{Collections: test.collections, UploadedAt: "original"}}
+			store := &storeFake{schedule: Schedule{Collections: test.collections, Enabled: !test.enabled, UploadedAt: "original"}}
 			schedule, err := New(store, &parserFake{}, test.push, time.Now).SetEnabled(context.Background(), test.enabled)
-			if !errors.Is(err, test.wantErr) || store.loads != test.loads || store.saves != test.saves {
-				t.Fatalf("error %v, loads %d, saves %d", err, store.loads, store.saves)
+			if !errors.Is(err, test.wantErr) || store.saves != test.saves {
+				t.Fatalf("error %v, saves %d", err, store.saves)
 			}
-			if err == nil && (schedule.Enabled != test.enabled || schedule.UploadedAt != "original") {
+			if err == nil && (schedule.Enabled != test.enabled || store.schedule.Enabled != test.enabled || schedule.UploadedAt != "original" || store.schedule.UploadedAt != "original") {
 				t.Fatalf("schedule %+v", schedule)
 			}
 		})

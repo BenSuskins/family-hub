@@ -49,7 +49,6 @@ func (service *ChoreService) AssignNextUser(ctx context.Context, chore Chore) (C
 	return service.assignNextUser(ctx, chore, chore.AssignedToUserID)
 }
 
-// Anchor rotation to immutable user IDs so name changes do not change the order.
 func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, lastAssignedUserID *string) (Chore, error) {
 	series := service.loadSeries(ctx, chore.SeriesID)
 
@@ -350,8 +349,7 @@ func (service *ChoreService) findCandidates(ctx context.Context, choreID string,
 		}
 	}
 
-	// Rotation anchors on candidate position, so the order must be stable and
-	// independent of query plan or display name. Sort by immutable ID.
+	// Rotation must be independent of query plan and display name.
 	slices.Sort(candidates)
 	return candidates, nil
 }
@@ -435,10 +433,6 @@ func newChoreFromTemplate(template Chore, dueDate *time.Time, lastAssignedIndex 
 	}
 }
 
-// SyncSeriesDefinition creates or updates the chore_series definition for a
-// chore's series from the chore's current fields and eligible pool. On first
-// creation the rotation cursor is seeded from the chore's current assignee.
-// No-op when there is no series repository or the chore has no series id.
 func (service *ChoreService) SyncSeriesDefinition(ctx context.Context, chore Chore, eligibleIDs []string) error {
 	if service.seriesRepo == nil || chore.SeriesID == nil {
 		return nil
@@ -484,7 +478,7 @@ func (service *ChoreService) SyncSeriesDefinition(ctx context.Context, chore Cho
 	return nil
 }
 
-// DeleteSeriesDefinition soft-deletes the series definition (audit trail).
+// Retain the series definition for the audit trail.
 func (service *ChoreService) DeleteSeriesDefinition(ctx context.Context, seriesID string) error {
 	if service.seriesRepo == nil {
 		return nil

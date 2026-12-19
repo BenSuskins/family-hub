@@ -249,7 +249,6 @@ func TestRecipeRepository_CategoryFK_OnDeleteSetNull(t *testing.T) {
 		t.Fatalf("expected category ID %s, got %v", category.ID, found.CategoryID)
 	}
 
-	// Enable foreign keys and delete category
 	db.ExecContext(ctx, "PRAGMA foreign_keys = ON")
 	if err := categoryRepo.Delete(ctx, category.ID); err != nil {
 		t.Fatalf("deleting category: %v", err)
@@ -302,7 +301,6 @@ func TestRecipeRepository_ImageMethods(t *testing.T) {
 		Title: "Photo Recipe", Ingredients: []recipeapp.IngredientGroup{}, CreatedByUserID: user.ID,
 	})
 
-	// no image initially
 	data, err := recipeRepo.FindImageData(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("FindImageData: %v", err)
@@ -316,7 +314,6 @@ func TestRecipeRepository_ImageMethods(t *testing.T) {
 		t.Error("expected HasImage false before upload")
 	}
 
-	// upload image
 	fakeDataURI := "data:image/png;base64,abc123"
 	if err := recipeRepo.UpdateImage(ctx, created.ID, fakeDataURI); err != nil {
 		t.Fatalf("UpdateImage: %v", err)
@@ -335,7 +332,6 @@ func TestRecipeRepository_ImageMethods(t *testing.T) {
 		t.Error("expected HasImage true after upload")
 	}
 
-	// remove image
 	if err := recipeRepo.ClearImage(ctx, created.ID); err != nil {
 		t.Fatalf("ClearImage: %v", err)
 	}

@@ -7,7 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const maxAvatarBytes = 2 * 1024 * 1024 // 2 MB
+const maxAvatarBytes = 2 * 1024 * 1024
 
 type avatarReader interface {
 	FindAvatarData(context.Context, string) (string, error)

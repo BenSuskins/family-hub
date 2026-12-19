@@ -17,8 +17,6 @@ import Foundation
 ///
 /// `nonisolated` throughout: a timeline provider reads this off the main actor.
 public enum TodayWidgetCache {
-    /// How old a snapshot may be before the widget refetches rather than
-    /// rendering it directly.
     public nonisolated static let freshFor: TimeInterval = 15 * 60
 
     public nonisolated static func load() -> TodayWidgetData? {
@@ -110,7 +108,6 @@ public enum TodayWidgetCache {
         save(cached.markedStale(), to: defaults)
     }
 
-    /// Whether `snapshot` is recent enough to render without refetching.
     public nonisolated static func isFresh(_ snapshot: TodayWidgetData, now: Date = Date()) -> Bool {
         let age = now.timeIntervalSince(snapshot.capturedAt)
         return age >= 0 && age < freshFor

@@ -70,7 +70,6 @@ func TestChoreAssignmentRepository_DeleteCompleted_EmptyTable(t *testing.T) {
 	assignmentRepo := repository.NewChoreAssignmentRepository(db)
 	ctx := context.Background()
 
-	// Should be a no-op on empty table, not an error
 	if err := assignmentRepo.DeleteCompleted(ctx); err != nil {
 		t.Errorf("expected no error on empty table, got: %v", err)
 	}

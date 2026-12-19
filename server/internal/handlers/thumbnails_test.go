@@ -19,8 +19,6 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// pngDataURI renders a solid PNG of the given size and returns it as the
-// `data:` URI the repository stores.
 func pngDataURI(t *testing.T, width, height int) string {
 	t.Helper()
 
@@ -38,8 +36,6 @@ func pngDataURI(t *testing.T, width, height int) string {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buffer.Bytes())
 }
 
-// serveRecipeImage seeds a recipe carrying dataURI and performs a GET against
-// ServeImage with the given query string and headers.
 func serveRecipeImage(t *testing.T, dataURI, query string, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 

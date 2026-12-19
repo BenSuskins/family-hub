@@ -1,7 +1,6 @@
 import SwiftUI
 import FamilyHubKit
 
-/// Preserve the selected area colour on a soft surface.
 struct AreaIconTile: View {
     let icon: String
     let tint: String

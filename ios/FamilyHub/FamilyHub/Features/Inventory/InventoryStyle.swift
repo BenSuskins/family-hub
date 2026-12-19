@@ -6,10 +6,8 @@ enum InventoryStyle {
     /// Icon keys offered in the Add-Area picker (matches the design handoff).
     static let icons: [String] = ["box", "drop", "cart", "pills", "sparkles", "heart", "cloud", "flame"]
 
-    /// Tint keys offered in the Add-Area picker.
     static let tints: [String] = ["blue", "orange", "teal", "green", "purple", "indigo", "red"]
 
-    /// Common units offered as chips in the Add-Item sheet.
     static let units: [String] = ["pcs", "pods", "bottles", "packs", "tins", "rolls", "boxes", "bags", "tubes", "sprays", "tablets", "sheets"]
 
     /// Keep low-stock text readable in both appearances.

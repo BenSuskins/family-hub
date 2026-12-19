@@ -18,6 +18,7 @@ final class ShoppingViewModelTests: XCTestCase {
         guard let item = model.items.first else { return XCTFail("The shopping item must be available.") }
         let purchased = await model.toggle(item)
         XCTAssertNotNil(purchased?.purchaseID)
+        XCTAssertTrue(purchased?.purchased == true)
         XCTAssertEqual(purchased?.inventoryItemID, "softener")
     }
 
@@ -43,16 +44,6 @@ final class ShoppingViewModelTests: XCTestCase {
         await model.add(name: String(repeating: "a", count: 201))
         XCTAssertTrue(model.canEdit)
         XCTAssertTrue(model.items.isEmpty)
-    }
-
-    func testPurchaseOffersRestockOnlyForLinkedItems() async {
-        let client = FakeAPIClient()
-        client.shoppingItems = [ShoppingItem(id: "soap", name: "Soap", inventoryItemID: "stock")]
-        let model = ShoppingViewModel(apiClient: client)
-        await model.load()
-        let purchased = await model.toggle(model.items[0])
-        XCTAssertEqual(purchased?.inventoryItemID, "stock")
-        XCTAssertTrue(purchased?.purchased == true)
     }
 }
 

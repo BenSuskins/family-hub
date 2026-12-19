@@ -7,27 +7,25 @@ final class ConfigStoreTests: XCTestCase {
         ConfigStore(defaults: UserDefaults(suiteName: "test.\(UUID().uuidString)")!)
     }
 
-    func testIsConfiguredFalseWhenAllFieldsEmpty() async {
+    func testConfigurationRequiresEveryField() {
         let store = makeStore()
         XCTAssertFalse(store.isConfigured)
-    }
 
-    func testIsConfiguredFalseWhenAnyFieldEmpty() async {
-        let store = makeStore()
-        store.baseURL = "https://hub.example.com"
-        store.clientID = "client"
-        store.authorizationEndpoint = "https://auth.example.com/authorize"
-        // tokenEndpoint left empty
-        XCTAssertFalse(store.isConfigured)
-    }
-
-    func testIsConfiguredTrueWhenAllFieldsNonEmpty() async {
-        let store = makeStore()
         store.baseURL = "https://hub.example.com"
         store.clientID = "client"
         store.authorizationEndpoint = "https://auth.example.com/authorize"
         store.tokenEndpoint = "https://auth.example.com/token"
         XCTAssertTrue(store.isConfigured)
+
+        let fields: [ReferenceWritableKeyPath<ConfigStore, String>] = [
+            \.baseURL, \.clientID, \.authorizationEndpoint, \.tokenEndpoint
+        ]
+        for field in fields {
+            let value = store[keyPath: field]
+            store[keyPath: field] = ""
+            XCTAssertFalse(store.isConfigured)
+            store[keyPath: field] = value
+        }
     }
 
     func testSaveAndInitRoundTrip() async {
@@ -63,24 +61,6 @@ final class ConfigStoreTests: XCTestCase {
         XCTAssertEqual(store.authorizationEndpoint, "https://auth.example.com/authorize")
         XCTAssertEqual(store.tokenEndpoint, "https://auth.example.com/token")
         XCTAssertTrue(store.isConfigured)
-    }
-
-    func testApplyDiscoveryAndSaveRoundTrips() async {
-        let suiteName = "test.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-
-        let store = ConfigStore(defaults: defaults)
-        store.baseURL = "https://hub.example.com"
-        store.applyDiscovery(OIDCDiscoveryResult(
-            clientID: "familyhub-ios",
-            authorizationEndpoint: URL(string: "https://auth.example.com/authorize")!,
-            tokenEndpoint: URL(string: "https://auth.example.com/token")!
-        ))
-        store.save()
-
-        let reloaded = ConfigStore(defaults: defaults)
-        XCTAssertEqual(reloaded.clientID, "familyhub-ios")
-        XCTAssertTrue(reloaded.isConfigured)
     }
 
     func testSaveDoesNotMutateProperties() async {

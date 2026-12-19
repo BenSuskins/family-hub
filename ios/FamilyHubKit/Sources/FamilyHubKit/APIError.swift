@@ -11,9 +11,7 @@ import FoundationNetworking
 public enum APIError: Error, LocalizedError, Equatable {
     /// Device is offline or the host is unreachable.
     case offline
-    /// The request exceeded its timeout.
     case timedOut
-    /// Other transport-level failure (carries the underlying `URLError`).
     case network(URLError)
     /// 401 — token missing/expired. Triggers a global sign-out.
     case unauthorized
@@ -29,7 +27,6 @@ public enum APIError: Error, LocalizedError, Equatable {
     case rateLimited(retryAfter: TimeInterval?)
     /// 5xx and any other unexpected status. Carries status + server message.
     case server(status: Int, serverMessage: String?)
-    /// The response body could not be decoded into the expected type.
     case decoding
 
     /// `URLError` codes that represent transient connectivity blips worth retrying.
@@ -96,8 +93,6 @@ public enum APIError: Error, LocalizedError, Equatable {
         }
     }
 
-    /// Normalize any thrown error into an `APIError`, mapping `URLError` codes to
-    /// the appropriate transport case. Already-`APIError` values pass through.
     public static func from(_ error: Error) -> APIError {
         if let apiError = error as? APIError {
             return apiError

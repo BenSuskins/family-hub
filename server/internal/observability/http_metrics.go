@@ -77,7 +77,6 @@ func (metrics *HTTPMetrics) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// RecordDependencyFailure records a failure from an optional upstream service.
 func RecordDependencyFailure(request *http.Request, dependency string) {
 	metrics, ok := request.Context().Value(dependencyContextKey{}).(*HTTPMetrics)
 	if !ok {

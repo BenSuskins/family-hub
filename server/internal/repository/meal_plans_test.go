@@ -81,7 +81,6 @@ func TestMealPlanRepository_FindAll_SingleDayOrdered(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	// Insert in wrong order
 	mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Dinner,
 		Name: "Steak", CreatedByUserID: user.ID,
@@ -199,7 +198,6 @@ func TestMealPlanRepository_ClearRecipeID_PreservesName(t *testing.T) {
 		CreatedByUserID: user.ID,
 	})
 
-	// Also create a meal without this recipe
 	mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Lunch,
 		Name: "Freeform Meal", CreatedByUserID: user.ID,
@@ -209,7 +207,6 @@ func TestMealPlanRepository_ClearRecipeID_PreservesName(t *testing.T) {
 		t.Fatalf("clearing recipe id: %v", err)
 	}
 
-	// The dinner meal should still have the name but no recipe_id
 	dinner, err := mealRepo.FindByDateAndType(ctx, "2025-06-15", mealapp.Dinner)
 	if err != nil {
 		t.Fatalf("finding dinner: %v", err)
@@ -221,7 +218,6 @@ func TestMealPlanRepository_ClearRecipeID_PreservesName(t *testing.T) {
 		t.Errorf("expected name preserved as 'Test Recipe', got '%s'", dinner.Name)
 	}
 
-	// The lunch meal should be unaffected
 	lunch, err := mealRepo.FindByDateAndType(ctx, "2025-06-15", mealapp.Lunch)
 	if err != nil {
 		t.Fatalf("finding lunch: %v", err)

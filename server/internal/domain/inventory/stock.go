@@ -61,10 +61,6 @@ func ApplyStock(item Item, change StockChange) (Item, error) {
 	return item, nil
 }
 
-// NormalizeItem clamps an item's fields to valid ranges before persisting:
-// quantity and low_at are never negative, level is bounded to 0–100, and in
-// level mode low_at is read as a percentage so it is bounded to 0–100 too. An
-// unrecognized tracking mode falls back to count.
 func NormalizeItem(item Item) Item {
 	if item.TrackingMode != TrackingModeLevel {
 		item.TrackingMode = TrackingModeCount

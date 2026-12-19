@@ -450,7 +450,6 @@ private struct StepDraft: Identifiable {
 
 private extension Data {
     var jpegMimeType: String {
-        // Detect by magic bytes
         var byte: UInt8 = 0
         copyBytes(to: &byte, count: 1)
         switch byte {

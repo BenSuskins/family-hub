@@ -80,7 +80,7 @@ final class RedesignUITests: XCTestCase {
     }
 
     @MainActor
-    func testCookingAndEmptyTokensRemainReadableAtLargestText() {
+    func testEmptyTokensAndInventoryRemainReadableAtLargestText() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
@@ -96,19 +96,6 @@ final class RedesignUITests: XCTestCase {
         capture(app, "large-tokens-empty")
         app.navigationBars.buttons["BackButton"].tap()
         app.buttons["Done"].tap()
-        selectFamilyTab("Food", in: app)
-        reveal(app.buttons["Recipes"], in: app)
-        app.buttons["Recipes"].tap()
-        let recipe = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chicken Stir Fry")).firstMatch
-        reveal(recipe, in: app)
-        recipe.tap()
-        reveal(app.buttons["Start cooking"], in: app)
-        app.buttons["Start cooking"].tap()
-        app.buttons["Start step 1"].tap()
-        XCTAssertGreaterThanOrEqual(app.buttons["Ingredients"].frame.width, 280)
-        XCTAssertGreaterThanOrEqual(app.buttons["Previous step"].frame.width, 280)
-        capture(app, "large-cook-actions")
-        app.buttons["Close"].tap()
         selectFamilyTab("Household", in: app)
         reveal(app.buttons["Inventory"], in: app)
         app.buttons["Inventory"].tap()

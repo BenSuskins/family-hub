@@ -1,8 +1,4 @@
--- Phase 4: chore_series is the definition/template for a recurring chore. It
--- owns the recurrence rule, end conditions, eligible-assignee pool and a durable
--- rotation cursor. Individual chore occurrences continue to live in `chores` and
--- reference their series via the existing series_id column. Backfill of existing
--- series is performed idempotently at startup (ChoreService.BackfillSeries).
+-- Migration 016 backfills existing series definitions.
 CREATE TABLE chore_series (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,

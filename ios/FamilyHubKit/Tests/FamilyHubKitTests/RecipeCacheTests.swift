@@ -28,7 +28,6 @@ final class RecipeCacheTests: XCTestCase {
 
         let detail = await cache.cachedDetail(id: "1")
         XCTAssertEqual(detail?.steps, ["a", "b"])
-        // The matching list entry is updated in place.
         let listEntry = await cache.cachedList()?.first
         XCTAssertEqual(listEntry?.title, "New")
     }

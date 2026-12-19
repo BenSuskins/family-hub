@@ -2,15 +2,9 @@ import SwiftUI
 import UIKit
 import FamilyHubKit
 
-/// Circular avatar showing a user photo or initials fallback.
-///
 /// Handles two avatar URL formats:
 ///  - Relative ("/avatar/{id}"): fetched via the authenticated apiClient
 ///  - Absolute (OIDC provider URL): loaded by AsyncImage
-///
-/// Usage:
-///   UserAvatar(user: user, size: 32, apiClient: apiClient)
-///   UserAvatar(user: nil, size: 24)  // shows "?" placeholder
 struct UserAvatar: View {
     let user: User?
     let size: CGFloat

@@ -154,7 +154,6 @@ func findNextWeekday(from time.Time, targetDays []string, interval int) time.Tim
 	return from.AddDate(0, 0, 7*interval)
 }
 
-// startOfWeek returns midnight of the Sunday that begins t's calendar week.
 func startOfWeek(t time.Time) time.Time {
 	day := t.AddDate(0, 0, -int(t.Weekday()))
 	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, t.Location())

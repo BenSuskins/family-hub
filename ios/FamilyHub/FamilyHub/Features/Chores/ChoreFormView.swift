@@ -13,26 +13,22 @@ struct ChoreFormView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    // Details
     @State private var name = ""
     @State private var description = ""
     @State private var categoryID: String = ""   // "" == No Category
     @State private var selectedAssignees: Set<String> = []
 
-    // Schedule
     @State private var hasDueDate = false
     @State private var dueDate = Date()
     @State private var hasDueTime = false
     @State private var dueTime = Date()
 
-    // Recurrence
     @State private var recurrenceType = "none"
     @State private var interval = 1
     @State private var weeklyDays: Set<String> = []
     @State private var dayOfMonth = 1
     @State private var customUnit = "days"
 
-    // End conditions
     @State private var hasEndDate = false
     @State private var endDate = Date()
     @State private var hasCount = false
@@ -432,7 +428,6 @@ struct ChoreFormView: View {
         if await viewModel.deleteChore(id: chore.id) {
             dismiss()
         }
-        // On failure, viewModel.actionError is set and surfaced via errorAlert.
     }
 
     // MARK: - Date helpers

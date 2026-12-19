@@ -2,7 +2,6 @@ import Foundation
 import WidgetKit
 import FamilyHubKit
 
-/// One rendering of the Today widget.
 struct TodayEntry: TimelineEntry {
     enum Status: Equatable {
         /// Real data, either fresh from the server or recently published by
@@ -34,7 +33,6 @@ struct TodayEntry: TimelineEntry {
         self.pendingChoreID = pendingChoreID
     }
 
-    /// Whether the entry carries a day worth drawing.
     var hasData: Bool {
         switch status {
         case .ok, .cached:             return true

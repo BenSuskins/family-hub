@@ -52,8 +52,7 @@ func NewInventoryRepository(database *sql.DB) *SQLiteInventoryRepository {
 	return &SQLiteInventoryRepository{database: database}
 }
 
-// FindAllAreas returns every area with its items nested. Items are loaded in a
-// single query and attached to their area to avoid an N+1.
+// Load items in one query to avoid an N+1.
 func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) ([]inventorydomain.Area, error) {
 	rows, err := repository.database.QueryContext(ctx,
 		`SELECT id, name, icon, tint, created_by_user_id, created_at, updated_at
@@ -104,7 +103,6 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 	return areas, itemRows.Err()
 }
 
-// FindAreaByID returns a single area with its items nested.
 func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, id string) (inventorydomain.Area, error) {
 	area, err := scanInventoryArea(repository.database.QueryRowContext(ctx,
 		`SELECT id, name, icon, tint, created_by_user_id, created_at, updated_at

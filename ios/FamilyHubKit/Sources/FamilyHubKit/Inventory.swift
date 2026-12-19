@@ -35,7 +35,6 @@ public struct InventoryArea: Codable, Identifiable {
         self.items = items
     }
 
-    /// Items at or below their low-at threshold.
     public var lowItems: [InventoryItem] { items.filter(\.isLow) }
     public var lowCount: Int { lowItems.count }
 }
@@ -101,8 +100,6 @@ public struct InventoryItem: Codable, Identifiable {
         }
     }
 
-    /// Short stock summary: "{level}%" for level items, else "{qty} {unit}"
-    /// (unit omitted when blank).
     public var statusLabel: String {
         switch trackingMode {
         case .level: return "\(level)%"
@@ -118,7 +115,6 @@ public struct InventoryItem: Codable, Identifiable {
                              quantity: max(0, quantity + delta), level: level, unit: unit, lowAt: lowAt)
     }
 
-    /// Returns a copy with the fill percentage set to `newLevel`, clamped to 0–100.
     public func withLevel(_ newLevel: Int) -> InventoryItem {
         InventoryItem(id: id, areaID: areaID, name: name, trackingMode: trackingMode,
                       quantity: quantity, level: min(100, max(0, newLevel)), unit: unit, lowAt: lowAt)

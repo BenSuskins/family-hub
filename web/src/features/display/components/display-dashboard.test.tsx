@@ -19,7 +19,7 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 
-const { cleanup, fireEvent, render, screen } =
+const { cleanup, fireEvent, render, screen, within } =
   await import("@testing-library/react");
 const originalFetch = globalThis.fetch;
 
@@ -139,7 +139,7 @@ test("ranks available cards and displays no more than five", () => {
             title: "Library",
             destination: "",
             startTime: "2026-10-27T18:30:00Z",
-            leaveAt: "2026-10-27T23:19:00Z",
+            leaveAt: "2026-10-27T17:49:00Z",
             drivingSeconds: 0,
           },
         ],
@@ -187,10 +187,18 @@ test("ranks available cards and displays no more than five", () => {
     ],
   });
 
-  assert.equal(
-    document.querySelector(".display-grid")?.getAttribute("data-card-count"),
-    "5",
+  const wall = within(
+    screen.getByRole("region", { name: "Family Hub wall display" }),
   );
+  assert.equal(
+    wall.getAllByRole("region").length + wall.getAllByRole("group").length,
+    5,
+  );
+  assert.ok(wall.getByRole("group", { name: "Today’s meals" }));
+  assert.ok(wall.getByRole("region", { name: "Bin collections" }));
+  assert.ok(wall.getByRole("region", { name: "Today’s calendar events" }));
+  assert.ok(wall.getByRole("region", { name: "Low inventory" }));
+  assert.ok(wall.getByRole("region", { name: "Time to head out" }));
 });
 
 test("formats long departure countdowns in hours and scales bin collection content", () => {

@@ -168,7 +168,6 @@ extension APIClientProtocol {
         try await fetchRecipeImage(id: id)
     }
 
-    /// Cache-friendly convenience used by callers that don't force a refresh.
     public func fetchRecipes() async throws -> [Recipe] {
         try await fetchRecipes(forceRefresh: false)
     }

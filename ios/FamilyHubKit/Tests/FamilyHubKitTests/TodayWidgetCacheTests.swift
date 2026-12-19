@@ -161,7 +161,6 @@ extension TodayWidgetCacheTests {
         TodayWidgetCache.invalidate(in: defaults)
 
         let reloaded = try XCTUnwrap(TodayWidgetCache.load(from: defaults))
-        // The day survives as an offline fallback; only the freshness goes.
         XCTAssertEqual(reloaded.items.map(\.id), ["chore-c1", "event-e1"])
         XCTAssertEqual(reloaded.dueTodayCount, 2)
         XCTAssertEqual(reloaded.meals.map(\.name), ["Bolognese"])

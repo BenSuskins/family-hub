@@ -112,8 +112,6 @@ func TestCreateInventoryArea_API_MissingName(t *testing.T) {
 	}
 }
 
-// TestInventory_FullFlow exercises create area → add item → list (nested) →
-// update item quantity → delete area cascades.
 func TestInventory_FullFlow(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	invRepo := repository.NewInventoryRepository(database)
@@ -136,7 +134,6 @@ func TestInventory_FullFlow(t *testing.T) {
 	router.Put("/api/inventory/items/{id}", handler.UpdateInventoryItem)
 	router.Delete("/api/inventory/areas/{id}", handler.DeleteInventoryArea)
 
-	// Create area
 	rec := doRequest(t, router, http.MethodPost, "/api/inventory/areas", `{"name":"Bathroom","icon":"pills","tint":"teal"}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create area: expected 201, got %d: %s", rec.Code, rec.Body.String())
@@ -144,7 +141,6 @@ func TestInventory_FullFlow(t *testing.T) {
 	var area inventorydomain.Area
 	json.NewDecoder(rec.Body).Decode(&area)
 
-	// Add item
 	rec = doRequest(t, router, http.MethodPost, "/api/inventory/areas/"+area.ID+"/items",
 		`{"name":"Toilet roll","quantity":12,"unit":"rolls","lowAt":8}`)
 	if rec.Code != http.StatusCreated {
@@ -156,7 +152,6 @@ func TestInventory_FullFlow(t *testing.T) {
 		t.Fatalf("unexpected item: %+v", item)
 	}
 
-	// List nests the item under its area
 	rec = doRequest(t, router, http.MethodGet, "/api/inventory", "")
 	var areas []inventorydomain.Area
 	json.NewDecoder(rec.Body).Decode(&areas)
@@ -164,7 +159,6 @@ func TestInventory_FullFlow(t *testing.T) {
 		t.Fatalf("expected 1 area with 1 item, got %+v", areas)
 	}
 
-	// Update item quantity (stepper)
 	rec = doRequest(t, router, http.MethodPut, "/api/inventory/items/"+item.ID,
 		`{"name":"Toilet roll","quantity":3,"unit":"rolls","lowAt":8}`)
 	if rec.Code != http.StatusOK {
@@ -176,7 +170,6 @@ func TestInventory_FullFlow(t *testing.T) {
 		t.Errorf("expected quantity 3, got %d", updated.Quantity)
 	}
 
-	// A level-tracked item round-trips its percentage and threshold
 	rec = doRequest(t, router, http.MethodPost, "/api/inventory/areas/"+area.ID+"/items",
 		`{"name":"Fabric softener","trackingMode":"level","level":40,"lowAt":20}`)
 	if rec.Code != http.StatusCreated {
@@ -188,7 +181,6 @@ func TestInventory_FullFlow(t *testing.T) {
 		t.Errorf("unexpected level item: %+v", levelItem)
 	}
 
-	// Delete area cascades the item
 	rec = doRequest(t, router, http.MethodDelete, "/api/inventory/areas/"+area.ID, "")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete area: expected 204, got %d", rec.Code)

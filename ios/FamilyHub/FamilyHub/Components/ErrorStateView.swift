@@ -1,9 +1,7 @@
 import SwiftUI
 import FamilyHubKit
 
-/// Full-page failed state shown when a screen's initial load fails after the
-/// networking layer has exhausted its automatic retries. Surfaces the friendly
-/// `APIError` copy plus a manual **Try Again** action.
+/// Initial load failure after the networking layer has exhausted its automatic retries.
 struct ErrorStateView: View {
     let error: APIError
     let retry: () async -> Void

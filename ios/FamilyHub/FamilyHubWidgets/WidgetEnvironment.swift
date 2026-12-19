@@ -21,8 +21,6 @@ enum WidgetEnvironment {
     /// timeline reloads that happen within a single extension launch.
     private static var cached: (baseURL: URL, client: APIClient)?
 
-    /// The API client, or `nil` when the app has not been configured and
-    /// signed in yet.
     static func client() -> APIClient? {
         guard SharedContainer.isConfigured, let baseURL = SharedContainer.baseURL else {
             return nil

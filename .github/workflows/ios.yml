@@ -80,6 +80,14 @@ jobs:
           echo "Testing on $name ($udid)"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
+          state=$(printf '%s' "$devices" | jq -r --arg udid "$udid" '
+            [.devices[][] | select(.udid == $udid)] | first | .state // empty
+          ')
+          # Start booting while xcodebuild compiles the app.
+          if [ "$state" = "Shutdown" ]; then
+            xcrun simctl boot "$udid"
+          fi
+
       - name: Test
         timeout-minutes: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 12 || 55 }}
         run: |
@@ -118,7 +126,7 @@ jobs:
             -project ios/FamilyHub/FamilyHub.xcodeproj \
             -scheme FamilyHub \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
-            -parallel-testing-worker-count 1 \
+            -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance "$allowance" \
             -maximum-test-execution-time-allowance "$allowance" \

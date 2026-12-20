@@ -1,0 +1,86 @@
+name: Marketing screenshots
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: marketing-screenshots
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  generate:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios/marketing/screenshots
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Prepare Xcode
+        run: |
+          xcodebuild -version
+          echo "DERIVED_DATA=$RUNNER_TEMP/family-hub-marketing-derived" >> "$GITHUB_ENV"
+
+      - name: Resolve app version
+        id: version
+        run: |
+          version=$(xcodebuild -project ../../FamilyHub/FamilyHub.xcodeproj \
+            -target FamilyHub -configuration Release -showBuildSettings -json \
+            | jq -er '[.[] | select(.target == "FamilyHub") | .buildSettings.MARKETING_VERSION] | first | select(test("^[0-9]+(\\.[0-9]+)*$"))')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Generating screenshots for Family Hub $version"
+
+      - name: Capture iPhone
+        env:
+          RESULT_BUNDLE: ${{ runner.temp }}/marketing-iphone.xcresult
+        run: ./capture.sh
+
+      - name: Capture iPad
+        env:
+          RESULT_BUNDLE: ${{ runner.temp }}/marketing-ipad.xcresult
+        run: ./capture-ipad.sh
+
+      - name: Capture Apple Watch
+        run: ./capture-watch.sh
+
+      - name: Render and update README
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./render.sh "$APP_VERSION"
+          python3 update-readme.py "$APP_VERSION"
+
+      - name: Upload failed capture diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: marketing-capture-diagnostics
+          path: ${{ runner.temp }}/marketing-*.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Open screenshot pull request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: codex/marketing-screenshots-${{ steps.version.outputs.version }}
+          base: main
+          draft: true
+          delete-branch: true
+          commit-message: Update marketing screenshots for ${{ steps.version.outputs.version }}
+          title: Update marketing screenshots for ${{ steps.version.outputs.version }}
+          body: |
+            Generated the iPhone, iPad and Apple Watch App Store screenshots for Family Hub ${{ steps.version.outputs.version }}.
+
+            Updated the repository README to link to the home marketing image and the full versioned screenshot set.
+            Review the generated images before merging.
+          add-paths: |
+            docs/README.md
+            ios/marketing/screenshots/${{ steps.version.outputs.version }}/

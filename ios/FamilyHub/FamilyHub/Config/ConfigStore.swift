@@ -15,6 +15,9 @@ final class ConfigStore {
 
     private let defaults: UserDefaults
 
+    // Avoid the Swift 6 isolated deinit runtime crash in synchronous callers.
+    nonisolated deinit {}
+
     init(defaults: UserDefaults = SharedContainer.defaults ?? .standard) {
         self.defaults = defaults
         self.baseURL = defaults.string(forKey: SharedContainer.Key.baseURL) ?? ""

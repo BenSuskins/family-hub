@@ -22,7 +22,7 @@ final class ChoreSetupUITests: XCTestCase {
         scrollTo(demo, in: app)
         XCTAssertTrue(demo.waitForExistence(timeout: 10))
         demo.tap()
-        selectFamilyTab("Tasks", in: app)
+        openChoresSettings(in: app)
         scrollTo(app.staticTexts["Chore rules"], in: app)
         XCTAssertTrue(app.staticTexts["Chore rules"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Complete Vacuum living room"].exists)
@@ -39,7 +39,7 @@ final class ChoreSetupUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit Chore"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        selectFamilyTab("Today", in: app)
+        closeChoresSettings(in: app)
         let complete = app.buttons["Complete Vacuum living room"]
         scrollTo(complete, in: app)
         XCTAssertTrue(complete.exists)

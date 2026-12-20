@@ -59,7 +59,7 @@ final class DesignUITests: XCTestCase {
 
         select("Calendar", in: app)
         capture(app, "calendar")
-        select("Chores", in: app)
+        openChoresSettings(in: app)
         capture(app, "chores")
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vacuum living room")).firstMatch, in: app)
         capture(app, "chore-detail")
@@ -67,6 +67,7 @@ final class DesignUITests: XCTestCase {
         tap(app.buttons["New Chore"], in: app)
         capture(app, "chore-form")
         tap(app.buttons["Cancel"], in: app)
+        closeChoresSettings(in: app)
 
         select("Food", in: app)
         capture(app, "food-overview")

@@ -47,9 +47,10 @@ final class MarketingScreenshotsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 5))
         capture(app, named: "06-calendar", suffix: suffix)
 
-        selectFamilyTab("Chores", in: app)
+        openChoresSettings(in: app)
         XCTAssertTrue(app.navigationBars["Chores"].waitForExistence(timeout: 5))
         capture(app, named: "07-chores", suffix: suffix)
+        closeChoresSettings(in: app)
 
         selectFamilyTab("Food", in: app)
         XCTAssertTrue(app.navigationBars["Food"].waitForExistence(timeout: 5))

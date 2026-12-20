@@ -26,7 +26,7 @@ final class CommuteUITests: XCTestCase {
         app.navigationBars.buttons["BackButton"].tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["To work"].waitForNonExistence(timeout: 5))
-        for tab in ["Calendar", "Chores", "Food", "Household"] {
+        for tab in ["Calendar", "Food", "Household"] {
             selectFamilyTab(tab, in: app)
             XCTAssertFalse(app.buttons["Open profile"].exists, "Only Today exposes Settings")
         }

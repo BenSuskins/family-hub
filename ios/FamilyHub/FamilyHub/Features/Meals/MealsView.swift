@@ -378,13 +378,29 @@ struct MealEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Meal name", text: $draft.name, prompt: Text("What is for \(meal.mealType)?"))
-                    .accessibilityLabel("Meal name")
-                    .accessibilityIdentifier("Meal name")
-                    .focused($nameIsFocused)
-                    .autocorrectionDisabled()
-                    .submitLabel(.done)
-                    .onSubmit { Task { await save() } }
+                    HStack {
+                        TextField("Meal name", text: $draft.name, prompt: Text("What is for \(meal.mealType)?"))
+                            .accessibilityLabel("Meal name")
+                            .accessibilityIdentifier("Meal name")
+                            .focused($nameIsFocused)
+                            .autocorrectionDisabled(false)
+                            .submitLabel(.done)
+                            .onSubmit { Task { await save() } }
+                        if !draft.name.isEmpty {
+                            Button {
+                                draft.name = ""
+                                draft.useNameOnly()
+                                nameIsFocused = true
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(AppTheme.secondary)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Clear meal name")
+                        }
+                    }
                 } header: {
                     Text("Meal name")
                 }.listRowBackground(AppTheme.surface)

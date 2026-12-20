@@ -2,7 +2,7 @@ import XCTest
 
 @MainActor
 func selectFamilyTab(_ name: String, in app: XCUIApplication) {
-    let title = name == "Tasks" ? "Chores" : name
+    let title = name
     let native = app.tabBars.buttons[title]
     if native.exists && native.isHittable { native.tap(); return }
     if let button = app.buttons.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex.first(where: { $0.isHittable }) {
@@ -25,4 +25,22 @@ func openShoppingListIfNeeded(in app: XCUIApplication) {
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         link.tap()
     }
+}
+
+@MainActor
+func openChoresSettings(in app: XCUIApplication) {
+    selectFamilyTab("Today", in: app)
+    let profile = app.buttons["Open profile"]
+    XCTAssertTrue(profile.waitForExistence(timeout: 5))
+    profile.tap()
+    let chores = app.buttons["Chores settings"]
+    XCTAssertTrue(chores.waitForExistence(timeout: 5))
+    chores.tap()
+    XCTAssertTrue(app.navigationBars["Chores"].waitForExistence(timeout: 5))
+}
+
+@MainActor
+func closeChoresSettings(in app: XCUIApplication) {
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.buttons["Done"].tap()
 }

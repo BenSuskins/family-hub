@@ -165,7 +165,7 @@ final class HomeSkipTests: XCTestCase {
 
     func testReminderOpensHomeAndRequestsFreshData() {
         let navigation = AppNavigation()
-        navigation.selectedTab = .tasks
+        navigation.selectedTab = .calendar
         let previous = navigation.rootRefreshID(for: .today)
         navigation.open(URL(string: "familyhub://today")!)
         XCTAssertEqual(navigation.selectedTab, .today)

@@ -9,8 +9,9 @@ final class NavigationUITests: XCTestCase {
         app.buttons["Try Demo"].tap()
 
         XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 10))
-        selectFamilyTab("Tasks", in: app)
-        XCTAssertTrue(app.navigationBars["Chores"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.buttons["Chores"].exists)
+        openChoresSettings(in: app)
+        closeChoresSettings(in: app)
         selectFamilyTab("Food", in: app)
         XCTAssertTrue(app.staticTexts["Meal plan"].waitForExistence(timeout: 5))
         app.buttons["Recipes"].tap()

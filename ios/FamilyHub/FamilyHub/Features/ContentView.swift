@@ -2,7 +2,7 @@ import SwiftUI
 import FamilyHubKit
 
 enum AppTab: CaseIterable {
-    case today, calendar, tasks, food, household
+    case today, calendar, food, household
 }
 enum FoodDestination: Hashable { case mealPlan, recipes }
 enum HouseholdDestination: Hashable { case shopping, inventory }
@@ -10,6 +10,8 @@ enum HouseholdDestination: Hashable { case shopping, inventory }
 @Observable
 final class AppNavigation {
     var selectedTab: AppTab = .today
+    var choreRequestID: UUID?
+    var dismissSettingsID = UUID()
     var foodPath: [FoodDestination] = []
     var householdPath: [HouseholdDestination] = []
     private(set) var rootRefreshIDs = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, UUID()) })
@@ -41,9 +43,10 @@ final class AppNavigation {
         guard url.scheme == "familyhub" else { return }
         switch url.host {
         case "chores":
-            rootRefreshIDs[.tasks] = UUID()
-            selectedTab = .tasks
+            selectedTab = .today
+            choreRequestID = UUID()
         case "today":
+            dismissSettingsID = UUID()
             rootRefreshIDs[.today] = UUID()
             selectedTab = .today
         case "calendar": selectedTab = .calendar
@@ -94,11 +97,7 @@ struct ContentView: View {
                     }
                 }
             }
-            Tab("Chores", systemImage: "checklist", value: AppTab.tasks) {
-                NavigationStack {
-                    ChoresListView(apiClient: apiClient, refreshID: navigation.rootRefreshID(for: .tasks))
-                }
-            }
+
         }
         .modifier(AdaptiveTabStyle())
         .onOpenURL { navigation.open($0) }

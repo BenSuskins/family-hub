@@ -5,7 +5,7 @@ final class CompleteMockupsUITests: XCTestCase {
     func testRepeatRuleDraftReturnsToTheChoreFormAndSaves() {
         continueAfterFailure = false
         let app = demo()
-        selectFamilyTab("Chores", in: app)
+        openChoresSettings(in: app)
         app.buttons["New Chore"].tap()
         let name = app.textFields["Name"]
         name.tap()

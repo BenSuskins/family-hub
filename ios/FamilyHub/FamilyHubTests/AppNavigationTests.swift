@@ -69,9 +69,9 @@ final class AppNavigationTests: XCTestCase {
 
     func testUnknownLinksKeepTheCurrentScreen() {
         let navigation = AppNavigation()
-        navigation.selectedTab = .tasks
+        navigation.selectedTab = .calendar
         navigation.open(URL(string: "https://meals")!)
         navigation.open(URL(string: "familyhub://unknown")!)
-        XCTAssertEqual(navigation.selectedTab, .tasks)
+        XCTAssertEqual(navigation.selectedTab, .calendar)
     }
 }

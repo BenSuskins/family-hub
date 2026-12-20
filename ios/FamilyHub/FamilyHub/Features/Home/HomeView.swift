@@ -107,6 +107,7 @@ struct HomeView: View {
                 }
             }
             .sheet(item: $activeSheet, onDismiss: {
+                navigation.choreRequestID = nil
                 commuteRefreshID += 1
                 avatarRefreshID = UUID()
                 Task { await viewModel.load() }
@@ -121,13 +122,22 @@ struct HomeView: View {
                                 }
                             }
                     }
-                case .profile: ProfileView(apiClient: apiClient)
+                case .profile: ProfileView(apiClient: apiClient, navigation: navigation)
                 case .meal(let meal): MealEditSheet(meal: meal, viewModel: mealsViewModel, apiClient: apiClient)
                 }
             }
             .navigationDestination(item: $selectedRecipe) { recipe in
                 RecipeDetailView(recipe: recipe, apiClient: apiClient, viewModel: recipesViewModel)
             }
+        }
+        .onAppear {
+            if navigation.choreRequestID != nil { activeSheet = .profile }
+        }
+        .onChange(of: navigation.dismissSettingsID) { _, _ in
+            activeSheet = nil
+        }
+        .onChange(of: navigation.choreRequestID) { _, request in
+            if request != nil { activeSheet = .profile }
         }
         .task(id: navigation.rootRefreshID(for: .today)) { await viewModel.load() }
         .onChange(of: navigation.selectedTab) { _, tab in

@@ -4,7 +4,9 @@
 
 ## Screenshots
 
-<img src="ios.png?raw=true" alt="Family Hub Screenshots" title="Screenshots" width="300">
+<img src="../ios/marketing/screenshots/1.4/01-home-iphone-6.3.png" alt="Family Hub Today screen" title="Family Hub Today" width="300">
+
+[Browse the full screenshot set](../ios/marketing/screenshots/1.4/)
 
 [**iOS app on the App Store: Family Home Hub →**](https://apps.apple.com/gb/app/family-home-hub/id6761337807)
 

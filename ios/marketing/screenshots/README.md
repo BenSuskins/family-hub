@@ -13,6 +13,14 @@ the app's Warm Sage palette.
 
 ## Generate and render
 
+### GitHub Actions
+
+Open the [Marketing screenshots workflow](https://github.com/BenSuskins/family-hub/actions/workflows/marketing-screenshots.yml) and select **Run workflow** on `main`. It reads `MARKETING_VERSION` from the FamilyHub Release build settings, captures all three device sizes, and renders the full set in `screenshots/<version>/`.
+
+The workflow opens a draft PR for that version with the images and the updated [repository README](../../../docs/README.md). Another run of the same version updates its open PR. Review the images before merging. GitHub may require approval to start CI on a workflow-generated PR.
+
+### Local generation
+
 From this directory, capture each device and render a versioned set:
 
 ```bash
@@ -20,6 +28,7 @@ From this directory, capture each device and render a versioned set:
 ./capture-ipad.sh
 ./capture-watch.sh
 ./render.sh 1.3
+python3 update-readme.py 1.3
 ```
 
 `capture.sh` selects an available iPhone Pro simulator when possible, which
@@ -65,11 +74,9 @@ Set `RESULT_BUNDLE` to keep the Xcode result bundle at a chosen path. By default
 - `raw/generated/`: named full-resolution simulator captures, created by `capture.sh`
 - `raw/generated-ipad/`: ten full-screen iPad portrait captures and an HTML gallery (ignored by Git)
 - `raw/generated-watch/`: two Apple Watch Series 12 captures (ignored by Git)
-- `1.3/`: ten framed iPhone images, ten framed iPad images, two Apple Watch marketing images, and the version 1.3 release copy
+- `<version>/`: ten framed iPhone images, ten framed iPad images, two Apple Watch marketing images, and any manually maintained release copy
 
-Create or refresh a versioned image set with `./render.sh 1.3` after capturing all three devices. The renderer replaces the generated app screenshots for each device and preserves the release copy and self-hosting promo.
-
-Existing JPEGs in `raw/` are retained as older reference captures; the current templates use only `raw/generated/`.
+Create or refresh a versioned image set with `./render.sh <version>` after capturing all three devices. Run `python3 update-readme.py <version>` to update the repository README with that set. The renderer replaces the generated app screenshots for each device and preserves the release copy and self-hosting promo.
 
 ## Capture set
 

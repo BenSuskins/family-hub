@@ -33,8 +33,14 @@ final class MarketingScreenshotsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Blueberry Pancakes"].waitForExistence(timeout: 10))
         capture(app, named: "01-home", suffix: suffix)
-        app.scrollViews.firstMatch.swipeUp()
-        XCTAssertTrue(app.staticTexts["Home → Work"].waitForExistence(timeout: 5))
+        let route = app.staticTexts["Home → Work"]
+        let lastTrain = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Platform unconfirmed")).firstMatch
+        XCTAssertTrue(route.waitForExistence(timeout: 5))
+        for _ in 0..<6 where !route.isHittable || !lastTrain.isHittable {
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(route.isHittable)
+        XCTAssertTrue(lastTrain.isHittable)
         capture(app, named: "10-commute", suffix: suffix)
 
         selectFamilyTab("Calendar", in: app)

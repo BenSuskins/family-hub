@@ -56,6 +56,7 @@ xcodebuild \
   -scheme "FamilyHubWatch Watch App" \
   -destination "id=$DEVICE_UDID" \
   -derivedDataPath "$DERIVED_DATA" \
+  CODE_SIGNING_ALLOWED=NO \
   build
 
 APP_PATH="$DERIVED_DATA/Build/Products/Debug-watchsimulator/FamilyHubWatch Watch App.app"

@@ -10897,6 +10897,10 @@
             "type": "string",
             "format": "date"
           },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "closesAt": {
             "type": "string",
             "format": "date-time"
@@ -10997,6 +11001,7 @@
           "id",
           "start",
           "lastDay",
+          "endsAt",
           "closesAt",
           "current",
           "target",

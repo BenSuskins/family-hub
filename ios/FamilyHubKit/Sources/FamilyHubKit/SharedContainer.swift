@@ -57,6 +57,18 @@ public enum SharedContainer {
         baseURL != nil && apiToken != nil
     }
 
+    /// Who is signed in, and where. Each sign-in gets a new token, so comparing
+    /// this before and after a request shows whether the account changed.
+    public nonisolated struct Session: Equatable, Sendable {
+        let baseURL: String
+        let token: String
+    }
+
+    public nonisolated static func session(in defaults: UserDefaults? = SharedContainer.defaults) -> Session? {
+        guard let baseURL = nonEmpty(defaults?.string(forKey: Key.baseURL)), let token = nonEmpty(defaults?.string(forKey: Key.apiToken)) else { return nil }
+        return Session(baseURL: baseURL, token: token)
+    }
+
     private nonisolated static func nonEmpty(_ value: String?) -> String? {
         guard let value, !value.isEmpty else { return nil }
         return value

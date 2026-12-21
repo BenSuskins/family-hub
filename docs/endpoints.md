@@ -1050,7 +1050,8 @@ edit every goal, but only assigned people can log or undo progress.
 Periods follow the household time zone. Weeks start on Monday. An ended period
 stays open for 48 hours so late progress counts for the right week, month or
 year; `openPeriods` lists each period that accepts progress. Each has a
-`lastDay` (inclusive) and a `closesAt`, when the result becomes final.
+`lastDay` (inclusive), an `endsAt`, when the period ends, and a `closesAt`, when
+the result becomes final.
 
 `measure` is one of:
 

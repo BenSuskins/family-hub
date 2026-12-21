@@ -57,15 +57,17 @@ struct GoalsProvider: TimelineProvider {
         guard SharedContainer.isConfigured else {
             return GoalsEntry(date: now, data: GoalsWidgetData(capturedAt: now), status: .signedOut)
         }
-        let cached = GoalsWidgetCache.load()
-        if let cached, GoalsWidgetCache.isFresh(cached, now: now) {
+        if let cached = GoalsWidgetCache.load(), GoalsWidgetCache.isFresh(cached, now: now) {
             return GoalsEntry(date: now, data: cached, status: .ok, logs: GoalsWidgetCache.logs())
         }
-        if let fetched = await WidgetEnvironment.fetchGoals() {
-            GoalsWidgetCache.save(fetched)
+        if let fetched = await WidgetEnvironment.refreshGoals() {
             return GoalsEntry(date: now, data: fetched, status: .ok, logs: GoalsWidgetCache.logs())
         }
-        if let cached, !cached.isOutOfDate(at: now) || !cached.items(at: now).isEmpty {
+        // Read again, because signing out during the request clears the cache.
+        guard SharedContainer.isConfigured else {
+            return GoalsEntry(date: now, data: GoalsWidgetData(capturedAt: now), status: .signedOut)
+        }
+        if let cached = GoalsWidgetCache.load(), !cached.isOutOfDate(at: now) || !cached.items(at: now).isEmpty {
             return GoalsEntry(date: now, data: cached, status: .cached, logs: GoalsWidgetCache.logs())
         }
         return GoalsEntry(date: now, data: GoalsWidgetData(capturedAt: now), status: .unavailable)

@@ -8,8 +8,8 @@ guide together when the visual system changes.
 
 ## Product structure
 
-- Keep the iOS app's five top-level areas: Today, Calendar, Goals, Food, and
-  Household. Five is the most an iPhone tab bar shows, so put new features
+- Keep the iOS app's five top-level areas, in this order: Today, Calendar, Food,
+  Household, and Goals. Five is the most an iPhone tab bar shows, so put new features
   inside an existing area. Keep a separate navigation stack for each tab.
 - Keep Food and Household as overviews with direct links to their features.
 - Let admins pair, configure, and disconnect wall displays from the iOS app.

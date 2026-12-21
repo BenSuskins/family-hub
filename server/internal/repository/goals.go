@@ -1,0 +1,245 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	goalapp "github.com/bensuskins/family-hub/internal/application/goals"
+	goaldomain "github.com/bensuskins/family-hub/internal/domain/goals"
+)
+
+type SQLiteGoalRepository struct{ database *sql.DB }
+
+func NewGoalRepository(database *sql.DB) *SQLiteGoalRepository {
+	return &SQLiteGoalRepository{database: database}
+}
+
+func (repository *SQLiteGoalRepository) Transact(ctx context.Context, operation func(goalapp.Transaction) error) error {
+	return withTransaction(ctx, repository.database, func(connection queryConnection) error {
+		return operation(&goalTransaction{connection})
+	})
+}
+
+func (repository *SQLiteGoalRepository) Preferences(ctx context.Context, userID string) (goaldomain.Preferences, bool, error) {
+	var preferences goaldomain.Preferences
+	err := repository.database.QueryRowContext(ctx, `SELECT check_in_enabled,check_in_weekday,check_in_time FROM goal_preferences WHERE user_id=?`, userID).
+		Scan(&preferences.CheckInEnabled, &preferences.CheckInWeekday, &preferences.CheckInTime)
+	if errors.Is(err, sql.ErrNoRows) {
+		return goaldomain.Preferences{}, false, nil
+	}
+	return preferences, err == nil, err
+}
+
+func (repository *SQLiteGoalRepository) SavePreferences(ctx context.Context, userID string, preferences goaldomain.Preferences) error {
+	_, err := repository.database.ExecContext(ctx, `INSERT INTO goal_preferences (user_id,check_in_enabled,check_in_weekday,check_in_time) VALUES (?,?,?,?)
+		ON CONFLICT(user_id) DO UPDATE SET check_in_enabled=excluded.check_in_enabled, check_in_weekday=excluded.check_in_weekday, check_in_time=excluded.check_in_time`,
+		userID, preferences.CheckInEnabled, preferences.CheckInWeekday, preferences.CheckInTime)
+	return err
+}
+
+type goalTransaction struct{ connection queryConnection }
+
+// The filter takes the goal ID twice and then the archived flag.
+const goalFilter = ` (?='' OR g.id=?) AND (g.archived=0 OR ?) `
+
+func (transaction *goalTransaction) Find(ctx context.Context, query goalapp.Query) ([]goaldomain.Goal, error) {
+	filter := []any{query.ID, query.ID, query.IncludeArchived}
+	goals := []goaldomain.Goal{}
+	positions := map[string]int{}
+	err := transaction.each(ctx, `SELECT g.id,g.title,g.notes,g.period,g.measure,g.repeating,g.target,g.start_value,g.unit,g.paused,g.archived,COALESCE(g.created_by_user_id,''),g.created_at
+		FROM goals g WHERE`+goalFilter+`ORDER BY g.created_at,g.rowid`, filter, func(rows *sql.Rows) error {
+		var goal goaldomain.Goal
+		var created int64
+		if err := rows.Scan(&goal.ID, &goal.Title, &goal.Notes, &goal.Cadence, &goal.Measure, &goal.Repeating, &goal.Target, &goal.StartValue, &goal.Unit, &goal.Paused, &goal.Archived, &goal.CreatedByUserID, &created); err != nil {
+			return err
+		}
+		goal.CreatedAt = time.Unix(created, 0).UTC()
+		positions[goal.ID] = len(goals)
+		goals = append(goals, goal)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = transaction.each(ctx, `SELECT a.goal_id,a.user_id FROM goal_assignees a JOIN goals g ON g.id=a.goal_id WHERE`+goalFilter+`ORDER BY a.rowid`, filter, func(rows *sql.Rows) error {
+		var goalID, userID string
+		if err := rows.Scan(&goalID, &userID); err != nil {
+			return err
+		}
+		goal := &goals[positions[goalID]]
+		goal.AssigneeIDs = append(goal.AssigneeIDs, userID)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = transaction.each(ctx, `SELECT m.goal_id,m.id,m.title FROM goal_milestones m JOIN goals g ON g.id=m.goal_id WHERE`+goalFilter+`ORDER BY m.position`, filter, func(rows *sql.Rows) error {
+		var goalID string
+		var milestone goaldomain.Milestone
+		if err := rows.Scan(&goalID, &milestone.ID, &milestone.Title); err != nil {
+			return err
+		}
+		goal := &goals[positions[goalID]]
+		goal.Milestones = append(goal.Milestones, milestone)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	type location struct{ goal, period int }
+	periods := map[string]location{}
+	err = transaction.each(ctx, `SELECT p.id,p.goal_id,p.start_date,p.end_date,p.target,p.start_value,p.progress,p.state,p.completed_at FROM goal_periods p JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`ORDER BY p.start_date`, filter, func(rows *sql.Rows) error {
+		var period goaldomain.Period
+		var completed sql.NullInt64
+		if err := rows.Scan(&period.ID, &period.GoalID, &period.Start, &period.End, &period.Target, &period.StartValue, &period.Progress, &period.State, &completed); err != nil {
+			return err
+		}
+		if completed.Valid {
+			value := time.Unix(completed.Int64, 0).UTC()
+			period.CompletedAt = &value
+		}
+		position := positions[period.GoalID]
+		periods[period.ID] = location{position, len(goals[position].Periods)}
+		goals[position].Periods = append(goals[position].Periods, period)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = transaction.each(ctx, `SELECT e.id,e.period_id,COALESCE(e.user_id,''),e.amount,COALESCE(e.milestone_id,''),e.created_at FROM goal_entries e JOIN goal_periods p ON p.id=e.period_id JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`AND p.end_date>=? ORDER BY e.rowid`, append(filter, query.EntriesFrom), func(rows *sql.Rows) error {
+		entry, err := scanGoalEntry(rows)
+		if err != nil {
+			return err
+		}
+		position := periods[entry.PeriodID]
+		period := &goals[position.goal].Periods[position.period]
+		period.Entries = append(period.Entries, entry)
+		return nil
+	})
+	return goals, err
+}
+
+func (transaction *goalTransaction) each(ctx context.Context, query string, arguments []any, scan func(*sql.Rows) error) error {
+	rows, err := transaction.connection.QueryContext(ctx, query, arguments...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := scan(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+func scanGoalEntry(row interface{ Scan(...any) error }) (goaldomain.Entry, error) {
+	var entry goaldomain.Entry
+	var created int64
+	err := row.Scan(&entry.ID, &entry.PeriodID, &entry.UserID, &entry.Amount, &entry.MilestoneID, &created)
+	entry.CreatedAt = time.Unix(created, 0).UTC()
+	return entry, err
+}
+
+func (transaction *goalTransaction) Insert(ctx context.Context, goal goaldomain.Goal) error {
+	_, err := transaction.connection.ExecContext(ctx, `INSERT INTO goals (id,title,notes,period,measure,repeating,target,start_value,unit,paused,archived,created_by_user_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?)`,
+		goal.ID, goal.Title, goal.Notes, goal.Cadence, goal.Measure, goal.Repeating, goal.Target, goal.StartValue, goal.Unit, goal.Paused, goal.Archived, goal.CreatedByUserID, goal.CreatedAt.Unix())
+	if err != nil {
+		return err
+	}
+	return transaction.saveChildren(ctx, goal)
+}
+
+func (transaction *goalTransaction) Update(ctx context.Context, goal goaldomain.Goal) error {
+	result, err := transaction.connection.ExecContext(ctx, `UPDATE goals SET title=?,notes=?,target=?,start_value=?,unit=?,paused=?,archived=? WHERE id=?`,
+		goal.Title, goal.Notes, goal.Target, goal.StartValue, goal.Unit, goal.Paused, goal.Archived, goal.ID)
+	if err != nil {
+		return err
+	}
+	if changed, err := result.RowsAffected(); err != nil {
+		return err
+	} else if changed == 0 {
+		return goaldomain.ErrNotFound
+	}
+	return transaction.saveChildren(ctx, goal)
+}
+
+func (transaction *goalTransaction) saveChildren(ctx context.Context, goal goaldomain.Goal) error {
+	if _, err := transaction.connection.ExecContext(ctx, `DELETE FROM goal_assignees WHERE goal_id=?`, goal.ID); err != nil {
+		return err
+	}
+	for _, userID := range goal.AssigneeIDs {
+		result, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_assignees (goal_id,user_id) SELECT ?,id FROM users WHERE id=?`, goal.ID, userID)
+		if err != nil {
+			return err
+		}
+		if inserted, err := result.RowsAffected(); err != nil {
+			return err
+		} else if inserted == 0 {
+			return goaldomain.ErrUnknownPerson
+		}
+	}
+
+	// Keep the rows that remain: deleting a milestone deletes its progress.
+	kept := map[string]bool{}
+	for _, milestone := range goal.Milestones {
+		kept[milestone.ID] = true
+	}
+	removed := []string{}
+	err := transaction.each(ctx, `SELECT id FROM goal_milestones WHERE goal_id=?`, []any{goal.ID}, func(rows *sql.Rows) error {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		if !kept[id] {
+			removed = append(removed, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, id := range removed {
+		if _, err := transaction.connection.ExecContext(ctx, `DELETE FROM goal_milestones WHERE id=?`, id); err != nil {
+			return err
+		}
+	}
+	for position, milestone := range goal.Milestones {
+		if _, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_milestones (id,goal_id,title,position) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, position=excluded.position`, milestone.ID, goal.ID, milestone.Title, position); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (transaction *goalTransaction) SavePeriod(ctx context.Context, period goaldomain.Period) error {
+	var completed any
+	if period.CompletedAt != nil {
+		completed = period.CompletedAt.Unix()
+	}
+	_, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_periods (id,goal_id,start_date,end_date,target,start_value,progress,state,completed_at) VALUES (?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(id) DO UPDATE SET target=excluded.target, start_value=excluded.start_value, progress=excluded.progress, state=excluded.state, completed_at=excluded.completed_at`,
+		period.ID, period.GoalID, period.Start, period.End, period.Target, period.StartValue, period.Progress, period.State, completed)
+	return err
+}
+
+func (transaction *goalTransaction) Entry(ctx context.Context, id string) (goaldomain.Entry, bool, error) {
+	entry, err := scanGoalEntry(transaction.connection.QueryRowContext(ctx, `SELECT id,period_id,COALESCE(user_id,''),amount,COALESCE(milestone_id,''),created_at FROM goal_entries WHERE id=?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return goaldomain.Entry{}, false, nil
+	}
+	return entry, err == nil, err
+}
+
+func (transaction *goalTransaction) InsertEntry(ctx context.Context, entry goaldomain.Entry) error {
+	_, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_entries (id,period_id,user_id,amount,milestone_id,created_at) VALUES (?,?,?,?,NULLIF(?,''),?)`,
+		entry.ID, entry.PeriodID, entry.UserID, entry.Amount, entry.MilestoneID, entry.CreatedAt.Unix())
+	return err
+}
+
+func (transaction *goalTransaction) DeleteEntry(ctx context.Context, id string) error {
+	_, err := transaction.connection.ExecContext(ctx, `DELETE FROM goal_entries WHERE id=?`, id)
+	return err
+}

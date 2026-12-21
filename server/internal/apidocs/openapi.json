@@ -11178,6 +11178,10 @@
             "type": "string",
             "description": "HH:mm in the household time zone."
           },
+          "notifyWhenAssigned": {
+            "type": "boolean",
+            "description": "Send a push when someone else gives you a goal."
+          },
           "pushAvailable": {
             "type": "boolean"
           }
@@ -11186,6 +11190,7 @@
           "checkInEnabled",
           "checkInWeekday",
           "checkInTime",
+          "notifyWhenAssigned",
           "pushAvailable"
         ]
       },
@@ -11204,6 +11209,10 @@
           "checkInTime": {
             "type": "string",
             "description": "HH:mm in the household time zone."
+          },
+          "notifyWhenAssigned": {
+            "type": "boolean",
+            "description": "Left unchanged when omitted."
           }
         },
         "required": [

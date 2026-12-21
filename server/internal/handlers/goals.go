@@ -72,7 +72,7 @@ func (handler *GoalHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	goal, clock, err := handler.service.Update(r.Context(), chi.URLParam(r, "id"), goalapp.Edit{
 		Title: body.Title, Notes: body.Notes, Unit: body.Unit, Target: body.Target, StartValue: body.StartValue, AssigneeIDs: body.AssigneeIDs, Milestones: body.milestones(),
-	})
+	}, middleware.GetUser(r.Context()).ID)
 	writeGoal(w, r, goal, clock, err)
 }
 
@@ -134,6 +134,8 @@ type goalPreferencesBody struct {
 	CheckInEnabled bool   `json:"checkInEnabled"`
 	CheckInWeekday int    `json:"checkInWeekday"`
 	CheckInTime    string `json:"checkInTime"`
+	// NotifyWhenAssigned keeps its saved value when a request leaves it out.
+	NotifyWhenAssigned *bool `json:"notifyWhenAssigned"`
 }
 
 func (handler *GoalHandler) Preferences(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +147,9 @@ func (handler *GoalHandler) Preferences(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, struct {
 		goalPreferencesBody
 		PushAvailable bool `json:"pushAvailable"`
-	}{goalPreferencesBody(preferences), handler.pushAvailable})
+	}{goalPreferencesBody{
+		CheckInEnabled: preferences.CheckInEnabled, CheckInWeekday: preferences.CheckInWeekday, CheckInTime: preferences.CheckInTime, NotifyWhenAssigned: &preferences.NotifyWhenAssigned,
+	}, handler.pushAvailable})
 }
 
 func (handler *GoalHandler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +157,17 @@ func (handler *GoalHandler) UpdatePreferences(w http.ResponseWriter, r *http.Req
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	if err := handler.service.SavePreferences(r.Context(), middleware.GetUser(r.Context()).ID, goaldomain.Preferences(body)); err != nil {
+	userID := middleware.GetUser(r.Context()).ID
+	preferences, err := handler.service.Preferences(r.Context(), userID)
+	if err != nil {
+		goalFailure(w, r, err)
+		return
+	}
+	preferences.CheckInEnabled, preferences.CheckInWeekday, preferences.CheckInTime = body.CheckInEnabled, body.CheckInWeekday, body.CheckInTime
+	if body.NotifyWhenAssigned != nil {
+		preferences.NotifyWhenAssigned = *body.NotifyWhenAssigned
+	}
+	if err := handler.service.SavePreferences(r.Context(), userID, preferences); err != nil {
 		goalFailure(w, r, err)
 		return
 	}

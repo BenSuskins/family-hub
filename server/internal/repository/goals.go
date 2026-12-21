@@ -24,8 +24,8 @@ func (repository *SQLiteGoalRepository) Transact(ctx context.Context, operation 
 
 func (repository *SQLiteGoalRepository) Preferences(ctx context.Context, userID string) (goaldomain.Preferences, bool, error) {
 	var preferences goaldomain.Preferences
-	err := repository.database.QueryRowContext(ctx, `SELECT check_in_enabled,check_in_weekday,check_in_time FROM goal_preferences WHERE user_id=?`, userID).
-		Scan(&preferences.CheckInEnabled, &preferences.CheckInWeekday, &preferences.CheckInTime)
+	err := repository.database.QueryRowContext(ctx, `SELECT check_in_enabled,check_in_weekday,check_in_time,notify_when_assigned FROM goal_preferences WHERE user_id=?`, userID).
+		Scan(&preferences.CheckInEnabled, &preferences.CheckInWeekday, &preferences.CheckInTime, &preferences.NotifyWhenAssigned)
 	if errors.Is(err, sql.ErrNoRows) {
 		return goaldomain.Preferences{}, false, nil
 	}
@@ -33,9 +33,9 @@ func (repository *SQLiteGoalRepository) Preferences(ctx context.Context, userID 
 }
 
 func (repository *SQLiteGoalRepository) SavePreferences(ctx context.Context, userID string, preferences goaldomain.Preferences) error {
-	_, err := repository.database.ExecContext(ctx, `INSERT INTO goal_preferences (user_id,check_in_enabled,check_in_weekday,check_in_time) VALUES (?,?,?,?)
-		ON CONFLICT(user_id) DO UPDATE SET check_in_enabled=excluded.check_in_enabled, check_in_weekday=excluded.check_in_weekday, check_in_time=excluded.check_in_time`,
-		userID, preferences.CheckInEnabled, preferences.CheckInWeekday, preferences.CheckInTime)
+	_, err := repository.database.ExecContext(ctx, `INSERT INTO goal_preferences (user_id,check_in_enabled,check_in_weekday,check_in_time,notify_when_assigned) VALUES (?,?,?,?,?)
+		ON CONFLICT(user_id) DO UPDATE SET check_in_enabled=excluded.check_in_enabled, check_in_weekday=excluded.check_in_weekday, check_in_time=excluded.check_in_time, notify_when_assigned=excluded.notify_when_assigned`,
+		userID, preferences.CheckInEnabled, preferences.CheckInWeekday, preferences.CheckInTime, preferences.NotifyWhenAssigned)
 	return err
 }
 

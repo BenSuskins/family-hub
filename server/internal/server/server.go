@@ -327,10 +327,12 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	reminders := notifications.NewChoreReminderService(reminderConfig, services.NewReminderChores(choreRepo), notificationRepo, dependencies.ReminderSender, services.NewReminderPeople(userRepo))
 	bins := notifications.NewBinReminderService(reminderConfig, notificationRepo, messageSender)
 	goalCheckIns := notifications.NewGoalCheckInService(services.NewGoalCheckIns(goalService, reminderConfig.HouseholdLocation), notificationRepo, messageSender)
+	goalAssignments := notifications.NewGoalAssignmentService(repository.NewGoalAssignmentRepository(database), notificationRepo, messageSender)
 	workers := []Worker{
 		{Name: "sending chore reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return reminders.Check(ctx, now()) }},
 		{Name: "sending bin reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return bins.Check(ctx, now()) }},
 		{Name: "sending goal check-ins", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return goalCheckIns.Check(ctx, now()) }},
+		{Name: "sending goal assignments", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return goalAssignments.Check(ctx, now()) }},
 		{Name: "updating goal periods", Interval: 5 * time.Minute, Run: goalService.Rollover},
 		{Name: "updating overdue chores", Interval: 5 * time.Minute, Run: choreService.UpdateOverdueChores},
 	}

@@ -57,11 +57,12 @@ func TestCompositionSharesClockAcrossHTTPAndWorkers(t *testing.T) {
 		t.Fatalf("calendar does not use injected month: %s", response.Body.String())
 	}
 	wantWorkers := map[string]struct{ interval, timeout time.Duration }{
-		"sending chore reminders": {30 * time.Second, 25 * time.Second},
-		"sending bin reminders":   {30 * time.Second, 25 * time.Second},
-		"sending goal check-ins":  {30 * time.Second, 25 * time.Second},
-		"updating goal periods":   {5 * time.Minute, 0},
-		"updating overdue chores": {5 * time.Minute, 0},
+		"sending chore reminders":  {30 * time.Second, 25 * time.Second},
+		"sending bin reminders":    {30 * time.Second, 25 * time.Second},
+		"sending goal check-ins":   {30 * time.Second, 25 * time.Second},
+		"sending goal assignments": {30 * time.Second, 25 * time.Second},
+		"updating goal periods":    {5 * time.Minute, 0},
+		"updating overdue chores":  {5 * time.Minute, 0},
 	}
 	if len(workers) != len(wantWorkers) {
 		t.Fatalf("worker count = %d, want %d", len(workers), len(wantWorkers))

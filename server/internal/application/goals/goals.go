@@ -30,7 +30,16 @@ type Transaction interface {
 	Entry(context.Context, string) (domain.Entry, bool, error)
 	InsertEntry(context.Context, domain.Entry) error
 	DeleteEntry(context.Context, string) error
+	QueueAssignment(context.Context, Assignment) error
 }
+
+// Assignment tells a person about a goal someone else gave them.
+type Assignment struct {
+	GoalID, UserID, AssignedByUserID string
+	Expires                          time.Time
+}
+
+const assignmentLifetime = 24 * time.Hour
 
 type Service struct {
 	store Store
@@ -179,6 +188,9 @@ func (service *Service) Create(ctx context.Context, draft Draft, userID string) 
 			if err := tx.SavePeriod(ctx, period); err != nil {
 				return err
 			}
+			if err := service.queueAssignments(ctx, tx, clock, item, nil, userID); err != nil {
+				return err
+			}
 			created = append(created, item)
 		}
 		return nil
@@ -187,6 +199,19 @@ func (service *Service) Create(ctx context.Context, draft Draft, userID string) 
 		return nil, clock, err
 	}
 	return created, clock, nil
+}
+
+// queueAssignments skips people who already had the goal or gave it to themselves.
+func (service *Service) queueAssignments(ctx context.Context, tx Transaction, clock Clock, goal domain.Goal, previous []string, assignedBy string) error {
+	for _, id := range goal.AssigneeIDs {
+		if id == assignedBy || slices.Contains(previous, id) {
+			continue
+		}
+		if err := tx.QueueAssignment(ctx, Assignment{GoalID: goal.ID, UserID: id, AssignedByUserID: assignedBy, Expires: clock.Now.Add(assignmentLifetime)}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (service *Service) change(ctx context.Context, id string, operation func(Transaction, Clock, domain.Goal) error) (goal domain.Goal, clock Clock, err error) {
@@ -210,8 +235,9 @@ func (service *Service) change(ctx context.Context, id string, operation func(Tr
 // Update edits the goal. A new target applies to the latest period only, so a
 // period in its grace window keeps the target people were working towards.
 // Removed milestones are the exception: an unfinished period cannot need them.
-func (service *Service) Update(ctx context.Context, id string, edit Edit) (domain.Goal, Clock, error) {
+func (service *Service) Update(ctx context.Context, id string, edit Edit, userID string) (domain.Goal, Clock, error) {
 	return service.change(ctx, id, func(tx Transaction, clock Clock, goal domain.Goal) error {
+		previous := goal.AssigneeIDs
 		known := map[string]bool{}
 		for _, milestone := range goal.Milestones {
 			known[milestone.ID] = true
@@ -232,6 +258,9 @@ func (service *Service) Update(ctx context.Context, id string, edit Edit) (domai
 			}
 		}
 		if err := tx.Update(ctx, goal); err != nil {
+			return err
+		}
+		if err := service.queueAssignments(ctx, tx, clock, goal, previous, userID); err != nil {
 			return err
 		}
 		// Read again because removing a milestone removes its progress.

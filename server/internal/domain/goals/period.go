@@ -241,10 +241,12 @@ type Preferences struct {
 	// CheckInWeekday uses Apple's numbering: 1 is Sunday.
 	CheckInWeekday int
 	CheckInTime    string
+	// NotifyWhenAssigned covers goals given by someone else.
+	NotifyWhenAssigned bool
 }
 
 func DefaultPreferences() Preferences {
-	return Preferences{CheckInEnabled: true, CheckInWeekday: 1, CheckInTime: "18:00"}
+	return Preferences{CheckInEnabled: true, CheckInWeekday: 1, CheckInTime: "18:00", NotifyWhenAssigned: true}
 }
 func (preferences Preferences) Validate() error {
 	parsed, err := time.Parse("15:04", preferences.CheckInTime)

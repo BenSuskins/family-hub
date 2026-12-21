@@ -1121,13 +1121,13 @@ curl -s -X DELETE "$BASE_URL/api/goals/$GOAL_ID/progress/$ENTRY_ID" -H "Authoriz
 
 ### `GET /api/goal-preferences` / `PUT /api/goal-preferences`
 
-- **Usecase:** Read or save your own weekly check-in. `checkInWeekday` is 1 (Sunday) to 7, and `checkInTime` is `HH:mm` in the household time zone. The default is Sunday at 18:00. The push goes only to that person's registered devices, and is skipped when they have no open goals.
+- **Usecase:** Read or save your own goal notifications: the weekly check-in, and `notifyWhenAssigned`, which sends a push when someone else gives you a goal. `checkInWeekday` is 1 (Sunday) to 7, and `checkInTime` is `HH:mm` in the household time zone. The default is Sunday at 18:00. The push goes only to that person's registered devices, and is skipped when they have no open goals. `notifyWhenAssigned` is on by default and keeps its saved value when a PUT leaves it out. Assignment pushes are sent within about 30 seconds and expire after 24 hours.
 - **Used by:** iOS Notifications settings.
 - **Security:** Bearer API token.
 
 ```bash
 curl -s -X PUT "$BASE_URL/api/goal-preferences" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
-  -d '{"checkInEnabled":true,"checkInWeekday":1,"checkInTime":"18:00"}' | jq
+  -d '{"checkInEnabled":true,"checkInWeekday":1,"checkInTime":"18:00","notifyWhenAssigned":true}' | jq
 ```
 
 ## Chore reminders and notification devices

@@ -19,12 +19,14 @@ type goalFixture struct {
 	service   *app.Service
 	now       time.Time
 	ben, alex string
+	devices   *repository.SQLiteNotificationRepository
+	notices   *repository.SQLiteGoalAssignmentRepository
 }
 
 func newGoalFixture(t *testing.T) *goalFixture {
 	t.Helper()
 	database := testutil.NewTestDatabase(t)
-	fixture := &goalFixture{now: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)}
+	fixture := &goalFixture{now: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC), devices: repository.NewNotificationRepository(database), notices: repository.NewGoalAssignmentRepository(database)}
 	for name, id := range map[string]*string{"ben": &fixture.ben, "alex": &fixture.alex} {
 		user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: models.RoleMember})
 		if err != nil {
@@ -206,19 +208,19 @@ func TestGoalEditRecalculatesOnlyTheLatestPeriod(t *testing.T) {
 		t.Fatalf("second tick: %v", err)
 	}
 	edit := app.Edit{Title: "Redecorate", AssigneeIDs: []string{fixture.ben}, Milestones: []domain.Milestone{{ID: first.ID, Title: "Paint"}}}
-	goal, _, err = fixture.service.Update(ctx, goal.ID, edit)
+	goal, _, err = fixture.service.Update(ctx, goal.ID, edit, fixture.ben)
 	if err != nil || goal.Periods[0].State != domain.Completed || goal.Milestones[0] != (domain.Milestone{ID: first.ID, Title: "Paint"}) || len(goal.AssigneeIDs) != 1 {
 		t.Fatalf("remove one: %+v %v", goal, err)
 	}
 	edit.Milestones = []domain.Milestone{{ID: second.ID, Title: "Tidy"}}
-	goal, _, err = fixture.service.Update(ctx, goal.ID, edit)
+	goal, _, err = fixture.service.Update(ctx, goal.ID, edit, fixture.ben)
 	if err != nil || goal.Periods[0].State != domain.Active || goal.Periods[0].Progress != 0 {
 		t.Fatalf("replace: %+v %v", goal, err)
 	}
 
 	count := fixture.create(t, nil)[0]
 	fixture.now = fixture.now.AddDate(0, 0, 7)
-	count, _, err = fixture.service.Update(ctx, count.ID, app.Edit{Title: "Run", Target: 5, AssigneeIDs: count.AssigneeIDs})
+	count, _, err = fixture.service.Update(ctx, count.ID, app.Edit{Title: "Run", Target: 5, AssigneeIDs: count.AssigneeIDs}, fixture.ben)
 	if err != nil || count.Periods[0].Target != 3 || count.Periods[1].Target != 5 {
 		t.Fatalf("target: %+v %v", count.Periods, err)
 	}
@@ -240,7 +242,7 @@ func TestGoalRemovingAStepKeepsLastPeriodAchievable(t *testing.T) {
 	fixture.now = time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
 	removeSecond := func(goal domain.Goal) domain.Goal {
 		t.Helper()
-		goal, _, err := fixture.service.Update(ctx, goal.ID, app.Edit{Title: "Run", AssigneeIDs: goal.AssigneeIDs, Milestones: goal.Milestones[:1]})
+		goal, _, err := fixture.service.Update(ctx, goal.ID, app.Edit{Title: "Run", AssigneeIDs: goal.AssigneeIDs, Milestones: goal.Milestones[:1]}, fixture.ben)
 		if err != nil || len(goal.Periods) != 2 {
 			t.Fatalf("got %+v %v", goal.Periods, err)
 		}

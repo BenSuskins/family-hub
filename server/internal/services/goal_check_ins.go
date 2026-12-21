@@ -2,8 +2,6 @@ package services
 
 import (
 	"context"
-	"strconv"
-	"strings"
 	"time"
 
 	goalapp "github.com/bensuskins/family-hub/internal/application/goals"
@@ -47,13 +45,12 @@ func (adapter GoalCheckIns) CheckInGoals(ctx context.Context, userID string) ([]
 }
 
 func goalProgressText(goal goaldomain.Goal, period goaldomain.Period) string {
-	number := func(value float64) string { return strconv.FormatFloat(value, 'f', -1, 64) }
 	switch goal.Measure {
 	case goaldomain.Done:
 		return ""
 	case goaldomain.Value:
-		return strings.TrimSpace(number(period.Progress) + ", aiming for " + number(period.Target) + " " + goal.Unit)
+		return goaldomain.AmountText(period.Progress, goal.Unit) + ", aiming for " + goaldomain.AmountText(period.Target, goal.Unit)
 	default:
-		return strings.TrimSpace(number(period.Progress) + " of " + number(period.Target) + " " + goal.Unit)
+		return goaldomain.AmountText(period.Progress, "") + " of " + goaldomain.AmountText(period.Target, goal.Unit)
 	}
 }

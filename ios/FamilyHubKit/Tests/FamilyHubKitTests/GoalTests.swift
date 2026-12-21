@@ -119,6 +119,14 @@ final class GoalTests: XCTestCase {
         }
     }
 
+    func testEditingTextKeepsEveryDecimalPlace() async {
+        await MainActor.run {
+            for value in [0.125, 0.1, 5000, -72.3456, 1_234_567.891] {
+                XCTAssertEqual(GoalNumber.parse(GoalNumber.editingText(value)), value)
+            }
+        }
+    }
+
     func testPeriodRanges() async {
         await MainActor.run {
             XCTAssertEqual(GoalDates.range(.weekly, start: "2026-12-28", lastDay: "2027-01-03"), "28 Dec – 3 Jan")

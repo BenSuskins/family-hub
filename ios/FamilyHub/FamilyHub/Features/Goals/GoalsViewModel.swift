@@ -7,6 +7,7 @@ struct GoalCelebration: Equatable, Identifiable {
     let id = UUID()
     let title: String
     let detail: String
+    let variety: GoalPlantVariety
 }
 
 struct GoalUndo: Equatable {
@@ -115,9 +116,10 @@ final class GoalsViewModel: MutableListViewModel {
     }
 
     /// One tap for goals that have an obvious next step.
-    func quickLog(_ goal: Goal) async {
-        guard let period = goal.focusPeriod else { return }
-        await log(goal, period: period, amount: goal.measure == .count ? 1 : nil)
+    @discardableResult
+    func quickLog(_ goal: Goal) async -> Bool {
+        guard let period = goal.focusPeriod else { return false }
+        return await log(goal, period: period, amount: goal.measure == .count ? 1 : nil)
     }
 
     @discardableResult
@@ -147,7 +149,7 @@ final class GoalsViewModel: MutableListViewModel {
         } else {
             detail = goal.streakText.map { $0 + ". Nicely done." } ?? "You did it. Nicely done."
         }
-        celebration = GoalCelebration(title: goal.title, detail: detail)
+        celebration = GoalCelebration(title: goal.title, detail: detail, variety: GoalPlantVariety(goalID: goal.id))
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         UIAccessibility.post(notification: .announcement, argument: "\(goal.title). \(detail)")
     }

@@ -144,7 +144,7 @@ struct ProfileView: View {
             NavigationLink {
                 ChoreRemindersView(apiClient: apiClient, isAdmin: isAdmin)
             } label: {
-                FeatureEntryLabel(title: "Notifications", subtitle: "Reminder schedule and permissions", systemImage: "bell")
+                FeatureEntryLabel(title: "Notifications", subtitle: "Reminders, goals and permissions", systemImage: "bell")
             }
             .accessibilityIdentifier("Chore Reminders")
 

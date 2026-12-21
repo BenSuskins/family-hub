@@ -29,7 +29,7 @@ struct GoalLogControls: View {
             }
             Section {
                 HStack(spacing: 16) {
-                    GoalRing(fraction: period.fraction, isComplete: period.isComplete, symbol: goal.measure.symbol, size: 76)
+                    GoalPlantView(goal: goal, period: period, size: 76)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(goal.progressText(period)).font(.title3.weight(.semibold)).foregroundStyle(AppTheme.ink)
                         Text(goal.paceText(period)).foregroundStyle(AppTheme.secondary)

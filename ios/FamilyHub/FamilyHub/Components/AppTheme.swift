@@ -34,6 +34,19 @@ enum AppTheme {
     static let iconBackground = adaptive(0xf3e5d4, 0x473c2d)
     static let departure = adaptive(0xf0e4d2, 0x3c3428)
     static let destructive = adaptive(0x9d3c34, 0xf0b6a5)
+
+    // Goal plants
+    static let leaf = adaptive(0x6b9463, 0x8fb583)
+    static let pot = adaptive(0xb96f52, 0xb0705a)
+    static let potRim = adaptive(0xcb8264, 0xc4846b)
+    static let soil = adaptive(0x5c4436, 0x7a5c48)
+    static let petalCream = adaptive(0xfff3cf, 0xfbf1d9)
+    static let petalRose = adaptive(0xd0605e, 0xe58b85)
+    static let petalGold = adaptive(0xe9b040, 0xf0c566)
+    static let petalBlue = adaptive(0x7380c4, 0x9ca8e6)
+    static let petalPink = adaptive(0xdb7ba0, 0xeda0bd)
+    /// Keeps pale petals visible on a pale card.
+    static let petalEdge = Color.black.opacity(0.18)
 }
 
 struct AppAppearance: ViewModifier {

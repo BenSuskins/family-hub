@@ -33,7 +33,7 @@ struct TodayGoalsCard: View {
                             .padding(16)
                     }
                     ForEach(Array(goals.prefix(Self.limit).enumerated()), id: \.element.id) { index, goal in
-                        if index > 0 { Divider().padding(.leading, 82) }
+                        if index > 0 { Divider().padding(.leading, 90) }
                         HStack(spacing: 8) {
                             Button { loggingGoal = LoggingGoal(id: goal.id) } label: {
                                 GoalRow(goal: goal, names: nil).contentShape(Rectangle())

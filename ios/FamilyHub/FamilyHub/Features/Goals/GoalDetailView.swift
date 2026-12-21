@@ -89,7 +89,7 @@ struct GoalDetailView: View {
         Section {
             if let period = goal.focusPeriod {
                 VStack(spacing: 10) {
-                    GoalRing(fraction: period.fraction, isComplete: period.isComplete, symbol: goal.measure.symbol, size: 132)
+                    GoalPlantView(goal: goal, period: period, size: 132)
                     Text(goal.progressText(period)).font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
                     Text(goal.paceText(period)).foregroundStyle(AppTheme.secondary)
                 }

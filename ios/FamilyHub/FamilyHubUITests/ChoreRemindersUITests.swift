@@ -12,6 +12,7 @@ final class ChoreRemindersUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Chore Reminders"].waitForExistence(timeout: 5))
         app.buttons["Chore Reminders"].tap()
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Goal notifications"].waitForExistence(timeout: 5))
         app.swipeUp()
         XCTAssertTrue(app.staticTexts["First reminder"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Second reminder"].exists)

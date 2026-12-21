@@ -16,6 +16,7 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Goals"].waitForExistence(timeout: 5))
         let addRun = app.buttons["Add 1 to Go for a run"]
         XCTAssertTrue(addRun.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Goal notifications"].exists)
         addRun.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 of 3 runs")).firstMatch.waitForExistence(timeout: 5))
         selectFamilyTab("Food", in: app)

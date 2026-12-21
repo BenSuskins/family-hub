@@ -7,6 +7,7 @@ struct GoalsView: View {
     @State private var scope = GoalScope.mine
     @State private var activeSheet: ActiveSheet?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum ActiveSheet: Identifiable, Hashable {
         case create, checkIn, log(String)
@@ -44,13 +45,11 @@ struct GoalsView: View {
                             FeatureEntryLabel(title: "Wins", subtitle: winsSubtitle, systemImage: "star")
                         }
                         .accessibilityIdentifier("Goal wins")
-                        NavigationLink(value: GoalsDestination.checkInSettings) {
-                            FeatureEntryLabel(title: "Goal notifications", subtitle: "Weekly check-in and new goals", systemImage: "bell")
-                        }
                     }
                     .listRowBackground(AppTheme.surface)
                 }
                 .appListStyle()
+                .animation(reduceMotion ? nil : .snappy, value: listOrder)
                 .refreshable { await model.load() }
             }
             .groupedBackground()
@@ -63,7 +62,6 @@ struct GoalsView: View {
                 switch destination {
                 case .detail(let id): GoalDetailView(goalID: id, model: model, navigation: navigation)
                 case .past: PastGoalsView(model: model, scope: $scope)
-                case .checkInSettings: GoalCheckInSettingsView(apiClient: model.apiClient)
                 }
             }
             .errorAlert(showsErrors ? $model.actionError : .constant(nil))
@@ -105,6 +103,9 @@ struct GoalsView: View {
         return (current + later).filter { !$0.goals.isEmpty }
     }
 
+    /// Changes when a goal is added, removed or moves to another section, but not when progress is logged.
+    private var listOrder: [String] { model.openGoals(scope).map { "\($0.id) \($0.status.rawValue)" } }
+
     private func openRequestedCheckIn() {
         guard navigation.goalCheckInID != nil else { return }
         navigation.goalCheckInID = nil
@@ -116,15 +117,26 @@ struct GoalsView: View {
         return count == 0 ? "Goals you hit will collect here" : count == 1 ? "1 goal hit" : "\(count) goals hit"
     }
 
+    private var emptyTitle: String {
+        if scope == .everyone { return "Nothing growing yet" }
+        return model.wins(.mine).isEmpty ? "Plant your first goal" : "Plant your next goal"
+    }
+
     @ViewBuilder
     private var goalSections: some View {
         let goals = model.openGoals(scope)
         if goals.isEmpty {
             Section {
                 ContentUnavailableView {
-                    Label("No goals yet", systemImage: "target")
+                    Label {
+                        Text(emptyTitle)
+                    } icon: {
+                        GoalPlantView(variety: .daisy, fraction: 0.4, isComplete: false, size: 120, sways: true)
+                    }
                 } description: {
-                    Text("Pick one small thing you’d like to do more of, on your own or together.")
+                    Text(scope == .mine
+                         ? "Pick one small thing you’d like to do more of, on your own or together. It grows as you do."
+                         : "Goals anyone in the family adds will grow here.")
                 } actions: {
                     Button("Add a goal") { activeSheet = .create }.buttonStyle(AppCommitButtonStyle()).disabled(model.users.isEmpty)
                 }

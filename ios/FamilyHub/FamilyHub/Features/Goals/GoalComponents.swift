@@ -1,45 +1,6 @@
 import SwiftUI
 import FamilyHubKit
 
-extension GoalMeasure {
-    var symbol: String {
-        switch self {
-        case .count: return "number"
-        case .done: return "checkmark"
-        case .milestones: return "checklist"
-        case .value: return "chart.line.uptrend.xyaxis"
-        }
-    }
-}
-
-/// Fills as progress is logged and shows a tick when it closes.
-struct GoalRing: View {
-    let fraction: Double
-    let isComplete: Bool
-    var symbol = "target"
-    var size: CGFloat = 52
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(AppTheme.border, lineWidth: size * 0.12)
-            Circle()
-                .trim(from: 0, to: isComplete ? 1 : min(max(fraction, 0), 1))
-                .stroke(AppTheme.accent, style: StrokeStyle(lineWidth: size * 0.12, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Image(systemName: isComplete ? "checkmark" : symbol)
-                .font(.system(size: size * 0.32, weight: .bold))
-                .foregroundStyle(isComplete ? AppTheme.accent : AppTheme.secondary)
-                .symbolEffect(.bounce, value: reduceMotion ? false : isComplete)
-        }
-        .padding(size * 0.06)
-        .frame(width: size, height: size)
-        .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.3), value: fraction)
-        .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.3), value: isComplete)
-        .accessibilityHidden(true)
-    }
-}
-
 /// Recent results, oldest first. Each state has its own shape, so colour is not the only cue.
 struct GoalDots: View {
     let results: [GoalResult]
@@ -68,7 +29,7 @@ struct GoalRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            GoalRing(fraction: goal.focusPeriod?.fraction ?? 0, isComplete: goal.focusPeriod?.isComplete ?? false, symbol: goal.measure.symbol)
+            GoalPlantView(goal: goal, period: goal.focusPeriod)
             VStack(alignment: .leading, spacing: 3) {
                 Text(goal.title).font(.headline).foregroundStyle(AppTheme.ink)
                 if let period = goal.focusPeriod {
@@ -101,12 +62,55 @@ struct GoalQuickButton: View {
     let model: GoalsViewModel
     let openSheet: () -> Void
 
+    /// Counts saved taps, so a refresh does not replay the animation.
+    @State private var taps = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var isQuick: Bool { goal.measure == .count || goal.measure == .done }
 
     var body: some View {
+        // The reward outlives the button, which goes away when the goal is hit.
+        ZStack {
+            button
+            reward
+        }
+    }
+
+    private struct RewardMotion { var rise: CGFloat = 0, opacity = 0.0 }
+
+    private var reward: some View {
+        Group {
+            if goal.measure == .count { Text("+1") } else { Image(systemName: "leaf.fill") }
+        }
+        .font(.system(.title3, design: .rounded, weight: .bold))
+        .foregroundStyle(AppTheme.accent)
+        .fixedSize()
+        .frame(width: 0, height: 0)
+        .keyframeAnimator(initialValue: RewardMotion(), trigger: taps) { content, motion in
+            content.offset(y: -motion.rise).opacity(motion.opacity)
+        } keyframes: { _ in
+            KeyframeTrack(\.rise) {
+                LinearKeyframe(14, duration: 0.1)
+                CubicKeyframe(42, duration: 0.7)
+            }
+            KeyframeTrack(\.opacity) {
+                LinearKeyframe(1, duration: 0.1)
+                LinearKeyframe(1, duration: 0.35)
+                LinearKeyframe(0, duration: 0.35)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var button: some View {
         if let period = goal.focusPeriod, goal.loggablePeriods.contains(where: { $0.id == period.id }), !period.isComplete {
             Button {
-                if isQuick { Task { await model.quickLog(goal) } } else { openSheet() }
+                guard isQuick else { return openSheet() }
+                Task {
+                    if await model.quickLog(goal), !reduceMotion { taps += 1 }
+                }
             } label: {
                 Group {
                     if goal.measure == .count {
@@ -136,10 +140,7 @@ struct GoalCelebrationModifier: ViewModifier {
                 ZStack {
                     if let celebration = model.celebration {
                         HStack(spacing: 14) {
-                            Image(systemName: "star.fill")
-                                .font(.title2)
-                                .foregroundStyle(AppTheme.clay)
-                                .accessibilityHidden(true)
+                            GoalPlantView(variety: celebration.variety, fraction: 1, isComplete: true, size: 52)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(celebration.title).font(.headline).foregroundStyle(AppTheme.ink)
                                 Text(celebration.detail).font(.subheadline).foregroundStyle(AppTheme.secondary)
@@ -157,6 +158,11 @@ struct GoalCelebrationModifier: ViewModifier {
                     }
                 }
                 .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.35), value: model.celebration)
+            }
+            .overlay {
+                if let celebration = model.celebration, !reduceMotion {
+                    GoalPetalBurst(variety: celebration.variety).id(celebration.id)
+                }
             }
             .task(id: model.celebration?.id) {
                 guard let celebration = model.celebration else { return }

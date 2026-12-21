@@ -5,7 +5,7 @@ enum AppTab: CaseIterable {
     case today, calendar, goals, food, household
 }
 enum FoodDestination: Hashable { case mealPlan, recipes }
-enum GoalsDestination: Hashable { case detail(String), past, checkInSettings }
+enum GoalsDestination: Hashable { case detail(String), past }
 enum HouseholdDestination: Hashable { case shopping, inventory }
 
 @Observable

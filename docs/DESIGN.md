@@ -113,7 +113,14 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 
 - Log the next step in one tap from the list or Today, and offer Undo.
 - Say what to do next. Do not use guilt or list missed periods as failures.
-- Keep the celebration for hitting a goal. Every other log gets a light haptic.
+- Show each goal as a potted plant: seed, sprout, leaves, bud, then a flower when
+  the goal is hit. A goal keeps the same variety everywhere in the app. Plants
+  never wilt, and a completed one also shows a tick.
+- Keep petals and the banner for hitting a goal. Every other log gets a light
+  haptic, a small bounce and, for one-tap logs, a “+1” that floats away.
+- Let only the empty state move without stopping. With Reduce Motion on, plants
+  change stage with no bounce, sway or petals.
+- Keep goal notification settings under Settings > Notifications.
 - Show recent results beside the current run, so one miss does not hide steady
   effort. Give each result its own shape as well as a color.
 - Do not rank family members against each other.

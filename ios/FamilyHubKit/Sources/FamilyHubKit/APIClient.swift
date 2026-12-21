@@ -1055,3 +1055,59 @@ extension APIClient {
         }
     }
 }
+
+// MARK: - Goals
+
+extension APIClient {
+    /// Always asks the server, because a period can end at any time. The saved copy covers being offline.
+    public func fetchGoals() async throws -> [Goal] {
+        try await cached(key: "goals", freshness: freshness.chores, forceRefresh: true) {
+            try await self.get("api/goals", queryItems: [URLQueryItem(name: "include_archived", value: "true")])
+        }
+    }
+
+    public func createGoals(_ request: GoalRequest) async throws -> [Goal] {
+        let goals: [Goal] = try await post("api/goals", body: request)
+        await removeSnapshot(key: "goals")
+        return goals
+    }
+
+    public func updateGoal(id: String, _ request: GoalRequest) async throws -> Goal {
+        try await changeGoal(path: "api/goals/\(id)", method: "PUT", body: request)
+    }
+
+    public func deleteGoal(id: String) async throws {
+        try await delete("api/goals/\(id)")
+        await removeSnapshot(key: "goals")
+    }
+
+    public func setGoalPaused(id: String, paused: Bool) async throws -> Goal {
+        try await changeGoal(path: "api/goals/\(id)/\(paused ? "pause" : "resume")", method: "POST")
+    }
+
+    public func fetchGoalHistory(id: String) async throws -> [GoalPeriod] {
+        try await get("api/goals/\(id)/history")
+    }
+
+    public func logGoalProgress(goalID: String, _ request: GoalProgressRequest) async throws -> Goal {
+        try await changeGoal(path: "api/goals/\(goalID)/progress", method: "POST", body: request)
+    }
+
+    public func undoGoalProgress(goalID: String, entryID: String) async throws -> Goal {
+        try await changeGoal(path: "api/goals/\(goalID)/progress/\(entryID)", method: "DELETE")
+    }
+
+    public func fetchGoalPreferences() async throws -> GoalPreferences {
+        try await get("api/goal-preferences")
+    }
+
+    public func updateGoalPreferences(_ preferences: GoalPreferences) async throws -> GoalPreferences {
+        try await send(path: "api/goal-preferences", method: "PUT", body: preferences)
+    }
+
+    private func changeGoal(path: String, method: String, body: (any Encodable)? = nil) async throws -> Goal {
+        let goal: Goal = try await send(path: path, method: method, body: body)
+        await removeSnapshot(key: "goals")
+        return goal
+    }
+}

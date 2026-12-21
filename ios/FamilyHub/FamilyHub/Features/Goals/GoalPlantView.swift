@@ -284,9 +284,9 @@ struct GoalPetalBurst: View {
 
     private func draw(_ index: Int, at elapsed: TimeInterval, in context: inout GraphicsContext, size: CGSize) {
         let time = min(max(elapsed, 0), Self.duration)
-        // Spread by the golden ratio, so petals look scattered without random numbers.
+        // Two unrelated steps, so petals look scattered without random numbers.
         let spread = (Double(index) * 0.618).truncatingRemainder(dividingBy: 1)
-        let lift = (Double(index) * 0.382).truncatingRemainder(dividingBy: 1)
+        let lift = (Double(index) * 0.755).truncatingRemainder(dividingBy: 1)
         let width = Double(size.width)
         let travel: Double = (spread - 0.5) * width * 1.1
         let x: Double = width / 2 + travel * (1 - exp(-3 * time))

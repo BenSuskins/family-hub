@@ -2,7 +2,7 @@ import Foundation
 
 /// The kind of plant that stands for a goal. A goal keeps the same one everywhere.
 public enum GoalPlantVariety: String, CaseIterable, Sendable {
-    case daisy, tulip, sunflower, bluebell, cactus
+    case daisy, tulip, sunflower, bluebell, lupin
 
     /// Uses a fixed hash, because Swift's `hashValue` changes each time the app starts.
     public init(goalID: String) {

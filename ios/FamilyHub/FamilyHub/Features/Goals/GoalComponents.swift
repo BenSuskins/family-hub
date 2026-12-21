@@ -60,6 +60,8 @@ struct GoalRow: View {
 struct GoalQuickButton: View {
     let goal: Goal
     let model: GoalsViewModel
+    /// Matches the button to a goal card. Rows use the standard colour.
+    var variety: GoalPlantVariety?
     let openSheet: () -> Void
 
     /// Counts saved taps, so a refresh does not replay the animation.
@@ -119,9 +121,9 @@ struct GoalQuickButton: View {
                         Image(systemName: goal.measure == .done ? "checkmark" : "square.and.pencil").font(.headline)
                     }
                 }
-                .foregroundStyle(AppTheme.accent)
-                .frame(width: 48, height: 44)
-                .background(AppTheme.sage, in: Capsule())
+                .foregroundStyle(variety == nil ? AppTheme.accent : AppTheme.ink)
+                .frame(width: variety == nil ? 48 : 44, height: 44)
+                .background(variety.map { AppTheme.surface.mix(with: $0.petal, by: 0.6) } ?? AppTheme.sage, in: Capsule())
             }
             .buttonStyle(.plain)
             .disabled(model.savingGoalIDs.contains(goal.id))

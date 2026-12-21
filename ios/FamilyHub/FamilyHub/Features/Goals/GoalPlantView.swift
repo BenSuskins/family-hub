@@ -4,16 +4,16 @@ import FamilyHubKit
 extension GoalPlantVariety {
     var petal: Color {
         switch self {
-        case .daisy: return AppTheme.petalCream
-        case .tulip: return AppTheme.petalRose
+        case .daisy: return AppTheme.petalCoral
+        case .tulip: return AppTheme.petalPink
         case .sunflower: return AppTheme.petalGold
         case .bluebell: return AppTheme.petalBlue
-        case .cactus: return AppTheme.petalPink
+        case .lupin: return AppTheme.petalMint
         }
     }
 }
 
-/// A potted plant that grows with a goal and blooms when it is hit.
+/// A flower that grows with a goal and blooms when it is hit.
 /// Shapes are placed on a 100 by 100 grid and scaled to `size`.
 struct GoalPlantView: View {
     let variety: GoalPlantVariety
@@ -21,6 +21,8 @@ struct GoalPlantView: View {
     let isComplete: Bool
     var isPaused = false
     var size: CGFloat = 60
+    /// Off where a completed goal is already marked beside the plant.
+    var showsTick = true
     /// Moves without stopping, so only use it where a single plant is on screen.
     var sways = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -35,14 +37,14 @@ struct GoalPlantView: View {
         default: return 0.25 + 0.75 * CGFloat(min(max(fraction, 0), 1))
         }
     }
-    private static let soil: CGFloat = 70
-    private static let tallest: CGFloat = 46
+    private static let soil: CGFloat = 97
+    private static let tallest: CGFloat = 70
     private var top: CGFloat { Self.soil - Self.tallest * growth }
 
     var body: some View {
         ZStack {
             swaying
-            pot
+            seed
         }
         .frame(width: size, height: size)
         .keyframeAnimator(initialValue: CGSize(width: 1, height: 1), trigger: reduceMotion ? 0 : fraction) { content, scale in
@@ -59,7 +61,7 @@ struct GoalPlantView: View {
                 SpringKeyframe(1, duration: 0.4, spring: .bouncy)
             }
         }
-        .overlay(alignment: .bottomTrailing) { tick }
+        .overlay(alignment: .bottomTrailing) { if showsTick { tick } }
         .saturation(isPaused ? 0.3 : 1)
         .opacity(isPaused ? 0.65 : 1)
         .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.4), value: fraction)
@@ -80,7 +82,7 @@ struct GoalPlantView: View {
 
     private var plant: some View {
         ZStack {
-            if variety == .cactus { cactus } else { stem }
+            stem
             bud
             flower
         }
@@ -93,14 +95,14 @@ struct GoalPlantView: View {
         ZStack {
             Capsule()
                 .fill(AppTheme.leaf)
-                .frame(width: 5 * unit, height: (Self.tallest * growth + 4) * unit)
-                .position(x: 50 * unit, y: (top + (Self.tallest * growth + 4) / 2) * unit)
-            leaves(width: 15, height: 8)
+                .frame(width: 5 * unit, height: (Self.tallest * growth) * unit)
+                .position(x: 50 * unit, y: (top + Self.tallest * growth / 2) * unit)
+            leaves(width: 17, height: 9)
                 .part(isShown: stage == .sprout || stage == .leafy, anchor: UnitPoint(x: 0.5, y: 0.5))
                 .position(x: 50 * unit, y: (top + 1) * unit)
-            leaves(width: 21, height: 10)
+            leaves(width: 24, height: 12)
                 .part(isShown: stage >= .leafy, anchor: UnitPoint(x: 0.5, y: 0.5))
-                .position(x: 50 * unit, y: 60 * unit)
+                .position(x: 50 * unit, y: 80 * unit)
         }
     }
 
@@ -112,71 +114,28 @@ struct GoalPlantView: View {
         .frame(width: 2 * width * unit, height: height * unit)
     }
 
-    private var cactus: some View {
-        let height = stage == .seed ? 0 : Self.tallest * growth + 6
-        return ZStack {
-            CactusArm()
-                .stroke(AppTheme.leaf, style: StrokeStyle(lineWidth: 8 * unit, lineCap: .round, lineJoin: .round))
-                .frame(width: 14 * unit, height: 14 * unit)
-                .part(isShown: stage >= .leafy, anchor: .bottomLeading)
-                .position(x: 64 * unit, y: 48 * unit)
-            CactusArm()
-                .stroke(AppTheme.leaf, style: StrokeStyle(lineWidth: 8 * unit, lineCap: .round, lineJoin: .round))
-                .frame(width: 12 * unit, height: 11 * unit)
-                .scaleEffect(x: -1)
-                .part(isShown: stage >= .bud, anchor: .bottomTrailing)
-                .position(x: 37 * unit, y: 53 * unit)
-            Capsule()
-                .fill(AppTheme.leaf)
-                .overlay {
-                    HStack(spacing: 5 * unit) {
-                        ForEach(0..<2, id: \.self) { _ in Capsule().fill(AppTheme.surface.opacity(0.35)).frame(width: 1.5 * unit) }
-                    }
-                    .padding(.vertical, 8 * unit)
-                }
-                .clipShape(Capsule())
-                .frame(width: 20 * unit, height: height * unit)
-                .position(x: 50 * unit, y: (Self.soil + 4 - height / 2) * unit)
-        }
-    }
-
     private var bud: some View {
         Ellipse()
             .fill(variety.petal)
-            .frame(width: 11 * unit, height: 15 * unit)
+            .frame(width: 13 * unit, height: 18 * unit)
             .part(isShown: stage == .bud, anchor: .bottom)
             .position(x: 50 * unit, y: (top - 3) * unit)
     }
 
     private var flower: some View {
-        GoalFlower(variety: variety, size: 38 * unit)
+        GoalFlower(variety: variety, size: 46 * unit)
             .part(isShown: stage == .bloom, anchor: UnitPoint(x: 0.5, y: 0.6))
             .position(x: 50 * unit, y: (top - 3) * unit)
     }
 
-    private var pot: some View {
-        ZStack {
-            Ellipse()
-                .fill(AppTheme.soil)
-                .frame(width: 32 * unit, height: 9 * unit)
-                .position(x: 50 * unit, y: 72 * unit)
-            Ellipse()
-                .fill(AppTheme.petalGold)
-                .overlay { Ellipse().stroke(AppTheme.petalEdge, lineWidth: unit) }
-                .frame(width: 12 * unit, height: 9 * unit)
-                .rotationEffect(.degrees(-20))
-                .part(isShown: stage == .seed, anchor: .center)
-                .position(x: 50 * unit, y: 66 * unit)
-            PotShape()
-                .fill(AppTheme.pot)
-                .frame(width: 34 * unit, height: 23 * unit)
-                .position(x: 50 * unit, y: 86.5 * unit)
-            RoundedRectangle(cornerRadius: 3 * unit)
-                .fill(AppTheme.potRim)
-                .frame(width: 42 * unit, height: 8 * unit)
-                .position(x: 50 * unit, y: 76 * unit)
-        }
-        .frame(width: size, height: size)
+    private var seed: some View {
+        Ellipse()
+            .fill(variety.petal)
+            .overlay { Ellipse().stroke(AppTheme.petalEdge, lineWidth: unit) }
+            .frame(width: 16 * unit, height: 12 * unit)
+            .rotationEffect(.degrees(-20))
+            .part(isShown: stage == .seed, anchor: .center)
+            .position(x: 50 * unit, y: 90 * unit)
     }
 
     private var tick: some View {
@@ -190,9 +149,9 @@ struct GoalPlantView: View {
 }
 
 extension GoalPlantView {
-    init(goal: Goal, period: GoalPeriod?, size: CGFloat = 60) {
+    init(goal: Goal, period: GoalPeriod?, size: CGFloat = 60, showsTick: Bool = true) {
         self.init(variety: GoalPlantVariety(goalID: goal.id), fraction: period?.fraction ?? 0, isComplete: period?.isComplete ?? false,
-                  isPaused: goal.status == .paused, size: size)
+                  isPaused: goal.status == .paused, size: size, showsTick: showsTick)
     }
 }
 
@@ -216,10 +175,16 @@ struct GoalFlower: View {
                 centre(AppTheme.petalGold, width: 0.3)
             case .sunflower:
                 petals(count: 13, width: 0.19)
-                centre(AppTheme.soil, width: 0.42)
-            case .cactus:
-                petals(count: 6, width: 0.32)
-                centre(AppTheme.petalGold, width: 0.22)
+                centre(AppTheme.flowerCentre, width: 0.42)
+            case .lupin:
+                ForEach(0..<7, id: \.self) { index in
+                    let width = size * (0.2 + 0.07 * CGFloat(index))
+                    HStack(spacing: 0) {
+                        lupinPetal(width: width / 2)
+                        lupinPetal(width: width / 2).offset(y: size * 0.03)
+                    }
+                    .offset(y: size * (0.12 * CGFloat(index) - 0.42))
+                }
             case .tulip:
                 TulipShape().fill(variety.petal).frame(width: size * 0.72, height: size * 0.8)
             case .bluebell:
@@ -244,6 +209,13 @@ struct GoalFlower: View {
 
     private func centre(_ color: Color, width: CGFloat) -> some View {
         Circle().fill(color).frame(width: size * width, height: size * width)
+    }
+
+    private func lupinPetal(width: CGFloat) -> some View {
+        Ellipse()
+            .fill(variety.petal)
+            .overlay { Ellipse().stroke(AppTheme.petalEdge, lineWidth: size * 0.015) }
+            .frame(width: width, height: size * 0.15)
     }
 
     private var bell: some View {
@@ -312,28 +284,6 @@ private struct LeafShape: Shape {
             path.move(to: CGPoint(x: rect.minX, y: rect.midY))
             path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.midY), control: CGPoint(x: rect.midX, y: rect.minY - rect.height * 0.5))
             path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.midY), control: CGPoint(x: rect.midX, y: rect.maxY + rect.height * 0.5))
-        }
-    }
-}
-
-private struct PotShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX - rect.width * 0.14, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.14, y: rect.maxY))
-            path.closeSubpath()
-        }
-    }
-}
-
-/// Goes out from the bottom left, then up.
-private struct CactusArm: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.maxX, y: rect.maxY))
         }
     }
 }

@@ -8,6 +8,7 @@ struct GoalsView: View {
     @State private var activeSheet: ActiveSheet?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private enum ActiveSheet: Identifiable, Hashable {
         case create, checkIn, log(String)
@@ -143,25 +144,44 @@ struct GoalsView: View {
             }
             .listRowBackground(Color.clear)
         }
-        ForEach(groups(goals), id: \.title) { group in
+        let groups = groups(goals)
+        ForEach(groups, id: \.title) { group in
             Section(group.title) {
-                ForEach(group.goals) { goal in
-                    HStack(spacing: 8) {
-                        // A plain button, so the row and the quick action are separate targets.
-                        Button { navigation.goalsPath.append(.detail(goal.id)) } label: {
-                            GoalRow(goal: goal, names: scope == .everyone || goal.assigneeIDs.count > 1 ? model.names(goal) : nil)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        if model.isMine(goal) {
-                            GoalQuickButton(goal: goal, model: model) { activeSheet = .log(goal.id) }
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(group.goals) { goal in
+                        GoalTile(goal: goal, names: scope == .everyone || goal.assigneeIDs.count > 1 ? model.names(goal) : nil, model: model) {
+                            navigation.goalsPath.append(.detail(goal.id))
+                        } openLog: {
+                            activeSheet = .log(goal.id)
                         }
                     }
-                    .padding(.vertical, 4)
+                    if group.title == groups.last?.title { plantAnother }
                 }
             }
-            .listRowBackground(AppTheme.surface)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
         }
+    }
+
+    private var columns: [GridItem] {
+        dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150), spacing: 12)]
+    }
+
+    private var plantAnother: some View {
+        Button { activeSheet = .create } label: {
+            VStack(spacing: 6) {
+                Image(systemName: "leaf").font(.title3)
+                Text("Plant another").font(.subheadline.weight(.medium))
+            }
+            .foregroundStyle(AppTheme.secondary)
+            .frame(maxWidth: .infinity, minHeight: 156, maxHeight: .infinity)
+            .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(AppTheme.border, style: StrokeStyle(lineWidth: 2, dash: [6, 5])) }
+            .contentShape(RoundedRectangle(cornerRadius: 24))
+        }
+        .buttonStyle(.plain)
+        .disabled(model.users.isEmpty)
+        .accessibilityLabel("Plant another goal")
     }
 }
 

@@ -88,6 +88,14 @@ together. Broadcasts, reminder delivery, and device registration live in
 adapters remain in `internal/services/`. The SQLite delivery claim completes
 before a notification is sent.
 
+**Goals** — Goal operations live in `internal/application/goals/` and period,
+pace and streak rules in `internal/domain/goals/`. Each goal has one
+`goal_periods` row per week, month or year, and streaks are calculated from
+those rows. A period accepts progress for 48 hours after it ends. A worker and
+every goal request open new periods and close old ones. Progress uses a
+client-supplied ID so a retry cannot count twice. Deleting archives a goal.
+Weekly check-ins go only to the person's own devices.
+
 **Startup and shutdown** — `server/internal/server/` composes shared HTTP and
 worker dependencies. `server/main.go` configures push and starts them.
 `server/lifecycle.go` cancels workers and drains HTTP on shutdown.
@@ -122,6 +130,7 @@ Image and database backup routes return binary data on success.
 | Meals | `handlers/api.go` | `application/meals/` | Weekly planner backed by `meal_plans` |
 | Recipes | `handlers/api.go` | `application/recipes/`, `domain/recipes/`, `services/recipe_extractor.go` | URL import and API CRUD; share sheet uses JSON routes |
 | Inventory | `handlers/api_inventory.go` | `application/inventory/`, `domain/inventory/` | Areas, items, stock |
+| Goals | `handlers/goals.go` | `application/goals/`, `domain/goals/`, `application/notifications/goal_check_ins.go` | Weekly, monthly and annual goals with personal check-ins |
 | Shopping | `handlers/shopping.go` | `application/shopping/`, `domain/shopping/` | Shared shopping list |
 | Scratchpad | `handlers/scratchpad.go` | `application/scratchpad/`, `domain/scratchpad/` | Shared drawing |
 | Home settings | `handlers/household.go` | `application/household/`, `domain/household/` | Location and time zone |

@@ -8,8 +8,9 @@ guide together when the visual system changes.
 
 ## Product structure
 
-- Keep the iOS app's five top-level areas: Today, Calendar, Chores, Food, and
-  Household. Keep a separate navigation stack for each tab.
+- Keep the iOS app's five top-level areas: Today, Calendar, Goals, Food, and
+  Household. Five is the most an iPhone tab bar shows, so put new features
+  inside an existing area. Keep a separate navigation stack for each tab.
 - Keep Food and Household as overviews with direct links to their features.
 - Let admins pair, configure, and disconnect wall displays from the iOS app.
 - Keep the web client to two states: pairing before approval and the shared
@@ -107,6 +108,15 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Open Household to Shopping List and Inventory. Hide purchased items after
   five seconds and offer Undo during that period.
 - Keep inventory restock actions linked to their source shopping item.
+
+### Goals
+
+- Log the next step in one tap from the list or Today, and offer Undo.
+- Say what to do next. Do not use guilt or list missed periods as failures.
+- Keep the celebration for hitting a goal. Every other log gets a light haptic.
+- Show recent results beside the current run, so one miss does not hide steady
+  effort. Give each result its own shape as well as a color.
+- Do not rank family members against each other.
 
 ### Widgets
 

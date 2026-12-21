@@ -94,7 +94,9 @@ pace and streak rules in `internal/domain/goals/`. Each goal has one
 those rows. A period accepts progress for 48 hours after it ends. A worker and
 every goal request open new periods and close old ones. Progress uses a
 client-supplied ID so a retry cannot count twice. Deleting archives a goal.
-Weekly check-ins go only to the person's own devices.
+Weekly check-ins go only to the person's own devices. Giving someone else a goal
+queues a notification in the same transaction, and a worker sends it. The Goals
+widget saves its entry ID before sending, so a repeated tap cannot count twice.
 
 **Startup and shutdown** — `server/internal/server/` composes shared HTTP and
 worker dependencies. `server/main.go` configures push and starts them.
@@ -130,7 +132,7 @@ Image and database backup routes return binary data on success.
 | Meals | `handlers/api.go` | `application/meals/` | Weekly planner backed by `meal_plans` |
 | Recipes | `handlers/api.go` | `application/recipes/`, `domain/recipes/`, `services/recipe_extractor.go` | URL import and API CRUD; share sheet uses JSON routes |
 | Inventory | `handlers/api_inventory.go` | `application/inventory/`, `domain/inventory/` | Areas, items, stock |
-| Goals | `handlers/goals.go` | `application/goals/`, `domain/goals/`, `application/notifications/goal_check_ins.go` | Weekly, monthly and annual goals with personal check-ins |
+| Goals | `handlers/goals.go` | `application/goals/`, `domain/goals/`, `application/notifications/goal_check_ins.go`, `goal_assignments.go` | Weekly, monthly and annual goals with personal check-ins and new-goal notifications |
 | Shopping | `handlers/shopping.go` | `application/shopping/`, `domain/shopping/` | Shared shopping list |
 | Scratchpad | `handlers/scratchpad.go` | `application/scratchpad/`, `domain/scratchpad/` | Shared drawing |
 | Home settings | `handlers/household.go` | `application/household/`, `domain/household/` | Location and time zone |

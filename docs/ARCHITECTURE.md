@@ -112,7 +112,10 @@ Goal operations write a progress entry and its period result in one transaction.
 Each goal has one row per week, month or year, and streaks are calculated from
 those rows. Opening and closing periods is idempotent; it runs in a worker and
 before goal reads and writes. Goal check-ins reuse the reminder delivery claim
-but send only to the devices of the person whose check-in is due.
+but send only to the devices of the person whose check-in is due. Giving someone
+else a goal writes one pending delivery per device in the same transaction. A
+worker checks that the goal, person and preference still apply, then claims and
+sends it. Unsent deliveries expire after 24 hours.
 
 Identity exchange calls an OIDC provider port and user and token storage ports.
 The HTTP adapter limits response size and request duration. Existing accounts
@@ -132,7 +135,7 @@ HTTP clients are injectable; some SQLite adapter timestamps still use wall time.
 cancels the worker context and in-flight calendar refreshes. The server stops
 accepting requests and drains active requests and workers for up to 30 seconds;
 it closes active HTTP connections if the deadline expires. Chore, bin
-and goal reminders run every 30 seconds. The overdue checker and goal period
+and goal reminders, and new-goal notifications, run every 30 seconds. The overdue checker and goal period
 updates run every five minutes.
 The database restore adapter retains its separate restart path.
 
@@ -202,7 +205,7 @@ Display credentials have a separate scope from member tokens.
 | Open-Meteo | Weather data | Weather becomes unavailable |
 | National Rail provider | Commute departures | Train results become unavailable |
 | Google Maps APIs | Home departure estimates | Departure estimates become unavailable |
-| Apple Push Notification service | Chore and bin reminders, goal check-ins and family broadcasts | Push delivery fails or remains pending |
+| Apple Push Notification service | Chore and bin reminders, goal notifications and family broadcasts | Push delivery fails or remains pending |
 
 ## Key decisions
 

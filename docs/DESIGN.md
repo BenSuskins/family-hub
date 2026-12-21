@@ -123,6 +123,8 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Lead with the next timed event and dinner. Keep chore counts secondary unless
   the user chooses a Chores widget.
 - Keep widget actions direct. Report pending and failed saves.
+- Show unfinished goals in the Goals widget and log one step per tap. Hide the
+  button when the week, month or year ends, so progress cannot count late.
 - Use absolute event dates for ordering and skip all-day events when selecting
   “Up next.” Apply WidgetKit privacy redaction to event and meal titles.
 

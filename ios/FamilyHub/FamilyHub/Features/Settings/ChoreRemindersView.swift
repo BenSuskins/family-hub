@@ -33,7 +33,7 @@ struct ChoreRemindersView: View {
                     Button("Retry Connection") { Task { await setDeviceEnabled(true) } }
                 }
             } header: { Text("This iPhone") } footer: {
-                Text(apiClient.serverIdentifier == nil ? "Demo mode cannot register this iPhone for notifications." : "Receive family messages and reminders for unfinished chores due today or overdue.")
+                Text(apiClient.serverIdentifier == nil ? "Demo mode cannot register this iPhone for notifications." : "Receive family messages, chore and bin reminders, and your goals check-in.")
             }.listRowBackground(AppTheme.surface)
             Section {
                 Button("Open iPhone Settings") {
@@ -44,6 +44,11 @@ struct ChoreRemindersView: View {
                 .accessibilityIdentifier("Open iPhone Notification Settings")
             }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             Section {
+                NavigationLink("Goals check-in") { GoalCheckInSettingsView(apiClient: apiClient) }
+            } footer: {
+                Text("Your own weekly reminder.")
+            }.listRowBackground(AppTheme.surface)
+            Section {
                 Toggle("Send chore reminders", isOn: $settings.enabled)
                     .accessibilityIdentifier("Family Reminders")
                     .disabled(!isAdmin || !settings.pushAvailable || isSaving)
@@ -51,7 +56,7 @@ struct ChoreRemindersView: View {
                 DatePicker("Second reminder", selection: timeBinding(1), displayedComponents: .hourAndMinute)
                 LabeledContent("Time zone", value: settings.timezone)
             } header: {
-                Text("Family reminder schedule")
+                Text("Family chore reminders")
             } footer: {
                 Text(settings.pushAvailable
                      ? "The schedule applies to the whole family. An admin can change both times."

@@ -192,6 +192,9 @@ final class DemoAPIClient: APIClientProtocol {
     var choreReminders = ChoreReminders(pushAvailable: true)
     var notificationDevices: [String: NotificationDevice] = [:]
 
+    var demoGoals = DemoGoals(userID: DemoData.alexID, otherID: DemoData.samID)
+    var goalPreferences = GoalPreferences(pushAvailable: true)
+
     private var homeInfo = HomeInfo(latitude: 51.8, longitude: 0.7, timezone: "Europe/London")
     private var shoppingItems = [ShoppingItem(id: "demo-shopping", name: "Milk")]
     private var chores: [Chore] = DemoData.chores

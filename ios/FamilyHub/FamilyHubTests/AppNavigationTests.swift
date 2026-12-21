@@ -67,6 +67,24 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertEqual(navigation.householdPath, [.inventory])
     }
 
+    func testCheckInNotificationOpensTheGoalsTab() {
+        let navigation = AppNavigation()
+        navigation.selectedTab = .food
+        navigation.open(URL(string: "familyhub://goals")!)
+        XCTAssertEqual(navigation.selectedTab, .goals)
+        XCTAssertNil(navigation.goalCheckInID)
+        navigation.open(URL(string: "familyhub://goals/check-in")!)
+        XCTAssertNotNil(navigation.goalCheckInID)
+    }
+
+    func testSelectingGoalsAgainReturnsToTheList() {
+        let navigation = AppNavigation()
+        navigation.selectedTab = .goals
+        navigation.goalsPath = [.past, .detail("run")]
+        navigation.select(.goals)
+        XCTAssertEqual(navigation.goalsPath, [])
+    }
+
     func testUnknownLinksKeepTheCurrentScreen() {
         let navigation = AppNavigation()
         navigation.selectedTab = .calendar

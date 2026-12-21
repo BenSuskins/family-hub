@@ -75,7 +75,7 @@ final class ChoreNotificationManager {
     func enable() async throws {
         guard apiClient != nil else { throw APIError.unauthorized }
         guard try await system.requestPermission() else {
-            throw APIError.badRequest(serverMessage: "Allow notifications in iPhone Settings to receive chore reminders.")
+            throw APIError.badRequest(serverMessage: "Allow notifications in iPhone Settings to receive reminders.")
         }
         isEnabled = true
         defaults.set(true, forKey: preferenceKey)
@@ -156,7 +156,7 @@ final class NotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNoti
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         guard let link = response.notification.request.content.userInfo["url"] as? String,
-              ["familyhub://chores", "familyhub://today"].contains(link), let url = URL(string: link) else {
+              ["familyhub://chores", "familyhub://today", "familyhub://goals", "familyhub://goals/check-in"].contains(link), let url = URL(string: link) else {
             completionHandler()
             return
         }

@@ -1,0 +1,198 @@
+import SwiftUI
+import FamilyHubKit
+
+struct GoalsView: View {
+    @Bindable var model: GoalsViewModel
+    @Bindable var navigation: AppNavigation
+    @State private var scope = GoalScope.mine
+    @State private var activeSheet: ActiveSheet?
+    @Environment(\.scenePhase) private var scenePhase
+
+    private enum ActiveSheet: Identifiable, Hashable {
+        case create, checkIn, log(String)
+        var id: Self { self }
+    }
+
+    var body: some View {
+        NavigationStack(path: $navigation.goalsPath) {
+            StateContentView(state: model.state, retry: { await model.load() }) { _ in
+                List {
+                    if model.refreshError != nil {
+                        Section {
+                            HStack {
+                                Text("Couldn’t refresh goals").font(.subheadline).foregroundStyle(AppTheme.secondary)
+                                Spacer()
+                                Button("Retry") { Task { await model.load() } }
+                            }
+                        }
+                        .listRowBackground(AppTheme.surface)
+                    }
+                    Section {
+                        SegmentedControl(options: GoalScope.allCases, selection: $scope, label: \.title)
+                        if !model.myActiveGoals.isEmpty {
+                            Button { activeSheet = .checkIn } label: { Label("Start check-in", systemImage: "arrow.right.circle") }
+                                .buttonStyle(AppSecondaryButtonStyle())
+                                .accessibilityIdentifier("Start goals check-in")
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    goalSections
+                    Section {
+                        NavigationLink(value: GoalsDestination.past) {
+                            FeatureEntryLabel(title: "Wins", subtitle: winsSubtitle, systemImage: "star")
+                        }
+                        .accessibilityIdentifier("Goal wins")
+                        NavigationLink(value: GoalsDestination.checkInSettings) {
+                            FeatureEntryLabel(title: "Check-in reminder", subtitle: "Choose your day and time", systemImage: "bell")
+                        }
+                    }
+                    .listRowBackground(AppTheme.surface)
+                }
+                .appListStyle()
+                .refreshable { await model.load() }
+            }
+            .groupedBackground()
+            .navigationTitle("Goals")
+            .toolbar {
+                Button("New Goal", systemImage: "plus") { activeSheet = .create }
+                    .disabled(model.users.isEmpty)
+            }
+            .navigationDestination(for: GoalsDestination.self) { destination in
+                switch destination {
+                case .detail(let id): GoalDetailView(goalID: id, model: model, navigation: navigation)
+                case .past: PastGoalsView(model: model, scope: $scope)
+                case .checkInSettings: GoalCheckInSettingsView(apiClient: model.apiClient)
+                }
+            }
+            .errorAlert(showsErrors ? $model.actionError : .constant(nil))
+        }
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .create: GoalFormView(model: model)
+            case .checkIn: GoalCheckInView(model: model)
+            case .log(let id): GoalLogSheet(goalID: id, model: model)
+            }
+        }
+        .task(id: navigation.rootRefreshID(for: .goals)) { await model.load() }
+        .onChange(of: navigation.selectedTab) { _, tab in
+            if tab == .goals { Task { await model.load() } }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && navigation.selectedTab == .goals { Task { await model.load() } }
+        }
+        .onAppear { openRequestedCheckIn() }
+        .onChange(of: navigation.goalCheckInID) { _, _ in openRequestedCheckIn() }
+    }
+
+    /// Today, the detail screen and each sheet show their own errors.
+    private var showsErrors: Bool {
+        activeSheet == nil && navigation.selectedTab == .goals && navigation.goalsPath.isEmpty
+    }
+
+    private struct GoalGroup {
+        let title: String
+        let goals: [Goal]
+    }
+
+    private func groups(_ goals: [Goal]) -> [GoalGroup] {
+        let current = GoalCadence.allCases.map { cadence in
+            GoalGroup(title: "This \(cadence.noun)", goals: goals.filter { $0.period == cadence && $0.status != .upcoming && $0.status != .paused })
+        }
+        let later = [GoalGroup(title: "Coming up", goals: goals.filter { $0.status == .upcoming }),
+                     GoalGroup(title: "Paused", goals: goals.filter { $0.status == .paused })]
+        return (current + later).filter { !$0.goals.isEmpty }
+    }
+
+    private func openRequestedCheckIn() {
+        guard navigation.goalCheckInID != nil else { return }
+        navigation.goalCheckInID = nil
+        activeSheet = .checkIn
+    }
+
+    private var winsSubtitle: String {
+        let count = model.wins(scope).reduce(0) { $0 + $1.wins }
+        return count == 0 ? "Goals you hit will collect here" : count == 1 ? "1 goal hit" : "\(count) goals hit"
+    }
+
+    @ViewBuilder
+    private var goalSections: some View {
+        let goals = model.openGoals(scope)
+        if goals.isEmpty {
+            Section {
+                ContentUnavailableView {
+                    Label("No goals yet", systemImage: "target")
+                } description: {
+                    Text("Pick one small thing you’d like to do more of, on your own or together.")
+                } actions: {
+                    Button("Add a goal") { activeSheet = .create }.buttonStyle(AppCommitButtonStyle()).disabled(model.users.isEmpty)
+                }
+            }
+            .listRowBackground(Color.clear)
+        }
+        ForEach(groups(goals), id: \.title) { group in
+            Section(group.title) {
+                ForEach(group.goals) { goal in
+                    HStack(spacing: 8) {
+                        // A plain button, so the row and the quick action are separate targets.
+                        Button { navigation.goalsPath.append(.detail(goal.id)) } label: {
+                            GoalRow(goal: goal, names: scope == .everyone || goal.assigneeIDs.count > 1 ? model.names(goal) : nil)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if model.isMine(goal) {
+                            GoalQuickButton(goal: goal, model: model) { activeSheet = .log(goal.id) }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .listRowBackground(AppTheme.surface)
+        }
+    }
+}
+
+/// Wins first, then one-off goals that ended without being hit.
+struct PastGoalsView: View {
+    let model: GoalsViewModel
+    @Binding var scope: GoalScope
+
+    var body: some View {
+        let wins = model.wins(scope)
+        let ended = model.goals.filter { !$0.archived && $0.status == .missed && (scope == .everyone || model.isMine($0)) }
+        List {
+            Section { SegmentedControl(options: GoalScope.allCases, selection: $scope, label: \.title) }
+                .listRowBackground(Color.clear)
+            if wins.isEmpty {
+                ContentUnavailableView("Your wins will show here", systemImage: "star", description: Text("Each goal you hit is kept, even after you delete it."))
+                    .listRowBackground(Color.clear)
+            } else {
+                Section("Wins") { ForEach(wins) { row($0, detail: winText($0)) } }.listRowBackground(AppTheme.surface)
+            }
+            if !ended.isEmpty {
+                Section("Ended") { ForEach(ended) { row($0, detail: $0.summaryText) } }.listRowBackground(AppTheme.surface)
+            }
+        }
+        .appListStyle()
+        .navigationTitle("Wins")
+    }
+
+    private func row(_ goal: Goal, detail: String) -> some View {
+        NavigationLink(value: GoalsDestination.detail(goal.id)) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(goal.title).font(.headline).foregroundStyle(AppTheme.ink)
+                Text(detail).font(.subheadline).foregroundStyle(AppTheme.secondary)
+                if scope == .everyone { Text(model.names(goal)).font(.caption).foregroundStyle(AppTheme.secondary) }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func winText(_ goal: Goal) -> String {
+        let day = APIDate.parse(goal.lastCompletedAt)?.formatted(date: .abbreviated, time: .omitted) ?? ""
+        guard goal.repeating else { return "Hit on \(day)" }
+        let times = goal.wins == 1 ? "Hit once" : "Hit \(goal.wins) times"
+        return goal.bestStreak > 1 ? "\(times) · best run \(goal.bestStreak) \(goal.period.noun)s" : times
+    }
+}

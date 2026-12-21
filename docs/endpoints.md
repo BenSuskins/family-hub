@@ -1042,6 +1042,94 @@ curl -s -X POST "$BASE_URL/api/shopping/items/$ITEM_ID/restock" \
 ```
 
 
+## Goals
+
+All goal routes require a Bearer API token. Every member can see, create and
+edit every goal, but only assigned people can log or undo progress.
+
+Periods follow the household time zone. Weeks start on Monday. An ended period
+stays open for 48 hours so late progress counts for the right week, month or
+year; `openPeriods` lists each period that accepts progress. Each has a
+`lastDay` (inclusive) and a `closesAt`, when the result becomes final.
+
+`measure` is one of:
+
+- `count`: entries add up to `target`.
+- `done`: one entry completes the period.
+- `milestones`: one entry per milestone.
+- `value`: the latest entry is the reading. It can go up or down from `startValue`, and cannot repeat.
+
+Errors: 400 for invalid values, 403 when someone who is not assigned logs
+progress, 404 for a missing or deleted goal, and 409 when the period is closed or
+paused, or the progress was already logged.
+
+### `GET /api/goals` / `POST /api/goals`
+
+- **Usecase:** List goals, or create them. `include_archived=true` also returns deleted goals, which keep their history. `sharing` is `together` (one shared total) or `each` (one goal per person), so creation returns an array. `starts` is `current` or `next`.
+- **Used by:** iOS Goals tab, Today card and check-in.
+- **Security:** Bearer API token.
+
+```bash
+curl -s "$BASE_URL/api/goals" -H "Authorization: Bearer $API_TOKEN" | jq
+curl -s -X POST "$BASE_URL/api/goals" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"title\":\"Run\",\"period\":\"weekly\",\"measure\":\"count\",\"repeating\":true,\"target\":3,\"unit\":\"runs\",\"sharing\":\"together\",\"starts\":\"current\",\"assigneeIDs\":[\"$USER_ID\"]}" | jq
+```
+
+### `GET /api/goals/{id}` / `PUT /api/goals/{id}` / `DELETE /api/goals/{id}`
+
+- **Usecase:** Read, edit or delete a goal. Editing cannot change the period, measure or repeat setting. A new target applies to the latest period. Milestones keep their progress when sent with their `id`; omitted milestones are removed. Deleting archives the goal and keeps its history.
+- **Used by:** iOS goal detail and form.
+- **Security:** Bearer API token.
+
+```bash
+curl -s -X PUT "$BASE_URL/api/goals/$GOAL_ID" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"title\":\"Run\",\"target\":4,\"unit\":\"runs\",\"assigneeIDs\":[\"$USER_ID\"]}" | jq
+curl -s -X DELETE "$BASE_URL/api/goals/$GOAL_ID" -H "Authorization: Bearer $API_TOKEN"
+```
+
+### `POST /api/goals/{id}/pause` / `POST /api/goals/{id}/resume`
+
+- **Usecase:** Pause or resume a repeating goal. Paused periods neither count towards nor break a streak.
+- **Used by:** iOS goal detail.
+- **Security:** Bearer API token.
+
+```bash
+curl -s -X POST "$BASE_URL/api/goals/$GOAL_ID/pause" -H "Authorization: Bearer $API_TOKEN" | jq
+```
+
+### `GET /api/goals/{id}/history`
+
+- **Usecase:** List every period, newest first. Entries are included only for periods that are still open.
+- **Used by:** iOS goal detail.
+- **Security:** Bearer API token.
+
+```bash
+curl -s "$BASE_URL/api/goals/$GOAL_ID/history" -H "Authorization: Bearer $API_TOKEN" | jq
+```
+
+### `POST /api/goals/{id}/progress` / `DELETE /api/goals/{id}/progress/{entryID}`
+
+- **Usecase:** Log or undo progress, and return the updated goal. The client chooses `id`, so a repeated request does not count twice. Send `amount` for `count` and `value`, `milestoneID` for `milestones`, and neither for `done`.
+- **Used by:** iOS Goals tab, Today card and check-in.
+- **Security:** Bearer API token for a person assigned to the goal.
+
+```bash
+curl -s -X POST "$BASE_URL/api/goals/$GOAL_ID/progress" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"id\":\"$(uuidgen)\",\"periodID\":\"$PERIOD_ID\",\"amount\":1}" | jq
+curl -s -X DELETE "$BASE_URL/api/goals/$GOAL_ID/progress/$ENTRY_ID" -H "Authorization: Bearer $API_TOKEN" | jq
+```
+
+### `GET /api/goal-preferences` / `PUT /api/goal-preferences`
+
+- **Usecase:** Read or save your own weekly check-in. `checkInWeekday` is 1 (Sunday) to 7, and `checkInTime` is `HH:mm` in the household time zone. The default is Sunday at 18:00. The push goes only to that person's registered devices, and is skipped when they have no open goals.
+- **Used by:** iOS Notifications settings.
+- **Security:** Bearer API token.
+
+```bash
+curl -s -X PUT "$BASE_URL/api/goal-preferences" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"checkInEnabled":true,"checkInWeekday":1,"checkInTime":"18:00"}' | jq
+```
+
 ## Chore reminders and notification devices
 
 All endpoints require a Bearer API token.

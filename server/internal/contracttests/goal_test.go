@@ -224,6 +224,38 @@ func TestGoalEditRecalculatesOnlyTheLatestPeriod(t *testing.T) {
 	}
 }
 
+func TestGoalRemovingAStepKeepsLastPeriodAchievable(t *testing.T) {
+	ctx := context.Background()
+	fixture := newGoalFixture(t)
+	steps := func(draft *app.Draft) {
+		draft.Goal.Measure = domain.Milestones
+		draft.Goal.Milestones = []domain.Milestone{{Title: "One"}, {Title: "Two"}}
+	}
+	unfinished, finished := fixture.create(t, steps)[0], fixture.create(t, steps)[0]
+	for _, milestone := range finished.Milestones {
+		if _, _, err := fixture.service.Log(ctx, finished.ID, app.Progress{EntryID: milestone.ID, PeriodID: finished.Periods[0].ID, UserID: fixture.ben, MilestoneID: milestone.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fixture.now = time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
+	removeSecond := func(goal domain.Goal) domain.Goal {
+		t.Helper()
+		goal, _, err := fixture.service.Update(ctx, goal.ID, app.Edit{Title: "Run", AssigneeIDs: goal.AssigneeIDs, Milestones: goal.Milestones[:1]})
+		if err != nil || len(goal.Periods) != 2 {
+			t.Fatalf("got %+v %v", goal.Periods, err)
+		}
+		return goal
+	}
+	if goal := removeSecond(finished); goal.Periods[0].State != domain.Completed {
+		t.Fatalf("finished period changed: %+v", goal.Periods[0])
+	}
+	unfinished = removeSecond(unfinished)
+	unfinished, _, err := fixture.service.Log(ctx, unfinished.ID, app.Progress{EntryID: "late", PeriodID: unfinished.Periods[0].ID, UserID: fixture.ben, MilestoneID: unfinished.Milestones[0].ID})
+	if err != nil || unfinished.Periods[0].State != domain.Completed || unfinished.Periods[1].State != domain.Active {
+		t.Fatalf("late step: %+v %v", unfinished.Periods, err)
+	}
+}
+
 func TestGoalArchiveKeepsHistory(t *testing.T) {
 	ctx := context.Background()
 	fixture := newGoalFixture(t)

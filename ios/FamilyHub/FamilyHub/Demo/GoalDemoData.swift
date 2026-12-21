@@ -70,8 +70,9 @@ struct DemoGoals {
         guard let goal = goals.first(where: { $0.id == id }) else { throw APIError.notFound }
         guard goal.isAssigned(to: userID) else { throw APIError.forbidden }
         guard goal.loggablePeriods.contains(where: { $0.id == request.periodID }) else { throw APIError.conflict }
+        let entry = GoalEntry(id: request.id, userID: userID, amount: request.amount ?? 1, milestoneID: request.milestoneID ?? "", createdAt: APIDate.iso.string(from: Date()))
         return try change(id) { goal in
-            goal.openPeriods[0].entries.append(GoalEntry(id: request.id, userID: userID, amount: request.amount ?? 1, milestoneID: request.milestoneID ?? "", createdAt: APIDate.iso.string(from: Date())))
+            goal.openPeriods[0].entries.append(entry)
         }
     }
 

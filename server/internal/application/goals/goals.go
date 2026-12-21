@@ -209,6 +209,7 @@ func (service *Service) change(ctx context.Context, id string, operation func(Tr
 
 // Update edits the goal. A new target applies to the latest period only, so a
 // period in its grace window keeps the target people were working towards.
+// Removed milestones are the exception: an unfinished period cannot need them.
 func (service *Service) Update(ctx context.Context, id string, edit Edit) (domain.Goal, Clock, error) {
 	return service.change(ctx, id, func(tx Transaction, clock Clock, goal domain.Goal) error {
 		known := map[string]bool{}
@@ -241,7 +242,17 @@ func (service *Service) Update(ctx context.Context, id string, edit Edit) (domai
 		if len(goals) == 0 {
 			return domain.ErrNotFound
 		}
-		latest := goals[0].Periods[len(goals[0].Periods)-1]
+		periods := goals[0].Periods
+		for _, period := range periods[:len(periods)-1] {
+			if goal.Measure != domain.Milestones || period.State != domain.Active || period.Target <= goal.Target || !clock.Now.Before(period.ClosesAt(clock.Location)) {
+				continue
+			}
+			period.Target = goal.Target
+			if err := tx.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now)); err != nil {
+				return err
+			}
+		}
+		latest := periods[len(periods)-1]
 		if !clock.Now.Before(latest.ClosesAt(clock.Location)) {
 			return nil
 		}

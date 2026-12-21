@@ -193,8 +193,8 @@ struct GoalFormView: View {
         notes = goal.notes
         period = goal.period
         measure = goal.measure
-        target = GoalNumber.text(goal.target)
-        startValue = GoalNumber.text(goal.startValue)
+        target = GoalNumber.editingText(goal.target)
+        startValue = GoalNumber.editingText(goal.startValue)
         unit = goal.unit
         repeating = goal.repeating
         assignees = Set(goal.assigneeIDs)

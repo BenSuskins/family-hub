@@ -48,7 +48,8 @@ final class MealEntryUITests: XCTestCase {
         app.buttons["Chicken Stir Fry"].tap()
         app.buttons["Save"].tap()
 
-        let recipe = app.buttons["View recipe for Chicken Stir Fry"]
+        // The demo plans the same recipe for dinner on Mondays, so look only in the breakfast row.
+        let recipe = app.cells.containing(.button, identifier: "Edit breakfast: Chicken Stir Fry").buttons["View recipe for Chicken Stir Fry"]
         XCTAssertTrue(recipe.waitForExistence(timeout: 5))
         let editLinkedMeal = app.buttons["Edit breakfast: Chicken Stir Fry"]
         XCTAssertTrue(editLinkedMeal.exists)

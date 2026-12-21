@@ -290,6 +290,19 @@ public enum GoalNumber {
         formatter.string(from: NSNumber(value: value)) ?? String(value)
     }
 
+    private static let editingFormatter: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.maximumFractionDigits = 15
+        return formatter
+    }()
+
+    /// Keeps every decimal place, so saving a form does not round the number.
+    public static func editingText(_ value: Double) -> String {
+        editingFormatter.string(from: NSNumber(value: value)) ?? String(value)
+    }
+
     /// Reads a number typed with the person's own decimal separator.
     public static func parse(_ text: String) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)

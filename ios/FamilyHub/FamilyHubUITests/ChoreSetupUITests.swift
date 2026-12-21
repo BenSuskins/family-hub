@@ -25,10 +25,13 @@ final class ChoreSetupUITests: XCTestCase {
         openChoresSettings(in: app)
         scrollTo(app.staticTexts["Chore rules"], in: app)
         XCTAssertTrue(app.staticTexts["Chore rules"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Complete Vacuum living room"].exists)
         let vacuum = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vacuum living room")).firstMatch
         scrollTo(vacuum, in: app)
         XCTAssertTrue(vacuum.waitForExistence(timeout: 5))
+        // Today stays behind the settings sheet, so look only in the chore list.
+        let setupList = app.collectionViews.containing(NSPredicate(format: "label BEGINSWITH %@", "Vacuum living room")).firstMatch
+        XCTAssertTrue(setupList.exists)
+        XCTAssertFalse(setupList.buttons["Complete Vacuum living room"].exists)
         capture(app, name: "chore-setup-list")
         vacuum.tap()
         let edit = app.buttons["Edit Chore"]

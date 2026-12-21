@@ -34,7 +34,10 @@ func openChoresSettings(in app: XCUIApplication) {
     XCTAssertTrue(profile.waitForExistence(timeout: 5))
     profile.tap()
     let chores = app.buttons["Chores settings"]
-    XCTAssertTrue(chores.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    // Large text pushes this row off the first screen.
+    for _ in 0..<8 where !chores.exists || !chores.isHittable { app.swipeUp() }
+    XCTAssertTrue(chores.exists)
     chores.tap()
     XCTAssertTrue(app.navigationBars["Chores"].waitForExistence(timeout: 5))
 }

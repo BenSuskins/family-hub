@@ -133,6 +133,20 @@ final class ChoreNotificationManager {
     private var preferenceKey: String { "choreNotifications:\(account ?? "signed-out")" }
 }
 
+/// Links a notification may open.
+nonisolated enum NotificationLink {
+    static func isAllowed(_ url: URL) -> Bool {
+        ["familyhub://chores", "familyhub://today", "familyhub://goals", "familyhub://goals/check-in"].contains(url.absoluteString) || goalID(url) != nil
+    }
+
+    /// The goal in `familyhub://goals/<id>`.
+    static func goalID(_ url: URL) -> String? {
+        let id = url.lastPathComponent
+        guard UUID(uuidString: id) != nil, url.absoluteString == "familyhub://goals/\(id)" else { return nil }
+        return id
+    }
+}
+
 final class NotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
@@ -156,7 +170,7 @@ final class NotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNoti
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         guard let link = response.notification.request.content.userInfo["url"] as? String,
-              ["familyhub://chores", "familyhub://today", "familyhub://goals", "familyhub://goals/check-in"].contains(link), let url = URL(string: link) else {
+              let url = URL(string: link), NotificationLink.isAllowed(url) else {
             completionHandler()
             return
         }

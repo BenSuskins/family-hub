@@ -28,6 +28,10 @@ public enum SharedContainer {
         /// The chore currently waiting for the server to confirm completion.
         public nonisolated static let widgetChorePending = "today_widget_chore_pending"
         public nonisolated static let widgetChorePendingAt = "today_widget_chore_pending_at"
+        /// JSON-encoded ``GoalsWidgetData`` last published by the app.
+        public nonisolated static let goalsSnapshot = "goals_widget_snapshot"
+        /// Progress the widget is sending or could not save, by goal.
+        public nonisolated static let goalsWidgetLogs = "goals_widget_logs"
     }
 
     /// The shared defaults, or `nil` when the app group is unavailable — a

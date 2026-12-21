@@ -40,10 +40,20 @@ enum WidgetPublisher {
         reload()
     }
 
+    /// Goals loaded or changed in the app. Skipped once signed out, because a
+    /// request can finish after the shared data was cleared.
+    static func publish(goals: [Goal], userID: String?) {
+        guard SharedContainer.isConfigured else { return }
+        GoalsWidgetCache.forgetRecorded(in: goals)
+        GoalsWidgetCache.save(GoalsWidgetData.from(goals: goals, userID: userID))
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.goals)
+    }
+
     /// Sign-out. The widget must not carry on showing the family's day to
     /// whoever picks the phone up next.
     static func clear() {
         TodayWidgetCache.clear()
+        GoalsWidgetCache.clear()
         reload()
     }
 

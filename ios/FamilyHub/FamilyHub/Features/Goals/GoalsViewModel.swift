@@ -57,12 +57,7 @@ final class GoalsViewModel: MutableListViewModel {
         goals.filter { !$0.archived && !$0.openPeriods.isEmpty && (scope == .everyone || isMine($0)) }
     }
 
-    /// Goals the signed-in person can log against now, shortest period first.
-    var myActiveGoals: [Goal] {
-        openGoals(.mine).filter { !$0.loggablePeriods.isEmpty }.sorted { first, second in
-            GoalCadence.allCases.firstIndex(of: first.period)! < GoalCadence.allCases.firstIndex(of: second.period)!
-        }
-    }
+    var myActiveGoals: [Goal] { goals.active(for: currentUserID) }
 
     /// Goals completed at least once, most recent first. Deleted goals stay here.
     func wins(_ scope: GoalScope) -> [Goal] {
@@ -89,6 +84,7 @@ final class GoalsViewModel: MutableListViewModel {
             refreshError = nil
             state = .loaded(loaded)
             undo = nil
+            publish()
         } catch {
             guard !Task.isCancelled, loadID == id else { return }
             if case .loaded = state { refreshError = .from(error) } else { state = .failed(.from(error)) }
@@ -163,6 +159,7 @@ final class GoalsViewModel: MutableListViewModel {
             let created = try await apiClient.createGoals(request)
             discardLoadInProgress()
             mutateLoaded { $0.append(contentsOf: created) }
+            publish()
             return true
         } catch {
             actionError = .from(error)
@@ -185,6 +182,7 @@ final class GoalsViewModel: MutableListViewModel {
             mutateLoaded { goals in
                 if let index = goals.firstIndex(where: { $0.id == goal.id }) { goals[index].archived = true }
             }
+            publish()
             return true
         } catch {
             actionError = .from(error)
@@ -202,6 +200,8 @@ final class GoalsViewModel: MutableListViewModel {
         }
     }
 
+    private func publish() { WidgetPublisher.publish(goals: goals, userID: currentUserID) }
+
     /// A refresh that started before a change would bring back the old goals.
     private func discardLoadInProgress() { loadID = UUID() }
 
@@ -210,5 +210,6 @@ final class GoalsViewModel: MutableListViewModel {
         mutateLoaded { goals in
             if let index = goals.firstIndex(where: { $0.id == goal.id }) { goals[index] = goal }
         }
+        publish()
     }
 }

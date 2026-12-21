@@ -77,6 +77,22 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertNotNil(navigation.goalCheckInID)
     }
 
+    func testNewGoalNotificationOpensThatGoal() throws {
+        let id = "0b0e1f5c-3f0e-4c55-9d5e-0d4b2f1f7a10"
+        let link = try XCTUnwrap(URL(string: "familyhub://goals/\(id)"))
+        let navigation = AppNavigation()
+        navigation.open(link)
+        XCTAssertEqual(navigation.selectedTab, .goals)
+        XCTAssertEqual(navigation.goalsPath, [.detail(id)])
+        XCTAssertTrue(NotificationLink.isAllowed(link))
+        for allowed in ["familyhub://today", "familyhub://goals/check-in"] {
+            XCTAssertTrue(NotificationLink.isAllowed(try XCTUnwrap(URL(string: allowed))))
+        }
+        for refused in ["familyhub://goals/other", "familyhub://goals/\(id)/edit", "https://goals/\(id)", "familyhub://chores/\(id)"] {
+            XCTAssertFalse(NotificationLink.isAllowed(try XCTUnwrap(URL(string: refused))), refused)
+        }
+    }
+
     func testSelectingGoalsAgainReturnsToTheList() {
         let navigation = AppNavigation()
         navigation.selectedTab = .goals

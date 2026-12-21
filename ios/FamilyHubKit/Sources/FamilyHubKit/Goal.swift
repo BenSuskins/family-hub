@@ -396,12 +396,25 @@ public struct GoalPreferences: Codable, Equatable {
     public var checkInWeekday: Int
     /// `HH:mm` in the household time zone.
     public var checkInTime: String
+    /// Whether to send a push when someone else gives this person a goal.
+    public var notifyWhenAssigned: Bool
     public var pushAvailable: Bool
 
-    public init(checkInEnabled: Bool = true, checkInWeekday: Int = 1, checkInTime: String = "18:00", pushAvailable: Bool = false) {
+    public init(checkInEnabled: Bool = true, checkInWeekday: Int = 1, checkInTime: String = "18:00", notifyWhenAssigned: Bool = true, pushAvailable: Bool = false) {
         self.checkInEnabled = checkInEnabled
         self.checkInWeekday = checkInWeekday
         self.checkInTime = checkInTime
+        self.notifyWhenAssigned = notifyWhenAssigned
         self.pushAvailable = pushAvailable
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        checkInEnabled = try values.decode(Bool.self, forKey: .checkInEnabled)
+        checkInWeekday = try values.decode(Int.self, forKey: .checkInWeekday)
+        checkInTime = try values.decode(String.self, forKey: .checkInTime)
+        // Servers before assignment notifications leave this out.
+        notifyWhenAssigned = try values.decodeIfPresent(Bool.self, forKey: .notifyWhenAssigned) ?? true
+        pushAvailable = try values.decode(Bool.self, forKey: .pushAvailable)
     }
 }

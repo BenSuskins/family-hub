@@ -45,7 +45,7 @@ struct GoalsView: View {
                         }
                         .accessibilityIdentifier("Goal wins")
                         NavigationLink(value: GoalsDestination.checkInSettings) {
-                            FeatureEntryLabel(title: "Check-in reminder", subtitle: "Choose your day and time", systemImage: "bell")
+                            FeatureEntryLabel(title: "Goal notifications", subtitle: "Weekly check-in and new goals", systemImage: "bell")
                         }
                     }
                     .listRowBackground(AppTheme.surface)

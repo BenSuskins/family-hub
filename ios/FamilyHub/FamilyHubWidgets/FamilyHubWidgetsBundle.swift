@@ -9,5 +9,6 @@ struct FamilyHubWidgetsBundle: WidgetBundle {
         MealPlanWidget()
         UpNextWidget()
         ChoresWidget()
+        GoalsWidget()
     }
 }

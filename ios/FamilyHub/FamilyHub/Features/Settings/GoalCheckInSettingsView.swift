@@ -1,7 +1,7 @@
 import SwiftUI
 import FamilyHubKit
 
-/// Each person's own weekly check-in reminder.
+/// Each person's own goal notifications.
 struct GoalCheckInSettingsView: View {
     let apiClient: any APIClientProtocol
     @State private var saved: GoalPreferences?
@@ -23,6 +23,7 @@ struct GoalCheckInSettingsView: View {
                         }
                         DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
                     }
+                    Toggle("When someone gives me a goal", isOn: $preferences.notifyWhenAssigned)
                 } else if error == nil {
                     ProgressView()
                 } else {
@@ -31,8 +32,8 @@ struct GoalCheckInSettingsView: View {
                 if let error { Text(error.localizedDescription).foregroundStyle(AppTheme.destructive) }
             } footer: {
                 Text(saved?.pushAvailable == false
-                     ? "The server needs Apple push credentials before check-ins can be sent."
-                     : "Only you receive this. To get it on this iPhone, turn on Receive notifications in your profile’s notification settings.")
+                     ? "The server needs Apple push credentials before these can be sent."
+                     : "Only you receive these. To get them on this iPhone, turn on Receive notifications in your profile’s notification settings.")
             }
             .listRowBackground(AppTheme.surface)
             .disabled(isSaving)
@@ -40,7 +41,7 @@ struct GoalCheckInSettingsView: View {
         // Times are household times, so show them exactly as they are stored.
         .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
         .appListStyle()
-        .navigationTitle("Goals check-in")
+        .navigationTitle("Goal notifications")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button("Save") { Task { await save() } }

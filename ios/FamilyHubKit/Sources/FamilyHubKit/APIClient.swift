@@ -1066,6 +1066,11 @@ extension APIClient {
         }
     }
 
+    /// The widget keeps its own snapshot, so this never returns a saved copy.
+    public func fetchWidgetGoals() async throws -> [Goal] {
+        try await get("api/goals")
+    }
+
     public func createGoals(_ request: GoalRequest) async throws -> [Goal] {
         let goals: [Goal] = try await post("api/goals", body: request)
         await removeSnapshot(key: "goals")

@@ -44,9 +44,9 @@ struct ChoreRemindersView: View {
                 .accessibilityIdentifier("Open iPhone Notification Settings")
             }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             Section {
-                NavigationLink("Goals check-in") { GoalCheckInSettingsView(apiClient: apiClient) }
+                NavigationLink("Goal notifications") { GoalCheckInSettingsView(apiClient: apiClient) }
             } footer: {
-                Text("Your own weekly reminder.")
+                Text("Your weekly check-in, and goals other people give you.")
             }.listRowBackground(AppTheme.surface)
             Section {
                 Toggle("Send chore reminders", isOn: $settings.enabled)

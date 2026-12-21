@@ -28,9 +28,11 @@ struct HomeView: View {
     private let apiClient: any APIClientProtocol
 
     private let shopping: ShoppingViewModel
+    private let goals: GoalsViewModel
 
-    init(apiClient: any APIClientProtocol, navigation: AppNavigation, shopping: ShoppingViewModel) {
+    init(apiClient: any APIClientProtocol, navigation: AppNavigation, shopping: ShoppingViewModel, goals: GoalsViewModel) {
         self.shopping = shopping
+        self.goals = goals
         self.apiClient = apiClient
         self.navigation = navigation
         _viewModel = State(wrappedValue: HomeViewModel(apiClient: apiClient))
@@ -64,7 +66,8 @@ struct HomeView: View {
                 .refreshable {
                     async let dashboard: Void = viewModel.load(forceRefresh: true)
                     async let commute: Void = commuteViewModel.refresh(force: true)
-                    _ = await (dashboard, commute)
+                    async let goalsRefresh: Void = goals.load()
+                    _ = await (dashboard, commute, goalsRefresh)
                 }
                 .onAppear { isVisible = true }
                 .onDisappear {
@@ -140,12 +143,16 @@ struct HomeView: View {
             if request != nil { activeSheet = .profile }
         }
         .task(id: navigation.rootRefreshID(for: .today)) { await viewModel.load() }
+        .task(id: navigation.rootRefreshID(for: .today)) { await goals.load() }
         .onChange(of: navigation.selectedTab) { _, tab in
             if tab == .today { Task { await viewModel.load() } }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { commuteViewModel.stop() }
-            if phase == .active && isVisible { Task { await viewModel.load() } }
+            if phase == .active && isVisible {
+                Task { await viewModel.load() }
+                Task { await goals.load() }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             commuteViewModel.tick()
@@ -282,6 +289,7 @@ struct HomeView: View {
                     if !stats.unavailable.contains("chores") { choresSection(stats, focus: focus) }
                 case .meals:
                     if !stats.unavailable.contains("meals") { mealsSection(stats, hour: hour) }
+                case .goals: TodayGoalsCard(model: goals, navigation: navigation)
                 case .bins: binsSection(stats)
                 case .tomorrow:
                     if !stats.tomorrowEvents.isEmpty {

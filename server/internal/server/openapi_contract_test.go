@@ -180,7 +180,7 @@ func TestOpenAPIAccessRulesAgainstRealRouter(t *testing.T) {
 func TestOpenAPIReadContracts(t *testing.T) {
 	fixture := newContractFixture(t)
 	for _, path := range []string{
-		"/api/client-config", "/api/me", "/api/users", "/api/categories", "/api/settings", "/api/home-info", "/api/weather", "/api/departures", "/api/chores", "/api/chore-definitions", "/api/chore-history", "/api/meals", "/api/recipes", "/api/calendar", "/api/inventory", "/api/shopping", "/api/scratchpad", "/api/chore-reminders", "/api/bin-collections", "/api/dashboard", "/api/tokens", "/api/calendars", "/api/displays",
+		"/api/client-config", "/api/me", "/api/users", "/api/categories", "/api/settings", "/api/home-info", "/api/weather", "/api/departures", "/api/chores", "/api/chore-definitions", "/api/chore-history", "/api/meals", "/api/recipes", "/api/calendar", "/api/inventory", "/api/shopping", "/api/goals", "/api/goal-preferences", "/api/scratchpad", "/api/chore-reminders", "/api/bin-collections", "/api/dashboard", "/api/tokens", "/api/calendars", "/api/displays",
 		"/api/display/home-info", "/api/display/weather", "/api/display/departures", "/api/display/bin-collections", "/api/display/chores", "/api/display/dashboard", "/api/display/people", "/api/display/meals", "/api/display/calendar", "/api/display/shopping", "/api/display/inventory", "/api/display/scratchpad", "/api/display/recipes", "/api/openapi.json",
 	} {
 		t.Run(path, func(t *testing.T) {
@@ -462,4 +462,72 @@ func TestOpenAPIRecipeCatalogueContract(t *testing.T) {
 		t.Fatalf("meal after deletion: %d %s", meals.Code, meals.Body.String())
 	}
 
+}
+
+func TestOpenAPIGoalLifecycleContract(t *testing.T) {
+	fixture := newContractFixture(t)
+	users := map[string]string{}
+	for _, name := range []string{"member", "admin"} {
+		var user struct{ ID string }
+		if err := json.Unmarshal(fixture.request(t, http.MethodGet, "/api/me", name, "", true).Body.Bytes(), &user); err != nil {
+			t.Fatal(err)
+		}
+		users[name] = user.ID
+	}
+	type goal struct {
+		ID          string `json:"id"`
+		Status      string `json:"status"`
+		OpenPeriods []struct {
+			ID       string  `json:"id"`
+			Progress float64 `json:"progress"`
+			State    string  `json:"state"`
+		} `json:"openPeriods"`
+	}
+	send := func(method, path, token, body string, want int, result any) {
+		t.Helper()
+		response := fixture.request(t, method, path, token, body, true)
+		if response.Code != want {
+			t.Fatalf("%s %s: got %d, want %d: %s", method, path, response.Code, want, response.Body.String())
+		}
+		if result != nil {
+			if err := json.Unmarshal(response.Body.Bytes(), result); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var created []goal
+	send(http.MethodPost, "/api/goals", "admin", fmt.Sprintf(`{"title":"Run","period":"weekly","measure":"count","repeating":true,"target":2,"unit":"runs","sharing":"each","starts":"current","assigneeIDs":[%q,%q]}`, users["member"], users["admin"]), http.StatusCreated, &created)
+	if len(created) != 2 {
+		t.Fatalf("created %+v", created)
+	}
+	path := "/api/goals/" + created[0].ID
+	progress := fmt.Sprintf(`{"id":"entry","periodID":%q,"amount":2}`, created[0].OpenPeriods[0].ID)
+	send(http.MethodPost, path+"/progress", "admin", progress, http.StatusForbidden, nil)
+	var logged goal
+	send(http.MethodPost, path+"/progress", "member", progress, http.StatusOK, &logged)
+	if logged.OpenPeriods[0].State != "completed" || logged.Status != "active" {
+		t.Fatalf("logged %+v", logged)
+	}
+	send(http.MethodDelete, path+"/progress/entry", "member", "", http.StatusOK, &logged)
+	if logged.OpenPeriods[0].Progress != 0 {
+		t.Fatalf("undone %+v", logged)
+	}
+	send(http.MethodPut, path, "admin", fmt.Sprintf(`{"title":"Run more","target":4,"assigneeIDs":[%q]}`, users["member"]), http.StatusOK, nil)
+	send(http.MethodPost, path+"/pause", "member", "", http.StatusOK, &logged)
+	if logged.Status != "paused" {
+		t.Fatalf("paused %+v", logged)
+	}
+	send(http.MethodPost, path+"/progress", "member", progress, http.StatusConflict, nil)
+	send(http.MethodPost, path+"/resume", "member", "", http.StatusOK, nil)
+	send(http.MethodGet, path+"/history", "member", "", http.StatusOK, nil)
+	send(http.MethodDelete, path, "member", "", http.StatusNoContent, nil)
+	send(http.MethodPut, path, "admin", fmt.Sprintf(`{"title":"Run","target":4,"assigneeIDs":[%q]}`, users["member"]), http.StatusNotFound, nil)
+	var listed []goal
+	send(http.MethodGet, "/api/goals", "member", "", http.StatusOK, &listed)
+	if len(listed) != 1 {
+		t.Fatalf("listed %+v", listed)
+	}
+	send(http.MethodPost, "/api/goals", "admin", `{"title":"Run","period":"weekly","measure":"done","sharing":"together","starts":"current","assigneeIDs":["missing"]}`, http.StatusBadRequest, nil)
+	send(http.MethodPut, "/api/goal-preferences", "member", `{"checkInEnabled":true,"checkInWeekday":6,"checkInTime":"07:30"}`, http.StatusOK, nil)
+	send(http.MethodPut, "/api/goal-preferences", "member", `{"checkInEnabled":true,"checkInWeekday":6,"checkInTime":"7am"}`, http.StatusBadRequest, nil)
 }

@@ -2,9 +2,10 @@ import SwiftUI
 import FamilyHubKit
 
 enum AppTab: CaseIterable {
-    case today, calendar, food, household
+    case today, calendar, goals, food, household
 }
 enum FoodDestination: Hashable { case mealPlan, recipes }
+enum GoalsDestination: Hashable { case detail(String), past, checkInSettings }
 enum HouseholdDestination: Hashable { case shopping, inventory }
 
 @Observable
@@ -13,6 +14,9 @@ final class AppNavigation {
     var choreRequestID: UUID?
     var dismissSettingsID = UUID()
     var foodPath: [FoodDestination] = []
+    var goalsPath: [GoalsDestination] = []
+    /// Set when a notification asks for the check-in, and cleared once it opens.
+    var goalCheckInID: UUID?
     var householdPath: [HouseholdDestination] = []
     private(set) var rootRefreshIDs = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, UUID()) })
 
@@ -26,6 +30,7 @@ final class AppNavigation {
             rootRefreshIDs[tab] = UUID()
             switch tab {
             case .food: foodPath = []
+            case .goals: goalsPath = []
             case .household: householdPath = []
             default: break
             }
@@ -50,6 +55,13 @@ final class AppNavigation {
             rootRefreshIDs[.today] = UUID()
             selectedTab = .today
         case "calendar": selectedTab = .calendar
+        case "goals":
+            dismissSettingsID = UUID()
+            selectedTab = .goals
+            if url.path == "/check-in" {
+                goalsPath = []
+                goalCheckInID = UUID()
+            }
         case "meals": openMealPlan()
         default: break
         }
@@ -58,6 +70,7 @@ final class AppNavigation {
 struct ContentView: View {
     let apiClient: any APIClientProtocol
     @State private var shoppingModel: ShoppingViewModel
+    @State private var goalsModel: GoalsViewModel
     @State private var navigation = AppNavigation()
     @State private var notifications = ChoreNotificationManager.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -65,15 +78,19 @@ struct ContentView: View {
     init(apiClient: any APIClientProtocol) {
         self.apiClient = apiClient
         _shoppingModel = State(wrappedValue: ShoppingViewModel(apiClient: apiClient))
+        _goalsModel = State(wrappedValue: GoalsViewModel(apiClient: apiClient))
     }
 
     var body: some View {
         TabView(selection: Binding(get: { navigation.selectedTab }, set: { navigation.select($0) })) {
             Tab("Today", systemImage: "house", value: AppTab.today) {
-                HomeView(apiClient: apiClient, navigation: navigation, shopping: shoppingModel)
+                HomeView(apiClient: apiClient, navigation: navigation, shopping: shoppingModel, goals: goalsModel)
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
                 CalendarView(apiClient: apiClient)
+            }
+            Tab("Goals", systemImage: "target", value: AppTab.goals) {
+                GoalsView(model: goalsModel, navigation: navigation)
             }
             Tab("Food", systemImage: "fork.knife", value: AppTab.food) {
                 NavigationStack(path: $navigation.foodPath) {
@@ -100,6 +117,7 @@ struct ContentView: View {
 
         }
         .modifier(AdaptiveTabStyle())
+        .goalCelebration(goalsModel)
         .onOpenURL { navigation.open($0) }
         .task {
             if apiClient.serverIdentifier != nil { try? await notifications.configure(apiClient: apiClient) }

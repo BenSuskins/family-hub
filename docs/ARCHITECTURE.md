@@ -31,6 +31,7 @@ flowchart LR
 | Chore domain | Resolution, recurrence, overdue and assignment rules | `server/internal/domain/chores/` |
 | Household applications | Meal, inventory, shopping, scratchpad and home settings operations and storage ports | `server/internal/application/` |
 | Household domain | Inventory, shopping, scratchpad and home settings rules | `server/internal/domain/` |
+| Goals | Goal operations and storage ports; period, pace and streak rules | `server/internal/application/goals/`, `server/internal/domain/goals/` |
 | Integration applications | Calendar, recipe import, weather, rail and departure operations | `server/internal/application/calendar/`, `recipes/`, `commute/`, `weather/` |
 | Dashboard and bins | Dashboard read orchestration, bin schedule and parser ports | `server/internal/application/dashboard/`, `bins/` |
 | Identity | OIDC exchange, account setup and token administration operations and ports | `server/internal/application/identity/` |
@@ -107,6 +108,12 @@ each delivery before sending and retain retry and invalid-device handling.
 Shared fake and SQLite contracts cover concurrent claims and settings, and
 tests cover rollback and send ordering.
 
+Goal operations write a progress entry and its period result in one transaction.
+Each goal has one row per week, month or year, and streaks are calculated from
+those rows. Opening and closing periods is idempotent; it runs in a worker and
+before goal reads and writes. Goal check-ins reuse the reminder delivery claim
+but send only to the devices of the person whose check-in is due.
+
 Identity exchange calls an OIDC provider port and user and token storage ports.
 The HTTP adapter limits response size and request duration. Existing accounts
 retain their roles, and each client replaces only its own token. The legacy
@@ -124,8 +131,9 @@ Reminder settings parsing remains in an adapter.
 HTTP clients are injectable; some SQLite adapter timestamps still use wall time. A signal
 cancels the worker context and in-flight calendar refreshes. The server stops
 accepting requests and drains active requests and workers for up to 30 seconds;
-it closes active HTTP connections if the deadline expires. Chore and bin
-reminders run every 30 seconds, and the overdue checker runs every five minutes.
+it closes active HTTP connections if the deadline expires. Chore, bin
+and goal reminders run every 30 seconds. The overdue checker and goal period
+updates run every five minutes.
 The database restore adapter retains its separate restart path.
 
 ## Member request flow
@@ -194,7 +202,7 @@ Display credentials have a separate scope from member tokens.
 | Open-Meteo | Weather data | Weather becomes unavailable |
 | National Rail provider | Commute departures | Train results become unavailable |
 | Google Maps APIs | Home departure estimates | Departure estimates become unavailable |
-| Apple Push Notification service | Chore reminders and family broadcasts | Push delivery fails or remains pending |
+| Apple Push Notification service | Chore and bin reminders, goal check-ins and family broadcasts | Push delivery fails or remains pending |
 
 ## Key decisions
 

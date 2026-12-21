@@ -13,6 +13,7 @@ import (
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
 	dashboardapp "github.com/bensuskins/family-hub/internal/application/dashboard"
 
+	goalapp "github.com/bensuskins/family-hub/internal/application/goals"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
 
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
@@ -152,6 +153,9 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	broadcastHandler := handlers.NewBroadcastHandler(notifications.NewBroadcastService(repository.NewBroadcastRepository(database), notificationRepo, messageSender), messageSender != nil, now)
 	backupHandler := handlers.NewBackupHandler(database, cfg.DatabasePath)
 
+	goalService := goalapp.New(repository.NewGoalRepository(database), reminderConfig.HouseholdLocation, uuid.NewString, now)
+	goalHandler := handlers.NewGoalHandler(goalService, cfg.PushConfigured() || messageSender != nil)
+
 	router := chi.NewRouter()
 	router.Use(chimiddleware.Logger)
 	httpMetrics := observability.NewHTTPMetrics()
@@ -213,6 +217,18 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 		r.Put("/api/chores/{id}", apiHandler.UpdateChore)
 		r.Delete("/api/chores/{id}", apiHandler.DeleteChore)
 		r.Post("/api/chores/{id}/complete", apiHandler.CompleteChore)
+		r.Get("/api/goals", goalHandler.List)
+		r.Post("/api/goals", goalHandler.Create)
+		r.Get("/api/goals/{id}", goalHandler.Get)
+		r.Put("/api/goals/{id}", goalHandler.Update)
+		r.Delete("/api/goals/{id}", goalHandler.Archive)
+		r.Post("/api/goals/{id}/pause", goalHandler.Pause)
+		r.Post("/api/goals/{id}/resume", goalHandler.Resume)
+		r.Get("/api/goals/{id}/history", goalHandler.History)
+		r.Post("/api/goals/{id}/progress", goalHandler.LogProgress)
+		r.Delete("/api/goals/{id}/progress/{entryID}", goalHandler.UndoProgress)
+		r.Get("/api/goal-preferences", goalHandler.Preferences)
+		r.Put("/api/goal-preferences", goalHandler.UpdatePreferences)
 		r.Get("/api/users", apiHandler.ListUsers)
 		r.Get("/api/users/{id}", apiHandler.GetUser)
 		r.Get("/api/categories", apiHandler.ListCategories)
@@ -310,9 +326,12 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 
 	reminders := notifications.NewChoreReminderService(reminderConfig, services.NewReminderChores(choreRepo), notificationRepo, dependencies.ReminderSender, services.NewReminderPeople(userRepo))
 	bins := notifications.NewBinReminderService(reminderConfig, notificationRepo, messageSender)
+	goalCheckIns := notifications.NewGoalCheckInService(services.NewGoalCheckIns(goalService, reminderConfig.HouseholdLocation), notificationRepo, messageSender)
 	workers := []Worker{
 		{Name: "sending chore reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return reminders.Check(ctx, now()) }},
 		{Name: "sending bin reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return bins.Check(ctx, now()) }},
+		{Name: "sending goal check-ins", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return goalCheckIns.Check(ctx, now()) }},
+		{Name: "updating goal periods", Interval: 5 * time.Minute, Run: goalService.Rollover},
 		{Name: "updating overdue chores", Interval: 5 * time.Minute, Run: choreService.UpdateOverdueChores},
 	}
 	return &Server{router: router, httpServer: &http.Server{Addr: ":" + cfg.Port, Handler: router}, calendar: icalFetcher}, workers

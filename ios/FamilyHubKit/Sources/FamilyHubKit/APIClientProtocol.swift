@@ -122,6 +122,20 @@ public protocol APIClientProtocol: AnyObject {
     func clearPurchasedShopping() async throws
     func restockShopping(id: String, request: ShoppingRestock) async throws -> ShoppingItem
 
+    // Goals
+    /// Includes deleted goals, which keep their history. Check `archived`.
+    func fetchGoals() async throws -> [Goal]
+    /// Returns one goal, or one per person when progress is separate.
+    func createGoals(_ request: GoalRequest) async throws -> [Goal]
+    func updateGoal(id: String, _ request: GoalRequest) async throws -> Goal
+    func deleteGoal(id: String) async throws
+    func setGoalPaused(id: String, paused: Bool) async throws -> Goal
+    func fetchGoalHistory(id: String) async throws -> [GoalPeriod]
+    func logGoalProgress(goalID: String, _ request: GoalProgressRequest) async throws -> Goal
+    func undoGoalProgress(goalID: String, entryID: String) async throws -> Goal
+    func fetchGoalPreferences() async throws -> GoalPreferences
+    func updateGoalPreferences(_ preferences: GoalPreferences) async throws -> GoalPreferences
+
     // Inventory
     func fetchInventory() async throws -> [InventoryArea]
     func createArea(_ request: AreaRequest) async throws -> InventoryArea

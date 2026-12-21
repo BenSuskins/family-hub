@@ -4,6 +4,11 @@ import FamilyHubKit
 
 final class FakeAPIClient: APIClientProtocol {
     var serverIdentifier: String?
+    var goalsResult: Result<[Goal], Error> = .success([])
+    var goalChangeResult: Result<Goal, Error> = .failure(APIError.notFound)
+    var goalRequests: [GoalRequest] = []
+    var goalProgressRequests: [GoalProgressRequest] = []
+    var goalPreferences = GoalPreferences()
     var commuteResult: Result<CommuteBoard, Error> = .failure(APIError.offline)
     struct CommuteRequest: Equatable {
         let origin: String
@@ -276,6 +281,25 @@ final class FakeAPIClient: APIClientProtocol {
 }
 
 extension FakeAPIClient {
+    func fetchGoals() async throws -> [Goal] { try goalsResult.get() }
+    func createGoals(_ request: GoalRequest) async throws -> [Goal] {
+        goalRequests.append(request)
+        return [Goal(id: "created", title: request.title, assigneeIDs: request.assigneeIDs)]
+    }
+    func updateGoal(id: String, _ request: GoalRequest) async throws -> Goal { try goalChangeResult.get() }
+    func deleteGoal(id: String) async throws { _ = try goalChangeResult.get() }
+    func setGoalPaused(id: String, paused: Bool) async throws -> Goal { try goalChangeResult.get() }
+    func fetchGoalHistory(id: String) async throws -> [GoalPeriod] { [] }
+    func logGoalProgress(goalID: String, _ request: GoalProgressRequest) async throws -> Goal {
+        goalProgressRequests.append(request)
+        return try goalChangeResult.get()
+    }
+    func undoGoalProgress(goalID: String, entryID: String) async throws -> Goal { try goalChangeResult.get() }
+    func fetchGoalPreferences() async throws -> GoalPreferences { goalPreferences }
+    func updateGoalPreferences(_ preferences: GoalPreferences) async throws -> GoalPreferences {
+        goalPreferences = preferences
+        return preferences
+    }
 
     func sendFamilyBroadcast(message: String, requestID: String) async throws -> BroadcastResult {
         BroadcastResult(accepted: notificationDevices.count, failed: 0)

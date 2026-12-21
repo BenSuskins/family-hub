@@ -59,6 +59,8 @@ func TestCompositionSharesClockAcrossHTTPAndWorkers(t *testing.T) {
 	wantWorkers := map[string]struct{ interval, timeout time.Duration }{
 		"sending chore reminders": {30 * time.Second, 25 * time.Second},
 		"sending bin reminders":   {30 * time.Second, 25 * time.Second},
+		"sending goal check-ins":  {30 * time.Second, 25 * time.Second},
+		"updating goal periods":   {5 * time.Minute, 0},
 		"updating overdue chores": {5 * time.Minute, 0},
 	}
 	if len(workers) != len(wantWorkers) {

@@ -87,10 +87,11 @@ public nonisolated struct GoalsWidgetData: Codable, Equatable, Sendable {
                     fraction: period.fraction, action: action, periodEnd: end)
     }
 
-    /// Progress closes 48 hours after the period ends, in the household's time zone.
     @MainActor
     private static func periodEnd(_ period: GoalPeriod) -> Date? {
-        APIDate.iso.date(from: period.closesAt)?.addingTimeInterval(-48 * 60 * 60)
+        if let endsAt = period.endsAt { return APIDate.iso.date(from: endsAt) }
+        // Older servers: right except when the clocks change just after the period.
+        return APIDate.iso.date(from: period.closesAt)?.addingTimeInterval(-48 * 60 * 60)
     }
 }
 

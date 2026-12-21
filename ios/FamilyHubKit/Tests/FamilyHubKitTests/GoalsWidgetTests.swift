@@ -95,4 +95,87 @@ final class GoalsWidgetTests: XCTestCase {
             XCTAssertTrue(GoalsWidgetCache.logs(from: defaults).isEmpty)
         }
     }
+
+    func testPeriodEndComesFromTheServer() async {
+        await MainActor.run {
+            // The clocks go back in New York just after October ends, so closing is 49 hours later.
+            let period = GoalPeriod(id: "october", start: "2026-10-01", lastDay: "2026-10-31", endsAt: "2026-11-01T04:00:00Z", closesAt: "2026-11-03T05:00:00Z", target: 3)
+            let goal = Goal(id: "run", title: "Run", period: .monthly, measure: .count, target: 3, assigneeIDs: ["me"], openPeriods: [period])
+            XCTAssertEqual(GoalsWidgetData.from(goals: [goal], userID: "me").nextPeriodEnd, APIDate.iso.date(from: "2026-11-01T04:00:00Z"))
+        }
+    }
+
+    @MainActor
+    private func signedInDefaults() throws -> UserDefaults {
+        let suite = "uk.co.suskins.familyhub.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        signIn("first", defaults)
+        return defaults
+    }
+
+    @MainActor
+    private func signIn(_ token: String, _ defaults: UserDefaults) {
+        GoalsWidgetCache.clear(from: defaults)
+        defaults.set("https://hub.example.com", forKey: SharedContainer.Key.baseURL)
+        defaults.set(token, forKey: SharedContainer.Key.apiToken)
+    }
+
+    @MainActor
+    func testRefreshDropsGoalsWhenTheAccountChanges() async throws {
+        let defaults = try signedInDefaults()
+        let run = goal("run")
+        let loaded = await GoalsWidgetSync.refresh(defaults: defaults) { ([run], "me") }
+        XCTAssertEqual(loaded?.items.map(\.id), ["run"])
+        XCTAssertEqual(GoalsWidgetCache.load(from: defaults), loaded)
+
+        let switched = await GoalsWidgetSync.refresh(defaults: defaults) {
+            self.signIn("second", defaults)
+            return ([run], "me")
+        }
+        XCTAssertNil(switched)
+        XCTAssertNil(GoalsWidgetCache.load(from: defaults))
+    }
+
+    @MainActor
+    func testLoggingRetriesWithTheSameEntryAndUpdatesTheSnapshot() async throws {
+        let defaults = try signedInDefaults()
+        GoalsWidgetCache.save(GoalsWidgetData.from(goals: [goal("run")], userID: "me"), to: defaults)
+        var sent: [String] = []
+        var redraws = 0
+        do {
+            try await GoalsWidgetSync.log(goalID: "run", periodID: "run-period", amount: 1, defaults: defaults, changed: { redraws += 1 }) { request in
+                sent.append(request.id)
+                throw URLError(.timedOut)
+            }
+            XCTFail("The failure should be reported")
+        } catch {}
+        XCTAssertEqual(GoalsWidgetCache.logs(from: defaults)["run"]?.failed, true)
+
+        let updated = goal("run", progress: 2)
+        try await GoalsWidgetSync.log(goalID: "run", periodID: "run-period", amount: 1, defaults: defaults, changed: { redraws += 1 }) { request in
+            sent.append(request.id)
+            return updated
+        }
+        XCTAssertEqual(sent.count, 2)
+        XCTAssertEqual(Set(sent).count, 1)
+        XCTAssertEqual(redraws, 4)
+        XCTAssertTrue(GoalsWidgetCache.logs(from: defaults).isEmpty)
+        XCTAssertEqual(GoalsWidgetCache.load(from: defaults)?.items.first?.progress, "2 of 3 runs")
+    }
+
+    @MainActor
+    func testLoggingLeavesTheNextAccountAlone() async throws {
+        let defaults = try signedInDefaults()
+        let updated = goal("run", progress: 2)
+        var nextEntry: String?
+        try await GoalsWidgetSync.log(goalID: "run", periodID: "run-period", amount: 1, defaults: defaults, changed: {}) { _ in
+            self.signIn("second", defaults)
+            nextEntry = GoalsWidgetCache.begin(goalID: "run", periodID: "run-period", in: defaults)
+            return updated
+        }
+        XCTAssertNotNil(nextEntry)
+        XCTAssertEqual(GoalsWidgetCache.logs(from: defaults)["run"]?.entryID, nextEntry)
+        XCTAssertNil(GoalsWidgetCache.load(from: defaults))
+    }
 }

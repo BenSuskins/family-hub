@@ -254,6 +254,7 @@ type goalPeriodResponse struct {
 	ID          string              `json:"id"`
 	Start       string              `json:"start"`
 	LastDay     string              `json:"lastDay"`
+	EndsAt      time.Time           `json:"endsAt"`
 	ClosesAt    time.Time           `json:"closesAt"`
 	Current     bool                `json:"current"`
 	Target      float64             `json:"target"`
@@ -320,7 +321,7 @@ func goalResponseFor(goal goaldomain.Goal, clock goalapp.Clock) goalResponse {
 func goalPeriodResponseFor(goal goaldomain.Goal, period goaldomain.Period, clock goalapp.Clock) goalPeriodResponse {
 	pace := goal.PaceAt(period, clock.Now, clock.Location)
 	response := goalPeriodResponse{
-		ID: period.ID, Start: period.Start, LastDay: period.LastDay(), ClosesAt: period.ClosesAt(clock.Location), Current: period.Current(clock.Now, clock.Location),
+		ID: period.ID, Start: period.Start, LastDay: period.LastDay(), EndsAt: period.EndsAt(clock.Location), ClosesAt: period.ClosesAt(clock.Location), Current: period.Current(clock.Now, clock.Location),
 		Target: period.Target, StartValue: period.StartValue, Progress: period.Progress, Fraction: period.Fraction(), State: string(period.State), CompletedAt: period.CompletedAt,
 		Pace:    goalPaceResponse{Status: string(pace.Status), Delta: pace.Delta, Remaining: pace.Remaining, DaysLeft: pace.DaysLeft},
 		Entries: make([]goalEntryResponse, len(period.Entries)),

@@ -82,6 +82,8 @@ public struct GoalPeriod: Codable, Equatable, Identifiable {
     public var id: String
     public var start: String
     public var lastDay: String
+    /// When the period ends. Older servers leave it out.
+    public var endsAt: String?
     /// When late progress stops being accepted.
     public var closesAt: String
     public var current: Bool
@@ -94,12 +96,13 @@ public struct GoalPeriod: Codable, Equatable, Identifiable {
     public var pace: GoalPace
     public var entries: [GoalEntry]
 
-    public init(id: String, start: String, lastDay: String, closesAt: String = "", current: Bool = true, target: Double, startValue: Double = 0,
+    public init(id: String, start: String, lastDay: String, endsAt: String? = nil, closesAt: String = "", current: Bool = true, target: Double, startValue: Double = 0,
                 progress: Double = 0, fraction: Double = 0, state: GoalPeriodState = .active, completedAt: String? = nil,
                 pace: GoalPace = GoalPace(), entries: [GoalEntry] = []) {
         self.id = id
         self.start = start
         self.lastDay = lastDay
+        self.endsAt = endsAt
         self.closesAt = closesAt
         self.current = current
         self.target = target

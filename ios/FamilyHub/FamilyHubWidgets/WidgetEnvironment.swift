@@ -53,4 +53,19 @@ enum WidgetEnvironment {
             return nil
         }
     }
+
+    /// The signed-in person's goals, or `nil` when the server could not be reached.
+    @MainActor
+    static func fetchGoals() async -> GoalsWidgetData? {
+        guard let client = client() else { return nil }
+        do {
+            async let goals = client.fetchWidgetGoals()
+            async let user = client.fetchMe()
+            let (loaded, me) = try await (goals, user)
+            GoalsWidgetCache.forgetRecorded(in: loaded)
+            return GoalsWidgetData.from(goals: loaded, userID: me.id)
+        } catch {
+            return nil
+        }
+    }
 }

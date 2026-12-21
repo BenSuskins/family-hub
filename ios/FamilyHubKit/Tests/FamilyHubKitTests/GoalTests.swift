@@ -57,6 +57,7 @@ final class GoalTests: XCTestCase {
         let preferences = try await client.fetchGoalPreferences()
         let saved = try await client.updateGoalPreferences(preferences)
         XCTAssertEqual(saved.checkInTime, "18:00")
+        XCTAssertTrue(saved.notifyWhenAssigned)
         XCTAssertEqual(GoalURLProtocol.requests, [
             "GET /api/goals", "POST /api/goals", "PUT /api/goals/goal", "POST /api/goals/goal/pause", "POST /api/goals/goal/resume",
             "GET /api/goals/goal/history", "POST /api/goals/goal/progress", "DELETE /api/goals/goal/progress/entry", "DELETE /api/goals/goal",

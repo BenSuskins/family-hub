@@ -61,6 +61,8 @@ final class AppNavigation {
             if url.path == "/check-in" {
                 goalsPath = []
                 goalCheckInID = UUID()
+            } else if let id = NotificationLink.goalID(url) {
+                goalsPath = [.detail(id)]
             }
         case "meals": openMealPlan()
         default: break

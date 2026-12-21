@@ -9,6 +9,8 @@ struct GoalDetailView: View {
     @State private var historyFailed = false
     @State private var activeSheet: ActiveSheet?
     @State private var confirmDelete = false
+    /// False until a missing goal has been looked for on the server.
+    @State private var hasChecked = false
     @Environment(\.dismiss) private var dismiss
 
     private enum ActiveSheet: String, Identifiable {
@@ -25,7 +27,20 @@ struct GoalDetailView: View {
                 historySection(goal)
                 if !goal.archived { actions(goal) }
             } else {
-                ContentUnavailableView("Goal not found", systemImage: "target")
+                Group {
+                    if hasChecked {
+                        ContentUnavailableView {
+                            Label("Goal not available", systemImage: "target")
+                        } description: {
+                            Text("It may have been deleted, or the server can’t be reached.")
+                        } actions: {
+                            Button("Retry") { Task { await model.load() } }
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                }
+                .listRowBackground(Color.clear)
             }
         }
         .appListStyle()
@@ -51,6 +66,11 @@ struct GoalDetailView: View {
             }
         } message: {
             Text("Anything you’ve already hit stays in Wins.")
+        }
+        .task(id: goalID) {
+            // A notification can open a goal that was added after the last load.
+            if model.goal(id: goalID) == nil { await model.load() }
+            hasChecked = true
         }
         // Reload when progress, a pause or an edit changes the goal.
         .task(id: model.goal(id: goalID)) { await loadHistory() }

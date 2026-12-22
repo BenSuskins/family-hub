@@ -5,8 +5,6 @@ struct CalendarView: View {
     @State private var viewModel: CalendarViewModel
     @State private var wasInBackground = false
     private let apiClient: any APIClientProtocol
-    @Namespace private var monthTransition
-    @Namespace private var dayTransition
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
@@ -24,15 +22,15 @@ struct CalendarView: View {
         @Bindable var viewModel = viewModel
         NavigationStack(path: $viewModel.path) {
             CalendarScreen(viewModel: viewModel) {
-                CalendarYearView(viewModel: viewModel, transition: monthTransition)
+                CalendarYearView(viewModel: viewModel)
             }
             .navigationTitle("Calendar")
             .navigationDestination(for: CalendarRoute.self) { route in
                 switch route {
                 case .month:
-                    CalendarMonthScreen(viewModel: viewModel, monthTransition: monthTransition, dayTransition: dayTransition)
+                    CalendarMonthScreen(viewModel: viewModel)
                 case .timeline:
-                    CalendarTimelineScreen(viewModel: viewModel, apiClient: apiClient, transition: dayTransition)
+                    CalendarTimelineScreen(viewModel: viewModel, apiClient: apiClient)
                 case .event(let event):
                     EventDetailsView(event: event, apiClient: apiClient)
                 }
@@ -60,8 +58,6 @@ struct CalendarView: View {
 
 private struct CalendarMonthScreen: View {
     let viewModel: CalendarViewModel
-    let monthTransition: Namespace.ID
-    let dayTransition: Namespace.ID
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -78,17 +74,15 @@ private struct CalendarMonthScreen: View {
                 .refreshable { await viewModel.load(forceRefresh: true) }
                 .navigationTitle(viewModel.selectedDate.formatted(.dateTime.month(.wide).year()))
             } else {
-                CalendarMonthsView(viewModel: viewModel, transition: dayTransition)
+                CalendarMonthsView(viewModel: viewModel)
             }
         }
-        .navigationTransition(.zoom(sourceID: viewModel.currentMonth, in: monthTransition))
     }
 }
 
 private struct CalendarTimelineScreen: View {
     let viewModel: CalendarViewModel
     let apiClient: any APIClientProtocol
-    let transition: Namespace.ID
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -126,7 +120,6 @@ private struct CalendarTimelineScreen: View {
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: viewModel.timelineShowsWeek)
         .navigationTitle(title)
-        .navigationTransition(.zoom(sourceID: viewModel.selectedDate, in: transition))
     }
 }
 

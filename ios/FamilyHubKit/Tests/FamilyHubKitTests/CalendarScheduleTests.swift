@@ -178,4 +178,20 @@ final class CalendarScheduleTests: XCTestCase {
         XCTAssertEqual(layout.bars.map(\.firstColumn), [2])
         XCTAssertEqual(layout.bars.map(\.continuesBefore), [true])
     }
+
+    func testAllDayLayoutDrawsEachAllDayEventOnceAndSkipsTimedEvents() async {
+        let schedule = CalendarSchedule(calendar: calendar)
+        let trip = event("trip", "2026-12-14T00:00:00Z", "2026-12-17T00:00:00Z")
+        let events = [trip, trip, event("day", "2026-12-15T00:00:00Z", "2026-12-16T00:00:00Z"),
+                      event("timed", "2026-12-15T09:00:00Z", "2026-12-15T10:00:00Z", allDay: false)]
+        let layout = schedule.allDayLayout(days: week(schedule).compactMap { $0 }, events: events, capacity: 3)
+        XCTAssertEqual(layout.bars.map(\.id), ["trip", "day"])
+        XCTAssertEqual(layout.bars.map(\.line), [0, 1])
+        XCTAssertEqual(layout.bars.map(\.lastColumn), [2, 1])
+        XCTAssertEqual(layout.hiddenCounts, Array(repeating: 0, count: 7))
+
+        let day = schedule.allDayLayout(days: [schedule.date(forDayKey: "2026-12-15")!], events: events, capacity: 1)
+        XCTAssertTrue(day.bars.isEmpty)
+        XCTAssertEqual(day.hiddenCounts, [2])
+    }
 }

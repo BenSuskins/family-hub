@@ -55,6 +55,29 @@ final class CalendarUITests: XCTestCase {
     }
 
     @MainActor
+    func testDayKeepsAllDayEventsApartFromMealsAndChores() {
+        let app = launchCalendar()
+        let date = app.buttons["calendar-date-2026-03-15"]
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        date.tap()
+        let trip = app.buttons["calendar-all-day-event-fixture-trip"]
+        XCTAssertTrue(trip.waitForExistence(timeout: 5))
+        let summary = app.buttons["calendar-day-meals-chores"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("Family pasta"))
+        XCTAssertTrue(summary.label.contains("Do the dishes"))
+        XCTAssertLessThanOrEqual(trip.frame.maxY, summary.frame.minY + 1)
+        capture(app, "calendar-day-all-day")
+        summary.tap()
+        XCTAssertTrue(app.buttons["calendar-all-day-done"].waitForExistence(timeout: 5))
+        app.buttons["calendar-all-day-done"].tap()
+        XCTAssertTrue(trip.waitForExistence(timeout: 5))
+        trip.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Family trip"].exists)
+    }
+
+    @MainActor
     func testMonthZoomKeepsTheNextHeadingBelowTheLastWeek() {
         let app = launchCalendar()
         let months = app.otherElements["calendar-months"]
@@ -224,6 +247,8 @@ final class CalendarUITests: XCTestCase {
         timeline.pinch(withScale: 1.5, velocity: 1)
         XCTAssertTrue(app.navigationBars[dayTitle(15)].exists)
         timeline.pinch(withScale: 0.6, velocity: -1)
+        // A hard pinch used to shrink the whole screen and close the day.
+        timeline.pinch(withScale: 0.2, velocity: -4)
         capture(app, "calendar-day-pinched")
         XCTAssertTrue(app.navigationBars[dayTitle(15)].exists)
         XCTAssertTrue(timeline.isHittable)

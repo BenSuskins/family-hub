@@ -13,6 +13,7 @@ struct CalendarTimelineView: View {
     @GestureState private var isPinching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @ScaledMetric(relativeTo: .caption2) private var weekBarHeight: CGFloat = 20
     private let isWeek: Bool
     private let axisWidth: CGFloat = 48
 
@@ -74,7 +75,7 @@ struct CalendarTimelineView: View {
             set: { if !$0 { state.allDaySheetDate = nil } }
         )) {
             if let day = state.allDaySheetDate {
-                AllDayItemsSheet(viewModel: viewModel, day: day, apiClient: apiClient)
+                CalendarAllDaySheet(viewModel: viewModel, day: day, apiClient: apiClient)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -132,40 +133,27 @@ struct CalendarTimelineView: View {
 
     // MARK: All day
 
-    private var showsCompactAllDay: Bool { isWeek && horizontalSizeClass == .compact }
-
-    private var allDayHeight: Double {
-        if showsCompactAllDay { return 44 }
-        let count = viewModel.timelineDays.map { viewModel.items(for: $0, untimedOnly: true).count }.max() ?? 0
-        return count == 0 ? 0 : min(150, Double(count) * 48 + 8)
+    private var allDayStyle: CalendarAllDayStyle {
+        let isWide = !isWeek || horizontalSizeClass == .regular
+        return CalendarAllDayStyle(isWeek: isWeek, isWide: isWide, lineHeight: isWide ? 44 : Double(weekBarHeight))
     }
 
     private func allDaySection(width: CGFloat) -> some View {
-        HStack(alignment: .top, spacing: 0) {
+        let height = allDayStyle.height(for: viewModel.timelineDays, in: viewModel)
+        return HStack(alignment: .top, spacing: 0) {
             Text("All day")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.secondary)
-                .frame(width: axisWidth, height: 44)
+                .padding(.top, 8)
+                .frame(width: axisWidth)
             CalendarPagedHeader(state: state, width: width) { page in
-                if showsCompactAllDay {
-                    HStack(spacing: 1) {
-                        ForEach(days(on: page), id: \.self) { day in
-                            CompactAllDayButton(day: day, items: viewModel.items(for: day, untimedOnly: true),
-                                                dayKey: viewModel.schedule.dayKey(day)) {
-                                state.allDaySheetDate = day
-                            }
-                        }
-                    }
-                } else {
-                    ExpandedAllDayItems(viewModel: viewModel, days: days(on: page))
-                        .frame(height: allDayHeight)
-                }
+                CalendarAllDayPage(viewModel: viewModel, state: state, days: days(on: page), style: allDayStyle)
             }
         }
-        .frame(height: allDayHeight, alignment: .top)
+        .frame(height: height, alignment: .top)
         .clipped()
-        .background(AppTheme.sage.opacity(0.55))
-        .animation(reduceMotion ? nil : .snappy, value: allDayHeight)
+        .background(AppTheme.surface)
+        .animation(reduceMotion ? nil : .snappy, value: height)
     }
 
     // MARK: Hours
@@ -361,121 +349,5 @@ private struct CalendarTimelinePage: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
-    }
-}
-
-private struct ExpandedAllDayItems: View {
-    let viewModel: CalendarViewModel
-    let days: [Date]
-
-    var body: some View {
-        ScrollView(.vertical) {
-            HStack(alignment: .top, spacing: 1) {
-                ForEach(days, id: \.self) { day in
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(viewModel.items(for: day, untimedOnly: true)) { item in
-                            if case .event(let event) = item.content {
-                                NavigationLink(value: CalendarRoute.event(event)) { label(item) }.buttonStyle(.plain)
-                            } else { label(item) }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                }
-            }.padding(.vertical, 4).padding(.trailing, 4)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-    }
-
-    private func label(_ item: CalendarDisplayItem) -> some View {
-        HStack(spacing: 4) {
-            if let symbol = item.symbol {
-                Image(systemName: symbol).foregroundStyle(item.color).accessibilityHidden(true)
-            }
-            Text(item.title).lineLimit(2)
-        }
-        .font(.caption.weight(.medium))
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .foregroundStyle(.primary)
-        .background(item.color.opacity(item.symbol == nil ? 0.18 : 0.08), in: RoundedRectangle(cornerRadius: 8))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.kind), \(item.title)")
-    }
-}
-
-private struct CompactAllDayButton: View {
-    let day: Date
-    let items: [CalendarDisplayItem]
-    let dayKey: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 1) {
-                if let first = items.first {
-                    Text(first.title)
-                        .font(.caption2.weight(.medium))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if items.count > 1 {
-                        Text("+\(items.count - 1)")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(AppTheme.accent)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 2)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(items.isEmpty)
-        .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(items.count) all-day items")
-        .accessibilityHint(items.isEmpty ? "No all-day items" : "Show all-day items")
-        .accessibilityIdentifier("calendar-all-day-count-\(dayKey)")
-    }
-}
-
-private struct AllDayItemsSheet: View {
-    let viewModel: CalendarViewModel
-    let day: Date
-    let apiClient: any APIClientProtocol
-    @Environment(\.dismiss) private var dismiss
-
-    private var items: [CalendarDisplayItem] {
-        viewModel.items(for: day, untimedOnly: true)
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if items.isEmpty {
-                    Text("No all-day items")
-                        .foregroundStyle(AppTheme.secondary)
-                        .listRowBackground(AppTheme.surface)
-                } else {
-                    ForEach(items) { item in
-                        CalendarItemRow(item: item)
-                            .listRowBackground(AppTheme.surface)
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(AppTheme.background)
-            .navigationTitle(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .accessibilityIdentifier("calendar-all-day-done")
-                }
-            }
-            .navigationDestination(for: CalendarRoute.self) { route in
-                if case .event(let event) = route { EventDetailsView(event: event, apiClient: apiClient) }
-            }
-            .tint(AppTheme.accent)
-        }
-        .accessibilityIdentifier("calendar-all-day-sheet")
     }
 }

@@ -71,14 +71,14 @@ func copyStrings(values []string) []string {
 	return append([]string{}, values...)
 }
 
-func copyPreferences(p CommutePreferences) CommutePreferences {
-	if p.ToWork.Weekdays != nil {
-		p.ToWork.Weekdays = append([]int{}, p.ToWork.Weekdays...)
+func copyPreferences(preferences CommutePreferences) CommutePreferences {
+	if preferences.ToWork.Weekdays != nil {
+		preferences.ToWork.Weekdays = append([]int{}, preferences.ToWork.Weekdays...)
 	}
-	if p.ToHome.Weekdays != nil {
-		p.ToHome.Weekdays = append([]int{}, p.ToHome.Weekdays...)
+	if preferences.ToHome.Weekdays != nil {
+		preferences.ToHome.Weekdays = append([]int{}, preferences.ToHome.Weekdays...)
 	}
-	return p
+	return preferences
 }
 
 func copyDisplay(item Display) Display {

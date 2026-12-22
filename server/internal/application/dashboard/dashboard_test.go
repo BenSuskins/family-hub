@@ -108,10 +108,10 @@ func TestDashboardIsolatesFailures(t *testing.T) {
 }
 
 func TestDashboardCopiesMutableValues(t *testing.T) {
-	id := "person"
+	identifier := "person"
 	recipe := "recipe"
 	date := time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC)
-	fake := &fakeSources{today: []Chore{{AssignedToUserID: &id, DueDate: &date, EligibleAssignees: []string{"person"}}}, week: []Meal{{Date: date.Format(time.DateOnly), RecipeID: &recipe}}}
+	fake := &fakeSources{today: []Chore{{AssignedToUserID: &identifier, DueDate: &date, EligibleAssignees: []string{"person"}}}, week: []Meal{{Date: date.Format(time.DateOnly), RecipeID: &recipe}}}
 	result, err := New(Sources{Chores: fake, Meals: fake}, func() time.Time { return date }).Stats(context.Background(), true)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestDashboardCopiesMutableValues(t *testing.T) {
 	*result.ChoresToday[0].DueDate = result.ChoresToday[0].DueDate.Add(time.Hour)
 	result.ChoresToday[0].EligibleAssignees[0] = "other"
 	*result.TodayMeals[0].RecipeID = "other"
-	if id != "person" || date.Hour() != 0 || fake.today[0].EligibleAssignees[0] != "person" || recipe != "recipe" {
+	if identifier != "person" || date.Hour() != 0 || fake.today[0].EligibleAssignees[0] != "person" || recipe != "recipe" {
 		t.Fatal("dashboard exposed source state")
 	}
 }
@@ -178,15 +178,15 @@ func (b blockedBins) Collections(ctx context.Context) ([]BinCollection, error) {
 
 func TestSlowBinsPreserveOtherSections(t *testing.T) {
 	f := &fakeSources{location: time.UTC, today: []Chore{{ID: "1"}}, week: []Meal{{Name: "Soup"}}}
-	b := blockedBins{make(chan struct{})}
-	s := New(Sources{Home: f, Bins: b, Chores: f, Meals: f}, time.Now)
+	bins := blockedBins{make(chan struct{})}
+	s := New(Sources{Home: f, Bins: bins, Chores: f, Meals: f}, time.Now)
 	s.timeout = 100 * time.Millisecond
 	stats, err := s.Stats(t.Context(), true)
 	if !errors.Is(err, context.DeadlineExceeded) || !slices.Equal(stats.Unavailable, []string{"bins"}) || len(stats.ChoresToday) != 1 || stats.MealsThisWeek != 1 {
 		t.Fatalf("%+v %v", stats, err)
 	}
 	select {
-	case <-b.released:
+	case <-bins.released:
 	case <-time.After(time.Second):
 		t.Fatal("bins never cancelled")
 	}
@@ -197,7 +197,7 @@ func TestConcurrentReadsAndCancellation(t *testing.T) {
 	defer cancel()
 	ready := make(chan struct{}, 2)
 	read := func(ctx context.Context) (int, error) { ready <- struct{}{}; <-ctx.Done(); return 0, ctx.Err() }
-	a, b := start(ctx, time.Second, read), start(ctx, time.Second, read)
+	first, second := start(ctx, time.Second, read), start(ctx, time.Second, read)
 	for range 2 {
 		select {
 		case <-ready:
@@ -206,7 +206,7 @@ func TestConcurrentReadsAndCancellation(t *testing.T) {
 		}
 	}
 	cancel()
-	for _, await := range []func() (int, error){a, b} {
+	for _, await := range []func() (int, error){first, second} {
 		if _, err := await(); !errors.Is(err, context.Canceled) {
 			t.Fatal(err)
 		}

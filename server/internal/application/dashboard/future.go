@@ -17,18 +17,18 @@ func start[T any](parent context.Context, timeout time.Duration, read func(conte
 	}
 	done := make(chan result, 1)
 	go func() {
-		var r result
+		var outcome result
 		defer func() {
 			if p := recover(); p != nil {
-				r.err = fmt.Errorf("dashboard read panicked: %v", p)
+				outcome.err = fmt.Errorf("dashboard read panicked: %v", p)
 			}
 			if ctx.Err() != nil {
-				r.err = ctx.Err()
+				outcome.err = ctx.Err()
 			}
-			done <- r
+			done <- outcome
 		}()
 		if ctx.Err() == nil {
-			r.value, r.err = read(ctx)
+			outcome.value, outcome.err = read(ctx)
 		}
 	}()
 	return func() (T, error) {

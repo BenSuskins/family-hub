@@ -12,16 +12,16 @@ func TestOpenAPIInventoryBoundaryContract(t *testing.T) {
 	fixture := newContractFixture(t)
 	request := func(method, path, token, body string) *httptest.ResponseRecorder {
 		t.Helper()
-		r := httptest.NewRequest(method, path, strings.NewReader(body))
-		r.RemoteAddr = "198.19.17.23:1234"
+		httpRequest := httptest.NewRequest(method, path, strings.NewReader(body))
+		httpRequest.RemoteAddr = "198.19.17.23:1234"
 		if token != "" {
-			r.Header.Set("Authorization", "Bearer "+token)
+			httpRequest.Header.Set("Authorization", "Bearer "+token)
 		}
 		if body != "" {
-			r.Header.Set("Content-Type", "application/json")
+			httpRequest.Header.Set("Content-Type", "application/json")
 		}
 		out := httptest.NewRecorder()
-		fixture.application.router.ServeHTTP(out, r)
+		fixture.application.router.ServeHTTP(out, httpRequest)
 		return out
 	}
 	for _, example := range []struct {

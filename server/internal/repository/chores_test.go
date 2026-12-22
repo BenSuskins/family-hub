@@ -41,15 +41,15 @@ func makeChoreSeries(t *testing.T, db *sql.DB, createdBy string, rule choreapp.C
 }
 
 func TestChoreRepository_CreateAndFindByID(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	choreRepo := repository.NewChoreRepository(db)
+	database := testutil.NewTestDatabase(t)
+	userRepo := repository.NewUserRepository(database)
+	choreRepo := repository.NewChoreRepository(database)
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
 
 	// The recurrence rule lives on the series; FindByID projects it back.
-	seriesID := makeChoreSeries(t, db, user.ID, choreapp.ChoreSeries{
+	seriesID := makeChoreSeries(t, database, user.ID, choreapp.ChoreSeries{
 		Name: "Clean kitchen", RecurrenceType: choredomain.RecurrenceWeekly, RecurrenceValue: `{"interval": 1}`,
 	})
 
@@ -93,13 +93,13 @@ func TestChoreRepository_CreateAndFindByID(t *testing.T) {
 }
 
 func TestChoreRepository_CountBySeries(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	choreRepo := repository.NewChoreRepository(db)
+	database := testutil.NewTestDatabase(t)
+	userRepo := repository.NewUserRepository(database)
+	choreRepo := repository.NewChoreRepository(database)
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	seriesID := makeChoreSeries(t, db, user.ID, choreapp.ChoreSeries{Name: "S", RecurrenceType: choredomain.RecurrenceDaily})
+	seriesID := makeChoreSeries(t, database, user.ID, choreapp.ChoreSeries{Name: "S", RecurrenceType: choredomain.RecurrenceDaily})
 	for _, status := range []choredomain.Status{choredomain.StatusCompleted, choredomain.StatusSkipped, choredomain.StatusPending, choredomain.StatusSuperseded} {
 		if _, err := choreRepo.Create(ctx, choreapp.Chore{Name: "S", CreatedByUserID: user.ID, SeriesID: &seriesID, Status: status}); err != nil {
 			t.Fatal(err)
@@ -431,9 +431,9 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			db := testutil.NewTestDatabase(t)
-			repo := repository.NewChoreRepository(db)
-			userRepo := repository.NewUserRepository(db)
+			database := testutil.NewTestDatabase(t)
+			repo := repository.NewChoreRepository(database)
+			userRepo := repository.NewUserRepository(database)
 			user, err := userRepo.Create(ctx, models.User{
 				OIDCSubject: "sub-" + testCase.name,
 				Email:       "test@example.com",
@@ -445,7 +445,7 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 			}
 
 			// Series rows must exist for occurrences to reference them (FK).
-			seriesRepo := repository.NewChoreSeriesRepository(db)
+			seriesRepo := repository.NewChoreSeriesRepository(database)
 			for _, sid := range []string{seriesA, seriesB} {
 				if _, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{ID: sid, Name: "S", CreatedByUserID: user.ID, RecurrenceType: choredomain.RecurrenceWeekly}); err != nil {
 					t.Fatalf("creating series %s: %v", sid, err)

@@ -65,13 +65,13 @@ func TestReminderDeliveryStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) app.ReminderDevices{
 		"fake": func(*testing.T) app.ReminderDevices { return &reminderDeliveryFake{} },
 		"sqlite": func(t *testing.T) app.ReminderDevices {
-			db := testutil.NewTestDatabase(t)
+			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(db).Create(ctx, models.User{OIDCSubject: "reminder-contract", Email: "reminder@example.com", Name: "Admin", Role: models.RoleAdmin})
+			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "reminder-contract", Email: "reminder@example.com", Name: "Admin", Role: models.RoleAdmin})
 			if err != nil {
 				t.Fatal(err)
 			}
-			store := repository.NewNotificationRepository(db)
+			store := repository.NewNotificationRepository(database)
 			if err := store.Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}); err != nil {
 				t.Fatal(err)
 			}

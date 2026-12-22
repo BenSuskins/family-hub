@@ -70,13 +70,13 @@ func TestDisplaySettingsStoreContract(t *testing.T) {
 			return &displaySettingsFake{item: &app.Display{ID: "display", Name: "Kitchen"}}
 		},
 		"sqlite": func(t *testing.T) app.SettingsStore {
-			db := testutil.NewTestDatabase(t)
+			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(db).Create(ctx, models.User{OIDCSubject: "display-settings", Email: "display-settings@example.com", Name: "Admin", Role: models.RoleAdmin})
+			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "display-settings", Email: "display-settings@example.com", Name: "Admin", Role: models.RoleAdmin})
 			if err != nil {
 				t.Fatal(err)
 			}
-			store := repository.NewDisplayPairingRepository(db)
+			store := repository.NewDisplayPairingRepository(database)
 			if err := store.CreateChallenge(ctx, "display", "hash", time.Now().Add(5*time.Minute)); err != nil {
 				t.Fatal(err)
 			}

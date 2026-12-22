@@ -36,19 +36,19 @@ func TestRecipeExtractor_OEmbedFallback(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
 			var oembedRequests []string
 
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/oembed" {
-					oembedRequests = append(oembedRequests, r.URL.Query().Get("url"))
-					w.Header().Set("Content-Type", "application/json")
-					w.Write([]byte(tiktokOEmbedBody))
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				if request.URL.Path == "/oembed" {
+					oembedRequests = append(oembedRequests, request.URL.Query().Get("url"))
+					writer.Header().Set("Content-Type", "application/json")
+					writer.Write([]byte(tiktokOEmbedBody))
 					return
 				}
-				w.WriteHeader(tt.status)
-				w.Write([]byte(tt.pageBody))
+				writer.WriteHeader(test.status)
+				writer.Write([]byte(test.pageBody))
 			}))
 			defer server.Close()
 
@@ -77,13 +77,13 @@ func TestRecipeExtractor_OEmbedFallback(t *testing.T) {
 // A caption that is only hype still has to yield a title and an image, since
 // that is all the user needs before filling in the rest by hand.
 func TestRecipeExtractor_TitleAndImageOnly(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/oembed" {
-			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"title":"the BEST garlic butter prawns you will ever make #seafood","thumbnail_url":"https://cdn.example.com/prawns.jpg"}`))
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/oembed" {
+			writer.Header().Set("Content-Type", "application/json")
+			writer.Write([]byte(`{"title":"the BEST garlic butter prawns you will ever make #seafood","thumbnail_url":"https://cdn.example.com/prawns.jpg"}`))
 			return
 		}
-		w.WriteHeader(http.StatusForbidden)
+		writer.WriteHeader(http.StatusForbidden)
 	}))
 	defer server.Close()
 
@@ -103,9 +103,9 @@ func TestRecipeExtractor_TitleAndImageOnly(t *testing.T) {
 }
 
 func TestRecipeExtractor_ResolvesRelativeImageURL(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		w.Write([]byte(`<html><head>
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "text/html")
+		writer.Write([]byte(`<html><head>
 			<meta property="og:title" content="Toad in the Hole">
 			<meta property="og:image" content="/media/toad.jpg">
 		</head><body></body></html>`))
@@ -150,13 +150,13 @@ func TestRecipeExtractor_InstagramEmbedFallback(t *testing.T) {
 		</div>
 	</body></html>`
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		if strings.HasSuffix(r.URL.Path, "/embed/captioned/") {
-			w.Write([]byte(embedPage))
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "text/html")
+		if strings.HasSuffix(request.URL.Path, "/embed/captioned/") {
+			writer.Write([]byte(embedPage))
 			return
 		}
-		w.Write([]byte(`<html><head><title>Instagram</title></head><body>Log in to continue</body></html>`))
+		writer.Write([]byte(`<html><head><title>Instagram</title></head><body>Log in to continue</body></html>`))
 	}))
 	defer server.Close()
 
@@ -197,14 +197,14 @@ func TestShortLinkRequestURL(t *testing.T) {
 		{name: "other host is not a short link", input: "https://example.com/recipe", ok: false},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, ok := services.ShortLinkRequestURLForTest(tt.input)
-			if ok != tt.ok {
-				t.Fatalf("ok = %v, want %v (got %q)", ok, tt.ok, got)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, ok := services.ShortLinkRequestURLForTest(test.input)
+			if ok != test.ok {
+				t.Fatalf("ok = %v, want %v (got %q)", ok, test.ok, got)
 			}
 			if ok {
-				assertStringEqual(t, "URL", got, tt.want)
+				assertStringEqual(t, "URL", got, test.want)
 			}
 		})
 	}
@@ -232,14 +232,14 @@ func TestCaptionEmbedPath(t *testing.T) {
 		{name: "explore page is rejected", input: "https://www.instagram.com/explore/tags/food/", ok: false},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, ok := services.CaptionEmbedPathForTest(tt.input)
-			if ok != tt.ok {
-				t.Fatalf("ok = %v, want %v (got %q)", ok, tt.ok, got)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, ok := services.CaptionEmbedPathForTest(test.input)
+			if ok != test.ok {
+				t.Fatalf("ok = %v, want %v (got %q)", ok, test.ok, got)
 			}
 			if ok {
-				assertStringEqual(t, "path", got, tt.want)
+				assertStringEqual(t, "path", got, test.want)
 			}
 		})
 	}

@@ -310,11 +310,11 @@ func TestRecipeExtractor_Extract(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "text/html")
-				w.Write([]byte(tt.html))
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				writer.Header().Set("Content-Type", "text/html")
+				writer.Write([]byte(test.html))
 			}))
 			defer server.Close()
 
@@ -324,13 +324,13 @@ func TestRecipeExtractor_Extract(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 
-			assertStringEqual(t, "Title", got.Title, tt.want.Title)
-			assertStringSliceEqual(t, "Ingredients", got.Ingredients, tt.want.Ingredients)
-			assertStringSliceEqual(t, "Steps", got.Steps, tt.want.Steps)
-			assertStringEqual(t, "PrepTime", got.PrepTime, tt.want.PrepTime)
-			assertStringEqual(t, "CookTime", got.CookTime, tt.want.CookTime)
-			assertStringEqual(t, "ImageURL", got.ImageURL, tt.want.ImageURL)
-			assertIntPtrEqual(t, "Servings", got.Servings, tt.want.Servings)
+			assertStringEqual(t, "Title", got.Title, test.want.Title)
+			assertStringSliceEqual(t, "Ingredients", got.Ingredients, test.want.Ingredients)
+			assertStringSliceEqual(t, "Steps", got.Steps, test.want.Steps)
+			assertStringEqual(t, "PrepTime", got.PrepTime, test.want.PrepTime)
+			assertStringEqual(t, "CookTime", got.CookTime, test.want.CookTime)
+			assertStringEqual(t, "ImageURL", got.ImageURL, test.want.ImageURL)
+			assertIntPtrEqual(t, "Servings", got.Servings, test.want.Servings)
 		})
 	}
 }

@@ -75,13 +75,13 @@ func eventPropertyValue(event *ical.VEvent, property ical.ComponentProperty, fal
 	return fallback
 }
 
-func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor string) (calendarapp.Event, error) {
-	uid := subscriptionID + "-" + eventPropertyValue(e, ical.ComponentPropertyUniqueId, "unknown")
-	title := eventPropertyValue(e, ical.ComponentPropertySummary, "(No title)")
-	description := eventPropertyValue(e, ical.ComponentPropertyDescription, "")
-	location := eventPropertyValue(e, ical.ComponentPropertyLocation, "")
+func convertICalEvent(event *ical.VEvent, subscriptionID string, subscriptionColor string) (calendarapp.Event, error) {
+	uid := subscriptionID + "-" + eventPropertyValue(event, ical.ComponentPropertyUniqueId, "unknown")
+	title := eventPropertyValue(event, ical.ComponentPropertySummary, "(No title)")
+	description := eventPropertyValue(event, ical.ComponentPropertyDescription, "")
+	location := eventPropertyValue(event, ical.ComponentPropertyLocation, "")
 
-	dtStartProp := e.GetProperty(ical.ComponentPropertyDtStart)
+	dtStartProp := event.GetProperty(ical.ComponentPropertyDtStart)
 	if dtStartProp == nil {
 		return calendarapp.Event{}, fmt.Errorf("missing DTSTART for event %q", title)
 	}
@@ -91,9 +91,9 @@ func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor s
 	var startTime time.Time
 	var err error
 	if allDay {
-		startTime, err = e.GetAllDayStartAt()
+		startTime, err = event.GetAllDayStartAt()
 	} else {
-		startTime, err = e.GetStartAt()
+		startTime, err = event.GetStartAt()
 	}
 	if err != nil {
 		return calendarapp.Event{}, fmt.Errorf("parsing DTSTART for event %q: %w", title, err)
@@ -101,11 +101,11 @@ func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor s
 
 	var endTime *time.Time
 	if allDay {
-		if t, err := e.GetAllDayEndAt(); err == nil {
+		if t, err := event.GetAllDayEndAt(); err == nil {
 			endTime = &t
 		}
 	} else {
-		if t, err := e.GetEndAt(); err == nil {
+		if t, err := event.GetEndAt(); err == nil {
 			endTime = &t
 		}
 	}

@@ -135,17 +135,17 @@ func (fetcher *Service) refresh(ctx context.Context, sub Subscription) error {
 	return fetcher.subRepo.UpdateCache(ctx, sub.ID, data, fetcher.now())
 }
 
-func (fetcher *Service) beginRefresh(id string, background bool) (<-chan struct{}, bool, bool) {
+func (fetcher *Service) beginRefresh(identifier string, background bool) (<-chan struct{}, bool, bool) {
 	fetcher.refreshMutex.Lock()
 	defer fetcher.refreshMutex.Unlock()
 	if fetcher.stopping || fetcher.lifecycle.Err() != nil {
 		return nil, false, false
 	}
-	if done, ok := fetcher.refreshing[id]; ok {
+	if done, ok := fetcher.refreshing[identifier]; ok {
 		return done, false, true
 	}
 	done := make(chan struct{})
-	fetcher.refreshing[id] = done
+	fetcher.refreshing[identifier] = done
 	if background {
 		fetcher.background.Add(1)
 	}

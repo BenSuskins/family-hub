@@ -34,14 +34,14 @@ func NewHouseholdHandler(home *householdapp.Service, weather WeatherProvider, de
 	return &HouseholdHandler{home: home, weather: weather, departures: departures, shopping: shopping}
 }
 
-func (handler *HouseholdHandler) HomeInfo(w http.ResponseWriter, r *http.Request) {
-	home, err := handler.home.Home(r.Context())
+func (handler *HouseholdHandler) HomeInfo(writer http.ResponseWriter, request *http.Request) {
+	home, err := handler.home.Home(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load home information", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load home information", err)
 		return
 	}
-	familyName := handler.home.FamilyName(r.Context())
-	writeJSON(w, http.StatusOK, map[string]any{
+	familyName := handler.home.FamilyName(request.Context())
+	writeJSON(writer, http.StatusOK, map[string]any{
 		"latitude":             home.Latitude,
 		"longitude":            home.Longitude,
 		"timezone":             home.Timezone,
@@ -50,80 +50,80 @@ func (handler *HouseholdHandler) HomeInfo(w http.ResponseWriter, r *http.Request
 	})
 }
 
-func (handler *HouseholdHandler) UpdateHomeInfo(w http.ResponseWriter, r *http.Request) {
-	if middleware.GetUser(r.Context()).Role != models.RoleAdmin {
-		writeJSONError(w, http.StatusForbidden, "admin access required")
+func (handler *HouseholdHandler) UpdateHomeInfo(writer http.ResponseWriter, request *http.Request) {
+	if middleware.GetUser(request.Context()).Role != models.RoleAdmin {
+		writeJSONError(writer, http.StatusForbidden, "admin access required")
 		return
 	}
-	home, err := handler.home.Home(r.Context())
+	home, err := handler.home.Home(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load home information", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load home information", err)
 		return
 	}
 	body := homeResponseFor(home)
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	updated, err := handler.home.SaveHome(r.Context(), body.home())
+	updated, err := handler.home.SaveHome(request.Context(), body.home())
 	if err != nil {
 		if errors.Is(err, householddomain.ErrInvalidLocation) || errors.Is(err, householddomain.ErrInvalidTimezone) {
-			writeJSONError(w, http.StatusBadRequest, err.Error())
+			writeJSONError(writer, http.StatusBadRequest, err.Error())
 			return
 		}
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to save home information", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to save home information", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, homeResponseFor(updated))
+	writeJSON(writer, http.StatusOK, homeResponseFor(updated))
 }
 
-func (handler *HouseholdHandler) Weather(w http.ResponseWriter, r *http.Request) {
-	home, err := handler.home.Home(r.Context())
+func (handler *HouseholdHandler) Weather(writer http.ResponseWriter, request *http.Request) {
+	home, err := handler.home.Home(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load home information", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load home information", err)
 		return
 	}
 	if home.Latitude == nil || home.Longitude == nil {
-		writeJSON(w, http.StatusOK, weatherResponseFor(weatherapp.Forecast{Status: "setup_required", Hours: []weatherapp.Hour{}, Advice: []string{}}))
+		writeJSON(writer, http.StatusOK, weatherResponseFor(weatherapp.Forecast{Status: "setup_required", Hours: []weatherapp.Hour{}, Advice: []string{}}))
 		return
 	}
 	if handler.weather == nil {
-		slog.Error("weather service unavailable", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusServiceUnavailable, "reason", "weather_provider_not_configured")
-		writeJSONError(w, http.StatusServiceUnavailable, "weather unavailable")
+		slog.Error("weather service unavailable", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusServiceUnavailable, "reason", "weather_provider_not_configured")
+		writeJSONError(writer, http.StatusServiceUnavailable, "weather unavailable")
 		return
 	}
-	weather, err := handler.weather.Forecast(r.Context(), weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
+	weather, err := handler.weather.Forecast(request.Context(), weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
 	if err != nil {
-		observability.RecordDependencyFailure(r, "weather")
-		writeAPIError(w, r, http.StatusBadGateway, "weather unavailable", err)
+		observability.RecordDependencyFailure(request, "weather")
+		writeAPIError(writer, request, http.StatusBadGateway, "weather unavailable", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, weatherResponseFor(weather))
+	writeJSON(writer, http.StatusOK, weatherResponseFor(weather))
 }
 
-func (handler *HouseholdHandler) Departures(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	home, err := handler.home.Home(r.Context())
+func (handler *HouseholdHandler) Departures(writer http.ResponseWriter, request *http.Request) {
+	writer.Header().Set("Cache-Control", "no-store")
+	home, err := handler.home.Home(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load home information", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load home information", err)
 		return
 	}
 	if home.Latitude == nil || home.Longitude == nil {
 		slog.Info("departure estimates unavailable", "reason", "home_location_not_configured", "latitude_configured", home.Latitude != nil, "longitude_configured", home.Longitude != nil)
-		writeJSON(w, http.StatusOK, departureResponseFor(commuteapp.Departures{Status: "setup_required", Items: []commuteapp.Departure{}}))
+		writeJSON(writer, http.StatusOK, departureResponseFor(commuteapp.Departures{Status: "setup_required", Items: []commuteapp.Departure{}}))
 		return
 	}
 	if handler.departures == nil {
-		slog.Error("departure estimates unavailable", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusServiceUnavailable, "reason", "departure_service_not_configured")
-		writeJSONError(w, http.StatusServiceUnavailable, "departures unavailable")
+		slog.Error("departure estimates unavailable", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusServiceUnavailable, "reason", "departure_service_not_configured")
+		writeJSONError(writer, http.StatusServiceUnavailable, "departures unavailable")
 		return
 	}
-	departures, err := handler.departures.Departures(r.Context(), commuteapp.Home{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone, ArrivalMarginMinutes: home.ArrivalMarginMinutes})
+	departures, err := handler.departures.Departures(request.Context(), commuteapp.Home{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone, ArrivalMarginMinutes: home.ArrivalMarginMinutes})
 	if err != nil {
-		observability.RecordDependencyFailure(r, "departures")
-		writeAPIError(w, r, http.StatusBadGateway, "departures unavailable", err)
+		observability.RecordDependencyFailure(request, "departures")
+		writeAPIError(writer, request, http.StatusBadGateway, "departures unavailable", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, departureResponseFor(departures))
+	writeJSON(writer, http.StatusOK, departureResponseFor(departures))
 }
 
 type homeResponse struct {

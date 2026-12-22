@@ -36,12 +36,12 @@ func NewBackupHandler(db *sql.DB, databasePath string) *BackupHandler {
 	}
 }
 
-func (handler *BackupHandler) Backup(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *BackupHandler) Backup(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 
 	tempFile, err := os.CreateTemp("", "family-hub-backup-*.db")
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "backup failed", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "backup failed", err)
 		return
 	}
 	tempPath := tempFile.Name()
@@ -50,70 +50,70 @@ func (handler *BackupHandler) Backup(w http.ResponseWriter, r *http.Request) {
 	defer os.Remove(tempPath)
 
 	if _, err := handler.db.ExecContext(ctx, "VACUUM INTO ?", tempPath); err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "backup failed", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "backup failed", err)
 		return
 	}
 
 	source, err := os.Open(tempPath)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "backup failed", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "backup failed", err)
 		return
 	}
 	defer source.Close()
 
 	filename := fmt.Sprintf("family-hub-backup-%s.db.gz", time.Now().Format(DateFormat))
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
-	w.Header().Set("Content-Type", "application/gzip")
+	writer.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	writer.Header().Set("Content-Type", "application/gzip")
 
-	gzWriter := gzip.NewWriter(w)
+	gzWriter := gzip.NewWriter(writer)
 	defer func() {
 		if err := gzWriter.Close(); err != nil {
-			slog.Error("closing gzip writer for backup", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusOK, "error", err)
+			slog.Error("closing gzip writer for backup", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", err)
 		}
 	}()
 
 	if _, err := io.Copy(gzWriter, source); err != nil {
 		// Headers already sent; cannot change status code. Client will receive a truncated archive.
-		slog.Error("streaming backup", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusOK, "error", err)
+		slog.Error("streaming backup", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", err)
 	}
 }
 
-func (handler *BackupHandler) Restore(w http.ResponseWriter, r *http.Request) {
-	if err := parseRestoreMultipartForm(w, r, maxRestoreRequestBytes); err != nil {
+func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.Request) {
+	if err := parseRestoreMultipartForm(writer, request, maxRestoreRequestBytes); err != nil {
 		var maxBytesError *http.MaxBytesError
 		if errors.As(err, &maxBytesError) {
-			writeJSONError(w, http.StatusRequestEntityTooLarge, "backup request exceeds size limit")
+			writeJSONError(writer, http.StatusRequestEntityTooLarge, "backup request exceeds size limit")
 		} else {
-			writeJSONError(w, http.StatusBadRequest, "invalid request")
+			writeJSONError(writer, http.StatusBadRequest, "invalid request")
 		}
 		return
 	}
-	if r.MultipartForm != nil {
-		defer r.MultipartForm.RemoveAll()
+	if request.MultipartForm != nil {
+		defer request.MultipartForm.RemoveAll()
 	}
 
-	file, fileHeader, err := r.FormFile("backup")
+	file, fileHeader, err := request.FormFile("backup")
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "backup file required")
+		writeJSONError(writer, http.StatusBadRequest, "backup file required")
 		return
 	}
 	defer file.Close()
 
 	if !strings.HasSuffix(fileHeader.Filename, ".db.gz") {
-		writeJSONError(w, http.StatusBadRequest, "file must be a .db.gz archive")
+		writeJSONError(writer, http.StatusBadRequest, "file must be a .db.gz archive")
 		return
 	}
 
 	gzReader, err := gzip.NewReader(file)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "invalid gzip archive")
+		writeJSONError(writer, http.StatusBadRequest, "invalid gzip archive")
 		return
 	}
 	defer gzReader.Close()
 
 	tempFile, err := os.CreateTemp("", "family-hub-restore-*.db")
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "restore failed", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "restore failed", err)
 		return
 	}
 	tempPath := tempFile.Name()
@@ -124,9 +124,9 @@ func (handler *BackupHandler) Restore(w http.ResponseWriter, r *http.Request) {
 		os.Remove(tempPath)
 		var maxBytesError *restoreSizeLimitError
 		if errors.As(err, &maxBytesError) {
-			writeJSONError(w, http.StatusRequestEntityTooLarge, "restored database exceeds size limit")
+			writeJSONError(writer, http.StatusRequestEntityTooLarge, "restored database exceeds size limit")
 		} else {
-			writeJSONError(w, http.StatusBadRequest, "invalid backup file")
+			writeJSONError(writer, http.StatusBadRequest, "invalid backup file")
 		}
 		return
 	}
@@ -135,22 +135,22 @@ func (handler *BackupHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	validationDB, err := database.Open(tempPath)
 	if err != nil {
 		os.Remove(tempPath)
-		writeJSONError(w, http.StatusBadRequest, "uploaded file is not a valid SQLite database")
+		writeJSONError(writer, http.StatusBadRequest, "uploaded file is not a valid SQLite database")
 		return
 	}
 	validationDB.Close()
 
 	if err := replaceFile(tempPath, handler.databasePath); err != nil {
 		os.Remove(tempPath)
-		writeAPIError(w, r, http.StatusInternalServerError, "restore failed", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "restore failed", err)
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Database restored successfully. Server is restarting..."))
+	writer.WriteHeader(http.StatusOK)
+	writer.Write([]byte("Database restored successfully. Server is restarting..."))
 
 	// Flush response before exiting so the client sees the message.
-	if flusher, ok := w.(http.Flusher); ok {
+	if flusher, ok := writer.(http.Flusher); ok {
 		flusher.Flush()
 	}
 	go func() {
@@ -164,9 +164,9 @@ func (handler *BackupHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	}()
 }
 
-func parseRestoreMultipartForm(w http.ResponseWriter, r *http.Request, maximumBytes int64) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maximumBytes)
-	return r.ParseMultipartForm(64 << 20)
+func parseRestoreMultipartForm(writer http.ResponseWriter, request *http.Request, maximumBytes int64) error {
+	request.Body = http.MaxBytesReader(writer, request.Body, maximumBytes)
+	return request.ParseMultipartForm(64 << 20)
 }
 
 type restoreSizeLimitError struct{}

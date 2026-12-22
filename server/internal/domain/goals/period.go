@@ -87,13 +87,13 @@ func (period Period) Current(now time.Time, location *time.Location) bool {
 }
 
 // NewPeriod opens the period containing day.
-func (goal Goal) NewPeriod(id string, day time.Time) Period {
+func (goal Goal) NewPeriod(identifier string, day time.Time) Period {
 	start, end := Bounds(goal.Cadence, day)
 	state := Active
 	if goal.Paused {
 		state = Paused
 	}
-	return Period{ID: id, GoalID: goal.ID, Start: FormatDay(start), End: FormatDay(end), Target: goal.Target, StartValue: goal.StartValue, Progress: goal.StartValue, State: state}
+	return Period{ID: identifier, GoalID: goal.ID, Start: FormatDay(start), End: FormatDay(end), Target: goal.Target, StartValue: goal.StartValue, Progress: goal.StartValue, State: state}
 }
 
 // Recalculate derives progress and completion from the period's entries.

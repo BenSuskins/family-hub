@@ -98,20 +98,20 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 				}
 			}
 			sort.SliceStable(chores, func(first, second int) bool {
-				a, b := chores[first], chores[second]
+				left, right := chores[first], chores[second]
 				overdue := func(task ReminderChore) bool {
 					return task.Overdue || task.DueDate != nil && task.DueDate.Format("2006-01-02") < local.Format("2006-01-02")
 				}
-				if overdue(a) != overdue(b) {
-					return overdue(a)
+				if overdue(left) != overdue(right) {
+					return overdue(left)
 				}
-				if a.DueDate != nil && b.DueDate != nil && !a.DueDate.Equal(*b.DueDate) {
-					return a.DueDate.Before(*b.DueDate)
+				if left.DueDate != nil && right.DueDate != nil && !left.DueDate.Equal(*right.DueDate) {
+					return left.DueDate.Before(*right.DueDate)
 				}
-				if a.Name != b.Name {
-					return a.Name < b.Name
+				if left.Name != right.Name {
+					return left.Name < right.Name
 				}
-				return a.ID < b.ID
+				return left.ID < right.ID
 			})
 			summary := ChoreReminderSummary{}
 			for _, chore := range chores {

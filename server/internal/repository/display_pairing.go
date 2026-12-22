@@ -43,14 +43,14 @@ func (repository *SQLiteDisplayPairingRepository) ApproveChallenge(ctx context.C
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Context, id, secretHash string, tokenHash string) error {
+func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Context, identifier, secretHash string, tokenHash string) error {
 	transaction, err := repository.database.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning display claim: %w", err)
 	}
 	defer transaction.Rollback()
 	var name, userID string
-	err = transaction.QueryRowContext(ctx, `SELECT display_name,approved_by_user_id FROM display_pairing_challenges WHERE id=? AND secret_hash=? AND status='approved' AND expires_at>CURRENT_TIMESTAMP`, id, secretHash).Scan(&name, &userID)
+	err = transaction.QueryRowContext(ctx, `SELECT display_name,approved_by_user_id FROM display_pairing_challenges WHERE id=? AND secret_hash=? AND status='approved' AND expires_at>CURRENT_TIMESTAMP`, identifier, secretHash).Scan(&name, &userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return displayapp.ErrPairingUnavailable
 	}
@@ -64,10 +64,10 @@ func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Con
 	}
 	sections, _ := json.Marshal(models.DisplayDefaultSections)
 	commute, _ := json.Marshal(defaultDisplayCommuteRecord())
-	if _, err = transaction.ExecContext(ctx, `INSERT INTO paired_displays (id,name,api_token_id,paired_by_user_id,created_at,enabled_sections,commute_preferences) VALUES (?,?,?,?,?,?,?)`, id, name, tokenID, userID, now, string(sections), string(commute)); err != nil {
+	if _, err = transaction.ExecContext(ctx, `INSERT INTO paired_displays (id,name,api_token_id,paired_by_user_id,created_at,enabled_sections,commute_preferences) VALUES (?,?,?,?,?,?,?)`, identifier, name, tokenID, userID, now, string(sections), string(commute)); err != nil {
 		return fmt.Errorf("saving paired display: %w", err)
 	}
-	if _, err = transaction.ExecContext(ctx, `UPDATE display_pairing_challenges SET status='claimed',claimed_at=? WHERE id=? AND status='approved'`, now, id); err != nil {
+	if _, err = transaction.ExecContext(ctx, `UPDATE display_pairing_challenges SET status='claimed',claimed_at=? WHERE id=? AND status='approved'`, now, identifier); err != nil {
 		return fmt.Errorf("completing display claim: %w", err)
 	}
 	if err = transaction.Commit(); err != nil {
@@ -191,14 +191,14 @@ func (repository *SQLiteDisplayPairingRepository) find(ctx context.Context, wher
 	return display, nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) Revoke(ctx context.Context, id string) error {
+func (repository *SQLiteDisplayPairingRepository) Revoke(ctx context.Context, identifier string) error {
 	transaction, err := repository.database.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning display revocation: %w", err)
 	}
 	defer transaction.Rollback()
 	var tokenID string
-	if err := transaction.QueryRowContext(ctx, `SELECT api_token_id FROM paired_displays WHERE id=?`, id).Scan(&tokenID); errors.Is(err, sql.ErrNoRows) {
+	if err := transaction.QueryRowContext(ctx, `SELECT api_token_id FROM paired_displays WHERE id=?`, identifier).Scan(&tokenID); errors.Is(err, sql.ErrNoRows) {
 		return displayapp.ErrDisplayNotFound
 	} else if err != nil {
 		return fmt.Errorf("finding display token: %w", err)

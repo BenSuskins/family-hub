@@ -43,19 +43,19 @@ func TestSnapshotReusesEventsAcrossSpringClockChange(t *testing.T) {
 	now := time.Date(2026, 3, 29, 8, 0, 0, 0, time.UTC)
 	midnight := time.Date(2026, 3, 29, 23, 0, 0, 0, time.UTC)
 	after := midnight.Add(time.Hour)
-	f := &contextFake{events: []Event{
+	fixture := &contextFake{events: []Event{
 		{ID: "today", StartTime: now, EndTime: &midnight},
 		{ID: "both", StartTime: now, EndTime: &after},
 		{ID: "tomorrow", StartTime: midnight},
 	}}
-	s := New(Sources{Home: f, Chores: &fakeSources{}, Calendar: f, Weather: f, Departures: f}, func() time.Time { return now })
+	s := New(Sources{Home: fixture, Chores: &fakeSources{}, Calendar: fixture, Weather: fixture, Departures: fixture}, func() time.Time { return now })
 	s.timeout = 100 * time.Millisecond
 	stats, err := s.Stats(t.Context(), true)
 	if !errors.Is(err, context.DeadlineExceeded) || !slices.Equal(stats.Unavailable, []string{"weather"}) {
 		t.Fatalf("unexpected failure %v %+v", err, stats)
 	}
-	if f.end.Sub(f.start) != 47*time.Hour || len(stats.Events) != 2 || len(stats.TomorrowEvents) != 2 || stats.TomorrowEvents[0].ID != "both" || len(f.trips) != 2 || f.trips[1].ID != "both" || stats.Departures == nil {
-		t.Fatalf("window %v..%v stats %+v trips %+v", f.start, f.end, stats, f.trips)
+	if fixture.end.Sub(fixture.start) != 47*time.Hour || len(stats.Events) != 2 || len(stats.TomorrowEvents) != 2 || stats.TomorrowEvents[0].ID != "both" || len(fixture.trips) != 2 || fixture.trips[1].ID != "both" || stats.Departures == nil {
+		t.Fatalf("window %v..%v stats %+v trips %+v", fixture.start, fixture.end, stats, fixture.trips)
 	}
 }
 

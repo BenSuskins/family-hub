@@ -220,10 +220,10 @@ func TestRecipeRepository_Delete(t *testing.T) {
 }
 
 func TestRecipeRepository_CategoryFK_OnDeleteSetNull(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	categoryRepo := repository.NewCategoryRepository(db)
-	recipeRepo := repository.NewRecipeRepository(db)
+	database := testutil.NewTestDatabase(t)
+	userRepo := repository.NewUserRepository(database)
+	categoryRepo := repository.NewCategoryRepository(database)
+	recipeRepo := repository.NewRecipeRepository(database)
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
@@ -249,7 +249,7 @@ func TestRecipeRepository_CategoryFK_OnDeleteSetNull(t *testing.T) {
 		t.Fatalf("expected category ID %s, got %v", category.ID, found.CategoryID)
 	}
 
-	db.ExecContext(ctx, "PRAGMA foreign_keys = ON")
+	database.ExecContext(ctx, "PRAGMA foreign_keys = ON")
 	if err := categoryRepo.Delete(ctx, category.ID); err != nil {
 		t.Fatalf("deleting category: %v", err)
 	}

@@ -142,9 +142,9 @@ func TestCompleteChore_API(t *testing.T) {
 
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, httpRequest.WithContext(ctx))
 		})
 	})
 	router.Post("/api/chores/{id}/complete", handler.CompleteChore)
@@ -182,9 +182,9 @@ func TestCompleteChore_API_NotFound(t *testing.T) {
 
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, httpRequest.WithContext(ctx))
 		})
 	})
 	router.Post("/api/chores/{id}/complete", handler.CompleteChore)
@@ -223,9 +223,9 @@ func TestCompleteChore_API_AlreadyComplete(t *testing.T) {
 
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, httpRequest.WithContext(ctx))
 		})
 	})
 	router.Post("/api/chores/{id}/complete", handler.CompleteChore)
@@ -893,16 +893,16 @@ func TestAPIHandler_ClientConfig(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.clientID, tt.oidcIssuer)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, test.clientID, test.oidcIssuer)
 
 			request := httptest.NewRequest(http.MethodGet, "/api/client-config", nil)
 			recorder := httptest.NewRecorder()
 			handler.ClientConfig(recorder, request)
 
-			if recorder.Code != tt.wantStatus {
-				t.Fatalf("want status %d, got %d", tt.wantStatus, recorder.Code)
+			if recorder.Code != test.wantStatus {
+				t.Fatalf("want status %d, got %d", test.wantStatus, recorder.Code)
 			}
 
 			var body struct {
@@ -912,11 +912,11 @@ func TestAPIHandler_ClientConfig(t *testing.T) {
 			if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
 				t.Fatalf("decoding response: %v", err)
 			}
-			if body.ClientID != tt.wantClientID {
-				t.Errorf("want clientID %q, got %q", tt.wantClientID, body.ClientID)
+			if body.ClientID != test.wantClientID {
+				t.Errorf("want clientID %q, got %q", test.wantClientID, body.ClientID)
 			}
-			if body.Issuer != tt.wantIssuer {
-				t.Errorf("want issuer %q, got %q", tt.wantIssuer, body.Issuer)
+			if body.Issuer != test.wantIssuer {
+				t.Errorf("want issuer %q, got %q", test.wantIssuer, body.Issuer)
 			}
 		})
 	}
@@ -969,16 +969,16 @@ func TestDashboardStats_IncludesChores(t *testing.T) {
 	var body map[string]interface{}
 	json.NewDecoder(recorder.Body).Decode(&body)
 
-	dueTodayList, ok := body["chores_due_today_list"]
-	if !ok {
+	dueTodayList, found := body["chores_due_today_list"]
+	if !found {
 		t.Fatal("expected chores_due_today_list in response")
 	}
 	if len(dueTodayList.([]interface{})) != 1 {
 		t.Errorf("expected 1 chore due today, got %d", len(dueTodayList.([]interface{})))
 	}
 
-	overdueList, ok := body["chores_overdue_list"]
-	if !ok {
+	overdueList, found := body["chores_overdue_list"]
+	if !found {
 		t.Fatal("expected chores_overdue_list in response")
 	}
 	if len(overdueList.([]interface{})) != 1 {
@@ -1014,9 +1014,9 @@ func TestCreateRecipe_API(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/recipes", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateRecipe(w, r.WithContext(ctx))
+	router.Post("/api/recipes", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateRecipe(writer, httpRequest.WithContext(ctx))
 	})
 
 	body := `{"title":"Pasta Carbonara","steps":["Boil pasta","Mix eggs"],"ingredients":[{"name":"Main","items":["pasta","eggs"]}],"mealType":"dinner","servings":4,"prepTime":"10 min","cookTime":"20 min","sourceURL":"https://example.com"}`
@@ -1061,9 +1061,9 @@ func TestCreateRecipe_API_MissingTitle(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/recipes", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateRecipe(w, r.WithContext(ctx))
+	router.Post("/api/recipes", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateRecipe(writer, httpRequest.WithContext(ctx))
 	})
 
 	body := `{"steps":["step 1"]}`
@@ -1093,9 +1093,9 @@ func TestCreateRecipe_API_WithImage(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/recipes", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateRecipe(w, r.WithContext(ctx))
+	router.Post("/api/recipes", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateRecipe(writer, httpRequest.WithContext(ctx))
 	})
 
 	body := `{"title":"Photo Recipe","imageData":"data:image/png;base64,iVBORw0KGgo="}`
@@ -1261,9 +1261,9 @@ func TestCreateChore_API_FullOptions(t *testing.T) {
 
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, httpRequest.WithContext(ctx))
 		})
 	})
 	router.Post("/api/chores", handler.CreateChore)
@@ -1338,12 +1338,12 @@ func TestExchangeTokenForWebDoesNotRevokeIOSToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("creating iOS token: %v", err)
 	}
-	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer oidc-token" {
-			t.Errorf("unexpected userinfo authorization: %q", r.Header.Get("Authorization"))
+	identity := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+		if httpRequest.Header.Get("Authorization") != "Bearer oidc-token" {
+			t.Errorf("unexpected userinfo authorization: %q", httpRequest.Header.Get("Authorization"))
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"sub":"web-login-subject","email":"web@example.com","name":"Web User"}`))
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"sub":"web-login-subject","email":"web@example.com","name":"Web User"}`))
 	}))
 	defer identity.Close()
 	handler := NewAPIHandler(userapp.New(userRepo), nil, nil, identityapp.NewTokenAdministration(tokenRepo, services.NewCredentialSecret, repository.HashToken), nil, nil, nil, nil, nil, nil, nil, identityapp.New(services.NewOIDCProvider(identity.URL, nil), userRepo, tokenRepo, services.NewCredentialSecret, repository.HashToken), nil, "web-client", "https://identity.example")

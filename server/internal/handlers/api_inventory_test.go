@@ -63,9 +63,9 @@ func TestCreateInventoryArea_API(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(invRepo), inventoryapp.NewStockService(invRepo), nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/inventory/areas", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateInventoryArea(w, r.WithContext(ctx))
+	router.Post("/api/inventory/areas", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateInventoryArea(writer, httpRequest.WithContext(ctx))
 	})
 
 	body := `{"name":"Laundry cupboard","icon":"drop","tint":"blue"}`
@@ -97,9 +97,9 @@ func TestCreateInventoryArea_API_MissingName(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(invRepo), inventoryapp.NewStockService(invRepo), nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/inventory/areas", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateInventoryArea(w, r.WithContext(ctx))
+	router.Post("/api/inventory/areas", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateInventoryArea(writer, httpRequest.WithContext(ctx))
 	})
 
 	request := httptest.NewRequest(http.MethodPost, "/api/inventory/areas", strings.NewReader(`{"name":""}`))
@@ -121,9 +121,9 @@ func TestInventory_FullFlow(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(invRepo), inventoryapp.NewStockService(invRepo), nil, nil, nil, "", "")
 
 	withUser := func(next http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next(w, r.WithContext(ctx))
+		return func(writer http.ResponseWriter, request *http.Request) {
+			ctx := context.WithValue(request.Context(), middleware.UserContextKey, user)
+			next(writer, request.WithContext(ctx))
 		}
 	}
 

@@ -19,16 +19,16 @@ import (
 
 func TestWeatherForecastAdviceAndExpiry(t *testing.T) {
 	requests := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		requests++
-		if !strings.Contains(r.URL.Query().Get("daily"), "weather_code") {
+		if !strings.Contains(request.URL.Query().Get("daily"), "weather_code") {
 			t.Error("daily weather code must be requested")
 		}
 		if requests > 1 {
-			w.WriteHeader(503)
+			writer.WriteHeader(503)
 			return
 		}
-		fmt.Fprint(w, weatherFixture(time.Unix(1792324800, 0), 24))
+		fmt.Fprint(writer, weatherFixture(time.Unix(1792324800, 0), 24))
 	}))
 	defer server.Close()
 	now := time.Unix(1792324800, 0)
@@ -110,23 +110,23 @@ func TestGoogleDrivingContract(t *testing.T) {
 		{"missing route", `{"status":"OK","results":[{"place_id":"one","address_components":[{"types":["street_number"]}]}]}`, `{"routes":[]}`, 200, 0, true},
 	} {
 		t.Run(example.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.WriteHeader(example.status)
-				if r.URL.Path == "/geocode" {
-					fmt.Fprint(w, example.geocode)
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				writer.WriteHeader(example.status)
+				if request.URL.Path == "/geocode" {
+					fmt.Fprint(writer, example.geocode)
 					return
 				}
-				if r.Header.Get("X-Goog-Api-Key") != "do-not-expose-key" || r.Header.Get("X-Goog-FieldMask") != "routes.duration" {
+				if request.Header.Get("X-Goog-Api-Key") != "do-not-expose-key" || request.Header.Get("X-Goog-FieldMask") != "routes.duration" {
 					t.Error("missing route credentials or field mask")
 				}
 				var body map[string]any
-				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
 					t.Error(err)
 				}
 				if body["travelMode"] != "DRIVE" || body["routingPreference"] != "TRAFFIC_AWARE" {
 					t.Error("route must use driving traffic")
 				}
-				fmt.Fprint(w, example.route)
+				fmt.Fprint(writer, example.route)
 			}))
 			defer server.Close()
 			provider := NewGoogleDriving(server.Client(), "do-not-expose-key", server.URL+"/geocode", server.URL+"/routes")
@@ -197,7 +197,7 @@ func weatherFixture(now time.Time, count int) string {
 func TestWeatherRejectsShortAndOldForecasts(t *testing.T) {
 	now := time.Unix(1792324800, 0)
 	for _, body := range []string{weatherFixture(now, 2), weatherFixture(now.Add(-48*time.Hour), 24), `{"current":null}`} {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body) }))
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { fmt.Fprint(writer, body) }))
 		latitude, longitude := 51.8, 0.7
 		provider := NewOpenMeteo(server.Client(), server.URL, func() time.Time { return now })
 		if _, err := provider.Forecast(context.Background(), weatherapp.Location{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}); err == nil {

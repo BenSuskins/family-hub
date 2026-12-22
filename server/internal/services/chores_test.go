@@ -72,15 +72,15 @@ func createUsers(t *testing.T, repo *repository.SQLiteUserRepository, count int)
 	ctx := context.Background()
 	var users []models.User
 	names := []string{"Alice", "Bob", "Charlie", "Diana"}
-	for i := 0; i < count; i++ {
+	for index := 0; index < count; index++ {
 		user, err := repo.Create(ctx, models.User{
-			OIDCSubject: "sub-" + names[i],
-			Email:       names[i] + "@test.com",
-			Name:        names[i],
+			OIDCSubject: "sub-" + names[index],
+			Email:       names[index] + "@test.com",
+			Name:        names[index],
 			Role:        models.RoleMember,
 		})
 		if err != nil {
-			t.Fatalf("creating user %s: %v", names[i], err)
+			t.Fatalf("creating user %s: %v", names[index], err)
 		}
 		users = append(users, user)
 	}
@@ -328,18 +328,18 @@ func TestChoreService_AssignNextUser_AllOverdueStillRotates(t *testing.T) {
 	}
 
 	c1, _ := choreRepo.Create(ctx, choreapp.Chore{Name: "A", CreatedByUserID: users[0].ID, LastAssignedIndex: -1})
-	a1, err := service.AssignNextUser(ctx, c1)
+	firstAssignment, err := service.AssignNextUser(ctx, c1)
 	if err != nil {
 		t.Fatalf("first assign: %v", err)
 	}
 
-	c2, _ := choreRepo.Create(ctx, choreapp.Chore{Name: "B", CreatedByUserID: users[0].ID, LastAssignedIndex: a1.LastAssignedIndex})
+	c2, _ := choreRepo.Create(ctx, choreapp.Chore{Name: "B", CreatedByUserID: users[0].ID, LastAssignedIndex: firstAssignment.LastAssignedIndex})
 	a2, err := service.AssignNextUser(ctx, c2)
 	if err != nil {
 		t.Fatalf("second assign: %v", err)
 	}
 
-	if *a1.AssignedToUserID == *a2.AssignedToUserID {
+	if *firstAssignment.AssignedToUserID == *a2.AssignedToUserID {
 		t.Error("rotation should still advance when every candidate is overdue")
 	}
 }
@@ -417,12 +417,12 @@ func TestChoreService_Assignment_UsesSeriesPoolAndCursor(t *testing.T) {
 	// Give the occurrence a DIFFERENT per-chore pool to prove the series wins.
 	choreRepo.SetEligibleAssignees(ctx, c1.ID, []string{users[0].ID, users[2].ID})
 
-	a1, err := service.AssignNextUser(ctx, c1)
+	firstAssignment, err := service.AssignNextUser(ctx, c1)
 	if err != nil {
 		t.Fatalf("assign occ1: %v", err)
 	}
-	if *a1.AssignedToUserID != users[1].ID {
-		t.Errorf("series pool must be authoritative; expected users[1], got %s", *a1.AssignedToUserID)
+	if *firstAssignment.AssignedToUserID != users[1].ID {
+		t.Errorf("series pool must be authoritative; expected users[1], got %s", *firstAssignment.AssignedToUserID)
 	}
 
 	series, _ := seriesRepo.FindByID(ctx, seriesID)
@@ -430,8 +430,8 @@ func TestChoreService_Assignment_UsesSeriesPoolAndCursor(t *testing.T) {
 		t.Errorf("rotation cursor should advance to users[1], got %v", series.RotationCursorUserID)
 	}
 
-	a1.Status = choredomain.StatusCompleted
-	if err := choreRepo.Update(ctx, a1); err != nil {
+	firstAssignment.Status = choredomain.StatusCompleted
+	if err := choreRepo.Update(ctx, firstAssignment); err != nil {
 		t.Fatal(err)
 	}
 	seriesRepo.SetEligibleAssignees(ctx, seriesID, []string{users[0].ID, users[1].ID, users[2].ID})

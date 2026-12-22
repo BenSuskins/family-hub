@@ -49,8 +49,8 @@ func imageETag(imageBytes []byte, variant imageVariant) string {
 	return `"` + string(variant) + "-" + hex.EncodeToString(sum[:16]) + `"`
 }
 
-func etagMatches(r *http.Request, etag string) bool {
-	header := r.Header.Get("If-None-Match")
+func etagMatches(request *http.Request, etag string) bool {
+	header := request.Header.Get("If-None-Match")
 	if header == "" {
 		return false
 	}

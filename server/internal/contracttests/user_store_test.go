@@ -51,38 +51,38 @@ func (fake *userStoreFake) Find(ctx context.Context, id string) (app.User, error
 	return cloneContractUser(item), nil
 }
 
-func (fake *userStoreFake) SetRole(ctx context.Context, id string, role app.Role) error {
+func (fake *userStoreFake) SetRole(ctx context.Context, identifier string, role app.Role) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if item, ok := fake.items[id]; ok {
+	if item, ok := fake.items[identifier]; ok {
 		item.Role = role
 		item.UpdatedAt = time.Now()
-		fake.items[id] = item
+		fake.items[identifier] = item
 	}
 	return nil
 }
 
-func (fake *userStoreFake) SetAvatar(ctx context.Context, id, data string) error {
+func (fake *userStoreFake) SetAvatar(ctx context.Context, identifier, data string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if item, ok := fake.items[id]; ok {
-		item.AvatarURL = "/avatar/" + id
+	if item, ok := fake.items[identifier]; ok {
+		item.AvatarURL = "/avatar/" + identifier
 		item.UpdatedAt = time.Now()
-		fake.items[id] = item
+		fake.items[identifier] = item
 	}
 	return nil
 }
 
-func (fake *userStoreFake) ClearAvatar(ctx context.Context, id string) error {
+func (fake *userStoreFake) ClearAvatar(ctx context.Context, identifier string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if item, ok := fake.items[id]; ok {
+	if item, ok := fake.items[identifier]; ok {
 		item.AvatarURL = ""
 		item.UpdatedAt = time.Now()
-		fake.items[id] = item
+		fake.items[identifier] = item
 	}
 	return nil
 }

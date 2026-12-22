@@ -136,18 +136,18 @@ func weekly(states ...goals.State) goals.Goal {
 }
 
 func TestStreak(t *testing.T) {
-	const c, m, p, a = goals.Completed, goals.Missed, goals.Paused, goals.Active
+	const completed, missed, paused, active = goals.Completed, goals.Missed, goals.Paused, goals.Active
 	tests := []struct {
 		name          string
 		states        []goals.State
 		current, best int
 	}{
 		{"none", nil, 0, 0},
-		{"open period does not break it", []goals.State{c, c, a}, 2, 2},
-		{"grace and current periods are pending", []goals.State{c, c, a, a}, 2, 2},
-		{"a miss resets it", []goals.State{c, c, c, m, c}, 1, 3},
-		{"a pause is skipped", []goals.State{c, c, p, p, c}, 3, 3},
-		{"ends on a miss", []goals.State{c, m}, 0, 1},
+		{"open period does not break it", []goals.State{completed, completed, active}, 2, 2},
+		{"grace and current periods are pending", []goals.State{completed, completed, active, active}, 2, 2},
+		{"a miss resets it", []goals.State{completed, completed, completed, missed, completed}, 1, 3},
+		{"a pause is skipped", []goals.State{completed, completed, paused, paused, completed}, 3, 3},
+		{"ends on a miss", []goals.State{completed, missed}, 0, 1},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

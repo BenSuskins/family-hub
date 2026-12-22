@@ -52,19 +52,19 @@ func (fake *inventoryCatalogueFake) FindAllAreas(ctx context.Context) ([]invento
 	return areas, nil
 }
 
-func (fake *inventoryCatalogueFake) FindAreaByID(ctx context.Context, id string) (inventorydomain.Area, error) {
+func (fake *inventoryCatalogueFake) FindAreaByID(ctx context.Context, identifier string) (inventorydomain.Area, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return inventorydomain.Area{}, err
 	}
-	area, ok := fake.areas[id]
+	area, ok := fake.areas[identifier]
 	if !ok {
 		return inventorydomain.Area{}, inventorydomain.ErrAreaNotFound
 	}
 	area.Items = []inventorydomain.Item{}
 	for _, item := range fake.items {
-		if item.AreaID == id {
+		if item.AreaID == identifier {
 			area.Items = append(area.Items, item)
 		}
 	}
@@ -120,28 +120,28 @@ func (fake *inventoryCatalogueFake) UpdateArea(ctx context.Context, area invento
 	return nil
 }
 
-func (fake *inventoryCatalogueFake) DeleteArea(ctx context.Context, id string) error {
+func (fake *inventoryCatalogueFake) DeleteArea(ctx context.Context, identifier string) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	delete(fake.areas, id)
+	delete(fake.areas, identifier)
 	for key, item := range fake.items {
-		if item.AreaID == id {
+		if item.AreaID == identifier {
 			delete(fake.items, key)
 		}
 	}
 	return nil
 }
 
-func (fake *inventoryCatalogueFake) FindItemByID(ctx context.Context, id string) (inventorydomain.Item, error) {
+func (fake *inventoryCatalogueFake) FindItemByID(ctx context.Context, identifier string) (inventorydomain.Item, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return inventorydomain.Item{}, err
 	}
-	item, ok := fake.items[id]
+	item, ok := fake.items[identifier]
 	if !ok {
 		return inventorydomain.Item{}, inventorydomain.ErrItemNotFound
 	}
@@ -195,13 +195,13 @@ func (fake *inventoryCatalogueFake) UpdateItem(ctx context.Context, item invento
 	return nil
 }
 
-func (fake *inventoryCatalogueFake) DeleteItem(ctx context.Context, id string) error {
+func (fake *inventoryCatalogueFake) DeleteItem(ctx context.Context, identifier string) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	delete(fake.items, id)
+	delete(fake.items, identifier)
 	return nil
 }
 

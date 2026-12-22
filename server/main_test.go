@@ -28,10 +28,10 @@ func TestShutdownCancelsWorkersAndDrainsActiveRequests(t *testing.T) {
 	release := make(chan struct{})
 	workerStarted := make(chan struct{})
 	workerStopped := make(chan struct{})
-	server := &lifecycleHTTPServer{server: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := &lifecycleHTTPServer{server: &http.Server{Handler: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		close(started)
 		<-release
-		w.WriteHeader(http.StatusNoContent)
+		writer.WriteHeader(http.StatusNoContent)
 	})}, listener: listener}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -139,7 +139,11 @@ func TestShutdownClosesRequestsAfterDeadline(t *testing.T) {
 	}
 	started := make(chan struct{})
 	finished := make(chan struct{})
-	handler := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done(); close(finished) })
+	handler := http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		close(started)
+		<-request.Context().Done()
+		close(finished)
+	})
 	server := &lifecycleHTTPServer{server: &http.Server{Handler: handler}, listener: listener}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

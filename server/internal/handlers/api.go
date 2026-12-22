@@ -84,148 +84,148 @@ func NewAPIHandler(
 	}
 }
 
-func (handler *APIHandler) ClientConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
+func (handler *APIHandler) ClientConfig(writer http.ResponseWriter, request *http.Request) {
+	writeJSON(writer, http.StatusOK, map[string]string{
 		"clientID": handler.clientID,
 		"issuer":   handler.oidcIssuer,
 	})
 }
 
-func (handler *APIHandler) ExchangeToken(w http.ResponseWriter, r *http.Request) {
-	authHeader := r.Header.Get("Authorization")
+func (handler *APIHandler) ExchangeToken(writer http.ResponseWriter, request *http.Request) {
+	authHeader := request.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		writeJSONError(w, http.StatusUnauthorized, "missing bearer token")
+		writeJSONError(writer, http.StatusUnauthorized, "missing bearer token")
 		return
 	}
-	result, err := handler.identity.Exchange(r.Context(), strings.TrimPrefix(authHeader, "Bearer "), r.URL.Query().Get("client"))
+	result, err := handler.identity.Exchange(request.Context(), strings.TrimPrefix(authHeader, "Bearer "), request.URL.Query().Get("client"))
 	if err != nil {
 		switch {
 		case errors.Is(err, identityapp.ErrInvalidToken):
-			writeJSONError(w, http.StatusUnauthorized, "invalid token")
+			writeJSONError(writer, http.StatusUnauthorized, "invalid token")
 		case errors.Is(err, identityapp.ErrProviderRequest):
-			writeAPIError(w, r, http.StatusInternalServerError, "internal error", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "internal error", err)
 		case errors.Is(err, identityapp.ErrProviderUnavailable):
-			writeAPIError(w, r, http.StatusBadGateway, "identity provider unavailable", err)
+			writeAPIError(writer, request, http.StatusBadGateway, "identity provider unavailable", err)
 		case errors.Is(err, identityapp.ErrProviderResponse):
-			writeAPIError(w, r, http.StatusBadGateway, "invalid identity provider response", err)
+			writeAPIError(writer, request, http.StatusBadGateway, "invalid identity provider response", err)
 		case errors.Is(err, identityapp.ErrLookup):
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to look up user", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to look up user", err)
 		case errors.Is(err, identityapp.ErrCount):
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to determine user role", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to determine user role", err)
 		case errors.Is(err, identityapp.ErrCreateUser):
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to create user", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to create user", err)
 		case errors.Is(err, identityapp.ErrReplaceToken):
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to replace client token", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to replace client token", err)
 		case errors.Is(err, identityapp.ErrGenerateToken):
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to generate token", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to generate token", err)
 		default:
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to create token", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to create token", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"token": result.Token, "user": mapIdentityUser(result.User)})
+	writeJSON(writer, http.StatusOK, map[string]interface{}{"token": result.Token, "user": mapIdentityUser(result.User)})
 }
 
-func (handler *APIHandler) Me(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) Me(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
-	writeJSON(w, http.StatusOK, user)
+	writeJSON(writer, http.StatusOK, user)
 }
 
-func (handler *APIHandler) ListChores(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) ListChores(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	filter := choreapp.ChoreFilter{}
 
-	if status := r.URL.Query().Get("status"); status != "" {
+	if status := request.URL.Query().Get("status"); status != "" {
 		s := choredomain.Status(status)
 		filter.Status = &s
 	}
-	if assignedTo := r.URL.Query().Get("assigned_to"); assignedTo != "" {
+	if assignedTo := request.URL.Query().Get("assigned_to"); assignedTo != "" {
 		filter.AssignedToUser = &assignedTo
 	}
 
 	chores, err := handler.choreService.FindChores(ctx, filter)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load chores", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chores", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapChores(chores))
+	writeJSON(writer, http.StatusOK, mapChores(chores))
 }
 
-func (handler *APIHandler) GetChore(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	chore, err := handler.choreService.FindChore(ctx, chi.URLParam(r, "id"))
+func (handler *APIHandler) GetChore(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	chore, err := handler.choreService.FindChore(ctx, chi.URLParam(request, "id"))
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "chore not found")
+		writeJSONError(writer, http.StatusNotFound, "chore not found")
 		return
 	}
 	if chore.Status == choredomain.StatusSkipped || chore.Status == choredomain.StatusSuperseded {
-		writeJSONError(w, 409, "chore is no longer outstanding")
+		writeJSONError(writer, 409, "chore is no longer outstanding")
 		return
 	}
-	writeJSON(w, http.StatusOK, mapChore(chore))
+	writeJSON(writer, http.StatusOK, mapChore(chore))
 }
 
-func (handler *APIHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) ListUsers(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	users, err := handler.users.List(ctx)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load users", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load users", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapUsers(users))
+	writeJSON(writer, http.StatusOK, mapUsers(users))
 }
 
-func (handler *APIHandler) GetUser(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	user, err := handler.users.Find(ctx, chi.URLParam(r, "id"))
+func (handler *APIHandler) GetUser(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	user, err := handler.users.Find(ctx, chi.URLParam(request, "id"))
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "user not found")
+		writeJSONError(writer, http.StatusNotFound, "user not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, mapUser(user))
+	writeJSON(writer, http.StatusOK, mapUser(user))
 }
 
-func (handler *APIHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) ListCategories(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	categories, err := handler.categories.List(ctx)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load categories", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load categories", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapCategories(categories))
+	writeJSON(writer, http.StatusOK, mapCategories(categories))
 }
 
-func (handler *APIHandler) DashboardStats(w http.ResponseWriter, r *http.Request) {
-	stats, err := handler.dashboard.Stats(r.Context(), r.URL.Query().Get("departures") == "true")
+func (handler *APIHandler) DashboardStats(writer http.ResponseWriter, request *http.Request) {
+	stats, err := handler.dashboard.Stats(request.Context(), request.URL.Query().Get("departures") == "true")
 	if err != nil {
 		if len(stats.Unavailable) == 0 {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load household dashboard", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load household dashboard", err)
 			return
 		}
-		slog.WarnContext(r.Context(), "partial dashboard", "sections", stats.Unavailable, "error", err)
+		slog.WarnContext(request.Context(), "partial dashboard", "sections", stats.Unavailable, "error", err)
 	}
-	writeJSON(w, http.StatusOK, mapDashboard(stats))
+	writeJSON(writer, http.StatusOK, mapDashboard(stats))
 }
 
-func (handler *APIHandler) CreateToken(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) CreateToken(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
 	var name string
-	if ct := r.Header.Get("Content-Type"); strings.Contains(ct, "application/json") {
+	if ct := request.Header.Get("Content-Type"); strings.Contains(ct, "application/json") {
 		var body struct {
 			Name string `json:"name"`
 		}
-		if !decodeJSONBody(w, r, &body) {
+		if !decodeJSONBody(writer, request, &body) {
 			return
 		}
 		name = body.Name
 	} else {
-		name = r.FormValue("name")
+		name = request.FormValue("name")
 	}
 	if name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -235,55 +235,55 @@ func (handler *APIHandler) CreateToken(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, identityapp.ErrGenerateToken) {
 			message = "failed to generate token"
 		}
-		writeAPIError(w, r, http.StatusInternalServerError, message, err)
+		writeAPIError(writer, request, http.StatusInternalServerError, message, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]interface{}{"id": created.ID, "name": created.Name, "token": created.Token})
+	writeJSON(writer, http.StatusCreated, map[string]interface{}{"id": created.ID, "name": created.Name, "token": created.Token})
 }
 
-func (handler *APIHandler) DeleteToken(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	id := chi.URLParam(r, "id")
+func (handler *APIHandler) DeleteToken(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	id := chi.URLParam(request, "id")
 
 	if err := handler.tokens.Delete(ctx, id); err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to delete token", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete token", err)
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
+	writer.WriteHeader(http.StatusOK)
 }
 
-func (handler *APIHandler) CompleteChore(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) CompleteChore(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
-	choreID := chi.URLParam(r, "id")
+	choreID := chi.URLParam(request, "id")
 
 	if err := handler.choreService.CompleteChore(ctx, choreID, user.ID); err != nil {
 		switch {
 		case errors.Is(err, choreapp.ErrChoreAlreadyComplete):
-			writeJSONError(w, http.StatusConflict, "chore is already complete")
+			writeJSONError(writer, http.StatusConflict, "chore is already complete")
 		case errors.Is(err, choreapp.ErrChoreNotFound):
-			writeJSONError(w, http.StatusNotFound, "chore not found")
+			writeJSONError(writer, http.StatusNotFound, "chore not found")
 		default:
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to complete chore", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to complete chore", err)
 		}
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) ListMeals(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) ListMeals(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 
-	weekParam := r.URL.Query().Get("week")
+	weekParam := request.URL.Query().Get("week")
 	if weekParam == "" {
 		weekParam = time.Now().Format(DateFormat)
 	}
 
 	weekStart, err := time.Parse(DateFormat, weekParam)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "invalid week format, use YYYY-MM-DD")
+		writeJSONError(writer, http.StatusBadRequest, "invalid week format, use YYYY-MM-DD")
 		return
 	}
 
@@ -294,18 +294,18 @@ func (handler *APIHandler) ListMeals(w http.ResponseWriter, r *http.Request) {
 		DateTo:   weekEnd.Format(DateFormat),
 	})
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load meals", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load meals", err)
 		return
 	}
 	if meals == nil {
 		meals = []mealapp.Meal{}
 	}
 
-	writeJSON(w, http.StatusOK, mealResponses(meals))
+	writeJSON(writer, http.StatusOK, mealResponses(meals))
 }
 
-func (handler *APIHandler) ListCalendar(w http.ResponseWriter, r *http.Request) {
-	query := calendarapp.ViewQuery{View: r.URL.Query().Get("view"), Date: r.URL.Query().Get("date"), Month: r.URL.Query().Get("month")}
+func (handler *APIHandler) ListCalendar(writer http.ResponseWriter, request *http.Request) {
+	query := calendarapp.ViewQuery{View: request.URL.Query().Get("view"), Date: request.URL.Query().Get("date"), Month: request.URL.Query().Get("month")}
 	query.OnFailure = func(source calendarapp.ViewFailureSource, failure error) {
 		switch source {
 		case calendarapp.ViewFailureLocation:
@@ -313,29 +313,29 @@ func (handler *APIHandler) ListCalendar(w http.ResponseWriter, r *http.Request) 
 			if errors.Is(failure, calendarapp.ErrViewLocationDecode) {
 				message = "decoding household timezone for calendar API"
 			}
-			slog.Error(message, "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusOK, "error", failure)
+			slog.Error(message, "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", failure)
 		case calendarapp.ViewFailureEvents:
-			observability.RecordDependencyFailure(r, "calendar_feed")
-			slog.Error("fetching calendar events for API", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusOK, "error", failure)
+			observability.RecordDependencyFailure(request, "calendar_feed")
+			slog.Error("fetching calendar events for API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", failure)
 		case calendarapp.ViewFailureMeals:
-			slog.Error("fetching meals for calendar API", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusOK, "error", failure)
+			slog.Error("fetching meals for calendar API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", failure)
 		}
 	}
-	result, err := handler.calendarView.List(r.Context(), query)
+	result, err := handler.calendarView.List(request.Context(), query)
 	if err != nil {
 		switch {
 		case errors.Is(err, calendarapp.ErrViewDate):
-			writeJSONError(w, http.StatusBadRequest, "invalid date format, use YYYY-MM-DD")
+			writeJSONError(writer, http.StatusBadRequest, "invalid date format, use YYYY-MM-DD")
 		case errors.Is(err, calendarapp.ErrViewMonth):
-			writeJSONError(w, http.StatusBadRequest, "invalid month format, use YYYY-MM")
+			writeJSONError(writer, http.StatusBadRequest, "invalid month format, use YYYY-MM")
 		case errors.Is(err, calendarapp.ErrViewForecast):
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load chore forecast", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chore forecast", err)
 		default:
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load chores", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chores", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, mapCalendarView(result))
+	writeJSON(writer, http.StatusOK, mapCalendarView(result))
 }
 
 func availabilityStatus(available bool) string {
@@ -345,34 +345,34 @@ func availabilityStatus(available bool) string {
 	return "available"
 }
 
-func (handler *APIHandler) ListRecipes(w http.ResponseWriter, r *http.Request) {
-	items, err := handler.recipes.List(r.Context())
+func (handler *APIHandler) ListRecipes(writer http.ResponseWriter, request *http.Request) {
+	items, err := handler.recipes.List(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load recipes", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load recipes", err)
 		return
 	}
 	responses := make([]recipeResponse, 0, len(items))
 	for _, item := range items {
 		responses = append(responses, mapRecipeResponse(item))
 	}
-	writeJSON(w, http.StatusOK, responses)
+	writeJSON(writer, http.StatusOK, responses)
 }
 
-func (handler *APIHandler) GetRecipe(w http.ResponseWriter, r *http.Request) {
-	item, err := handler.recipes.Detail(r.Context(), chi.URLParam(r, "id"))
+func (handler *APIHandler) GetRecipe(writer http.ResponseWriter, request *http.Request) {
+	item, err := handler.recipes.Detail(request.Context(), chi.URLParam(request, "id"))
 	if err != nil {
 		if errors.Is(err, recipeapp.ErrNotFound) {
-			writeJSONError(w, http.StatusNotFound, "recipe not found")
+			writeJSONError(writer, http.StatusNotFound, "recipe not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load recipe", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load recipe", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, mapRecipeResponse(item))
+	writeJSON(writer, http.StatusOK, mapRecipeResponse(item))
 }
 
-func (handler *APIHandler) SaveMeal(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) SaveMeal(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
 	var body struct {
@@ -381,12 +381,12 @@ func (handler *APIHandler) SaveMeal(w http.ResponseWriter, r *http.Request) {
 		Name     string `json:"name"`
 		RecipeID string `json:"recipeID,omitempty"`
 	}
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 
 	if body.Date == "" || body.MealType == "" || body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "date, mealType, and name are required")
+		writeJSONError(writer, http.StatusBadRequest, "date, mealType, and name are required")
 		return
 	}
 
@@ -403,32 +403,32 @@ func (handler *APIHandler) SaveMeal(w http.ResponseWriter, r *http.Request) {
 	saved, err := handler.mealService.Save(ctx, meal)
 	if err != nil {
 		if errors.Is(err, mealapp.ErrSave) {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to save meal", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to save meal", err)
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to retrieve saved meal", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to retrieve saved meal", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, mealResponseFor(saved))
+	writeJSON(writer, http.StatusOK, mealResponseFor(saved))
 }
 
-func (handler *APIHandler) DeleteMeal(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) DeleteMeal(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 
-	date := r.URL.Query().Get("date")
-	mealType := r.URL.Query().Get("mealType")
+	date := request.URL.Query().Get("date")
+	mealType := request.URL.Query().Get("mealType")
 
 	if date == "" || mealType == "" {
-		writeJSONError(w, http.StatusBadRequest, "date and mealType query params are required")
+		writeJSONError(writer, http.StatusBadRequest, "date and mealType query params are required")
 		return
 	}
 
 	if err := handler.mealService.Delete(ctx, date, mealapp.Type(mealType)); err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to delete meal", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete meal", err)
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 type choreAPIBody struct {
@@ -495,16 +495,16 @@ func (b choreAPIBody) applyTo(chore *choreapp.Chore) {
 	}
 }
 
-func (handler *APIHandler) CreateChore(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) CreateChore(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
 	var body choreAPIBody
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -517,36 +517,36 @@ func (handler *APIHandler) CreateChore(w http.ResponseWriter, r *http.Request) {
 
 	created, err := handler.choreService.CreateChore(ctx, chore, body.Assignees)
 	if err != nil {
-		writeAPIError(w, r, 500, "failed to create chore", err)
+		writeAPIError(writer, request, 500, "failed to create chore", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, mapChore(created))
+	writeJSON(writer, http.StatusCreated, mapChore(created))
 }
 
-func (handler *APIHandler) UpdateChore(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	choreID := chi.URLParam(r, "id")
+func (handler *APIHandler) UpdateChore(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	choreID := chi.URLParam(request, "id")
 
 	chore, err := handler.choreService.FindChore(ctx, choreID)
 	if err != nil {
 		if errors.Is(err, choreapp.ErrChoreNotFound) {
-			writeJSONError(w, http.StatusNotFound, "chore not found")
+			writeJSONError(writer, http.StatusNotFound, "chore not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load chore", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chore", err)
 		}
 		return
 	}
 
 	if chore.Status == choredomain.StatusSkipped || chore.Status == choredomain.StatusSuperseded {
-		writeJSONError(w, http.StatusConflict, "chore is no longer outstanding")
+		writeJSONError(writer, http.StatusConflict, "chore is no longer outstanding")
 		return
 	}
 	var body choreAPIBody
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -556,80 +556,80 @@ func (handler *APIHandler) UpdateChore(w http.ResponseWriter, r *http.Request) {
 	updated, err := handler.choreService.UpdateExistingChore(ctx, chore, body.Assignees)
 	if err != nil {
 		if errors.Is(err, choreapp.ErrChoreAlreadyComplete) {
-			writeJSONError(w, http.StatusConflict, "chore is no longer outstanding")
+			writeJSONError(writer, http.StatusConflict, "chore is no longer outstanding")
 			return
 		}
-		choreDefinitionError(w, r, err)
+		choreDefinitionError(writer, request, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapChore(updated))
+	writeJSON(writer, http.StatusOK, mapChore(updated))
 }
 
-func (handler *APIHandler) DeleteChore(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	choreID := chi.URLParam(r, "id")
+func (handler *APIHandler) DeleteChore(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	choreID := chi.URLParam(request, "id")
 
 	task, err := handler.choreService.FindChore(ctx, choreID)
 	if err != nil {
 		if errors.Is(err, choreapp.ErrChoreNotFound) {
-			writeJSONError(w, http.StatusNotFound, "chore not found")
+			writeJSONError(writer, http.StatusNotFound, "chore not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load chore", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chore", err)
 		}
 		return
 	}
 	if err := handler.choreService.DeleteExistingChore(ctx, task); err != nil {
-		choreDefinitionError(w, r, err)
+		choreDefinitionError(writer, request, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) CreateRecipe(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) CreateRecipe(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
 	var body recipeRequest
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Title == "" {
-		writeJSONError(w, http.StatusBadRequest, "title is required")
+		writeJSONError(writer, http.StatusBadRequest, "title is required")
 		return
 	}
 	recipe := body.recipe()
 	recipe.CreatedByUserID = user.ID
 	created, err := handler.recipes.Create(ctx, recipe, body.ImageData)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to create recipe", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to create recipe", err)
 		return
 	}
 	if created.ImageError != nil {
-		slog.Error("saving recipe image via API", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusCreated, "error", created.ImageError)
+		slog.Error("saving recipe image via API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusCreated, "error", created.ImageError)
 	}
-	writeJSON(w, http.StatusCreated, mapRecipeResponse(created.Recipe))
+	writeJSON(writer, http.StatusCreated, mapRecipeResponse(created.Recipe))
 }
 
-func (handler *APIHandler) ExtractRecipe(w http.ResponseWriter, r *http.Request) {
+func (handler *APIHandler) ExtractRecipe(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		URL string `json:"url"`
 	}
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.URL == "" {
-		writeJSONError(w, http.StatusBadRequest, "url is required")
+		writeJSONError(writer, http.StatusBadRequest, "url is required")
 		return
 	}
 
-	recipe, err := handler.recipeExtractor.Import(r.Context(), body.URL)
+	recipe, err := handler.recipeExtractor.Import(request.Context(), body.URL)
 	if err != nil {
-		slog.Error("extracting recipe", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusUnprocessableEntity, "error_type", fmt.Sprintf("%T", err))
-		writeJSONError(w, http.StatusUnprocessableEntity, "failed to extract recipe from URL")
+		slog.Error("extracting recipe", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusUnprocessableEntity, "error_type", fmt.Sprintf("%T", err))
+		writeJSONError(writer, http.StatusUnprocessableEntity, "failed to extract recipe from URL")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, struct {
+	writeJSON(writer, http.StatusOK, struct {
 		Title       string   `json:"title"`
 		Ingredients []string `json:"ingredients"`
 		Steps       []string `json:"steps"`
@@ -640,29 +640,29 @@ func (handler *APIHandler) ExtractRecipe(w http.ResponseWriter, r *http.Request)
 	}{recipe.Title, recipe.Ingredients, recipe.Steps, recipe.PrepTime, recipe.CookTime, recipe.Servings, recipe.ImageURL})
 }
 
-func (handler *APIHandler) UpdateRecipe(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	recipeID := chi.URLParam(r, "id")
+func (handler *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	recipeID := chi.URLParam(request, "id")
 	existing, err := handler.recipes.PrepareUpdate(ctx, recipeID)
 	if err != nil {
 		if errors.Is(err, recipeapp.ErrNotFound) {
-			writeJSONError(w, http.StatusNotFound, "recipe not found")
+			writeJSONError(writer, http.StatusNotFound, "recipe not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load recipe", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load recipe", err)
 		}
 		return
 	}
 	var body recipeRequest
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Title == "" {
-		writeJSONError(w, http.StatusBadRequest, "title is required")
+		writeJSONError(writer, http.StatusBadRequest, "title is required")
 		return
 	}
 	updated, err := handler.recipes.Update(ctx, existing, body.recipe(), body.ImageData)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to update recipe", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to update recipe", err)
 		return
 	}
 	if updated.ImageError != nil {
@@ -670,43 +670,43 @@ func (handler *APIHandler) UpdateRecipe(w http.ResponseWriter, r *http.Request) 
 		if body.ImageData != nil && *body.ImageData == "" {
 			message = "clearing recipe image via API"
 		}
-		slog.Error(message, "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusOK, "error", updated.ImageError)
+		slog.Error(message, "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", updated.ImageError)
 	}
 	response := mapRecipeResponse(updated.Recipe)
 	if updated.ReloadFallback {
 		normalizeLegacyRecipeFallback(&response)
 	}
-	writeJSON(w, http.StatusOK, response)
+	writeJSON(writer, http.StatusOK, response)
 }
 
-func (handler *APIHandler) DeleteRecipe(w http.ResponseWriter, r *http.Request) {
-	result, err := handler.recipes.Delete(r.Context(), chi.URLParam(r, "id"))
+func (handler *APIHandler) DeleteRecipe(writer http.ResponseWriter, request *http.Request) {
+	result, err := handler.recipes.Delete(request.Context(), chi.URLParam(request, "id"))
 	if result.MealUnlinkError != nil {
-		slog.Error("clearing recipe from meal plans via API", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusNoContent, "error", result.MealUnlinkError)
+		slog.Error("clearing recipe from meal plans via API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusNoContent, "error", result.MealUnlinkError)
 	}
 	if err != nil {
 		if errors.Is(err, recipeapp.ErrNotFound) {
-			writeJSONError(w, http.StatusNotFound, "recipe not found")
+			writeJSONError(writer, http.StatusNotFound, "recipe not found")
 		} else if errors.Is(err, recipeapp.ErrLookup) {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load recipe", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load recipe", err)
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to delete recipe", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete recipe", err)
 		}
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) UploadAvatar(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
-	if err := r.ParseMultipartForm(maxAvatarBytes + 1024); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "failed to parse form")
+	if err := request.ParseMultipartForm(maxAvatarBytes + 1024); err != nil {
+		writeJSONError(writer, http.StatusBadRequest, "failed to parse form")
 		return
 	}
 
-	imageBytes, contentType, ok := readUploadedImage(w, r, "avatar", maxAvatarBytes)
+	imageBytes, contentType, ok := readUploadedImage(writer, request, "avatar", maxAvatarBytes)
 	if !ok {
 		return
 	}
@@ -715,78 +715,78 @@ func (handler *APIHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) 
 	updated, err := handler.users.SaveAvatar(ctx, user.ID, dataURI)
 	if err != nil {
 		if errors.Is(err, userapp.ErrReload) {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to reload user", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to reload user", err)
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to save avatar", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to save avatar", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, mapUser(updated))
+	writeJSON(writer, http.StatusOK, mapUser(updated))
 }
 
-func (handler *APIHandler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) DeleteAvatar(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
 	if err := handler.users.RemoveAvatar(ctx, user.ID); err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to remove avatar", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to remove avatar", err)
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) PromoteUser(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	userID := chi.URLParam(r, "id")
+func (handler *APIHandler) PromoteUser(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	userID := chi.URLParam(request, "id")
 
 	updated, err := handler.users.ChangeRole(ctx, userID, userapp.RoleAdmin)
 	if err != nil {
 		if errors.Is(err, userapp.ErrReload) {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to reload user", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to reload user", err)
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to promote user", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to promote user", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, mapUser(updated))
+	writeJSON(writer, http.StatusOK, mapUser(updated))
 }
 
-func (handler *APIHandler) DemoteUser(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	userID := chi.URLParam(r, "id")
+func (handler *APIHandler) DemoteUser(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	userID := chi.URLParam(request, "id")
 
 	updated, err := handler.users.ChangeRole(ctx, userID, userapp.RoleMember)
 	if err != nil {
 		if errors.Is(err, userapp.ErrReload) {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to reload user", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to reload user", err)
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to demote user", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to demote user", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, mapUser(updated))
+	writeJSON(writer, http.StatusOK, mapUser(updated))
 }
 
-func (handler *APIHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) GetSettings(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	settings, err := handler.generalSettings.GeneralSettings(ctx)
 	if err != nil {
 		message := "failed to load family name setting"
 		if errors.Is(err, householdapp.ErrMealWeekSetting) {
 			message = "failed to load meal week setting"
 		}
-		writeAPIError(w, r, http.StatusInternalServerError, message, err)
+		writeAPIError(writer, request, http.StatusInternalServerError, message, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"meal_week_start": settings.MealWeekStart, "family_name": settings.FamilyName})
+	writeJSON(writer, http.StatusOK, map[string]string{"meal_week_start": settings.MealWeekStart, "family_name": settings.FamilyName})
 }
 
-func (handler *APIHandler) PatchSettings(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) PatchSettings(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 
 	var body map[string]json.RawMessage
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	updates := make(map[string]string)
@@ -794,59 +794,59 @@ func (handler *APIHandler) PatchSettings(w http.ResponseWriter, r *http.Request)
 		if raw, supplied := body[key]; supplied {
 			var value string
 			if err := json.Unmarshal(raw, &value); err != nil || value == "" || (key == householdapp.MealWeekStartKey && !householdapp.ValidMealWeekStart(value)) {
-				writeJSONError(w, http.StatusBadRequest, "invalid "+key)
+				writeJSONError(writer, http.StatusBadRequest, "invalid "+key)
 				return
 			}
 			updates[key] = value
 		}
 	}
 	if len(updates) == 0 {
-		writeJSONError(w, http.StatusBadRequest, "at least one setting is required")
+		writeJSONError(writer, http.StatusBadRequest, "at least one setting is required")
 		return
 	}
 	if err := handler.generalSettings.UpdateGeneralSettings(ctx, updates); err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to update settings", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to update settings", err)
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) CreateCategory(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
 	var body struct {
 		Name string `json:"name"`
 	}
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
 	created, err := handler.categories.Create(ctx, body.Name, user.ID)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to create category", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to create category", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, mapCategory(created))
+	writeJSON(writer, http.StatusCreated, mapCategory(created))
 }
 
-func (handler *APIHandler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	categoryID := chi.URLParam(r, "id")
+func (handler *APIHandler) UpdateCategory(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	categoryID := chi.URLParam(request, "id")
 
 	var body struct {
 		Name string `json:"name"`
 	}
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -856,73 +856,73 @@ func (handler *APIHandler) UpdateCategory(w http.ResponseWriter, r *http.Request
 		if errors.Is(err, categoryapp.ErrReload) {
 			message = "failed to reload category"
 		}
-		writeAPIError(w, r, http.StatusInternalServerError, message, err)
+		writeAPIError(writer, request, http.StatusInternalServerError, message, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapCategory(category))
+	writeJSON(writer, http.StatusOK, mapCategory(category))
 }
 
-func (handler *APIHandler) DeleteCategory(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	categoryID := chi.URLParam(r, "id")
+func (handler *APIHandler) DeleteCategory(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	categoryID := chi.URLParam(request, "id")
 
 	if err := handler.categories.Delete(ctx, categoryID); err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to delete category", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete category", err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) ListTokens(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) ListTokens(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	tokens, err := handler.tokens.List(ctx)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load tokens", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load tokens", err)
 		return
 	}
 	if tokens == nil {
 		tokens = []identityapp.TokenRecord{}
 	}
-	writeJSON(w, http.StatusOK, mapTokens(tokens))
+	writeJSON(writer, http.StatusOK, mapTokens(tokens))
 }
 
-func writeJSON(w http.ResponseWriter, status int, data interface{}) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(data)
+func writeJSON(writer http.ResponseWriter, status int, data interface{}) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+	json.NewEncoder(writer).Encode(data)
 }
 
-func writeJSONError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
+func writeJSONError(writer http.ResponseWriter, status int, message string) {
+	writeJSON(writer, status, map[string]string{"error": message})
 }
 
-func writeAPIError(w http.ResponseWriter, r *http.Request, status int, message string, err error) {
-	slog.Error("API request failed", "method", r.Method, "route", observability.RoutePattern(r), "status", status, "error", err)
-	writeJSONError(w, status, message)
+func writeAPIError(writer http.ResponseWriter, request *http.Request, status int, message string, err error) {
+	slog.Error("API request failed", "method", request.Method, "route", observability.RoutePattern(request), "status", status, "error", err)
+	writeJSONError(writer, status, message)
 }
 
-func decodeJSONBody(w http.ResponseWriter, r *http.Request, dest interface{}) bool {
-	return decodeJSONBodyWithLimit(w, r, dest, maxJSONRequestBytes)
+func decodeJSONBody(writer http.ResponseWriter, request *http.Request, dest interface{}) bool {
+	return decodeJSONBodyWithLimit(writer, request, dest, maxJSONRequestBytes)
 }
 
-func decodeJSONBodyWithLimit(w http.ResponseWriter, r *http.Request, dest interface{}, maximumBytes int64) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maximumBytes)
-	decoder := json.NewDecoder(r.Body)
+func decodeJSONBodyWithLimit(writer http.ResponseWriter, request *http.Request, dest interface{}, maximumBytes int64) bool {
+	request.Body = http.MaxBytesReader(writer, request.Body, maximumBytes)
+	decoder := json.NewDecoder(request.Body)
 	if err := decoder.Decode(dest); err != nil {
 		var maxBytesError *http.MaxBytesError
 		if errors.As(err, &maxBytesError) {
-			writeJSONError(w, http.StatusRequestEntityTooLarge, "request body exceeds size limit")
+			writeJSONError(writer, http.StatusRequestEntityTooLarge, "request body exceeds size limit")
 			return false
 		}
-		writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
+		writeJSONError(writer, http.StatusBadRequest, "invalid JSON body")
 		return false
 	}
 	if err := decoder.Decode(new(interface{})); err != io.EOF {
 		var maxBytesError *http.MaxBytesError
 		if errors.As(err, &maxBytesError) {
-			writeJSONError(w, http.StatusRequestEntityTooLarge, "request body exceeds size limit")
+			writeJSONError(writer, http.StatusRequestEntityTooLarge, "request body exceeds size limit")
 		} else {
-			writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
+			writeJSONError(writer, http.StatusBadRequest, "invalid JSON body")
 		}
 		return false
 	}

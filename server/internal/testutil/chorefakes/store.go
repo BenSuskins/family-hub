@@ -337,24 +337,24 @@ func (store *Store) FindAll(ctx context.Context, filter app.ChoreFilter) ([]app.
 			}
 		}
 		sort.SliceStable(result, func(i, j int) bool {
-			a, b := result[i], result[j]
+			first, second := result[i], result[j]
 			switch filter.OrderBy {
 			case app.OrderHistory:
-				left, right := historyDate(a), historyDate(b)
+				left, right := historyDate(first), historyDate(second)
 				if left.Equal(right) {
-					return a.ID > b.ID
+					return first.ID > second.ID
 				}
 				return left.After(right)
 			case app.OrderCompleted:
-				if datesEqual(a.CompletedAt, b.CompletedAt) {
-					return a.Name < b.Name
+				if datesEqual(first.CompletedAt, second.CompletedAt) {
+					return first.Name < second.Name
 				}
-				return later(a.CompletedAt, b.CompletedAt)
+				return later(first.CompletedAt, second.CompletedAt)
 			default:
-				if datesEqual(a.DueDate, b.DueDate) {
-					return a.Name < b.Name
+				if datesEqual(first.DueDate, second.DueDate) {
+					return first.Name < second.Name
 				}
-				return earlier(a.DueDate, b.DueDate)
+				return earlier(first.DueDate, second.DueDate)
 			}
 		})
 		if filter.Limit > 0 && len(result) > filter.Limit {
@@ -400,29 +400,29 @@ func (store *Store) FindOverdueChores(ctx context.Context, now time.Time) ([]app
 	return result, nil
 }
 
-func (store *Store) MarkOverdue(ctx context.Context, id string) error {
+func (store *Store) MarkOverdue(ctx context.Context, identifier string) error {
 	return store.access(ctx, func(current *state) error {
-		task, ok := current.Chores[id]
+		task, ok := current.Chores[identifier]
 		if ok && task.Status == domain.StatusPending {
 			task.Status = domain.StatusOverdue
 			task.UpdatedAt = time.Now()
-			current.Chores[id] = task
+			current.Chores[identifier] = task
 		}
 		return nil
 	})
 }
 
-func (store *Store) SetEligibleAssignees(ctx context.Context, id string, users []string) error {
+func (store *Store) SetEligibleAssignees(ctx context.Context, identifier string, users []string) error {
 	return store.access(ctx, func(current *state) error {
 		if len(users) > 0 {
-			if _, ok := current.Chores[id]; !ok {
+			if _, ok := current.Chores[identifier]; !ok {
 				return errors.New("chore does not exist")
 			}
 			if !validEligible(current, users) {
 				return errors.New("invalid eligible users")
 			}
 		}
-		current.Eligible[id] = clone(users)
+		current.Eligible[identifier] = clone(users)
 		return nil
 	})
 }
@@ -592,47 +592,47 @@ func (series *Series) Update(ctx context.Context, definition app.ChoreSeries) er
 	})
 }
 
-func (series *Series) SetRotationCursor(ctx context.Context, id, userID string) error {
+func (series *Series) SetRotationCursor(ctx context.Context, identifier, userID string) error {
 	return series.store.access(ctx, func(current *state) error {
-		definition, ok := current.Series[id]
+		definition, ok := current.Series[identifier]
 		if ok && !hasUser(current, userID) {
 			return errors.New("user does not exist")
 		}
 		if ok {
 			definition.RotationCursorUserID = &userID
-			current.Series[id] = definition
+			current.Series[identifier] = definition
 		}
 		return nil
 	})
 }
 
-func (series *Series) MarkDeleted(ctx context.Context, id string) error {
+func (series *Series) MarkDeleted(ctx context.Context, identifier string) error {
 	return series.store.access(ctx, func(current *state) error {
-		definition, ok := current.Series[id]
+		definition, ok := current.Series[identifier]
 		if ok && definition.DeletedAt == nil {
 			now := time.Now()
 			definition.DeletedAt = &now
-			current.Series[id] = definition
+			current.Series[identifier] = definition
 		}
 		return nil
 	})
 }
 
-func (series *Series) SetEligibleAssignees(ctx context.Context, id string, users []string) error {
+func (series *Series) SetEligibleAssignees(ctx context.Context, identifier string, users []string) error {
 	return series.store.access(ctx, func(current *state) error {
-		definition, ok := current.Series[id]
+		definition, found := current.Series[identifier]
 		if len(users) > 0 {
-			if !ok {
+			if !found {
 				return errors.New("series does not exist")
 			}
 			if !validEligible(current, users) {
 				return errors.New("invalid eligible users")
 			}
 		}
-		if ok {
+		if found {
 			definition.EligibleAssignees = clone(users)
 			sort.Strings(definition.EligibleAssignees)
-			current.Series[id] = definition
+			current.Series[identifier] = definition
 		}
 		return nil
 	})

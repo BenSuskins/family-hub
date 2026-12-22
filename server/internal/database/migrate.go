@@ -13,8 +13,8 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-func Migrate(db *sql.DB) error {
-	if err := convertLegacyMigrationsTable(db); err != nil {
+func Migrate(database *sql.DB) error {
+	if err := convertLegacyMigrationsTable(database); err != nil {
 		return err
 	}
 
@@ -28,7 +28,7 @@ func Migrate(db *sql.DB) error {
 	// connection rather than wrapping it in a transaction. This is required by
 	// migration 016, which toggles PRAGMA foreign_keys (a no-op inside a
 	// transaction) to rebuild the chores table without cascade-deleting children.
-	driver, err := sqlitedriver.WithInstance(db, &sqlitedriver.Config{NoTxWrap: true})
+	driver, err := sqlitedriver.WithInstance(database, &sqlitedriver.Config{NoTxWrap: true})
 	if err != nil {
 		return fmt.Errorf("creating sqlite driver: %w", err)
 	}
@@ -45,9 +45,9 @@ func Migrate(db *sql.DB) error {
 	return nil
 }
 
-func convertLegacyMigrationsTable(db *sql.DB) error {
+func convertLegacyMigrationsTable(database *sql.DB) error {
 	var hasLegacyColumn int
-	err := db.QueryRow(`
+	err := database.QueryRow(`
 		SELECT COUNT(*) FROM pragma_table_info('schema_migrations') WHERE name = 'applied_at'
 	`).Scan(&hasLegacyColumn)
 	if err != nil {
@@ -58,17 +58,17 @@ func convertLegacyMigrationsTable(db *sql.DB) error {
 	}
 
 	var maxVersion sql.NullInt64
-	if err := db.QueryRow("SELECT MAX(version) FROM schema_migrations").Scan(&maxVersion); err != nil {
+	if err := database.QueryRow("SELECT MAX(version) FROM schema_migrations").Scan(&maxVersion); err != nil {
 		return fmt.Errorf("reading max migration version: %w", err)
 	}
 	if !maxVersion.Valid {
-		if _, err := db.Exec("DROP TABLE schema_migrations"); err != nil {
+		if _, err := database.Exec("DROP TABLE schema_migrations"); err != nil {
 			return fmt.Errorf("dropping empty legacy migrations table: %w", err)
 		}
 		return nil
 	}
 
-	transaction, err := db.Begin()
+	transaction, err := database.Begin()
 	if err != nil {
 		return fmt.Errorf("beginning legacy migration transaction: %w", err)
 	}

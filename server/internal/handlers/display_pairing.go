@@ -55,190 +55,190 @@ func NewDisplayPairingHandler(settings *displayapp.Settings, pairing *displayapp
 	return &DisplayPairingHandler{settings: settings, pairing: pairing}
 }
 
-func (handler *DisplayPairingHandler) CreateChallenge(w http.ResponseWriter, r *http.Request) {
-	challenge, err := handler.pairing.Create(r.Context())
+func (handler *DisplayPairingHandler) CreateChallenge(writer http.ResponseWriter, request *http.Request) {
+	challenge, err := handler.pairing.Create(request.Context())
 	if err != nil {
 		if errors.Is(err, displayapp.ErrSecretGeneration) {
-			writeAPIError(w, r, http.StatusInternalServerError, "could not create pairing code", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "could not create pairing code", err)
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "could not create pairing request", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "could not create pairing request", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"challengeId": challenge.ID, "pairingCode": challenge.Code, "expiresAt": challenge.ExpiresAt})
+	writeJSON(writer, http.StatusCreated, map[string]any{"challengeId": challenge.ID, "pairingCode": challenge.Code, "expiresAt": challenge.ExpiresAt})
 }
 
-func (handler *DisplayPairingHandler) Approve(w http.ResponseWriter, r *http.Request) {
+func (handler *DisplayPairingHandler) Approve(writer http.ResponseWriter, httpRequest *http.Request) {
 	var request struct {
 		PairingCode string `json:"pairingCode"`
 		Name        string `json:"name"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "invalid pairing request")
+	if err := json.NewDecoder(http.MaxBytesReader(writer, httpRequest.Body, 4096)).Decode(&request); err != nil {
+		writeJSONError(writer, http.StatusBadRequest, "invalid pairing request")
 		return
 	}
 	name := strings.TrimSpace(request.Name)
 	if len(name) < 1 || len(name) > 60 || len(request.PairingCode) != 64 {
-		writeJSONError(w, http.StatusBadRequest, "display name or pairing code is invalid")
+		writeJSONError(writer, http.StatusBadRequest, "display name or pairing code is invalid")
 		return
 	}
-	user := middleware.GetUser(r.Context())
-	err := handler.pairing.Approve(r.Context(), chi.URLParam(r, "id"), request.PairingCode, name, user.ID)
+	user := middleware.GetUser(httpRequest.Context())
+	err := handler.pairing.Approve(httpRequest.Context(), chi.URLParam(httpRequest, "id"), request.PairingCode, name, user.ID)
 	if errors.Is(err, displayapp.ErrPairingUnavailable) {
-		writeJSONError(w, http.StatusConflict, "pairing request expired or already used")
+		writeJSONError(writer, http.StatusConflict, "pairing request expired or already used")
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not approve pairing request", err)
+		writeAPIError(writer, httpRequest, http.StatusInternalServerError, "could not approve pairing request", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "approved"})
+	writeJSON(writer, http.StatusOK, map[string]string{"status": "approved"})
 }
 
-func (handler *DisplayPairingHandler) Claim(w http.ResponseWriter, r *http.Request) {
+func (handler *DisplayPairingHandler) Claim(writer http.ResponseWriter, httpRequest *http.Request) {
 	var request struct {
 		PairingCode string `json:"pairingCode"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil || len(request.PairingCode) != 64 {
-		writeJSONError(w, http.StatusBadRequest, "invalid pairing request")
+	if err := json.NewDecoder(http.MaxBytesReader(writer, httpRequest.Body, 4096)).Decode(&request); err != nil || len(request.PairingCode) != 64 {
+		writeJSONError(writer, http.StatusBadRequest, "invalid pairing request")
 		return
 	}
-	plainToken, err := handler.pairing.Claim(r.Context(), chi.URLParam(r, "id"), request.PairingCode)
+	plainToken, err := handler.pairing.Claim(httpRequest.Context(), chi.URLParam(httpRequest, "id"), request.PairingCode)
 	if errors.Is(err, displayapp.ErrPairingUnavailable) {
-		writeJSONError(w, http.StatusConflict, "pairing request is not approved or has already been claimed")
+		writeJSONError(writer, http.StatusConflict, "pairing request is not approved or has already been claimed")
 		return
 	}
 	if err != nil {
 		if errors.Is(err, displayapp.ErrSecretGeneration) {
-			writeAPIError(w, r, http.StatusInternalServerError, "could not create display credential", err)
+			writeAPIError(writer, httpRequest, http.StatusInternalServerError, "could not create display credential", err)
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "could not complete display pairing", err)
+			writeAPIError(writer, httpRequest, http.StatusInternalServerError, "could not complete display pairing", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"token": plainToken})
+	writeJSON(writer, http.StatusOK, map[string]string{"token": plainToken})
 }
 
-func (handler *DisplayPairingHandler) List(w http.ResponseWriter, r *http.Request) {
-	displays, err := handler.settings.List(r.Context())
+func (handler *DisplayPairingHandler) List(writer http.ResponseWriter, request *http.Request) {
+	displays, err := handler.settings.List(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not load paired displays", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not load paired displays", err)
 		return
 	}
 	responses := make([]displayResponse, 0, len(displays))
 	for _, item := range displays {
 		responses = append(responses, mapDisplay(item))
 	}
-	writeJSON(w, http.StatusOK, responses)
+	writeJSON(writer, http.StatusOK, responses)
 }
 
-func (handler *DisplayPairingHandler) Revoke(w http.ResponseWriter, r *http.Request) {
-	if err := handler.settings.Revoke(r.Context(), chi.URLParam(r, "id")); errors.Is(err, displayapp.ErrDisplayNotFound) {
-		writeJSONError(w, http.StatusNotFound, "display not found")
+func (handler *DisplayPairingHandler) Revoke(writer http.ResponseWriter, request *http.Request) {
+	if err := handler.settings.Revoke(request.Context(), chi.URLParam(request, "id")); errors.Is(err, displayapp.ErrDisplayNotFound) {
+		writeJSONError(writer, http.StatusNotFound, "display not found")
 		return
 	} else if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not revoke display", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not revoke display", err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 var displaySections = map[string]bool{"calendar": true, "meals": true, "chores": true, "weather": true, "departures": true, "trains": true, "bins": true, "shopping": true, "inventory": true}
 
-func (handler *DisplayPairingHandler) UpdateSections(w http.ResponseWriter, r *http.Request) {
+func (handler *DisplayPairingHandler) UpdateSections(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		EnabledSections []string `json:"enabledSections"`
 	}
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	seen := make(map[string]bool, len(body.EnabledSections))
 	for _, section := range body.EnabledSections {
 		if !displaySections[section] || seen[section] {
-			writeJSONError(w, http.StatusBadRequest, "display sections are invalid")
+			writeJSONError(writer, http.StatusBadRequest, "display sections are invalid")
 			return
 		}
 		seen[section] = true
 	}
-	if err := handler.settings.UpdateSections(r.Context(), chi.URLParam(r, "id"), body.EnabledSections); errors.Is(err, displayapp.ErrDisplayNotFound) {
-		writeJSONError(w, http.StatusNotFound, "display not found")
+	if err := handler.settings.UpdateSections(request.Context(), chi.URLParam(request, "id"), body.EnabledSections); errors.Is(err, displayapp.ErrDisplayNotFound) {
+		writeJSONError(writer, http.StatusNotFound, "display not found")
 	} else if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not update display settings", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not update display settings", err)
 	} else {
-		writeJSON(w, http.StatusOK, map[string][]string{"enabledSections": body.EnabledSections})
+		writeJSON(writer, http.StatusOK, map[string][]string{"enabledSections": body.EnabledSections})
 	}
 }
 
-func (handler *DisplayPairingHandler) UpdateName(w http.ResponseWriter, r *http.Request) {
+func (handler *DisplayPairingHandler) UpdateName(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Name string `json:"name"`
 	}
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	name := strings.TrimSpace(body.Name)
 	if len(name) == 0 || len(name) > 60 {
-		writeJSONError(w, http.StatusBadRequest, "display name must be between 1 and 60 bytes")
+		writeJSONError(writer, http.StatusBadRequest, "display name must be between 1 and 60 bytes")
 		return
 	}
-	if err := handler.settings.UpdateDetails(r.Context(), chi.URLParam(r, "id"), name); errors.Is(err, displayapp.ErrDisplayNotFound) {
-		writeJSONError(w, http.StatusNotFound, "display not found")
+	if err := handler.settings.UpdateDetails(request.Context(), chi.URLParam(request, "id"), name); errors.Is(err, displayapp.ErrDisplayNotFound) {
+		writeJSONError(writer, http.StatusNotFound, "display not found")
 	} else if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not update display name", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not update display name", err)
 	} else {
-		writeJSON(w, http.StatusOK, map[string]string{"name": name})
+		writeJSON(writer, http.StatusOK, map[string]string{"name": name})
 	}
 }
 
-func (handler *DisplayPairingHandler) UpdateCommutePreferences(w http.ResponseWriter, r *http.Request) {
+func (handler *DisplayPairingHandler) UpdateCommutePreferences(writer http.ResponseWriter, request *http.Request) {
 	var preferences displayCommuteResponse
-	if !decodeJSONBody(w, r, &preferences) {
+	if !decodeJSONBody(writer, request, &preferences) {
 		return
 	}
 	if message := validateDisplayCommutePreferences(preferences); message != "" {
-		writeJSONError(w, http.StatusBadRequest, message)
+		writeJSONError(writer, http.StatusBadRequest, message)
 		return
 	}
 	preferences.HomeStationCode = models.NormalizeDisplayStationCode(preferences.HomeStationCode)
 	preferences.WorkStationCode = models.NormalizeDisplayStationCode(preferences.WorkStationCode)
-	if err := handler.settings.UpdateCommutePreferences(r.Context(), chi.URLParam(r, "id"), preferences.value()); errors.Is(err, displayapp.ErrDisplayNotFound) {
-		writeJSONError(w, http.StatusNotFound, "display not found")
+	if err := handler.settings.UpdateCommutePreferences(request.Context(), chi.URLParam(request, "id"), preferences.value()); errors.Is(err, displayapp.ErrDisplayNotFound) {
+		writeJSONError(writer, http.StatusNotFound, "display not found")
 	} else if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not update display commute settings", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not update display commute settings", err)
 	} else {
-		writeJSON(w, http.StatusOK, preferences)
+		writeJSON(writer, http.StatusOK, preferences)
 	}
 }
 
-func (handler *DisplayPairingHandler) CommutePreferences(w http.ResponseWriter, r *http.Request) {
-	display, err := handler.settings.FindByTokenID(r.Context(), middleware.GetDisplayTokenID(r.Context()))
+func (handler *DisplayPairingHandler) CommutePreferences(writer http.ResponseWriter, request *http.Request) {
+	display, err := handler.settings.FindByTokenID(request.Context(), middleware.GetDisplayTokenID(request.Context()))
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not load display commute settings", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not load display commute settings", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, displayCommuteResponseFor(display.CommutePreferences))
+	writeJSON(writer, http.StatusOK, displayCommuteResponseFor(display.CommutePreferences))
 }
 
-func (handler *DisplayPairingHandler) AdminCommutePreferences(w http.ResponseWriter, r *http.Request) {
-	display, err := handler.settings.FindByID(r.Context(), chi.URLParam(r, "id"))
+func (handler *DisplayPairingHandler) AdminCommutePreferences(writer http.ResponseWriter, request *http.Request) {
+	display, err := handler.settings.FindByID(request.Context(), chi.URLParam(request, "id"))
 	if errors.Is(err, displayapp.ErrDisplayNotFound) {
-		writeJSONError(w, http.StatusNotFound, "display not found")
+		writeJSONError(writer, http.StatusNotFound, "display not found")
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not load display commute settings", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not load display commute settings", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, displayCommuteResponseFor(display.CommutePreferences))
+	writeJSON(writer, http.StatusOK, displayCommuteResponseFor(display.CommutePreferences))
 }
 
-func (handler *DisplayPairingHandler) Settings(w http.ResponseWriter, r *http.Request) {
-	display, err := handler.settings.FindByTokenID(r.Context(), middleware.GetDisplayTokenID(r.Context()))
+func (handler *DisplayPairingHandler) Settings(writer http.ResponseWriter, request *http.Request) {
+	display, err := handler.settings.FindByTokenID(request.Context(), middleware.GetDisplayTokenID(request.Context()))
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not load display settings", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not load display settings", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapDisplay(display))
+	writeJSON(writer, http.StatusOK, mapDisplay(display))
 }
 
 type displayResponse struct {

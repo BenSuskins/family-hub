@@ -58,7 +58,7 @@ func isBlockedHost(hostname string) bool {
 	return false
 }
 
-func isPrivateIP(ip net.IP) bool {
+func isPrivateIP(address net.IP) bool {
 	privateRanges := []struct {
 		network *net.IPNet
 	}{
@@ -73,7 +73,7 @@ func isPrivateIP(ip net.IP) bool {
 	}
 
 	for _, r := range privateRanges {
-		if r.network.Contains(ip) {
+		if r.network.Contains(address) {
 			return true
 		}
 	}

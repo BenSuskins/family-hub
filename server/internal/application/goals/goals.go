@@ -95,16 +95,16 @@ func (service *Service) transact(ctx context.Context, operation func(Transaction
 	return clock, service.store.Transact(ctx, func(tx Transaction) error { return operation(tx, clock) })
 }
 
-func (service *Service) find(ctx context.Context, tx Transaction, clock Clock, query Query) ([]domain.Goal, error) {
+func (service *Service) find(ctx context.Context, transaction Transaction, clock Clock, query Query) ([]domain.Goal, error) {
 	query.EntriesFrom = openEntriesFrom(clock)
-	goals, err := tx.Find(ctx, query)
+	goals, err := transaction.Find(ctx, query)
 	if err != nil {
 		return nil, err
 	}
 	for index, goal := range goals {
 		advanced, changed := goal.Advance(clock.Now, clock.Location, service.newID)
 		for _, period := range changed {
-			if err := tx.SavePeriod(ctx, period); err != nil {
+			if err := transaction.SavePeriod(ctx, period); err != nil {
 				return nil, err
 			}
 		}
@@ -170,7 +170,7 @@ func (service *Service) Create(ctx context.Context, draft Draft, userID string) 
 		}
 	}
 	created := []domain.Goal{}
-	clock, err := service.transact(ctx, func(tx Transaction, clock Clock) error {
+	clock, err := service.transact(ctx, func(transaction Transaction, clock Clock) error {
 		day := clock.Now.In(clock.Location)
 		if draft.StartsNext {
 			_, day = domain.Bounds(goal.Cadence, day)
@@ -184,13 +184,13 @@ func (service *Service) Create(ctx context.Context, draft Draft, userID string) 
 			}
 			period := item.NewPeriod(service.newID(), day)
 			item.Periods = []domain.Period{period}
-			if err := tx.Insert(ctx, item); err != nil {
+			if err := transaction.Insert(ctx, item); err != nil {
 				return err
 			}
-			if err := tx.SavePeriod(ctx, period); err != nil {
+			if err := transaction.SavePeriod(ctx, period); err != nil {
 				return err
 			}
-			if err := service.queueAssignments(ctx, tx, clock, item, nil, userID); err != nil {
+			if err := service.queueAssignments(ctx, transaction, clock, item, nil, userID); err != nil {
 				return err
 			}
 			created = append(created, item)
@@ -216,19 +216,19 @@ func (service *Service) queueAssignments(ctx context.Context, tx Transaction, cl
 	return nil
 }
 
-func (service *Service) change(ctx context.Context, id string, operation func(Transaction, Clock, domain.Goal) error) (goal domain.Goal, clock Clock, err error) {
-	clock, err = service.transact(ctx, func(tx Transaction, clock Clock) error {
-		current, err := service.findOne(ctx, tx, clock, id)
+func (service *Service) change(ctx context.Context, identifier string, operation func(Transaction, Clock, domain.Goal) error) (goal domain.Goal, clock Clock, err error) {
+	clock, err = service.transact(ctx, func(transaction Transaction, clock Clock) error {
+		current, err := service.findOne(ctx, transaction, clock, identifier)
 		if err != nil {
 			return err
 		}
 		if current.Archived {
 			return domain.ErrNotFound
 		}
-		if err := operation(tx, clock, current); err != nil {
+		if err := operation(transaction, clock, current); err != nil {
 			return err
 		}
-		goal, err = service.findOne(ctx, tx, clock, id)
+		goal, err = service.findOne(ctx, transaction, clock, identifier)
 		return err
 	})
 	return goal, clock, err
@@ -238,7 +238,7 @@ func (service *Service) change(ctx context.Context, id string, operation func(Tr
 // period in its grace window keeps the target people were working towards.
 // Removed milestones are the exception: an unfinished period cannot need them.
 func (service *Service) Update(ctx context.Context, id string, edit Edit, userID string) (domain.Goal, Clock, error) {
-	return service.change(ctx, id, func(tx Transaction, clock Clock, goal domain.Goal) error {
+	return service.change(ctx, id, func(transaction Transaction, clock Clock, goal domain.Goal) error {
 		previous := goal.AssigneeIDs
 		known := map[string]bool{}
 		for _, milestone := range goal.Milestones {
@@ -262,14 +262,14 @@ func (service *Service) Update(ctx context.Context, id string, edit Edit, userID
 				goal.Milestones[index].ID = service.newID()
 			}
 		}
-		if err := tx.Update(ctx, goal); err != nil {
+		if err := transaction.Update(ctx, goal); err != nil {
 			return err
 		}
-		if err := service.queueAssignments(ctx, tx, clock, goal, previous, userID); err != nil {
+		if err := service.queueAssignments(ctx, transaction, clock, goal, previous, userID); err != nil {
 			return err
 		}
 		// Read again because removing a milestone removes its progress.
-		goals, err := tx.Find(ctx, Query{ID: id, EntriesFrom: openEntriesFrom(clock)})
+		goals, err := transaction.Find(ctx, Query{ID: id, EntriesFrom: openEntriesFrom(clock)})
 		if err != nil {
 			return err
 		}
@@ -282,7 +282,7 @@ func (service *Service) Update(ctx context.Context, id string, edit Edit, userID
 				continue
 			}
 			period.Target = goal.Target
-			if err := tx.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now)); err != nil {
+			if err := transaction.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now)); err != nil {
 				return err
 			}
 		}
@@ -291,7 +291,7 @@ func (service *Service) Update(ctx context.Context, id string, edit Edit, userID
 			return nil
 		}
 		latest.Target, latest.StartValue = goal.Target, goal.StartValue
-		return tx.SavePeriod(ctx, latest.Recalculate(goal.Measure, clock.Now))
+		return transaction.SavePeriod(ctx, latest.Recalculate(goal.Measure, clock.Now))
 	})
 }
 
@@ -305,7 +305,7 @@ func (service *Service) Archive(ctx context.Context, id string) error {
 
 // SetPaused pauses or resumes a repeating goal. A completed period stays completed.
 func (service *Service) SetPaused(ctx context.Context, id string, paused bool) (domain.Goal, Clock, error) {
-	return service.change(ctx, id, func(tx Transaction, _ Clock, goal domain.Goal) error {
+	return service.change(ctx, id, func(transaction Transaction, _ Clock, goal domain.Goal) error {
 		if !goal.Repeating {
 			return domain.ErrInvalid
 		}
@@ -313,7 +313,7 @@ func (service *Service) SetPaused(ctx context.Context, id string, paused bool) (
 			return nil
 		}
 		goal.Paused = paused
-		if err := tx.Update(ctx, goal); err != nil {
+		if err := transaction.Update(ctx, goal); err != nil {
 			return err
 		}
 		latest := goal.Periods[len(goal.Periods)-1]
@@ -325,19 +325,19 @@ func (service *Service) SetPaused(ctx context.Context, id string, paused bool) (
 		default:
 			return nil
 		}
-		return tx.SavePeriod(ctx, latest)
+		return transaction.SavePeriod(ctx, latest)
 	})
 }
 
 // Log records progress. Repeating a request with the same identifier is a no-op.
 func (service *Service) Log(ctx context.Context, goalID string, progress Progress) (domain.Goal, Clock, error) {
-	return service.change(ctx, goalID, func(tx Transaction, clock Clock, goal domain.Goal) error {
+	return service.change(ctx, goalID, func(transaction Transaction, clock Clock, goal domain.Goal) error {
 		index := slices.IndexFunc(goal.Periods, func(period domain.Period) bool { return period.ID == progress.PeriodID })
 		if index < 0 {
 			return domain.ErrClosed
 		}
 		period := goal.Periods[index]
-		existing, found, err := tx.Entry(ctx, progress.EntryID)
+		existing, found, err := transaction.Entry(ctx, progress.EntryID)
 		if err != nil {
 			return err
 		}
@@ -351,16 +351,16 @@ func (service *Service) Log(ctx context.Context, goalID string, progress Progres
 		if err != nil {
 			return err
 		}
-		if err := tx.InsertEntry(ctx, entry); err != nil {
+		if err := transaction.InsertEntry(ctx, entry); err != nil {
 			return err
 		}
 		period.Entries = append(slices.Clone(period.Entries), entry)
-		return tx.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now))
+		return transaction.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now))
 	})
 }
 
 func (service *Service) Undo(ctx context.Context, goalID, entryID, userID string) (domain.Goal, Clock, error) {
-	return service.change(ctx, goalID, func(tx Transaction, clock Clock, goal domain.Goal) error {
+	return service.change(ctx, goalID, func(transaction Transaction, clock Clock, goal domain.Goal) error {
 		if !goal.AssignedTo(userID) {
 			return domain.ErrNotAssignee
 		}
@@ -372,11 +372,11 @@ func (service *Service) Undo(ctx context.Context, goalID, entryID, userID string
 			if period.State == domain.Paused || !period.Open(clock.Now, clock.Location) {
 				return domain.ErrClosed
 			}
-			if err := tx.DeleteEntry(ctx, entryID); err != nil {
+			if err := transaction.DeleteEntry(ctx, entryID); err != nil {
 				return err
 			}
 			period.Entries = slices.Delete(slices.Clone(period.Entries), index, index+1)
-			return tx.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now))
+			return transaction.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now))
 		}
 		return domain.ErrNotFound
 	})

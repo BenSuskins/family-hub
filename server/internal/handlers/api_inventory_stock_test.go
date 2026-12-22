@@ -143,24 +143,24 @@ func TestInventoryStockSwiftContract(t *testing.T) {
 	var uncertainRequests atomic.Int32
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("Authorization") != "Bearer siri-contract-token" {
-				w.WriteHeader(http.StatusUnauthorized)
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			if httpRequest.Header.Get("Authorization") != "Bearer siri-contract-token" {
+				writer.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), middleware.UserContextKey, user)))
+			next.ServeHTTP(writer, httpRequest.WithContext(context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)))
 		})
 	})
 	router.Get("/api/inventory", handler.ListInventory)
 	router.Post("/api/inventory/areas", handler.CreateInventoryArea)
 	router.Post("/api/inventory/areas/{id}/items", handler.CreateInventoryItem)
-	router.Patch("/api/inventory/items/{id}/stock", func(w http.ResponseWriter, r *http.Request) {
-		if chi.URLParam(r, "id") == "uncertain" {
+	router.Patch("/api/inventory/items/{id}/stock", func(writer http.ResponseWriter, request *http.Request) {
+		if chi.URLParam(request, "id") == "uncertain" {
 			uncertainRequests.Add(1)
-			writeJSONError(w, http.StatusServiceUnavailable, "write not confirmed")
+			writeJSONError(writer, http.StatusServiceUnavailable, "write not confirmed")
 			return
 		}
-		handler.UpdateInventoryStock(w, r)
+		handler.UpdateInventoryStock(writer, request)
 	})
 	fixture := httptest.NewServer(router)
 	defer fixture.Close()

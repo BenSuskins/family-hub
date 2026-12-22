@@ -43,24 +43,24 @@ func TestDisplayCommuteOperationResponses(t *testing.T) {
 		status int
 		want   string
 	}{{"setup", displayTestPrefs{}, 200, "setup_required"}, {"lookup error", displayTestPrefs{err: errors.New("missing")}, 500, ""}, {"provider failure", displayTestPrefs{value: app.DisplayPreferences{Home: "KEL", Work: "LST", Count: 3, ToWork: app.DisplaySchedule{Enabled: true, Weekdays: []int{2}, Start: "07:00", End: "09:00"}}}, 200, "unavailable"}}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			service := app.NewDisplayCommute(tc.prefs, displayTestZone{}, displayTestRail{}, func() time.Time { return time.Date(2026, 11, 16, 8, 0, 0, 0, time.UTC) })
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			service := app.NewDisplayCommute(test.prefs, displayTestZone{}, displayTestRail{}, func() time.Time { return time.Date(2026, 11, 16, 8, 0, 0, 0, time.UTC) })
 			handler := NewDisplayCommuteHandler(service)
 			recorder := httptest.NewRecorder()
 			handler.Trains(recorder, httptest.NewRequest(http.MethodGet, "/api/display/trains", nil))
-			if recorder.Code != tc.status || recorder.Header().Get("Cache-Control") != "no-store" {
+			if recorder.Code != test.status || recorder.Header().Get("Cache-Control") != "no-store" {
 				t.Fatalf("status=%d headers=%v body=%s", recorder.Code, recorder.Header(), recorder.Body.String())
 			}
-			if tc.want != "" {
+			if test.want != "" {
 				var data map[string]any
 				if err := json.Unmarshal(recorder.Body.Bytes(), &data); err != nil {
 					t.Fatal(err)
 				}
-				if data["status"] != tc.want {
+				if data["status"] != test.want {
 					t.Fatalf("body=%s", recorder.Body.String())
 				}
-				if _, ok := data["timezone"]; ok != (tc.want != "setup_required") {
+				if _, ok := data["timezone"]; ok != (test.want != "setup_required") {
 					t.Fatalf("timezone body=%s", recorder.Body.String())
 				}
 			}

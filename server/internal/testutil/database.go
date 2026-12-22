@@ -10,18 +10,18 @@ import (
 func NewTestDatabase(t *testing.T) *sql.DB {
 	t.Helper()
 
-	db, err := database.Open(":memory:")
+	connection, err := database.Open(":memory:")
 	if err != nil {
 		t.Fatalf("opening test database: %v", err)
 	}
 
-	if err := database.Migrate(db); err != nil {
+	if err := database.Migrate(connection); err != nil {
 		t.Fatalf("migrating test database: %v", err)
 	}
 
 	t.Cleanup(func() {
-		db.Close()
+		connection.Close()
 	})
 
-	return db
+	return connection
 }

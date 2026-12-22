@@ -106,10 +106,10 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 	return areas, itemRows.Err()
 }
 
-func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, id string) (inventorydomain.Area, error) {
+func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, identifier string) (inventorydomain.Area, error) {
 	area, err := scanInventoryArea(repository.database.QueryRowContext(ctx,
 		`SELECT id, name, icon, tint, created_by_user_id, created_at, updated_at
-        FROM inventory_areas WHERE id = ?`, id,
+        FROM inventory_areas WHERE id = ?`, identifier,
 	))
 	if errors.Is(err, sql.ErrNoRows) {
 		return inventorydomain.Area{}, inventorydomain.ErrAreaNotFound
@@ -118,7 +118,7 @@ func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, i
 		return inventorydomain.Area{}, fmt.Errorf("finding inventory area by id: %w", err)
 	}
 
-	items, err := repository.findItemsByArea(ctx, id)
+	items, err := repository.findItemsByArea(ctx, identifier)
 	if err != nil {
 		return inventorydomain.Area{}, err
 	}
@@ -270,12 +270,12 @@ func scanItem(rows interface{ Scan(...any) error }, item *inventorydomain.Item) 
 	return nil
 }
 
-func (repository *SQLiteInventoryRepository) ModifyStock(ctx context.Context, id string, change func(inventorydomain.Stock) (inventorydomain.Stock, error)) (inventorydomain.Item, error) {
+func (repository *SQLiteInventoryRepository) ModifyStock(ctx context.Context, identifier string, change func(inventorydomain.Stock) (inventorydomain.Stock, error)) (inventorydomain.Item, error) {
 	for {
 		if err := ctx.Err(); err != nil {
 			return inventorydomain.Item{}, err
 		}
-		current, err := repository.FindItemByID(ctx, id)
+		current, err := repository.FindItemByID(ctx, identifier)
 		if err != nil {
 			return inventorydomain.Item{}, err
 		}
@@ -292,7 +292,7 @@ func (repository *SQLiteInventoryRepository) ModifyStock(ctx context.Context, id
 			`UPDATE inventory_items SET quantity = ?, level = ?, updated_at = ?
     WHERE id = ? AND tracking_mode = ? AND quantity = ? AND level = ?
     RETURNING id, area_id, name, tracking_mode, quantity, level, unit, low_at, created_by_user_id, created_at, updated_at`,
-			next.Quantity, next.Level, time.Now(), id, current.TrackingMode, current.Quantity, current.Level)
+			next.Quantity, next.Level, time.Now(), identifier, current.TrackingMode, current.Quantity, current.Level)
 		var saved inventorydomain.Item
 		if err := scanItem(row, &saved); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {

@@ -26,26 +26,26 @@ type itemAPIBody struct {
 
 // ListInventory returns every area with its items nested — a single call backs
 // the iOS Inventory home screen (areas list + running-low rollup).
-func (handler *APIHandler) ListInventory(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) ListInventory(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	areas, err := handler.inventoryService.FindAllAreas(ctx)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load inventory", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load inventory", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, inventoryAreaResponses(areas))
+	writeJSON(writer, http.StatusOK, inventoryAreaResponses(areas))
 }
 
-func (handler *APIHandler) CreateInventoryArea(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) CreateInventoryArea(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
 	var body areaAPIBody
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -56,32 +56,32 @@ func (handler *APIHandler) CreateInventoryArea(w http.ResponseWriter, r *http.Re
 		CreatedByUserID: user.ID,
 	})
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to create area", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to create area", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, inventoryAreaResponseFor(created))
+	writeJSON(writer, http.StatusCreated, inventoryAreaResponseFor(created))
 }
 
-func (handler *APIHandler) UpdateInventoryArea(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	areaID := chi.URLParam(r, "id")
+func (handler *APIHandler) UpdateInventoryArea(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	areaID := chi.URLParam(request, "id")
 
 	area, err := handler.inventoryService.FindAreaByID(ctx, areaID)
 	if err != nil {
 		if errors.Is(err, inventorydomain.ErrAreaNotFound) {
-			writeJSONError(w, http.StatusNotFound, "area not found")
+			writeJSONError(writer, http.StatusNotFound, "area not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load area", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load area", err)
 		}
 		return
 	}
 
 	var body areaAPIBody
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -95,52 +95,52 @@ func (handler *APIHandler) UpdateInventoryArea(w http.ResponseWriter, r *http.Re
 
 	updated, err := handler.inventoryService.SaveArea(ctx, area)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to update area", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to update area", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, inventoryAreaResponseFor(updated))
+	writeJSON(writer, http.StatusOK, inventoryAreaResponseFor(updated))
 }
 
-func (handler *APIHandler) DeleteInventoryArea(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	areaID := chi.URLParam(r, "id")
+func (handler *APIHandler) DeleteInventoryArea(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	areaID := chi.URLParam(request, "id")
 
 	if _, err := handler.inventoryService.FindAreaByID(ctx, areaID); err != nil {
 		if errors.Is(err, inventorydomain.ErrAreaNotFound) {
-			writeJSONError(w, http.StatusNotFound, "area not found")
+			writeJSONError(writer, http.StatusNotFound, "area not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load area", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load area", err)
 		}
 		return
 	}
 
 	if err := handler.inventoryService.DeleteArea(ctx, areaID); err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to delete area", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete area", err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) CreateInventoryItem(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (handler *APIHandler) CreateInventoryItem(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
 	user := middleware.GetUser(ctx)
-	areaID := chi.URLParam(r, "id")
+	areaID := chi.URLParam(request, "id")
 
 	if _, err := handler.inventoryService.FindAreaByID(ctx, areaID); err != nil {
 		if errors.Is(err, inventorydomain.ErrAreaNotFound) {
-			writeJSONError(w, http.StatusNotFound, "area not found")
+			writeJSONError(writer, http.StatusNotFound, "area not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load area", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load area", err)
 		}
 		return
 	}
 
 	var body itemAPIBody
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -155,32 +155,32 @@ func (handler *APIHandler) CreateInventoryItem(w http.ResponseWriter, r *http.Re
 		CreatedByUserID: user.ID,
 	})
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to create item", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to create item", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, inventoryItemResponseFor(created))
+	writeJSON(writer, http.StatusCreated, inventoryItemResponseFor(created))
 }
 
-func (handler *APIHandler) UpdateInventoryItem(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	itemID := chi.URLParam(r, "id")
+func (handler *APIHandler) UpdateInventoryItem(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	itemID := chi.URLParam(request, "id")
 
 	item, err := handler.inventoryService.FindItemByID(ctx, itemID)
 	if err != nil {
 		if errors.Is(err, inventorydomain.ErrItemNotFound) {
-			writeJSONError(w, http.StatusNotFound, "item not found")
+			writeJSONError(writer, http.StatusNotFound, "item not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load item", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load item", err)
 		}
 		return
 	}
 
 	var body itemAPIBody
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" {
-		writeJSONError(w, http.StatusBadRequest, "name is required")
+		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
 
@@ -193,52 +193,52 @@ func (handler *APIHandler) UpdateInventoryItem(w http.ResponseWriter, r *http.Re
 
 	updated, err := handler.inventoryService.SaveItem(ctx, item)
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to update item", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to update item", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, inventoryItemResponseFor(updated))
+	writeJSON(writer, http.StatusOK, inventoryItemResponseFor(updated))
 }
 
-func (handler *APIHandler) DeleteInventoryItem(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	itemID := chi.URLParam(r, "id")
+func (handler *APIHandler) DeleteInventoryItem(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	itemID := chi.URLParam(request, "id")
 
 	if _, err := handler.inventoryService.FindItemByID(ctx, itemID); err != nil {
 		if errors.Is(err, inventorydomain.ErrItemNotFound) {
-			writeJSONError(w, http.StatusNotFound, "item not found")
+			writeJSONError(writer, http.StatusNotFound, "item not found")
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load item", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load item", err)
 		}
 		return
 	}
 
 	if err := handler.inventoryService.DeleteItem(ctx, itemID); err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to delete item", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete item", err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) UpdateInventoryStock(w http.ResponseWriter, r *http.Request) {
+func (handler *APIHandler) UpdateInventoryStock(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Quantity      *int64 `json:"quantity"`
 		QuantityDelta *int64 `json:"quantityDelta"`
 		Level         *int64 `json:"level"`
 	}
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	item, err := handler.stockService.Update(r.Context(), chi.URLParam(r, "id"), inventorydomain.StockChange{Quantity: body.Quantity, QuantityDelta: body.QuantityDelta, Level: body.Level})
+	item, err := handler.stockService.Update(request.Context(), chi.URLParam(request, "id"), inventorydomain.StockChange{Quantity: body.Quantity, QuantityDelta: body.QuantityDelta, Level: body.Level})
 	if err != nil {
 		switch {
 		case errors.Is(err, inventorydomain.ErrItemNotFound):
-			writeJSONError(w, http.StatusNotFound, "item not found")
+			writeJSONError(writer, http.StatusNotFound, "item not found")
 		case errors.Is(err, inventorydomain.ErrInvalidStockChange):
-			writeJSONError(w, http.StatusBadRequest, "supply one valid stock value for the item's tracking mode")
+			writeJSONError(writer, http.StatusBadRequest, "supply one valid stock value for the item's tracking mode")
 		default:
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to update stock", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to update stock", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, inventoryItemResponseFor(item))
+	writeJSON(writer, http.StatusOK, inventoryItemResponseFor(item))
 }

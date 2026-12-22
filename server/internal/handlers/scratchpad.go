@@ -19,34 +19,34 @@ func NewScratchpadHandler(service *scratchapp.Service) *ScratchpadHandler {
 	return &ScratchpadHandler{service: service}
 }
 
-func (handler *ScratchpadHandler) Get(w http.ResponseWriter, r *http.Request) {
-	scratchpad, err := handler.service.Get(r.Context())
+func (handler *ScratchpadHandler) Get(writer http.ResponseWriter, request *http.Request) {
+	scratchpad, err := handler.service.Get(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "could not load scratchpad", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not load scratchpad", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, scratchpadResponseFor(scratchpad))
+	writeJSON(writer, http.StatusOK, scratchpadResponseFor(scratchpad))
 }
 
-func (handler *ScratchpadHandler) Save(w http.ResponseWriter, r *http.Request) {
+func (handler *ScratchpadHandler) Save(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Strokes []scratchpadStrokeBody `json:"strokes"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxScratchpadBytes)).Decode(&body); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "scratchpad drawing is invalid or too large")
+	if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, maxScratchpadBytes)).Decode(&body); err != nil {
+		writeJSONError(writer, http.StatusBadRequest, "scratchpad drawing is invalid or too large")
 		return
 	}
-	user := middleware.GetUser(r.Context())
-	scratchpad, err := handler.service.Save(r.Context(), scratchpadDomainStrokes(body.Strokes), user.ID)
+	user := middleware.GetUser(request.Context())
+	scratchpad, err := handler.service.Save(request.Context(), scratchpadDomainStrokes(body.Strokes), user.ID)
 	if err != nil {
 		if errors.Is(err, scratchdomain.ErrTooManyStrokes) || errors.Is(err, scratchdomain.ErrInvalidStroke) || errors.Is(err, scratchdomain.ErrInvalidPoint) {
-			writeJSONError(w, http.StatusBadRequest, err.Error())
+			writeJSONError(writer, http.StatusBadRequest, err.Error())
 			return
 		}
-		writeAPIError(w, r, http.StatusInternalServerError, "could not save scratchpad", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "could not save scratchpad", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, scratchpadResponseFor(scratchpad))
+	writeJSON(writer, http.StatusOK, scratchpadResponseFor(scratchpad))
 }
 
 type scratchpadPointBody struct {

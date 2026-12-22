@@ -18,17 +18,17 @@ import (
 )
 
 func TestCalendarFeedEventWireContract(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
+	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
-	const id = "school"
+	const identifier = "school"
 	clock := time.Date(2026, time.April, 1, 12, 0, 0, 0, time.UTC)
 	now := func() time.Time { return clock }
 
-	subscriptions := repository.NewICalSubscriptionRepository(db)
-	if err := subscriptions.Create(ctx, calendarapp.Subscription{ID: id, Name: "School", URL: "https://example.com/calendar.ics", Color: "teal"}); err != nil {
+	subscriptions := repository.NewICalSubscriptionRepository(database)
+	if err := subscriptions.Create(ctx, calendarapp.Subscription{ID: identifier, Name: "School", URL: "https://example.com/calendar.ics", Color: "teal"}); err != nil {
 		t.Fatal(err)
 	}
-	settings := repository.NewSettingsRepository(db)
+	settings := repository.NewSettingsRepository(database)
 	if err := settings.Set(ctx, "home_info", `{"timezone":"Local"}`); err != nil {
 		t.Fatal(err)
 	}
@@ -39,14 +39,14 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:timed\r\nSUMMARY:Pick up\r\nDESCRIPTION:Bring pass\r\nLOCATION:Main gate\r\nDTSTART:20260401T150000\r\nEND:VEVENT\r\n" +
 		"BEGIN:VEVENT\r\nUID:day\r\nSUMMARY:Open day\r\nDTSTART;VALUE=DATE:20260401\r\nDTEND;VALUE=DATE:20260402\r\nEND:VEVENT\r\n" +
 		"END:VCALENDAR\r\n"
-	if err := subscriptions.UpdateCache(ctx, id, feed, clock); err != nil {
+	if err := subscriptions.UpdateCache(ctx, identifier, feed, clock); err != nil {
 		t.Fatal(err)
 	}
-	chores := choreapp.NewChoreService(repository.NewChoreRepository(db), repository.NewChoreAssignmentRepository(db), repository.NewUserRepository(db), repository.NewChoreSeriesRepository(db))
+	chores := choreapp.NewChoreService(repository.NewChoreRepository(database), repository.NewChoreAssignmentRepository(database), repository.NewUserRepository(database), repository.NewChoreSeriesRepository(database))
 	fetcher := calendarapp.New(ctx, subscriptions, services.NewICalAdapter(nil), now)
 	handler := &APIHandler{calendarView: services.NewCalendarView(settings, chores, fetcher, nil, now)}
 
-	for _, tc := range []struct {
+	for _, test := range []struct {
 		name, date, want string
 	}{
 		{"feed order and fields", "2026-04-01", fmt.Sprintf(`[
@@ -55,9 +55,9 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 		]`, local(1, 0), local(2, 0), local(1, 15))},
 		{"empty array, not null", "2026-04-02", "[]"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
-			handler.ListCalendar(res, httptest.NewRequest(http.MethodGet, "/api/calendar?view=day&date="+tc.date, nil))
+			handler.ListCalendar(res, httptest.NewRequest(http.MethodGet, "/api/calendar?view=day&date="+test.date, nil))
 			if res.Code != http.StatusOK {
 				t.Fatalf("status = %d: %s", res.Code, res.Body.String())
 			}
@@ -69,11 +69,11 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 			if err := json.Unmarshal(got.Events, &actual); err != nil {
 				t.Fatal(err)
 			}
-			if err := json.Unmarshal([]byte(tc.want), &want); err != nil {
+			if err := json.Unmarshal([]byte(test.want), &want); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(actual, want) {
-				t.Fatalf("events = %s; want %s", got.Events, tc.want)
+				t.Fatalf("events = %s; want %s", got.Events, test.want)
 			}
 		})
 	}

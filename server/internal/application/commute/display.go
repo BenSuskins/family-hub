@@ -174,14 +174,14 @@ func copyDisplayBoard(board DisplayBoard) DisplayBoard {
 	if board.Trains != nil {
 		board.Trains = append([]DisplayTrain{}, board.Trains...)
 		for i := range board.Trains {
-			t := &board.Trains[i]
-			t.Platform = copyDisplayString(t.Platform)
-			t.ScheduledDeparture = copyDisplayString(t.ScheduledDeparture)
-			t.ExpectedDeparture = copyDisplayString(t.ExpectedDeparture)
-			t.ScheduledArrival = copyDisplayString(t.ScheduledArrival)
-			t.ExpectedArrival = copyDisplayString(t.ExpectedArrival)
-			t.CancellationReason = copyDisplayString(t.CancellationReason)
-			t.DelayReason = copyDisplayString(t.DelayReason)
+			timestamp := &board.Trains[i]
+			timestamp.Platform = copyDisplayString(timestamp.Platform)
+			timestamp.ScheduledDeparture = copyDisplayString(timestamp.ScheduledDeparture)
+			timestamp.ExpectedDeparture = copyDisplayString(timestamp.ExpectedDeparture)
+			timestamp.ScheduledArrival = copyDisplayString(timestamp.ScheduledArrival)
+			timestamp.ExpectedArrival = copyDisplayString(timestamp.ExpectedArrival)
+			timestamp.CancellationReason = copyDisplayString(timestamp.CancellationReason)
+			timestamp.DelayReason = copyDisplayString(timestamp.DelayReason)
 		}
 	}
 	return board

@@ -58,13 +58,13 @@ func (fake *categoryStoreFake) Create(ctx context.Context, item app.Category) (a
 	return item, nil
 }
 
-func (fake *categoryStoreFake) Update(ctx context.Context, id, name string) error {
+func (fake *categoryStoreFake) Update(ctx context.Context, identifier, name string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if item, ok := fake.items[id]; ok {
+	if item, ok := fake.items[identifier]; ok {
 		item.Name = name
-		fake.items[id] = item
+		fake.items[identifier] = item
 	}
 	return nil
 }
@@ -85,13 +85,13 @@ func TestCategoryStoreContract(t *testing.T) {
 			if name == "fake" {
 				store = &categoryStoreFake{items: make(map[string]app.Category)}
 			} else {
-				db := testutil.NewTestDatabase(t)
-				user, err := repository.NewUserRepository(db).Create(context.Background(), models.User{OIDCSubject: "category-contract", Email: "category@example.com", Name: "Category", Role: models.RoleAdmin})
+				database := testutil.NewTestDatabase(t)
+				user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: "category-contract", Email: "category@example.com", Name: "Category", Role: models.RoleAdmin})
 				if err != nil {
 					t.Fatal(err)
 				}
 				userID = user.ID
-				store = repository.NewCategoryRepository(db)
+				store = repository.NewCategoryRepository(database)
 			}
 			ctx := context.Background()
 			cancelled, cancel := context.WithCancel(ctx)

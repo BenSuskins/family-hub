@@ -14,13 +14,13 @@ import (
 
 func TestChoreTransactionRollsBackWrites(t *testing.T) {
 	ctx := context.Background()
-	db := testutil.NewTestDatabase(t)
-	users := repository.NewUserRepository(db)
+	database := testutil.NewTestDatabase(t)
+	users := repository.NewUserRepository(database)
 	user, err := users.Create(ctx, models.User{OIDCSubject: "transaction-user", Email: "transaction@example.com", Name: "Transaction", Role: models.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := repository.NewChoreRepository(db)
+	store := repository.NewChoreRepository(database)
 	task, err := store.Create(ctx, choreapp.Chore{Name: "Before", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
 	if err != nil {
 		t.Fatal(err)
@@ -52,14 +52,14 @@ func TestChoreTransactionRollsBackWrites(t *testing.T) {
 	if persisted.Name != "Before" {
 		t.Fatalf("chore update committed: %q", persisted.Name)
 	}
-	records, err := repository.NewChoreAssignmentRepository(db).FindByChoreID(ctx, task.ID)
+	records, err := repository.NewChoreAssignmentRepository(database).FindByChoreID(ctx, task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(records) != 0 {
 		t.Fatal("assignment committed")
 	}
-	definition, err := repository.NewChoreSeriesRepository(db).FindByID(ctx, task.ID)
+	definition, err := repository.NewChoreSeriesRepository(database).FindByID(ctx, task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

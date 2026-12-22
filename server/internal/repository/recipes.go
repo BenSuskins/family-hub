@@ -19,7 +19,7 @@ func NewRecipeRepository(database *sql.DB) *SQLiteRecipeRepository {
 	return &SQLiteRecipeRepository{database: database}
 }
 
-func (repository *SQLiteRecipeRepository) findByID(ctx context.Context, id string) (models.Recipe, error) {
+func (repository *SQLiteRecipeRepository) findByID(ctx context.Context, identifier string) (models.Recipe, error) {
 	var recipe models.Recipe
 	var ingredientsJSON string
 	var stepsJSON string
@@ -30,7 +30,7 @@ func (repository *SQLiteRecipeRepository) findByID(ctx context.Context, id strin
 			source_url, category_id, meal_type,
 			CASE WHEN image_data != '' THEN 1 ELSE 0 END,
 			created_by_user_id, created_at, updated_at
-		FROM recipes WHERE id = ?`, id,
+		FROM recipes WHERE id = ?`, identifier,
 	).Scan(
 		&recipe.ID, &recipe.Title, &ingredientsJSON, &recipe.Instructions, &stepsJSON,
 		&recipe.Servings, &recipe.PrepTime, &recipe.CookTime,

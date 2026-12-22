@@ -14,13 +14,13 @@ import (
 
 func TestChoreTransactionCommitAndNestedRollback(t *testing.T) {
 	ctx := context.Background()
-	db := testutil.NewTestDatabase(t)
-	users := repository.NewUserRepository(db)
+	database := testutil.NewTestDatabase(t)
+	users := repository.NewUserRepository(database)
 	user, err := users.Create(ctx, models.User{OIDCSubject: "tx-behavior", Email: "tx@example.com", Name: "Member", Role: models.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := repository.NewChoreRepository(db)
+	store := repository.NewChoreRepository(database)
 	task, err := store.Create(ctx, choreapp.Chore{Name: "Original", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
 	if err != nil {
 		t.Fatal(err)

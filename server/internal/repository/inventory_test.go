@@ -326,10 +326,10 @@ func TestModifyStockRetriesWhenAnotherWriteWins(t *testing.T) {
 }
 
 func TestModifyStockPreservesLegacyValues(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
+	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
-	user := createTestUser(t, repository.NewUserRepository(db))
-	repo := repository.NewInventoryRepository(db)
+	user := createTestUser(t, repository.NewUserRepository(database))
+	repo := repository.NewInventoryRepository(database)
 	area, err := repo.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -338,7 +338,7 @@ func TestModifyStockPreservesLegacyValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE inventory_items SET low_at = -3 WHERE id = ?`, item.ID); err != nil {
+	if _, err := database.ExecContext(ctx, `UPDATE inventory_items SET low_at = -3 WHERE id = ?`, item.ID); err != nil {
 		t.Fatal(err)
 	}
 	delta := int64(2)

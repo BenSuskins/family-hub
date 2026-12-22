@@ -126,9 +126,9 @@ func TestSafeHTTPClient_BlocksRedirectToPrivateIP(t *testing.T) {
 func TestSafeHTTPClient_BlocksDirectPrivateIP(t *testing.T) {
 	client := services.NewSafeHTTPClient(5 * time.Second)
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		requests.Add(1)
-		w.Write([]byte("internal secret data"))
+		writer.Write([]byte("internal secret data"))
 	}))
 	defer server.Close()
 

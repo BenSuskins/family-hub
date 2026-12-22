@@ -18,32 +18,32 @@ func NewImageHandler(recipeRepo recipeImageReader) *ImageHandler {
 	return &ImageHandler{recipeRepo: recipeRepo}
 }
 
-func (handler *ImageHandler) ServeRecipeImage(w http.ResponseWriter, r *http.Request) {
-	imageData, err := handler.recipeRepo.FindImageData(r.Context(), chi.URLParam(r, "id"))
+func (handler *ImageHandler) ServeRecipeImage(writer http.ResponseWriter, request *http.Request) {
+	imageData, err := handler.recipeRepo.FindImageData(request.Context(), chi.URLParam(request, "id"))
 	if err != nil || imageData == "" {
-		writeJSONError(w, http.StatusNotFound, "recipe image not found")
+		writeJSONError(writer, http.StatusNotFound, "recipe image not found")
 		return
 	}
 
-	imageBytes, ok := decodeDataURI(imageData)
-	if !ok {
-		writeJSONError(w, http.StatusNotFound, "recipe image not found")
+	imageBytes, found := decodeDataURI(imageData)
+	if !found {
+		writeJSONError(writer, http.StatusNotFound, "recipe image not found")
 		return
 	}
 
-	mimeType, ok := detectImageContentType(imageBytes)
-	if !ok {
-		writeJSONError(w, http.StatusNotFound, "recipe image not found")
+	mimeType, found := detectImageContentType(imageBytes)
+	if !found {
+		writeJSONError(writer, http.StatusNotFound, "recipe image not found")
 		return
 	}
 
-	variant := parseImageVariant(r.URL.Query().Get("size"))
+	variant := parseImageVariant(request.URL.Query().Get("size"))
 	etag := imageETag(imageBytes, variant)
-	w.Header().Set("ETag", etag)
-	w.Header().Set("Cache-Control", "private, max-age=86400")
+	writer.Header().Set("ETag", etag)
+	writer.Header().Set("Cache-Control", "private, max-age=86400")
 
-	if etagMatches(r, etag) {
-		w.WriteHeader(http.StatusNotModified)
+	if etagMatches(request, etag) {
+		writer.WriteHeader(http.StatusNotModified)
 		return
 	}
 
@@ -53,6 +53,6 @@ func (handler *ImageHandler) ServeRecipeImage(w http.ResponseWriter, r *http.Req
 		}
 	}
 
-	w.Header().Set("Content-Type", mimeType)
-	_, _ = w.Write(imageBytes)
+	writer.Header().Set("Content-Type", mimeType)
+	_, _ = writer.Write(imageBytes)
 }

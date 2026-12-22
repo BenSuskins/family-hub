@@ -116,18 +116,18 @@ func TestMealStoreContract(t *testing.T) {
 			creator := "user"
 			recipeID := "recipe"
 			if name == "sqlite" {
-				db := testutil.NewTestDatabase(t)
-				user, err := repository.NewUserRepository(db).Create(ctx, models.User{OIDCSubject: "meal-contract", Email: "meal@example.com", Name: "Member", Role: models.RoleMember})
+				database := testutil.NewTestDatabase(t)
+				user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "meal-contract", Email: "meal@example.com", Name: "Member", Role: models.RoleMember})
 				if err != nil {
 					t.Fatal(err)
 				}
 				creator = user.ID
-				recipe, err := repository.NewRecipeRepository(db).Create(ctx, recipeapp.SavedRecipe{Title: "Soup", CreatedByUserID: creator})
+				recipe, err := repository.NewRecipeRepository(database).Create(ctx, recipeapp.SavedRecipe{Title: "Soup", CreatedByUserID: creator})
 				if err != nil {
 					t.Fatal(err)
 				}
 				recipeID = recipe.ID
-				store = repository.NewMealPlanRepository(db)
+				store = repository.NewMealPlanRepository(database)
 			} else {
 				store = &mealStoreFake{meals: map[string]app.Meal{}}
 			}

@@ -35,17 +35,17 @@ func TestAPNsSendsSignedAlertAndClassifiesRejections(t *testing.T) {
 	status := 200
 	reason := ""
 	expires := time.Now().Add(5 * time.Minute).Truncate(time.Second)
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.ProtoMajor != 2 {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.ProtoMajor != 2 {
 			t.Error("APNs requires HTTP/2")
 		}
-		if r.URL.Path != "/3/device/abcdef" || r.Header.Get("apns-topic") != "uk.co.suskins.familyhub" || r.Header.Get("apns-push-type") != "alert" || r.Header.Get("apns-id") != "delivery-id" || r.Header.Get("apns-expiration") != strconv.FormatInt(expires.Unix(), 10) {
+		if request.URL.Path != "/3/device/abcdef" || request.Header.Get("apns-topic") != "uk.co.suskins.familyhub" || request.Header.Get("apns-push-type") != "alert" || request.Header.Get("apns-id") != "delivery-id" || request.Header.Get("apns-expiration") != strconv.FormatInt(expires.Unix(), 10) {
 			t.Errorf("unexpected APNs request")
 		}
-		parts := strings.Split(strings.TrimPrefix(r.Header.Get("authorization"), "bearer "), ".")
+		parts := strings.Split(strings.TrimPrefix(request.Header.Get("authorization"), "bearer "), ".")
 		if len(parts) != 3 {
 			t.Error("missing provider token")
-			w.WriteHeader(403)
+			writer.WriteHeader(403)
 			return
 		}
 		signature, _ := base64.RawURLEncoding.DecodeString(parts[2])
@@ -53,7 +53,7 @@ func TestAPNsSendsSignedAlertAndClassifiesRejections(t *testing.T) {
 		if len(signature) != 64 || !ecdsa.Verify(&key.PublicKey, digest[:], new(big.Int).SetBytes(signature[:32]), new(big.Int).SetBytes(signature[32:])) {
 			t.Error("invalid ES256 signature")
 		}
-		data, _ := io.ReadAll(r.Body)
+		data, _ := io.ReadAll(request.Body)
 		var payload struct {
 			APS struct {
 				Alert struct {
@@ -69,9 +69,9 @@ func TestAPNsSendsSignedAlertAndClassifiesRejections(t *testing.T) {
 		if payload.APS.Alert.Title != "Chore reminder" || !strings.Contains(payload.APS.Alert.Body, "Ben: Empty bins") || payload.URL != "familyhub://today" {
 			t.Errorf("payload: %s", data)
 		}
-		w.WriteHeader(status)
+		writer.WriteHeader(status)
 		if status != 200 {
-			json.NewEncoder(w).Encode(map[string]string{"reason": reason})
+			json.NewEncoder(writer).Encode(map[string]string{"reason": reason})
 		}
 	}))
 	server.EnableHTTP2 = true

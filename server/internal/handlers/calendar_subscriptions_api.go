@@ -32,90 +32,90 @@ func NewCalendarSubscriptionsAPIHandler(service *calendarapp.Subscriptions) *Cal
 	return &CalendarSubscriptionsAPIHandler{service: service}
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) List(w http.ResponseWriter, r *http.Request) {
-	subscriptions, err := handler.service.List(r.Context())
+func (handler *CalendarSubscriptionsAPIHandler) List(writer http.ResponseWriter, request *http.Request) {
+	subscriptions, err := handler.service.List(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load calendars", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load calendars", err)
 		return
 	}
 	responses := make([]CalendarSubscriptionResponse, 0, len(subscriptions))
 	for _, subscription := range subscriptions {
 		responses = append(responses, calendarSubscriptionResponse(subscription))
 	}
-	writeJSON(w, http.StatusOK, responses)
+	writeJSON(writer, http.StatusOK, responses)
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) Create(w http.ResponseWriter, r *http.Request) {
+func (handler *CalendarSubscriptionsAPIHandler) Create(writer http.ResponseWriter, request *http.Request) {
 	var body calendarSubscriptionRequest
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if body.Name == "" || body.URL == "" {
-		writeJSONError(w, http.StatusBadRequest, "name and url are required")
+		writeJSONError(writer, http.StatusBadRequest, "name and url are required")
 		return
 	}
 	if err := services.ValidateExternalURL(body.URL); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "invalid calendar URL")
+		writeJSONError(writer, http.StatusBadRequest, "invalid calendar URL")
 		return
 	}
 	if body.Color == "" {
 		body.Color = "indigo"
 	}
 	if !isValidSubscriptionColor(body.Color) {
-		writeJSONError(w, http.StatusBadRequest, "invalid calendar color")
+		writeJSONError(writer, http.StatusBadRequest, "invalid calendar color")
 		return
 	}
-	created, err := handler.service.Create(r.Context(), body.Name, body.URL, body.Color)
+	created, err := handler.service.Create(request.Context(), body.Name, body.URL, body.Color)
 	if err != nil {
 		if errors.Is(err, calendarapp.ErrReadCreated) {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load created calendar", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load created calendar", err)
 		} else {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to create calendar", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to create calendar", err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusCreated, calendarSubscriptionResponse(created))
+	writeJSON(writer, http.StatusCreated, calendarSubscriptionResponse(created))
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) UpdateColor(w http.ResponseWriter, r *http.Request) {
+func (handler *CalendarSubscriptionsAPIHandler) UpdateColor(writer http.ResponseWriter, request *http.Request) {
 	var body calendarSubscriptionRequest
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
 	if !isValidSubscriptionColor(body.Color) {
-		writeJSONError(w, http.StatusBadRequest, "invalid calendar color")
+		writeJSONError(writer, http.StatusBadRequest, "invalid calendar color")
 		return
 	}
-	subscription, err := handler.service.UpdateColor(r.Context(), chi.URLParam(r, "id"), body.Color)
+	subscription, err := handler.service.UpdateColor(request.Context(), chi.URLParam(request, "id"), body.Color)
 	if err != nil {
 		if errors.Is(err, calendarapp.ErrWrite) {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to update calendar color", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to update calendar color", err)
 		} else {
-			writeCalendarLookupError(w, r, err)
+			writeCalendarLookupError(writer, request, err)
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, calendarSubscriptionResponse(subscription))
+	writeJSON(writer, http.StatusOK, calendarSubscriptionResponse(subscription))
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) Refresh(w http.ResponseWriter, r *http.Request) {
-	if err := handler.service.Refresh(r.Context(), chi.URLParam(r, "id")); err != nil {
-		writeCalendarSubscriptionError(w, r, err)
+func (handler *CalendarSubscriptionsAPIHandler) Refresh(writer http.ResponseWriter, request *http.Request) {
+	if err := handler.service.Refresh(request.Context(), chi.URLParam(request, "id")); err != nil {
+		writeCalendarSubscriptionError(writer, request, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	if err := handler.service.Delete(r.Context(), chi.URLParam(r, "id")); err != nil {
+func (handler *CalendarSubscriptionsAPIHandler) Delete(writer http.ResponseWriter, request *http.Request) {
+	if err := handler.service.Delete(request.Context(), chi.URLParam(request, "id")); err != nil {
 		if errors.Is(err, calendarapp.ErrWrite) {
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to delete calendar", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete calendar", err)
 		} else {
-			writeCalendarLookupError(w, r, err)
+			writeCalendarLookupError(writer, request, err)
 		}
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 func calendarSubscriptionResponse(subscription calendarapp.Subscription) CalendarSubscriptionResponse {
@@ -134,19 +134,19 @@ func isValidSubscriptionColor(color string) bool {
 	}
 }
 
-func writeCalendarSubscriptionError(w http.ResponseWriter, r *http.Request, err error) {
+func writeCalendarSubscriptionError(writer http.ResponseWriter, request *http.Request, err error) {
 	if errors.Is(err, calendarapp.ErrNotFound) {
-		writeJSONError(w, http.StatusNotFound, "calendar not found")
+		writeJSONError(writer, http.StatusNotFound, "calendar not found")
 		return
 	}
-	observability.RecordDependencyFailure(r, "calendar_feed")
-	writeAPIError(w, r, http.StatusBadGateway, "calendar request failed", err)
+	observability.RecordDependencyFailure(request, "calendar_feed")
+	writeAPIError(writer, request, http.StatusBadGateway, "calendar request failed", err)
 }
 
-func writeCalendarLookupError(w http.ResponseWriter, r *http.Request, err error) {
+func writeCalendarLookupError(writer http.ResponseWriter, request *http.Request, err error) {
 	if errors.Is(err, calendarapp.ErrNotFound) {
-		writeJSONError(w, http.StatusNotFound, "calendar not found")
+		writeJSONError(writer, http.StatusNotFound, "calendar not found")
 		return
 	}
-	writeAPIError(w, r, http.StatusInternalServerError, "failed to load calendar", err)
+	writeAPIError(writer, request, http.StatusInternalServerError, "failed to load calendar", err)
 }

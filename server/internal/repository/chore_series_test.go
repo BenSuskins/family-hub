@@ -95,22 +95,22 @@ func TestChoreSeriesRepository_RotationCursorAndEligible(t *testing.T) {
 	seriesRepo := repository.NewChoreSeriesRepository(db)
 	ctx := context.Background()
 
-	u1 := createTestUserNamed(t, userRepo, "Ada")
-	u2 := createTestUserNamed(t, userRepo, "Bea")
+	firstUser := createTestUserNamed(t, userRepo, "Ada")
+	secondUser := createTestUserNamed(t, userRepo, "Bea")
 
 	series, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{
 		Name:            "Dishes",
-		CreatedByUserID: u1.ID,
+		CreatedByUserID: firstUser.ID,
 		RecurrenceType:  choredomain.RecurrenceDaily,
 	})
 	if err != nil {
 		t.Fatalf("creating series: %v", err)
 	}
 
-	if err := seriesRepo.SetEligibleAssignees(ctx, series.ID, []string{u1.ID, u2.ID}); err != nil {
+	if err := seriesRepo.SetEligibleAssignees(ctx, series.ID, []string{firstUser.ID, secondUser.ID}); err != nil {
 		t.Fatalf("setting eligible: %v", err)
 	}
-	if err := seriesRepo.SetRotationCursor(ctx, series.ID, u2.ID); err != nil {
+	if err := seriesRepo.SetRotationCursor(ctx, series.ID, secondUser.ID); err != nil {
 		t.Fatalf("setting cursor: %v", err)
 	}
 
@@ -121,8 +121,8 @@ func TestChoreSeriesRepository_RotationCursorAndEligible(t *testing.T) {
 	if len(found.EligibleAssignees) != 2 {
 		t.Errorf("expected 2 eligible assignees, got %d", len(found.EligibleAssignees))
 	}
-	if found.RotationCursorUserID == nil || *found.RotationCursorUserID != u2.ID {
-		t.Errorf("expected cursor %s, got %v", u2.ID, found.RotationCursorUserID)
+	if found.RotationCursorUserID == nil || *found.RotationCursorUserID != secondUser.ID {
+		t.Errorf("expected cursor %s, got %v", secondUser.ID, found.RotationCursorUserID)
 	}
 
 	if err := seriesRepo.MarkDeleted(ctx, series.ID); err != nil {

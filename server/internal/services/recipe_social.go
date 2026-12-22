@@ -344,13 +344,13 @@ func objectHasType(dict map[string]any, wanted string) bool {
 // page is server rendered and public. It carries the caption and the poster
 // image, which is everything we can hope for from a Reel.
 func (extractor *RecipeExtractor) extractViaCaptionEmbed(ctx context.Context, rawURL string) (recipeapp.Recipe, bool) {
-	origin, ok := extractor.captionEmbedOriginFor(rawURL)
-	if !ok {
+	origin, found := extractor.captionEmbedOriginFor(rawURL)
+	if !found {
 		return recipeapp.Recipe{}, false
 	}
 
-	embedPath, ok := captionEmbedPath(rawURL)
-	if !ok {
+	embedPath, found := captionEmbedPath(rawURL)
+	if !found {
 		return recipeapp.Recipe{}, false
 	}
 

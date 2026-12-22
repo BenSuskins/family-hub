@@ -86,32 +86,32 @@ func (fake *shoppingFake) FindAll(ctx context.Context) ([]domain.Item, error) {
 	for _, item := range fake.state.items {
 		items = append(items, copyShopping(item))
 	}
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].Purchased != items[j].Purchased {
-			return !items[i].Purchased
+	sort.Slice(items, func(left, right int) bool {
+		if items[left].Purchased != items[right].Purchased {
+			return !items[left].Purchased
 		}
-		a, b := fake.state.created[items[i].ID], fake.state.created[items[j].ID]
+		a, b := fake.state.created[items[left].ID], fake.state.created[items[right].ID]
 		if a != b {
 			return a < b
 		}
-		return items[i].ID < items[j].ID
+		return items[left].ID < items[right].ID
 	})
 	return items, nil
 }
 
-func (fake *shoppingFake) Delete(ctx context.Context, id string) error {
+func (fake *shoppingFake) Delete(ctx context.Context, identifier string) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, ok := fake.state.items[id]; !ok {
+	if _, ok := fake.state.items[identifier]; !ok {
 		return domain.ErrNotFound
 	}
-	delete(fake.state.items, id)
-	delete(fake.state.created, id)
+	delete(fake.state.items, identifier)
+	delete(fake.state.created, identifier)
 	for purchaseID, purchase := range fake.state.purchases {
-		if purchase.owner == id {
+		if purchase.owner == identifier {
 			delete(fake.state.purchases, purchaseID)
 		}
 	}
@@ -266,18 +266,18 @@ func (tx *shoppingTransaction) Claim(ctx context.Context, purchaseID string, at 
 	return true, nil
 }
 
-func (tx *shoppingTransaction) MarkRestocked(ctx context.Context, id string) error {
+func (tx *shoppingTransaction) MarkRestocked(ctx context.Context, identifier string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if tx.failAt == "mark" {
 		return fmt.Errorf("injected mark failure")
 	}
-	item, ok := tx.state.items[id]
+	item, ok := tx.state.items[identifier]
 	if ok {
 		item.Restocked = true
 		item.Version++
-		tx.state.items[id] = item
+		tx.state.items[identifier] = item
 	}
 	return nil
 }
@@ -293,11 +293,11 @@ func (tx *shoppingTransaction) TrackingMode(ctx context.Context, id string) (str
 	return stock.TrackingMode, nil
 }
 
-func (tx *shoppingTransaction) ApplyRestock(ctx context.Context, id, mode string, quantity, level *int, at time.Time) error {
+func (tx *shoppingTransaction) ApplyRestock(ctx context.Context, identifier, mode string, quantity, level *int, at time.Time) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	stock, ok := tx.state.stocks[id]
+	stock, ok := tx.state.stocks[identifier]
 	if !ok {
 		return nil
 	}
@@ -306,7 +306,7 @@ func (tx *shoppingTransaction) ApplyRestock(ctx context.Context, id, mode string
 	} else {
 		stock.Level = *level
 	}
-	tx.state.stocks[id] = stock
+	tx.state.stocks[identifier] = stock
 	return nil
 }
 
@@ -436,29 +436,29 @@ func transactionFixtureFor(t *testing.T, backend string) transactionFixture {
 			defer fake.mutex.Unlock()
 			fake.failAt = stage
 			return nil
-		}, clearFailure: func() error { fake.mutex.Lock(); defer fake.mutex.Unlock(); fake.failAt = ""; return nil }, setLevel: func(id string) error {
+		}, clearFailure: func() error { fake.mutex.Lock(); defer fake.mutex.Unlock(); fake.failAt = ""; return nil }, setLevel: func(identifier string) error {
 			fake.mutex.Lock()
 			defer fake.mutex.Unlock()
-			stock := fake.state.stocks[id]
+			stock := fake.state.stocks[identifier]
 			stock.TrackingMode = inventorydomain.TrackingModeLevel
 			stock.Level = 20
-			fake.state.stocks[id] = stock
+			fake.state.stocks[identifier] = stock
 			return nil
-		}, legacy: func(id string) error {
+		}, legacy: func(identifier string) error {
 			fake.mutex.Lock()
 			defer fake.mutex.Unlock()
-			item := fake.state.items[id]
+			item := fake.state.items[identifier]
 			item.Purchased = true
 			item.PurchaseID = nil
-			fake.state.items[id] = item
+			fake.state.items[identifier] = item
 			return nil
-		}, purchases: func(id string) (int, bool, error) {
+		}, purchases: func(identifier string) (int, bool, error) {
 			fake.mutex.Lock()
 			defer fake.mutex.Unlock()
-			if id == "" {
+			if identifier == "" {
 				return len(fake.state.purchases), false, nil
 			}
-			purchase, ok := fake.state.purchases[id]
+			purchase, ok := fake.state.purchases[identifier]
 			if !ok {
 				return 0, false, nil
 			}
@@ -498,14 +498,14 @@ func transactionFixtureFor(t *testing.T, backend string) transactionFixture {
 	}, legacy: func(id string) error {
 		_, err := database.ExecContext(ctx, "UPDATE shopping_items SET purchased=1, purchase_id=NULL WHERE id=?", id)
 		return err
-	}, purchases: func(id string) (int, bool, error) {
-		if id == "" {
+	}, purchases: func(identifier string) (int, bool, error) {
+		if identifier == "" {
 			var count int
 			err := database.QueryRowContext(ctx, "SELECT COUNT(*) FROM shopping_purchases").Scan(&count)
 			return count, false, err
 		}
 		var claimed bool
-		err := database.QueryRowContext(ctx, "SELECT restocked_at IS NOT NULL FROM shopping_purchases WHERE id=?", id).Scan(&claimed)
+		err := database.QueryRowContext(ctx, "SELECT restocked_at IS NOT NULL FROM shopping_purchases WHERE id=?", identifier).Scan(&claimed)
 		return 1, claimed, err
 	}}
 }

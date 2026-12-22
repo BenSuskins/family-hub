@@ -12,13 +12,13 @@ import (
 )
 
 func TestRecipeStoreMapsMissingAndPreservesCallerValues(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
+	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
-	user, err := repository.NewUserRepository(db).Create(ctx, models.User{OIDCSubject: "recipe-store", Email: "recipe@example.com", Name: "Cook", Role: models.RoleAdmin})
+	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "recipe-store", Email: "recipe@example.com", Name: "Cook", Role: models.RoleAdmin})
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := repository.NewRecipeRepository(db)
+	store := repository.NewRecipeRepository(database)
 	if _, err := store.FindByID(ctx, "missing"); !errors.Is(err, app.ErrNotFound) {
 		t.Fatalf("missing error=%v", err)
 	}

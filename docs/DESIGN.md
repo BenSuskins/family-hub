@@ -105,8 +105,11 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Fill today in green. Fill any other selected day in ink.
 - Refresh from the view menu or by returning to the app. Vertical pulls belong to
   scrolling.
-- Keep Week's seven-day timeline. On iPhone, show all-day items in one compact
-  row and open the full list in a sheet.
+- Keep Week's seven-day timeline. Keep the all-day area for all-day events: coloured
+  bars across the days in Week, and full-width coloured blocks in Day.
+- Show meals and chores in a slim area under the all-day events, never at an hour. Use
+  names where they fit, and an icon with a number in Week on iPhone. Open the full
+  list in a sheet.
 - Preserve user calendar colors. Use sage for meals and clay for chores.
 
 ### Food and Household

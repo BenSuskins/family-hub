@@ -150,6 +150,14 @@ public struct CalendarSchedule {
         return CalendarWeekLayout(bars: visibleBars, itemLines: itemLines, hiddenCounts: hiddenCounts)
     }
 
+    /// Arranges the all-day events of a day or week as bars. Timed events are left out.
+    public func allDayLayout(days: [Date], events: [CalendarEvent], capacity: Int) -> CalendarWeekLayout {
+        var seen: Set<String> = []
+        let allDayEvents = events.filter { $0.allDay && seen.insert($0.id).inserted }
+        return weekLayout(days: days, multiDayEvents: allDayEvents,
+                          itemCounts: Array(repeating: 0, count: days.count), capacity: capacity)
+    }
+
     private func localAllDayDate(_ date: Date) -> Date {
         var source = Calendar(identifier: .gregorian)
         source.timeZone = .gmt

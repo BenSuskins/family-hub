@@ -120,7 +120,7 @@ final class ContentScreensUITests: XCTestCase {
         XCTAssertEqual(checklist.value as? String, "Checked")
         capture(app, "recipe-ingredient-added")
 
-        selectTab("Household", in: app)
+        selectTab("More", in: app)
         openShoppingListIfNeeded(in: app)
         XCTAssertFalse(app.staticTexts["Running low"].exists)
         let item = app.buttons["Purchase 500g chicken breast, sliced"]
@@ -128,8 +128,7 @@ final class ContentScreensUITests: XCTestCase {
         XCTAssertTrue(item.exists)
         XCTAssertFalse(app.buttons["Purchase 3 tbsp soy sauce"].exists)
         capture(app, "shopping-list")
-        if UIDevice.current.userInterfaceIdiom == .phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
-        if app.navigationBars["Shopping List"].exists { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         let inventory = app.buttons["Inventory"]
         reveal(inventory, in: app)
         inventory.tap()
@@ -140,10 +139,14 @@ final class ContentScreensUITests: XCTestCase {
     func testLowStockAdditionCanBePurchasedAndRestocked() {
         continueAfterFailure = false
         let app = launchDemo()
-        selectTab("Household", in: app)
+        selectTab("More", in: app)
+        app.buttons["Inventory"].tap()
         let addStock = app.buttons["Add Fabric softener to shopping list"]
         reveal(addStock, in: app)
         addStock.tap()
+        XCTAssertTrue(app.alerts.buttons["OK"].waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
 
         openShoppingListIfNeeded(in: app)
         let purchase = app.buttons["Purchase Fabric softener"]
@@ -151,7 +154,7 @@ final class ContentScreensUITests: XCTestCase {
         purchase.tap()
         XCTAssertTrue(app.buttons["Restore Fabric softener"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Restock inventory"].exists)
-        if UIDevice.current.userInterfaceIdiom == .phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["Inventory"].tap()
         let area = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Laundry cupboard")).firstMatch
         reveal(area, in: app)
@@ -186,7 +189,7 @@ final class ContentScreensUITests: XCTestCase {
         meal.typeText("Soup and bread\n")
         XCTAssertTrue(app.buttons["Edit breakfast: Soup and bread"].waitForExistence(timeout: 5))
 
-        selectTab("Household", in: app)
+        selectTab("More", in: app)
         openShoppingListIfNeeded(in: app)
         let item = app.textFields["Item name"]
         reveal(item, in: app)
@@ -197,7 +200,7 @@ final class ContentScreensUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(purchase.frame.height.rounded(), 44)
         purchase.tap()
         XCTAssertTrue(app.buttons["Restore Apples"].waitForExistence(timeout: 5))
-        if app.navigationBars["Shopping List"].exists { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         let inventory = app.buttons["Inventory"]
         reveal(inventory, in: app)
         inventory.tap()

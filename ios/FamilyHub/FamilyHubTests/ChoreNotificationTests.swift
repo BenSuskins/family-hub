@@ -51,8 +51,8 @@ final class ChoreNotificationTests: XCTestCase {
         let navigation = AppNavigation()
         navigation.selectedTab = .food
         navigation.open(URL(string: "familyhub://chores")!)
-        XCTAssertEqual(navigation.selectedTab, .today)
-        XCTAssertNotNil(navigation.choreRequestID)
+        XCTAssertEqual(navigation.selectedTab, .more)
+        XCTAssertEqual(navigation.morePath, [.chores])
     }
     func testServerChangeRemovesTheOldRegistration() async throws {
         let manager = ChoreNotificationManager(system: FakeNotificationSystem(), defaults: UserDefaults(suiteName: UUID().uuidString)!)

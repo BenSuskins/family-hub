@@ -8,10 +8,13 @@ guide together when the visual system changes.
 
 ## Product structure
 
-- Keep the iOS app's five top-level areas, in this order: Today, Calendar, Food,
-  Household, and Goals. Five is the most an iPhone tab bar shows, so put new features
-  inside an existing area. Keep a separate navigation stack for each tab.
-- Keep Food and Household as overviews with direct links to their features.
+- Keep the iOS app's five top-level areas, in this order: Home, Calendar, Food,
+  Goals, and More. Five is the most an iPhone tab bar shows, so add a new feature
+  as a row in More unless it belongs in another tab. Keep a separate navigation
+  stack for each tab.
+- Keep Food and More as overviews with direct links to their features.
+- Keep Settings behind the profile photo on Home, not in More. Put things people
+  use in More and things people configure in Settings.
 - Let admins pair, configure, and disconnect wall displays from the iOS app.
 - Keep the web client to two states: pairing before approval and the shared
   household display after approval. Do not add member web navigation or kiosk
@@ -88,7 +91,8 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Show meal planning before chores. Keep agenda actions easy to reach.
 - Show commute information after the meal plan during the user's selected
   display ranges.
-- Open Settings from the user's profile photo on Today.
+- Label the tab Home and keep Today as the page title.
+- Open Settings from the user's profile photo on Home.
 - Keep departure cards focused on leave time and travel duration.
 
 ### Calendar
@@ -106,14 +110,15 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
   row and open the full list in a sheet.
 - Preserve user calendar colors. Use sage for meals and clay for chores.
 
-### Food and Household
+### Food and More
 
 - Open Food to Meal Plan and Recipes. Keep the meal week Friday through
   Thursday, and show a recipe symbol when a meal links to a recipe.
 - Use one meal-name field for text and recipe search. Preserve the recipe link
   when a user selects a recipe.
-- Open Household to Shopping List and Inventory. Hide purchased items after
-  five seconds and offer Undo during that period.
+- Open More to Shopping List, Inventory and Chores, and show admins Send family
+  message. Show what needs buying or restocking in the row, not a second list.
+- Hide purchased items after five seconds and offer Undo during that period.
 - Keep inventory restock actions linked to their source shopping item.
 
 ### Goals

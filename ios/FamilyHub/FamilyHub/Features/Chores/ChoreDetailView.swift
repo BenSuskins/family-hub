@@ -43,7 +43,7 @@ struct ChoreDetailView: View {
                     Link(destination: URL(string: "familyhub://today")!) {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("View on Today")
+                                Text("View on Home")
                                 Text("Complete or skip the current task.").font(.subheadline).foregroundStyle(AppTheme.secondary)
                             }
                             Spacer()

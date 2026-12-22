@@ -28,13 +28,10 @@ func openShoppingListIfNeeded(in app: XCUIApplication) {
 }
 
 @MainActor
-func openChoresSettings(in app: XCUIApplication) {
-    selectFamilyTab("Today", in: app)
-    let profile = app.buttons["Open profile"]
-    XCTAssertTrue(profile.waitForExistence(timeout: 5))
-    profile.tap()
-    let chores = app.buttons["Chores settings"]
-    XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+func openChores(in app: XCUIApplication) {
+    selectFamilyTab("More", in: app)
+    let chores = app.buttons["Open chores"]
+    XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
     // Large text pushes this row off the first screen.
     for _ in 0..<8 where !chores.exists || !chores.isHittable { app.swipeUp() }
     XCTAssertTrue(chores.exists)
@@ -43,7 +40,7 @@ func openChoresSettings(in app: XCUIApplication) {
 }
 
 @MainActor
-func closeChoresSettings(in app: XCUIApplication) {
+func closeChores(in app: XCUIApplication) {
     app.navigationBars.buttons.element(boundBy: 0).tap()
-    app.buttons["Done"].tap()
+    selectFamilyTab("Home", in: app)
 }

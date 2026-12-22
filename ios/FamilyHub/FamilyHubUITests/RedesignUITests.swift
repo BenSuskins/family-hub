@@ -9,7 +9,7 @@ final class RedesignUITests: XCTestCase {
         app.launch()
         app.buttons["Try Demo"].tap()
         capture(app, "small-today")
-        selectFamilyTab("Household", in: app)
+        selectFamilyTab("More", in: app)
         capture(app, "small-household")
         openShoppingListIfNeeded(in: app)
         let renameMilk = app.buttons["Rename Milk"]
@@ -54,7 +54,7 @@ final class RedesignUITests: XCTestCase {
         let demo = app.buttons["Try Demo"]
         reveal(demo, in: app)
         demo.tap()
-        selectFamilyTab("Household", in: app)
+        selectFamilyTab("More", in: app)
         openShoppingListIfNeeded(in: app)
         let rename = app.buttons["Rename Milk"]
         reveal(rename, in: app)
@@ -96,7 +96,7 @@ final class RedesignUITests: XCTestCase {
         capture(app, "large-tokens-empty")
         app.navigationBars.buttons["BackButton"].tap()
         app.buttons["Done"].tap()
-        selectFamilyTab("Household", in: app)
+        selectFamilyTab("More", in: app)
         reveal(app.buttons["Inventory"], in: app)
         app.buttons["Inventory"].tap()
         let areaName = app.staticTexts["Laundry cupboard"].firstMatch

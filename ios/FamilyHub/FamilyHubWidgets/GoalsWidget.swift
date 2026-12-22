@@ -63,7 +63,8 @@ struct GoalsWidgetView: View {
 
     private var small: some View {
         VStack(alignment: .leading, spacing: 6) {
-            header
+            // Two-line titles need the room, and the flower already says what this is.
+            if entry.items.isEmpty || entry.status == .cached { header }
             if let item = entry.items.first {
                 Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2).privacySensitive()
                 GoalSubtitle(item: item, status: entry.logStatus(item))

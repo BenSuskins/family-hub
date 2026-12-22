@@ -5,44 +5,33 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/golang-migrate/migrate/v4"
 	sqlitedriver "github.com/golang-migrate/migrate/v4/database/sqlite"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
 func TestMigrate016_DropsRuleColumnsAddsFKPreservesData(t *testing.T) {
-	db, err := Open(":memory:")
-	if err != nil {
-		t.Fatalf("opening database: %v", err)
-	}
-	defer db.Close()
+	database, err := Open(":memory:")
+	assert.NoError(t, err, "opening database")
+	defer assert.Succeeds(t, database.Close)
 
-	if err := convertLegacyMigrationsTable(db); err != nil {
-		t.Fatalf("legacy conversion: %v", err)
-	}
+	assert.NoError(t, convertLegacyMigrationsTable(database), "legacy conversion")
 	source, err := iofs.New(migrationsFS, "migrations")
-	if err != nil {
-		t.Fatalf("source: %v", err)
-	}
-	defer source.Close()
-	driver, err := sqlitedriver.WithInstance(db, &sqlitedriver.Config{NoTxWrap: true})
-	if err != nil {
-		t.Fatalf("driver: %v", err)
-	}
+	assert.NoError(t, err, "source")
+	defer assert.Succeeds(t, source.Close)
+	driver, err := sqlitedriver.WithInstance(database, &sqlitedriver.Config{NoTxWrap: true})
+	assert.NoError(t, err, "driver")
 	migrator, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
-	if err != nil {
-		t.Fatalf("migrator: %v", err)
-	}
+	assert.NoError(t, err, "migrator")
 
-	if err := migrator.Migrate(15); err != nil {
-		t.Fatalf("migrate to 15: %v", err)
-	}
+	assert.NoError(t, migrator.Migrate(15), "migrate to 15")
 
 	// Seed representative pre-016 data using the old schema (rule columns live
 	// on chores; no chore_series rows yet).
 	exec := func(q string, args ...any) {
 		t.Helper()
-		if _, err := db.Exec(q, args...); err != nil {
+		if _, err := database.Exec(q, args...); err != nil {
 			t.Fatalf("seed exec %q: %v", q, err)
 		}
 	}
@@ -62,44 +51,46 @@ func TestMigrate016_DropsRuleColumnsAddsFKPreservesData(t *testing.T) {
 	exec(`INSERT INTO chore_assignments (id, chore_id, user_id, status) VALUES ('a1','c1','u1','assigned')`)
 	exec(`INSERT INTO chore_eligible_assignees (chore_id, user_id) VALUES ('c1','u1')`)
 
-	if err := migrator.Migrate(16); err != nil {
-		t.Fatalf("migrate to 16: %v", err)
-	}
+	assert.NoError(t, migrator.Migrate(16), "migrate to 16")
 
+	checkMigrated016Data(t, database)
+}
+
+func checkMigrated016Data(t *testing.T, database *sql.DB) {
 	for _, col := range []string{"recurrence_type", "recurrence_value", "recur_on_complete", "recurrence_until", "recurrence_count"} {
-		if _, err := db.Exec("SELECT " + col + " FROM chores LIMIT 1"); err == nil {
+		if _, err := database.Exec("SELECT " + col + " FROM chores LIMIT 1"); err == nil {
 			t.Errorf("expected column %s to be dropped from chores", col)
 		}
 	}
 
-	if n := scalar(t, db, "SELECT COUNT(*) FROM chore_assignments"); n != 1 {
+	if n := scalar(t, database, "SELECT COUNT(*) FROM chore_assignments"); n != 1 {
 		t.Errorf("chore_assignments lost: got %d want 1", n)
 	}
-	if n := scalar(t, db, "SELECT COUNT(*) FROM chore_eligible_assignees"); n != 1 {
+	if n := scalar(t, database, "SELECT COUNT(*) FROM chore_eligible_assignees"); n != 1 {
 		t.Errorf("chore_eligible_assignees lost: got %d want 1", n)
 	}
-	if n := scalar(t, db, "SELECT COUNT(*) FROM chores"); n != 4 {
+	if n := scalar(t, database, "SELECT COUNT(*) FROM chores"); n != 4 {
 		t.Errorf("chores lost: got %d want 4", n)
 	}
 
-	if n := scalar(t, db, "SELECT COUNT(*) FROM chore_series"); n != 2 {
+	if n := scalar(t, database, "SELECT COUNT(*) FROM chore_series"); n != 2 {
 		t.Errorf("expected 2 backfilled series, got %d", n)
 	}
-	if rt := strScalar(t, db, "SELECT recurrence_type FROM chore_series WHERE id='c1'"); rt != "weekly" {
+	if rt := strScalar(t, database, "SELECT recurrence_type FROM chore_series WHERE id='c1'"); rt != "weekly" {
 		t.Errorf("series c1 recurrence_type = %q, want weekly", rt)
 	}
-	if sid := strScalar(t, db, "SELECT series_id FROM chores WHERE id='c3'"); sid != "c3" {
+	if sid := strScalar(t, database, "SELECT series_id FROM chores WHERE id='c3'"); sid != "c3" {
 		t.Errorf("legacy chore series_id = %q, want c3", sid)
 	}
-	if n := scalar(t, db, "SELECT COUNT(*) FROM chore_series_eligible_assignees WHERE series_id='c1'"); n != 1 {
+	if n := scalar(t, database, "SELECT COUNT(*) FROM chore_series_eligible_assignees WHERE series_id='c1'"); n != 1 {
 		t.Errorf("series eligible pool not backfilled: got %d want 1", n)
 	}
 
 	// New FK enforced on series_id; NULL still allowed.
-	if _, err := db.Exec(`INSERT INTO chores (id,name,created_by_user_id,series_id,status) VALUES ('bad','B','u1','nope','pending')`); err == nil || !strings.Contains(strings.ToLower(err.Error()), "foreign key") {
+	if _, err := database.Exec(`INSERT INTO chores (id,name,created_by_user_id,series_id,status) VALUES ('bad','B','u1','nope','pending')`); err == nil || !strings.Contains(strings.ToLower(err.Error()), "foreign key") {
 		t.Errorf("expected FK violation for bogus series_id, got: %v", err)
 	}
-	if _, err := db.Exec(`INSERT INTO chores (id,name,created_by_user_id,series_id,status) VALUES ('ok','B','u1',NULL,'pending')`); err != nil {
+	if _, err := database.Exec(`INSERT INTO chores (id,name,created_by_user_id,series_id,status) VALUES ('ok','B','u1',NULL,'pending')`); err != nil {
 		t.Errorf("NULL series_id should be allowed: %v", err)
 	}
 }

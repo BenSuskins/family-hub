@@ -34,36 +34,28 @@ private final class AdminHTTPFixture: @unchecked Sendable {
         storedRequests.append(request)
         storedBodies.append(Array(Self.bodyData(request)))
         lock.unlock()
-        let path = request.url?.path ?? ""
-        switch (request.httpMethod, path) {
-        case ("GET", "/api/calendars"):
-            return (200, Data(#"[{"id":"school","name":"School","url":"https://example.com/school.ics","color":"indigo","lastFetchedAt":null,"createdAt":"2026-10-22T12:00:00Z"}]"#.utf8), [:])
-        case ("POST", "/api/calendars"):
-            return (201, Data(#"{"id":"new","name":"School","url":"https://example.com/school.ics","color":"teal","lastFetchedAt":null,"createdAt":"2026-10-22T12:00:00Z"}"#.utf8), [:])
-        case ("PATCH", "/api/calendars/school/color"):
-            return (200, Data(#"{"id":"school","name":"School","url":"https://example.com/school.ics","color":"rose","lastFetchedAt":null,"createdAt":"2026-10-22T12:00:00Z"}"#.utf8), [:])
-        case ("POST", "/api/calendars/school/refresh"), ("DELETE", "/api/calendars/school"), ("POST", "/api/admin/restore"):
-            return (204, Data(), [:])
-        case ("GET", "/api/bin-collections"), ("POST", "/api/bin-collections"):
-            return (200, Data(#"{"enabled":true,"uploaded_at":"2026-10-25T12:00:00Z","collection_count":12,"push_available":true}"#.utf8), [:])
-        case ("PATCH", "/api/bin-collections"):
-            return (200, Data(#"{"enabled":false,"uploaded_at":"2026-10-25T12:00:00Z","collection_count":12,"push_available":true}"#.utf8), [:])
-        case ("GET", "/api/displays"):
-            return (200, Data(#"[{"id":"display-1","name":"Kitchen","pairedByUserId":null,"createdAt":"2026-10-25T12:00:00Z","enabledSections":["calendar"],"commutePreferences":{"toWork":{"enabled":true,"weekdays":[2,3,4,5,6],"start":"06:30","end":"09:30"},"toHome":{"enabled":false,"weekdays":[2,3,4,5,6],"start":"16:00","end":"19:30"},"homeStationCode":"KGX","workStationCode":"CBG","trainCount":4}}]"#.utf8), [:])
-        case ("PATCH", "/api/displays/display-1/name"):
-            return (200, Data(#"{"name":"Hall"}"#.utf8), [:])
-        case ("GET", "/api/displays/display-1/commute"), ("PUT", "/api/displays/display-1/commute"):
-            return (200, Data(#"{"toWork":{"enabled":true,"weekdays":[2,3,4,5,6],"start":"06:30","end":"09:30"},"toHome":{"enabled":false,"weekdays":[2,3,4,5,6],"start":"16:00","end":"19:30"},"homeStationCode":"KGX","workStationCode":"CBG","trainCount":4}"#.utf8), [:])
-        case ("POST", "/api/display-pairing/challenges/challenge-1/approve"):
-            return (200, Data(#"{"status":"approved"}"#.utf8), [:])
-        case ("DELETE", "/api/displays/display-1"):
-            return (204, Data(), [:])
-        case ("GET", "/api/admin/backup"):
-            return (200, Data("backup archive".utf8), ["Content-Type": "application/gzip", "Content-Disposition": "attachment; filename=family-hub-backup-2026-10-22.db.gz"])
-        default:
-            return (404, Data(), [:])
-        }
+        let route = "\(request.httpMethod ?? "") \(request.url?.path ?? "")"
+        return Self.responses[route] ?? (404, Data(), [:])
     }
+
+    private static let responses: [String: (Int, Data, [String: String])] = [
+        "GET /api/calendars": (200, Data(#"[{"id":"school","name":"School","url":"https://example.com/school.ics","color":"indigo","lastFetchedAt":null,"createdAt":"2026-10-22T12:00:00Z"}]"#.utf8), [:]),
+        "POST /api/calendars": (201, Data(#"{"id":"new","name":"School","url":"https://example.com/school.ics","color":"teal","lastFetchedAt":null,"createdAt":"2026-10-22T12:00:00Z"}"#.utf8), [:]),
+        "PATCH /api/calendars/school/color": (200, Data(#"{"id":"school","name":"School","url":"https://example.com/school.ics","color":"rose","lastFetchedAt":null,"createdAt":"2026-10-22T12:00:00Z"}"#.utf8), [:]),
+        "POST /api/calendars/school/refresh": (204, Data(), [:]),
+        "DELETE /api/calendars/school": (204, Data(), [:]),
+        "POST /api/admin/restore": (204, Data(), [:]),
+        "GET /api/bin-collections": (200, Data(#"{"enabled":true,"uploaded_at":"2026-10-25T12:00:00Z","collection_count":12,"push_available":true}"#.utf8), [:]),
+        "POST /api/bin-collections": (200, Data(#"{"enabled":true,"uploaded_at":"2026-10-25T12:00:00Z","collection_count":12,"push_available":true}"#.utf8), [:]),
+        "PATCH /api/bin-collections": (200, Data(#"{"enabled":false,"uploaded_at":"2026-10-25T12:00:00Z","collection_count":12,"push_available":true}"#.utf8), [:]),
+        "GET /api/displays": (200, Data(#"[{"id":"display-1","name":"Kitchen","pairedByUserId":null,"createdAt":"2026-10-25T12:00:00Z","enabledSections":["calendar"],"commutePreferences":{"toWork":{"enabled":true,"weekdays":[2,3,4,5,6],"start":"06:30","end":"09:30"},"toHome":{"enabled":false,"weekdays":[2,3,4,5,6],"start":"16:00","end":"19:30"},"homeStationCode":"KGX","workStationCode":"CBG","trainCount":4}}]"#.utf8), [:]),
+        "PATCH /api/displays/display-1/name": (200, Data(#"{"name":"Hall"}"#.utf8), [:]),
+        "GET /api/displays/display-1/commute": (200, Data(#"{"toWork":{"enabled":true,"weekdays":[2,3,4,5,6],"start":"06:30","end":"09:30"},"toHome":{"enabled":false,"weekdays":[2,3,4,5,6],"start":"16:00","end":"19:30"},"homeStationCode":"KGX","workStationCode":"CBG","trainCount":4}"#.utf8), [:]),
+        "PUT /api/displays/display-1/commute": (200, Data(#"{"toWork":{"enabled":true,"weekdays":[2,3,4,5,6],"start":"06:30","end":"09:30"},"toHome":{"enabled":false,"weekdays":[2,3,4,5,6],"start":"16:00","end":"19:30"},"homeStationCode":"KGX","workStationCode":"CBG","trainCount":4}"#.utf8), [:]),
+        "POST /api/display-pairing/challenges/challenge-1/approve": (200, Data(#"{"status":"approved"}"#.utf8), [:]),
+        "DELETE /api/displays/display-1": (204, Data(), [:]),
+        "GET /api/admin/backup": (200, Data("backup archive".utf8), ["Content-Type": "application/gzip", "Content-Disposition": "attachment; filename=family-hub-backup-2026-10-22.db.gz"]),
+    ]
 
     private static func bodyData(_ request: URLRequest) -> Data {
         if let body = request.httpBody { return body }

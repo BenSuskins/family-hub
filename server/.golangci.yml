@@ -1,0 +1,91 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - depguard
+    - dupl
+    - errcheck
+    - errorlint
+    - exhaustive
+    - funlen
+    - gocognit
+    - gocritic
+    - ineffassign
+    - nestif
+    - nilerr
+    - noctx
+    - nolintlint
+    - revive
+    - staticcheck
+    - unparam
+    - unused
+    - varnamelen
+  settings:
+    depguard:
+      # Tests are exempt. The architecture test also stops features importing each other.
+      rules:
+        domain:
+          files:
+            - "**/internal/domain/**"
+            - "!$test"
+          deny:
+            - pkg: database/sql
+              desc: Storage belongs in internal/repository.
+            - pkg: net/http
+              desc: Transport belongs in internal/handlers and internal/services.
+            - pkg: github.com/bensuskins/family-hub/internal/application
+              desc: Dependencies point inwards. Domain code must not import use cases.
+            - pkg: github.com/bensuskins/family-hub/internal/handlers
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/bensuskins/family-hub/internal/models
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/bensuskins/family-hub/internal/repository
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/bensuskins/family-hub/internal/server
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/bensuskins/family-hub/internal/services
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+        application:
+          files:
+            - "**/internal/application/**"
+            - "!$test"
+          deny:
+            - pkg: database/sql
+              desc: Storage belongs in internal/repository.
+            - pkg: net/http
+              desc: Transport belongs in internal/handlers and internal/services.
+            - pkg: github.com/bensuskins/family-hub/internal/handlers
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/bensuskins/family-hub/internal/models
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/bensuskins/family-hub/internal/repository
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/bensuskins/family-hub/internal/server
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/bensuskins/family-hub/internal/services
+              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+    errcheck:
+      check-blank: true
+    gocognit:
+      min-complexity: 15
+    nestif:
+      min-complexity: 3
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      enable-default-rules: false
+      rules:
+        - name: max-control-nesting
+          arguments: [3]
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - noctx
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports

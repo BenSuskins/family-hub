@@ -20,6 +20,7 @@ func (f *pairingStoreFake) CreateChallenge(_ context.Context, id, hash string, e
 	f.expires = expires
 	return nil
 }
+
 func (f *pairingStoreFake) ApproveChallenge(_ context.Context, id, hash, name, user string) error {
 	f.id = id
 	f.hash = hash
@@ -27,12 +28,14 @@ func (f *pairingStoreFake) ApproveChallenge(_ context.Context, id, hash, name, u
 	f.user = user
 	return nil
 }
+
 func (f *pairingStoreFake) ClaimChallenge(_ context.Context, id, hash string, token string) error {
 	f.id = id
 	f.hash = hash
 	f.token = token
 	return nil
 }
+
 func TestPairingStoresOnlyHashesAndReturnsCredentialAfterClaim(t *testing.T) {
 	store := &pairingStoreFake{}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -52,6 +55,7 @@ type failedClaimStore struct{ pairingStoreFake }
 func (*failedClaimStore) ClaimChallenge(context.Context, string, string, string) error {
 	return app.ErrPairingUnavailable
 }
+
 func TestClaimNeverReturnsCredentialWhenStoreFails(t *testing.T) {
 	store := &failedClaimStore{}
 	service := app.NewPairing(store, func() (string, error) { return "secret", nil }, func(string) string { return "hash" }, func() string { return "id" }, time.Now)

@@ -18,25 +18,11 @@ private final class MealSettingsFixture: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard online else { return (503, Data()) }
-        switch (request.httpMethod, request.url!.path) {
+        switch (request.httpMethod, request.url?.path) {
         case ("GET", "/api/settings"):
-            return (200, try! JSONSerialization.data(withJSONObject: ["family_name": "Family", "meal_week_start": weekday]))
+            return (200, Data(#"{"family_name":"Family","meal_week_start":"\#(weekday)"}"#.utf8))
         case ("PATCH", "/api/settings"):
-            let data: Data
-            if let body = request.httpBody { data = body }
-            else if let stream = request.httpBodyStream {
-                stream.open()
-                defer { stream.close() }
-                var body = Data()
-                var buffer = [UInt8](repeating: 0, count: 512)
-                while stream.hasBytesAvailable {
-                    let count = stream.read(&buffer, maxLength: buffer.count)
-                    if count <= 0 { break }
-                    body.append(buffer, count: count)
-                }
-                data = body
-            } else { data = Data() }
-            lastPatch = (try? JSONSerialization.jsonObject(with: data) as? [String: String]) ?? [:]
+            lastPatch = (try? JSONSerialization.jsonObject(with: Self.bodyData(request)) as? [String: String]) ?? [:]
             weekday = lastPatch["meal_week_start"] ?? weekday
             return (204, Data())
         case ("GET", "/api/meals"):
@@ -48,6 +34,21 @@ private final class MealSettingsFixture: @unchecked Sendable {
         default:
             return (404, Data())
         }
+    }
+
+    private static func bodyData(_ request: URLRequest) -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var result = Data()
+        var buffer = [UInt8](repeating: 0, count: 512)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            result.append(buffer, count: count)
+        }
+        return result
     }
 }
 

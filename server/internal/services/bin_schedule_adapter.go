@@ -15,10 +15,12 @@ type BinScheduleAdapter struct{ settings repository.SettingsRepository }
 func NewBinScheduleAdapter(settings repository.SettingsRepository) *BinScheduleAdapter {
 	return &BinScheduleAdapter{settings: settings}
 }
+
 func (adapter *BinScheduleAdapter) Load(ctx context.Context) (bins.Schedule, error) {
 	schedule, err := LoadBinSchedule(ctx, adapter.settings)
 	return applicationBinSchedule(schedule), err
 }
+
 func (adapter *BinScheduleAdapter) Save(ctx context.Context, schedule bins.Schedule) error {
 	record := models.BinSchedule{Collections: modelBinCollections(schedule.Collections), Enabled: schedule.Enabled, UploadedAt: schedule.UploadedAt}
 	value, err := json.Marshal(record)
@@ -37,9 +39,11 @@ func (BinCalendarParser) Parse(data string, now time.Time) ([]bins.Collection, e
 	}
 	return applicationBinCollections(collections), nil
 }
+
 func applicationBinSchedule(schedule models.BinSchedule) bins.Schedule {
 	return bins.Schedule{Collections: applicationBinCollections(schedule.Collections), Enabled: schedule.Enabled, UploadedAt: schedule.UploadedAt}
 }
+
 func applicationBinCollections(collections []models.BinCollection) []bins.Collection {
 	if collections == nil {
 		return nil
@@ -50,6 +54,7 @@ func applicationBinCollections(collections []models.BinCollection) []bins.Collec
 	}
 	return result
 }
+
 func modelBinCollections(collections []bins.Collection) []models.BinCollection {
 	if collections == nil {
 		return nil

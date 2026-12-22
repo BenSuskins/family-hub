@@ -2,11 +2,14 @@ package scratchpad
 
 import "time"
 
-type Point struct{ X, Y float64 }
-type Stroke struct {
-	Color  string
-	Points []Point
-}
+type (
+	Point  struct{ X, Y float64 }
+	Stroke struct {
+		Color  string
+		Points []Point
+	}
+)
+
 type Snapshot struct {
 	Strokes   []Stroke
 	UpdatedAt time.Time

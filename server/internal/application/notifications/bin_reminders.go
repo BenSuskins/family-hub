@@ -2,7 +2,6 @@ package notifications
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -46,12 +45,7 @@ func (service *BinReminderService) Check(ctx context.Context, now time.Time) err
 		return nil
 	}
 	tomorrow := local.AddDate(0, 0, 1).Format("2006-01-02")
-	due := make([]BinCollection, 0)
-	for _, collection := range schedule.Collections {
-		if collection.Date == tomorrow {
-			due = append(due, collection)
-		}
-	}
+	due := collectionsOn(schedule.Collections, tomorrow)
 	if len(due) == 0 {
 		return nil
 	}
@@ -64,35 +58,22 @@ func (service *BinReminderService) Check(ctx context.Context, now time.Time) err
 		return err
 	}
 	message := BinReminderMessage(due, date)
-	var failures []error
-	for _, device := range devices {
-		identifier, err := service.devices.Claim(ctx, device.ID, local.Format("2006-01-02"), binReminderSlot, now)
-		if err != nil {
-			return err
+	return deliverToDevices(ctx, service.devices, devices, reminderSlot{index: binReminderSlot, now: now, local: local}, func(device Device, identifier string) error {
+		if err := service.sender.SendMessage(ctx, device, message, identifier, scheduled.Add(5*time.Minute)); err != nil {
+			return fmt.Errorf("bin reminder delivery %s: %w", identifier, err)
 		}
-		if identifier == "" {
-			continue
-		}
-		retry := false
-		err = service.sender.SendMessage(ctx, device, message, identifier, scheduled.Add(5*time.Minute))
-		if err != nil {
-			var pushError *PushError
-			retry = true
-			if errors.As(err, &pushError) {
-				retry = pushError.Retry
-				if pushError.InvalidDevice {
-					if removeError := service.devices.Invalidate(ctx, device); removeError != nil {
-						failures = append(failures, removeError)
-					}
-				}
-			}
-			failures = append(failures, fmt.Errorf("bin reminder delivery %s: %w", identifier, err))
-		}
-		if err := service.devices.Finish(ctx, identifier, retry); err != nil {
-			return err
+		return nil
+	})
+}
+
+func collectionsOn(collections []BinCollection, date string) []BinCollection {
+	var due []BinCollection
+	for _, collection := range collections {
+		if collection.Date == date {
+			due = append(due, collection)
 		}
 	}
-	return errors.Join(failures...)
+	return due
 }
 
 func BinReminderMessage(collections []BinCollection, date time.Time) PushMessage {

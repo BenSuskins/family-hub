@@ -30,9 +30,11 @@ func (resolution Resolution) ResolvedAt() time.Time { return resolution.resolved
 func (resolution Resolution) Complete(userID string, now time.Time) (Resolution, error) {
 	return resolution.resolve(StatusCompleted, userID, now)
 }
+
 func (resolution Resolution) Skip(userID string, now time.Time) (Resolution, error) {
 	return resolution.resolve(StatusSkipped, userID, now)
 }
+
 func (resolution Resolution) resolve(status Status, userID string, now time.Time) (Resolution, error) {
 	if resolution.status != StatusPending && resolution.status != StatusOverdue {
 		return Resolution{}, ErrAlreadyResolved

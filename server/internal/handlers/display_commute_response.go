@@ -22,6 +22,7 @@ func displayCommuteResponseFor(value displayapp.CommutePreferences) displayCommu
 	}
 	return displayCommuteResponse{schedule(value.ToWork), schedule(value.ToHome), value.HomeStationCode, value.WorkStationCode, value.TrainCount}
 }
+
 func (response displayCommuteResponse) value() displayapp.CommutePreferences {
 	schedule := func(value displayScheduleResponse) displayapp.CommuteSchedule {
 		return displayapp.CommuteSchedule{Enabled: value.Enabled, Weekdays: value.Weekdays, Start: value.Start, End: value.End}

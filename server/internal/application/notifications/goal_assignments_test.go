@@ -19,6 +19,7 @@ type assignmentsFake struct {
 func (fake *assignmentsFake) Pending(context.Context, time.Time) ([]app.GoalAssignment, error) {
 	return fake.pending, nil
 }
+
 func (fake *assignmentsFake) Claim(_ context.Context, id string, _ time.Time) (bool, error) {
 	state := fake.states[id]
 	if state != "" && state != app.DeliveryRetry {
@@ -27,6 +28,7 @@ func (fake *assignmentsFake) Claim(_ context.Context, id string, _ time.Time) (b
 	fake.states[id] = app.DeliverySending
 	return true, nil
 }
+
 func (fake *assignmentsFake) Finish(_ context.Context, id string, state app.DeliveryState) error {
 	fake.states[id] = state
 	return nil

@@ -15,6 +15,7 @@ import (
 
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	"github.com/bensuskins/family-hub/internal/repository"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestOpenAPIRecipeImageBinaryContract(t *testing.T) {
@@ -50,10 +51,7 @@ func TestOpenAPIRecipeImageBinaryContract(t *testing.T) {
 	if revalidated.Code != http.StatusNotModified || revalidated.Body.Len() != 0 || revalidated.Header().Get("ETag") != etag {
 		t.Fatalf("image revalidation: status=%d headers=%v bytes=%d", revalidated.Code, revalidated.Header(), revalidated.Body.Len())
 	}
-	missing := fixture.request(t, http.MethodGet, "/api/recipes/missing/image", "member", "", true)
-	if missing.Code != http.StatusNotFound {
-		t.Fatalf("missing image: %d %s", missing.Code, missing.Body.String())
-	}
+	fixture.expect(t, http.StatusNotFound, http.MethodGet, "/api/recipes/missing/image", "member", "", true)
 }
 
 func TestOpenAPIDatabaseBackupBinaryContract(t *testing.T) {
@@ -70,7 +68,7 @@ func TestOpenAPIDatabaseBackupBinaryContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reader.Close()
+	defer assert.Succeeds(t, reader.Close)
 	var sqliteHeader [16]byte
 	if _, err := io.ReadFull(reader, sqliteHeader[:]); err != nil {
 		t.Fatal(err)

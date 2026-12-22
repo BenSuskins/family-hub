@@ -1,9 +1,13 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
+
+	"github.com/bensuskins/family-hub/internal/cleanup"
 
 	"github.com/golang-migrate/migrate/v4"
 	sqlitedriver "github.com/golang-migrate/migrate/v4/database/sqlite"
@@ -13,8 +17,8 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-func Migrate(db *sql.DB) error {
-	if err := convertLegacyMigrationsTable(db); err != nil {
+func Migrate(database *sql.DB) error {
+	if err := convertLegacyMigrationsTable(database); err != nil {
 		return err
 	}
 
@@ -22,13 +26,13 @@ func Migrate(db *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("creating migration source: %w", err)
 	}
-	defer source.Close()
+	defer cleanup.Close(source)
 
 	// NoTxWrap runs each migration as a single multi-statement Exec on one
 	// connection rather than wrapping it in a transaction. This is required by
 	// migration 016, which toggles PRAGMA foreign_keys (a no-op inside a
 	// transaction) to rebuild the chores table without cascade-deleting children.
-	driver, err := sqlitedriver.WithInstance(db, &sqlitedriver.Config{NoTxWrap: true})
+	driver, err := sqlitedriver.WithInstance(database, &sqlitedriver.Config{NoTxWrap: true})
 	if err != nil {
 		return fmt.Errorf("creating sqlite driver: %w", err)
 	}
@@ -38,16 +42,17 @@ func Migrate(db *sql.DB) error {
 		return fmt.Errorf("creating migrator: %w", err)
 	}
 
-	if err := migrator.Up(); err != nil && err != migrate.ErrNoChange {
+	if err := migrator.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return fmt.Errorf("running migrations: %w", err)
 	}
 
 	return nil
 }
 
-func convertLegacyMigrationsTable(db *sql.DB) error {
+func convertLegacyMigrationsTable(database *sql.DB) error {
+	ctx := context.Background()
 	var hasLegacyColumn int
-	err := db.QueryRow(`
+	err := database.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM pragma_table_info('schema_migrations') WHERE name = 'applied_at'
 	`).Scan(&hasLegacyColumn)
 	if err != nil {
@@ -58,33 +63,33 @@ func convertLegacyMigrationsTable(db *sql.DB) error {
 	}
 
 	var maxVersion sql.NullInt64
-	if err := db.QueryRow("SELECT MAX(version) FROM schema_migrations").Scan(&maxVersion); err != nil {
+	if err := database.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_migrations").Scan(&maxVersion); err != nil {
 		return fmt.Errorf("reading max migration version: %w", err)
 	}
 	if !maxVersion.Valid {
-		if _, err := db.Exec("DROP TABLE schema_migrations"); err != nil {
+		if _, err := database.ExecContext(ctx, "DROP TABLE schema_migrations"); err != nil {
 			return fmt.Errorf("dropping empty legacy migrations table: %w", err)
 		}
 		return nil
 	}
 
-	transaction, err := db.Begin()
+	transaction, err := database.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning legacy migration transaction: %w", err)
 	}
-	defer transaction.Rollback()
+	defer cleanup.Rollback(transaction)
 
-	if _, err := transaction.Exec("DROP TABLE schema_migrations"); err != nil {
+	if _, err := transaction.ExecContext(ctx, "DROP TABLE schema_migrations"); err != nil {
 		return fmt.Errorf("dropping legacy migrations table: %w", err)
 	}
 
-	if _, err := transaction.Exec(`
+	if _, err := transaction.ExecContext(ctx, `
 		CREATE TABLE schema_migrations (version bigint not null primary key, dirty boolean not null)
 	`); err != nil {
 		return fmt.Errorf("creating schema_migrations table: %w", err)
 	}
 
-	if _, err := transaction.Exec("INSERT INTO schema_migrations (version, dirty) VALUES (?, false)", maxVersion.Int64); err != nil {
+	if _, err := transaction.ExecContext(ctx, "INSERT INTO schema_migrations (version, dirty) VALUES (?, false)", maxVersion.Int64); err != nil {
 		return fmt.Errorf("inserting current version: %w", err)
 	}
 

@@ -6,6 +6,7 @@ import (
 
 	app "github.com/bensuskins/family-hub/internal/application/scratchpad"
 	domain "github.com/bensuskins/family-hub/internal/domain/scratchpad"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type scratchpadFake struct{ value domain.Snapshot }
@@ -15,6 +16,7 @@ func (fake *scratchpadFake) Save(_ context.Context, strokes []domain.Stroke, _ s
 	fake.value.Strokes = strokes
 	return fake.value, nil
 }
+
 func TestScratchpadSnapshotsDoNotShareMutablePoints(t *testing.T) {
 	store := &scratchpadFake{}
 	service := app.New(store)
@@ -33,7 +35,7 @@ func TestScratchpadSnapshotsDoNotShareMutablePoints(t *testing.T) {
 		t.Fatalf("stored value changed: %+v", loaded)
 	}
 	loaded.Strokes[0].Points[0].X = 0.9
-	again, _ := service.Get(context.Background())
+	again := assert.Must(service.Get(context.Background()))(t)
 	if again.Strokes[0].Points[0].X != 0.2 {
 		t.Fatal("read snapshot changed stored value")
 	}

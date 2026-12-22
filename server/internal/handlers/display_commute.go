@@ -15,6 +15,7 @@ type DisplayCommuteHandler struct{ service *commuteapp.DisplayCommute }
 func NewDisplayCommuteHandler(service *commuteapp.DisplayCommute) *DisplayCommuteHandler {
 	return &DisplayCommuteHandler{service}
 }
+
 func (handler *DisplayCommuteHandler) Trains(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
 

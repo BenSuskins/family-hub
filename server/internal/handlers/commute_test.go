@@ -12,45 +12,48 @@ import (
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 
 	"github.com/bensuskins/family-hub/internal/services"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/go-chi/chi/v5"
 )
 
+type commuteAPIUsesRouteAndCountCase struct {
+	target, providerPath, origin, destination string
+}
+
 func TestCommuteAPIUsesRouteAndCount(t *testing.T) {
-	for _, test := range []struct {
-		target, providerPath, origin, destination string
-	}{
+	for _, test := range []commuteAPIUsesRouteAndCountCase{
 		{"/api/commute/trains/from/KEL/to/LST", "/departures/KEL/to/LST/5", "KEL", "LST"},
 		{"/api/commute/trains/from/lst/to/kel?count=1", "/departures/LST/to/KEL/1", "LST", "KEL"},
 		{"/api/commute/trains/from/ABC/to/XYZ?count=10", "/departures/ABC/to/XYZ/10", "ABC", "XYZ"},
 	} {
-		t.Run(test.target, func(t *testing.T) {
-			provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				if request.URL.Path != test.providerPath {
-					t.Errorf("unexpected route: %s", request.URL.Path)
-				}
-				writer.Write([]byte(`{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":null}`))
-			}))
-			t.Cleanup(provider.Close)
-			client := services.NewHuxleyClient(provider.URL, "test-token", provider.Client(), nil)
-			handler := NewCommuteHandler(commuteapp.New(client, nil))
-			recorder := serveCommute(handler, test.target)
-			if recorder.Code != http.StatusOK {
-				t.Fatalf("expected 200: %d %s", recorder.Code, recorder.Body.String())
-			}
-			var board displayBoardResponse
-			if err := json.Unmarshal(recorder.Body.Bytes(), &board); err != nil {
-				t.Fatal(err)
-			}
-			if board.Origin.Code != test.origin || board.Destination.Code != test.destination || board.Trains == nil || board.FetchedAt.IsZero() || board.GeneratedAt.IsZero() {
-				t.Fatalf("unexpected board: %s", recorder.Body.String())
-			}
-			if strings.Contains(recorder.Body.String(), `"direction"`) {
-				t.Fatal("the response must not choose a Home/Work direction")
-			}
-			if recorder.Header().Get("Cache-Control") != "no-store" {
-				t.Fatal("HTTP caches must not retain train times")
-			}
-		})
+		t.Run(test.target, func(t *testing.T) { checkCommuteAPIUsesRouteAndCount(t, test) })
+	}
+}
+
+func checkCommuteAPIUsesRouteAndCount(t *testing.T, test commuteAPIUsesRouteAndCountCase) {
+	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != test.providerPath {
+			t.Errorf("unexpected route: %s", request.URL.Path)
+		}
+		assert.Write(t, writer, `{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":null}`)
+	}))
+	t.Cleanup(provider.Close)
+	client := services.NewHuxleyClient(provider.URL, "test-token", provider.Client(), nil)
+	handler := NewCommuteHandler(commuteapp.New(client, nil))
+	recorder := serveCommute(handler, test.target)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("expected 200: %d %s", recorder.Code, recorder.Body.String())
+	}
+	var board displayBoardResponse
+	assert.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &board))
+	if board.Origin.Code != test.origin || board.Destination.Code != test.destination || board.Trains == nil || board.FetchedAt.IsZero() || board.GeneratedAt.IsZero() {
+		t.Fatalf("unexpected board: %s", recorder.Body.String())
+	}
+	if strings.Contains(recorder.Body.String(), `"direction"`) {
+		t.Fatal("the response must not choose a Home/Work direction")
+	}
+	if recorder.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("HTTP caches must not retain train times")
 	}
 }
 
@@ -86,7 +89,7 @@ func TestCommuteAPICachesByRouteAndCountThenErrorsAfterExpiry(t *testing.T) {
 			writer.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		writer.Write([]byte(`{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":[]}`))
+		assert.Write(t, writer, `{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":[]}`)
 	}))
 	t.Cleanup(provider.Close)
 	client := services.NewHuxleyClient(provider.URL, "test-token", provider.Client(), nil)
@@ -140,7 +143,7 @@ func TestCommuteAPIReturnsProviderErrors(t *testing.T) {
 					return
 				}
 				writer.WriteHeader(test.providerStatus)
-				writer.Write([]byte(test.body))
+				assert.Write(t, writer, test.body)
 			}))
 			t.Cleanup(provider.Close)
 			httpClient := provider.Client()

@@ -55,6 +55,7 @@ func (fake failingGeneralSettings) Load(_ context.Context, key string) (string, 
 	}
 	return "name", true, nil
 }
+
 func (fake failingGeneralSettings) Set(context.Context, string, string) error { return fake.failure }
 
 func TestGeneralSettingsMealReadError(t *testing.T) {

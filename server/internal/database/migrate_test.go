@@ -7,16 +7,18 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestMigrate_Success(t *testing.T) {
-	db, err := Open(":memory:")
+	database, err := Open(":memory:")
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer db.Close()
+	defer assert.Succeeds(t, database.Close)
 
-	if err := Migrate(db); err != nil {
+	if err := Migrate(database); err != nil {
 		t.Fatalf("running migrations: %v", err)
 	}
 
@@ -27,7 +29,7 @@ func TestMigrate_Success(t *testing.T) {
 
 	var version int
 	var dirty bool
-	err = db.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty)
+	err = database.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty)
 	if err != nil {
 		t.Fatalf("querying schema_migrations: %v", err)
 	}
@@ -40,16 +42,16 @@ func TestMigrate_Success(t *testing.T) {
 }
 
 func TestMigrate_Idempotent(t *testing.T) {
-	db, err := Open(":memory:")
+	database, err := Open(":memory:")
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer db.Close()
+	defer assert.Succeeds(t, database.Close)
 
-	if err := Migrate(db); err != nil {
+	if err := Migrate(database); err != nil {
 		t.Fatalf("first migration: %v", err)
 	}
-	if err := Migrate(db); err != nil {
+	if err := Migrate(database); err != nil {
 		t.Fatalf("second migration should not fail: %v", err)
 	}
 
@@ -59,7 +61,7 @@ func TestMigrate_Idempotent(t *testing.T) {
 	}
 
 	var version int
-	if err := db.QueryRow("SELECT version FROM schema_migrations").Scan(&version); err != nil {
+	if err := database.QueryRow("SELECT version FROM schema_migrations").Scan(&version); err != nil {
 		t.Fatalf("querying schema_migrations: %v", err)
 	}
 	if version != want {
@@ -68,20 +70,20 @@ func TestMigrate_Idempotent(t *testing.T) {
 }
 
 func TestMigrate_CreatesAllTables(t *testing.T) {
-	db, err := Open(":memory:")
+	database, err := Open(":memory:")
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer db.Close()
+	defer assert.Succeeds(t, database.Close)
 
-	if err := Migrate(db); err != nil {
+	if err := Migrate(database); err != nil {
 		t.Fatalf("running migrations: %v", err)
 	}
 
 	expectedTables := []string{"users", "categories", "chores", "events", "chore_assignments", "api_tokens"}
 	for _, table := range expectedTables {
 		var name string
-		err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&name)
+		err := database.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&name)
 		if err != nil {
 			t.Errorf("table '%s' not found: %v", table, err)
 		}
@@ -89,13 +91,13 @@ func TestMigrate_CreatesAllTables(t *testing.T) {
 }
 
 func TestMigrate_LegacyTableConversion(t *testing.T) {
-	db, err := Open(":memory:")
+	database, err := Open(":memory:")
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer db.Close()
+	defer assert.Succeeds(t, database.Close)
 
-	if _, err := db.Exec(`
+	if _, err := database.Exec(`
 		CREATE TABLE schema_migrations (
 			version INTEGER PRIMARY KEY,
 			applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -103,17 +105,17 @@ func TestMigrate_LegacyTableConversion(t *testing.T) {
 	`); err != nil {
 		t.Fatalf("creating legacy table: %v", err)
 	}
-	if _, err := db.Exec(`INSERT INTO schema_migrations (version) VALUES (5), (6), (7)`); err != nil {
+	if _, err := database.Exec(`INSERT INTO schema_migrations (version) VALUES (5), (6), (7)`); err != nil {
 		t.Fatalf("inserting legacy rows: %v", err)
 	}
 
-	if err := convertLegacyMigrationsTable(db); err != nil {
+	if err := convertLegacyMigrationsTable(database); err != nil {
 		t.Fatalf("convertLegacyMigrationsTable: %v", err)
 	}
 
 	var version int
 	var dirty bool
-	err = db.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty)
+	err = database.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty)
 	if err != nil {
 		t.Fatalf("querying converted table: %v", err)
 	}
@@ -126,27 +128,27 @@ func TestMigrate_LegacyTableConversion(t *testing.T) {
 }
 
 func TestMigrate_LegacyTableConversion_NoOpWhenAlreadyNew(t *testing.T) {
-	db, err := Open(":memory:")
+	database, err := Open(":memory:")
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer db.Close()
+	defer assert.Succeeds(t, database.Close)
 
-	if _, err := db.Exec(`
+	if _, err := database.Exec(`
 		CREATE TABLE schema_migrations (version bigint not null primary key, dirty boolean not null)
 	`); err != nil {
 		t.Fatalf("creating new-format table: %v", err)
 	}
-	if _, err := db.Exec(`INSERT INTO schema_migrations VALUES (12, false)`); err != nil {
+	if _, err := database.Exec(`INSERT INTO schema_migrations VALUES (12, false)`); err != nil {
 		t.Fatalf("inserting row: %v", err)
 	}
 
-	if err := convertLegacyMigrationsTable(db); err != nil {
+	if err := convertLegacyMigrationsTable(database); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	var count int
-	if err := db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&count); err != nil {
+	if err := database.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&count); err != nil {
 		t.Fatalf("querying schema_migrations: %v", err)
 	}
 	if count != 1 {

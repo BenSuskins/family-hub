@@ -10,86 +10,43 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/services"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
+type validateExternalURLCase struct {
+	name    string
+	url     string
+	wantErr bool
+}
+
 func TestValidateExternalURL(t *testing.T) {
-	tests := []struct {
-		name    string
-		url     string
-		wantErr bool
-	}{
-		{
-			name:    "valid HTTPS URL",
-			url:     "https://8.8.8.8/recipe",
-			wantErr: false,
-		},
-		{
-			name:    "valid HTTP URL",
-			url:     "http://8.8.8.8/recipe",
-			wantErr: false,
-		},
-		{
-			name:    "localhost blocked",
-			url:     "http://localhost:8080/secret",
-			wantErr: true,
-		},
-		{
-			name:    "127.0.0.1 blocked",
-			url:     "http://127.0.0.1/secret",
-			wantErr: true,
-		},
-		{
-			name:    "cloud metadata IP blocked",
-			url:     "http://169.254.169.254/latest/meta-data/",
-			wantErr: true,
-		},
-		{
-			name:    "private 10.x blocked",
-			url:     "http://10.0.0.1/internal",
-			wantErr: true,
-		},
-		{
-			name:    "private 192.168.x blocked",
-			url:     "http://192.168.1.1/internal",
-			wantErr: true,
-		},
-		{
-			name:    "private 172.16.x blocked",
-			url:     "http://172.16.0.1/internal",
-			wantErr: true,
-		},
-		{
-			name:    "FTP scheme blocked",
-			url:     "ftp://example.com/file",
-			wantErr: true,
-		},
-		{
-			name:    "file scheme blocked",
-			url:     "file:///etc/passwd",
-			wantErr: true,
-		},
-		{
-			name:    "empty URL blocked",
-			url:     "",
-			wantErr: true,
-		},
-		{
-			name:    "metadata.google.internal blocked",
-			url:     "http://metadata.google.internal/computeMetadata/v1/",
-			wantErr: true,
-		},
+	tests := []validateExternalURLCase{
+		{"valid HTTPS URL", "https://8.8.8.8/recipe", false},
+		{"valid HTTP URL", "http://8.8.8.8/recipe", false},
+		{"localhost blocked", "http://localhost:8080/secret", true},
+		{"127.0.0.1 blocked", "http://127.0.0.1/secret", true},
+		{"cloud metadata IP blocked", "http://169.254.169.254/latest/meta-data/", true},
+		{"private 10.x blocked", "http://10.0.0.1/internal", true},
+		{"private 192.168.x blocked", "http://192.168.1.1/internal", true},
+		{"private 172.16.x blocked", "http://172.16.0.1/internal", true},
+		{"FTP scheme blocked", "ftp://example.com/file", true},
+		{"file scheme blocked", "file:///etc/passwd", true},
+		{"empty URL blocked", "", true},
+		{"metadata.google.internal blocked", "http://metadata.google.internal/computeMetadata/v1/", true},
 	}
 
 	for _, testCase := range tests {
-		t.Run(testCase.name, func(t *testing.T) {
-			err := services.ValidateExternalURL(testCase.url)
-			if testCase.wantErr && err == nil {
-				t.Errorf("expected error for URL %q, got nil", testCase.url)
-			}
-			if !testCase.wantErr && err != nil {
-				t.Errorf("unexpected error for URL %q: %v", testCase.url, err)
-			}
-		})
+		t.Run(testCase.name, func(t *testing.T) { checkValidateExternalURL(t, testCase) })
+	}
+}
+
+func checkValidateExternalURL(t *testing.T, testCase validateExternalURLCase) {
+	err := services.ValidateExternalURL(t.Context(), testCase.url)
+	if testCase.wantErr && err == nil {
+		t.Errorf("expected error for URL %q, got nil", testCase.url)
+	}
+	if !testCase.wantErr && err != nil {
+		t.Errorf("unexpected error for URL %q: %v", testCase.url, err)
 	}
 }
 
@@ -126,15 +83,15 @@ func TestSafeHTTPClient_BlocksRedirectToPrivateIP(t *testing.T) {
 func TestSafeHTTPClient_BlocksDirectPrivateIP(t *testing.T) {
 	client := services.NewSafeHTTPClient(5 * time.Second)
 	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		requests.Add(1)
-		w.Write([]byte("internal secret data"))
+		assert.Write(t, writer, "internal secret data")
 	}))
 	defer server.Close()
 
 	response, err := client.Get(server.URL)
 	if response != nil {
-		response.Body.Close()
+		assert.NoError(t, response.Body.Close())
 	}
 	if err == nil || requests.Load() != 0 {
 		t.Fatalf("private connection: requests=%d, error=%v", requests.Load(), err)

@@ -2,11 +2,13 @@ package calendar_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/application/calendar"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type refreshStore struct {
@@ -20,11 +22,13 @@ func (s *refreshStore) FindAll(context.Context) ([]calendar.Subscription, error)
 	defer s.mu.Unlock()
 	return []calendar.Subscription{s.sub}, nil
 }
+
 func (s *refreshStore) FindByID(context.Context, string) (calendar.Subscription, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.sub, nil
 }
+
 func (s *refreshStore) UpdateCache(_ context.Context, _ string, data string, at time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -56,6 +60,7 @@ func (f *refreshFeed) Fetch(ctx context.Context, _ string) (string, error) {
 		return "", ctx.Err()
 	}
 }
+
 func (f *refreshFeed) Parse(data, _, _ string) ([]calendar.Event, error) {
 	return []calendar.Event{{ID: data, StartTime: f.now}}, nil
 }
@@ -70,7 +75,11 @@ func TestStaleFeedReturnsImmediatelyAndRefreshesOnce(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	result := make(chan []calendar.Event, 1)
-	go func() { events, _ := service.Events(ctx, now, now.Add(time.Hour)); result <- events }()
+	go func() {
+		events, err := service.Events(ctx, now, now.Add(time.Hour))
+		assert.Check(t, err)
+		result <- events
+	}()
 	select {
 	case events := <-result:
 		if len(events) != 1 || events[0].ID != "old" {
@@ -121,7 +130,7 @@ func TestForceRefreshWaitsForBackgroundRefresh(t *testing.T) {
 	<-feed.started
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := service.ForceRefreshByID(ctx, "a"); err != context.Canceled {
+	if err := service.ForceRefreshByID(ctx, "a"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("force refresh error=%v", err)
 	}
 	done := make(chan error, 1)

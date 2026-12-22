@@ -11,21 +11,21 @@ enum CalendarDemoData {
         let calendar = schedule.calendar
         let interval: DateInterval
         switch view {
-        case "day": interval = calendar.dateInterval(of: .day, for: date)!
-        case "week": interval = calendar.dateInterval(of: .weekOfYear, for: date)!
-        default: interval = calendar.dateInterval(of: .month, for: date)!
+        case "day": interval = calendar.interval(of: .day, containing: date)
+        case "week": interval = calendar.interval(of: .weekOfYear, containing: date)
+        default: interval = calendar.interval(of: .month, containing: date)
         }
-        let days = calendar.range(of: .day, in: .month, for: interval.start)!.count
+        let days = calendar.numberOfDaysInMonth(containing: interval.start)
         let dates = (0...days).map { schedule.adding(.day, value: $0, to: interval.start) }.filter { $0 < interval.end }
         var events = [
             event("school", "School run", day: 15, hour: 9, duration: 60, color: "#007AFF"),
             event("dentist", "Dentist", day: 15, hour: 9, minute: 30, duration: 90, color: "#AF52DE"),
             event("lunch", "Lunch with Sam", day: 15, hour: 12, duration: 60, color: "#FF9500"),
             CalendarEvent(id: "fixture-trip", title: "Family trip", description: "A few days together.", location: "",
-                          startTime: APIDate.iso.date(from: "2026-03-15T00:00:00Z")!,
+                          startTime: allDayDate("2026-03-15"),
                           endTime: APIDate.iso.date(from: "2026-03-17T00:00:00Z"), allDay: true, color: "#34C759"),
             CalendarEvent(id: "fixture-month-boundary", title: "Weekend away", description: "Across the month boundary.", location: "",
-                          startTime: APIDate.iso.date(from: "2026-02-28T00:00:00Z")!,
+                          startTime: allDayDate("2026-02-28"),
                           endTime: APIDate.iso.date(from: "2026-03-02T00:00:00Z"), allDay: true, color: "#FF2D55"),
             CalendarEvent(id: "fixture-no-end", title: "Call Alex", description: "", location: "",
                           startTime: self.date(day: 17, hour: 10), endTime: nil, allDay: false, color: "#007AFF")
@@ -54,7 +54,12 @@ enum CalendarDemoData {
     }
 
     private static func date(day: Int, hour: Int, minute: Int = 0) -> Date {
-        Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!
+        Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute)) ?? .distantPast
+    }
+
+    /// All-day events start at midnight UTC, as the server sends them.
+    private static func allDayDate(_ day: String) -> Date {
+        APIDate.iso.date(from: "\(day)T00:00:00Z") ?? .distantPast
     }
 
     private static func event(_ identifier: String, _ title: String, day: Int, hour: Int, minute: Int = 0,

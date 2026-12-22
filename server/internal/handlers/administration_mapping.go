@@ -1,10 +1,11 @@
 package handlers
 
 import (
+	"time"
+
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"time"
 )
 
 type userResponse struct {
@@ -17,6 +18,7 @@ type userResponse struct {
 func mapUser(user userapp.User) userResponse {
 	return userResponse{user.ID, user.OIDCSubject, user.Email, user.Name, user.AvatarURL, user.Role, user.CreatedAt, user.UpdatedAt, user.OnboardedAt}
 }
+
 func mapIdentityUser(user identityapp.User) userResponse {
 	return userResponse{
 		ID: user.ID, OIDCSubject: user.OIDCSubject, Email: user.Email,
@@ -24,6 +26,7 @@ func mapIdentityUser(user identityapp.User) userResponse {
 		CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt, OnboardedAt: user.OnboardedAt,
 	}
 }
+
 func mapUsers(users []userapp.User) []userResponse {
 	if users == nil {
 		return nil
@@ -43,6 +46,7 @@ type categoryResponse struct {
 func mapCategory(category categoryapp.Category) categoryResponse {
 	return categoryResponse{category.ID, category.Name, category.CreatedByUserID, category.CreatedAt}
 }
+
 func mapCategories(categories []categoryapp.Category) []categoryResponse {
 	if categories == nil {
 		return nil

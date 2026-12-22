@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
@@ -73,7 +75,7 @@ func (repository *SQLiteAPITokenRepository) FindByUserIDAndName(ctx context.Cont
 	if err != nil {
 		return nil, fmt.Errorf("finding tokens by user and name: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	return scanAPITokens(rows)
 }
@@ -86,7 +88,7 @@ func (repository *SQLiteAPITokenRepository) FindAll(ctx context.Context) ([]mode
 	if err != nil {
 		return nil, fmt.Errorf("finding all tokens: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	return scanAPITokens(rows)
 }

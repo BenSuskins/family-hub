@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 	"github.com/google/uuid"
 )
@@ -23,6 +25,7 @@ type inventoryItemRecord struct {
 func inventoryItemFromRecord(record inventoryItemRecord) inventorydomain.Item {
 	return inventorydomain.Item{ID: record.ID, AreaID: record.AreaID, Name: record.Name, TrackingMode: record.TrackingMode, Quantity: record.Quantity, Level: record.Level, Unit: record.Unit, LowAt: record.LowAt, CreatedByUserID: record.CreatedByUserID, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt}
 }
+
 func inventoryItemToRecord(item inventorydomain.Item) inventoryItemRecord {
 	return inventoryItemRecord{ID: item.ID, AreaID: item.AreaID, Name: item.Name, TrackingMode: item.TrackingMode, Quantity: item.Quantity, Level: item.Level, Unit: item.Unit, LowAt: item.LowAt, CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 }
@@ -35,9 +38,11 @@ type inventoryAreaRecord struct {
 func inventoryAreaFromRecord(record inventoryAreaRecord) inventorydomain.Area {
 	return inventorydomain.Area{ID: record.ID, Name: record.Name, Icon: record.Icon, Tint: record.Tint, CreatedByUserID: record.CreatedByUserID, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt}
 }
+
 func inventoryAreaToRecord(area inventorydomain.Area) inventoryAreaRecord {
 	return inventoryAreaRecord{ID: area.ID, Name: area.Name, Icon: area.Icon, Tint: area.Tint, CreatedByUserID: area.CreatedByUserID, CreatedAt: area.CreatedAt, UpdatedAt: area.UpdatedAt}
 }
+
 func scanInventoryArea(row interface{ Scan(...any) error }) (inventorydomain.Area, error) {
 	var record inventoryAreaRecord
 	err := row.Scan(&record.ID, &record.Name, &record.Icon, &record.Tint, &record.CreatedByUserID, &record.CreatedAt, &record.UpdatedAt)
@@ -61,7 +66,7 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 	if err != nil {
 		return nil, fmt.Errorf("finding inventory areas: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	var areas []inventorydomain.Area
 	index := map[string]int{}
@@ -89,7 +94,7 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 	if err != nil {
 		return nil, fmt.Errorf("finding inventory items: %w", err)
 	}
-	defer itemRows.Close()
+	defer cleanup.Close(itemRows)
 
 	for itemRows.Next() {
 		var item inventorydomain.Item
@@ -103,10 +108,10 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 	return areas, itemRows.Err()
 }
 
-func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, id string) (inventorydomain.Area, error) {
+func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, identifier string) (inventorydomain.Area, error) {
 	area, err := scanInventoryArea(repository.database.QueryRowContext(ctx,
 		`SELECT id, name, icon, tint, created_by_user_id, created_at, updated_at
-        FROM inventory_areas WHERE id = ?`, id,
+        FROM inventory_areas WHERE id = ?`, identifier,
 	))
 	if errors.Is(err, sql.ErrNoRows) {
 		return inventorydomain.Area{}, inventorydomain.ErrAreaNotFound
@@ -115,7 +120,7 @@ func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, i
 		return inventorydomain.Area{}, fmt.Errorf("finding inventory area by id: %w", err)
 	}
 
-	items, err := repository.findItemsByArea(ctx, id)
+	items, err := repository.findItemsByArea(ctx, identifier)
 	if err != nil {
 		return inventorydomain.Area{}, err
 	}
@@ -239,7 +244,7 @@ func (repository *SQLiteInventoryRepository) findItemsByArea(ctx context.Context
 	if err != nil {
 		return nil, fmt.Errorf("finding inventory items: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	items := []inventorydomain.Item{}
 	for rows.Next() {
@@ -257,6 +262,7 @@ func readInventoryItem(row interface{ Scan(...any) error }) (inventorydomain.Ite
 	err := row.Scan(&record.ID, &record.AreaID, &record.Name, &record.TrackingMode, &record.Quantity, &record.Level, &record.Unit, &record.LowAt, &record.CreatedByUserID, &record.CreatedAt, &record.UpdatedAt)
 	return inventoryItemFromRecord(record), err
 }
+
 func scanItem(rows interface{ Scan(...any) error }, item *inventorydomain.Item) error {
 	record, err := readInventoryItem(rows)
 	if err != nil {
@@ -266,12 +272,12 @@ func scanItem(rows interface{ Scan(...any) error }, item *inventorydomain.Item) 
 	return nil
 }
 
-func (repository *SQLiteInventoryRepository) ModifyStock(ctx context.Context, id string, change func(inventorydomain.Stock) (inventorydomain.Stock, error)) (inventorydomain.Item, error) {
+func (repository *SQLiteInventoryRepository) ModifyStock(ctx context.Context, identifier string, change func(inventorydomain.Stock) (inventorydomain.Stock, error)) (inventorydomain.Item, error) {
 	for {
 		if err := ctx.Err(); err != nil {
 			return inventorydomain.Item{}, err
 		}
-		current, err := repository.FindItemByID(ctx, id)
+		current, err := repository.FindItemByID(ctx, identifier)
 		if err != nil {
 			return inventorydomain.Item{}, err
 		}
@@ -288,7 +294,7 @@ func (repository *SQLiteInventoryRepository) ModifyStock(ctx context.Context, id
 			`UPDATE inventory_items SET quantity = ?, level = ?, updated_at = ?
     WHERE id = ? AND tracking_mode = ? AND quantity = ? AND level = ?
     RETURNING id, area_id, name, tracking_mode, quantity, level, unit, low_at, created_by_user_id, created_at, updated_at`,
-			next.Quantity, next.Level, time.Now(), id, current.TrackingMode, current.Quantity, current.Level)
+			next.Quantity, next.Level, time.Now(), identifier, current.TrackingMode, current.Quantity, current.Level)
 		var saved inventorydomain.Item
 		if err := scanItem(row, &saved); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {

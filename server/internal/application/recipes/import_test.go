@@ -26,15 +26,17 @@ type fakeImporter struct {
 	caption    string
 }
 
-func (f *fakeImporter) Validate(string) error                        { return nil }
+func (f *fakeImporter) Validate(context.Context, string) error       { return nil }
 func (f *fakeImporter) Resolve(_ context.Context, url string) string { return url }
 func (f *fakeImporter) Load(_ context.Context, url string) (recipes.Page, string, error) {
 	return f.page, url, f.loadErr
 }
+
 func (f *fakeImporter) OEmbed(context.Context, string) (recipes.Recipe, bool) {
 	f.embedCalls++
 	return f.embed, f.embed.Title != ""
 }
+
 func (f *fakeImporter) CaptionEmbed(context.Context, string) (recipes.Recipe, bool) {
 	return recipes.Recipe{}, false
 }
@@ -51,6 +53,7 @@ func TestImportPrefersCompleteStructuredRecipe(t *testing.T) {
 		t.Fatalf("result=%+v embeds=%d error=%v", result, provider.embedCalls, err)
 	}
 }
+
 func TestImportUsesOEmbedWhenPageFails(t *testing.T) {
 	provider := &fakeImporter{loadErr: errors.New("blocked"), embed: recipes.Recipe{Title: "Fallback"}}
 	result, err := recipes.New(provider, provider).Import(context.Background(), "https://example.com")

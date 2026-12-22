@@ -6,10 +6,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,6 +23,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
@@ -71,6 +74,24 @@ func newContractFixture(t *testing.T) *contractFixture {
 	return &contractFixture{database: database, application: New(database, config.Config{APIDocsEnabled: true}), specification: specification, router: contractRouter}
 }
 
+// expect stops the test when the response has a different status.
+func (fixture *contractFixture) expect(t *testing.T, status int, method, path, token, body string, validateRequest bool) *httptest.ResponseRecorder {
+	t.Helper()
+	response := fixture.request(t, method, path, token, body, validateRequest)
+	if response.Code != status {
+		t.Fatalf("%s %s with token %q: got %d, want %d: %s", method, path, token, response.Code, status, response.Body.String())
+	}
+	return response
+}
+
+func assertFields(t *testing.T, object map[string]json.RawMessage, fields ...string) {
+	t.Helper()
+	slices.Sort(fields)
+	if got := slices.Sorted(maps.Keys(object)); !slices.Equal(got, fields) {
+		t.Fatalf("fields = %v, want %v", got, fields)
+	}
+}
+
 func (fixture *contractFixture) request(t *testing.T, method, path, token, body string, validateRequest bool, headers ...http.Header) *httptest.ResponseRecorder {
 	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -88,9 +109,7 @@ func (fixture *contractFixture) request(t *testing.T, method, path, token, body 
 		request.Header.Set("Content-Type", "application/json")
 	}
 	route, parameters, err := fixture.router.FindRoute(request)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	input := &openapi3filter.RequestValidationInput{Request: request, PathParams: parameters, Route: route, Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc}}
 	if validateRequest {
 		if err := openapi3filter.ValidateRequest(context.Background(), input); err != nil {
@@ -107,9 +126,7 @@ func (fixture *contractFixture) request(t *testing.T, method, path, token, body 
 		}
 	} else {
 		validation.Options.ExcludeResponseBody = true
-		if err := openapi3filter.ValidateResponse(context.Background(), validation); err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, openapi3filter.ValidateResponse(context.Background(), validation))
 	}
 	return response
 }
@@ -146,34 +163,31 @@ func TestOpenAPIAccessRulesAgainstRealRouter(t *testing.T) {
 				continue
 			}
 			t.Run(method+" "+path, func(t *testing.T) {
-				target := placeholder.ReplaceAllString(path, "missing")
-				credentials := []string{"", "invalid"}
-				if access == "oidc" {
-					credentials = []string{""}
-				}
-				for _, token := range credentials {
-					response := fixture.request(t, method, target, token, "", false)
-					if response.Code != http.StatusUnauthorized {
-						t.Fatalf("%s credential %q: got %d, want 401", access, token, response.Code)
-					}
-				}
-				if access == "oidc" {
-					return
-				}
-				wrongScope := "display"
-				if access == "display" {
-					wrongScope = "member"
-				}
-				if response := fixture.request(t, method, target, wrongScope, "", false); response.Code != http.StatusUnauthorized {
-					t.Fatalf("wrong scope: got %d, want 401", response.Code)
-				}
-				if access == "admin" {
-					if response := fixture.request(t, method, target, "member", "", false); response.Code != http.StatusForbidden {
-						t.Fatalf("member on admin route: got %d, want 403", response.Code)
-					}
-				}
+				checkOpenAPIAccessRulesAgainstRealRouter(t, fixture, placeholder, path, method, access)
 			})
 		}
+	}
+}
+
+func checkOpenAPIAccessRulesAgainstRealRouter(t *testing.T, fixture *contractFixture, placeholder *regexp.Regexp, path string, method string, access string) {
+	target := placeholder.ReplaceAllString(path, "missing")
+	credentials := []string{"", "invalid"}
+	if access == "oidc" {
+		credentials = []string{""}
+	}
+	for _, token := range credentials {
+		fixture.expect(t, http.StatusUnauthorized, method, target, token, "", false)
+	}
+	if access == "oidc" {
+		return
+	}
+	wrongScope := "display"
+	if access == "display" {
+		wrongScope = "member"
+	}
+	fixture.expect(t, http.StatusUnauthorized, method, target, wrongScope, "", false)
+	if access == "admin" {
+		fixture.expect(t, http.StatusForbidden, method, target, "member", "", false)
 	}
 }
 
@@ -188,33 +202,21 @@ func TestOpenAPIReadContracts(t *testing.T) {
 			if strings.HasPrefix(path, "/api/display/") {
 				token = "display"
 			}
-			response := fixture.request(t, http.MethodGet, path, token, "", true)
-			if response.Code != http.StatusOK {
-				t.Fatalf("got %d: %s", response.Code, response.Body.String())
-			}
+			fixture.expect(t, http.StatusOK, http.MethodGet, path, token, "", true)
 		})
 	}
 }
 
 func TestOpenAPIChoreLifecycleContract(t *testing.T) {
 	fixture := newContractFixture(t)
-	created := fixture.request(t, http.MethodPost, "/api/chores", "member", `{"name":"Take out bins","recurrenceType":"none"}`, true)
-	if created.Code != http.StatusCreated {
-		t.Fatalf("create: %d %s", created.Code, created.Body.String())
-	}
+	created := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/chores", "member", `{"name":"Take out bins","recurrenceType":"none"}`, true)
 	var chore choreapp.Chore
 	if err := json.Unmarshal(created.Body.Bytes(), &chore); err != nil {
 		t.Fatal(err)
 	}
 	path := "/api/chores/" + chore.ID
-	completed := fixture.request(t, http.MethodPost, path+"/complete", "member", "", true)
-	if completed.Code != http.StatusNoContent {
-		t.Fatalf("complete: %d %s", completed.Code, completed.Body.String())
-	}
-	repeated := fixture.request(t, http.MethodPost, path+"/complete", "member", "", true)
-	if repeated.Code != http.StatusConflict {
-		t.Fatalf("repeat: %d %s", repeated.Code, repeated.Body.String())
-	}
+	fixture.expect(t, http.StatusNoContent, http.MethodPost, path+"/complete", "member", "", true)
+	fixture.expect(t, http.StatusConflict, http.MethodPost, path+"/complete", "member", "", true)
 	saved := fixture.request(t, http.MethodGet, path, "member", "", true)
 	if !bytes.Contains(saved.Body.Bytes(), []byte(`"Status":"completed"`)) {
 		t.Fatalf("saved state: %s", saved.Body.String())
@@ -239,10 +241,7 @@ func TestOpenAPIRejectsInvalidResponseShapes(t *testing.T) {
 
 func TestOpenAPIChoreDefinitionLifecycleContract(t *testing.T) {
 	fixture := newContractFixture(t)
-	created := fixture.request(t, http.MethodPost, "/api/chore-definitions", "member", `{"name":"Bins","dueDate":"2026-01-01","recurrenceType":"daily","recurrenceCount":2}`, true)
-	if created.Code != http.StatusCreated {
-		t.Fatalf("create definition: %d %s", created.Code, created.Body.String())
-	}
+	created := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/chore-definitions", "member", `{"name":"Bins","dueDate":"2026-01-01","recurrenceType":"daily","recurrenceCount":2}`, true)
 	var definition struct {
 		ID          string
 		CurrentTask *choreapp.Chore
@@ -254,91 +253,44 @@ func TestOpenAPIChoreDefinitionLifecycleContract(t *testing.T) {
 		t.Fatalf("missing current chore: %s", created.Body.String())
 	}
 	definitionPath := "/api/chore-definitions/" + definition.ID
-	updated := fixture.request(t, http.MethodPut, definitionPath, "member", `{"name":"Bins edited","dueDate":"2026-01-01","recurrenceType":"daily","recurrenceCount":2}`, true)
-	if updated.Code != http.StatusOK {
-		t.Fatalf("update: %d %s", updated.Code, updated.Body.String())
-	}
-	skipped := fixture.request(t, http.MethodPost, "/api/chores/"+definition.CurrentTask.ID+"/skip", "member", "", true)
-	if skipped.Code != http.StatusNoContent {
-		t.Fatalf("skip: %d %s", skipped.Code, skipped.Body.String())
-	}
-	history := fixture.request(t, http.MethodGet, "/api/chore-history?definition_id="+definition.ID+"&limit=1", "member", "", true)
-	if history.Code != http.StatusOK {
-		t.Fatalf("history: %d %s", history.Code, history.Body.String())
-	}
+	fixture.expect(t, http.StatusOK, http.MethodPut, definitionPath, "member", `{"name":"Bins edited","dueDate":"2026-01-01","recurrenceType":"daily","recurrenceCount":2}`, true)
+	fixture.expect(t, http.StatusNoContent, http.MethodPost, "/api/chores/"+definition.CurrentTask.ID+"/skip", "member", "", true)
+	fixture.expect(t, http.StatusOK, http.MethodGet, "/api/chore-history?definition_id="+definition.ID+"&limit=1", "member", "", true)
 }
 
 func TestOpenAPIHouseholdDataContract(t *testing.T) {
 	fixture := newContractFixture(t)
-	areaResponse := fixture.request(t, http.MethodPost, "/api/inventory/areas", "member", `{"name":"Pantry"}`, true)
-	if areaResponse.Code != http.StatusCreated {
-		t.Fatalf("area: %d %s", areaResponse.Code, areaResponse.Body.String())
-	}
+	areaResponse := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/inventory/areas", "member", `{"name":"Pantry"}`, true)
 	var area inventorydomain.Area
-	if err := json.Unmarshal(areaResponse.Body.Bytes(), &area); err != nil {
-		t.Fatal(err)
-	}
-	itemResponse := fixture.request(t, http.MethodPost, "/api/inventory/areas/"+area.ID+"/items", "member", `{"name":"Milk","trackingMode":"count","quantity":5}`, true)
-	if itemResponse.Code != http.StatusCreated {
-		t.Fatalf("item: %d %s", itemResponse.Code, itemResponse.Body.String())
-	}
+	assert.NoError(t, json.Unmarshal(areaResponse.Body.Bytes(), &area))
+	itemResponse := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/inventory/areas/"+area.ID+"/items", "member", `{"name":"Milk","trackingMode":"count","quantity":5}`, true)
 	var stock inventorydomain.Item
-	if err := json.Unmarshal(itemResponse.Body.Bytes(), &stock); err != nil {
-		t.Fatal(err)
-	}
-	updated := fixture.request(t, http.MethodPatch, "/api/inventory/items/"+stock.ID+"/stock", "member", `{"quantityDelta":2}`, true)
-	if updated.Code != http.StatusOK {
-		t.Fatalf("stock: %d %s", updated.Code, updated.Body.String())
-	}
+	assert.NoError(t, json.Unmarshal(itemResponse.Body.Bytes(), &stock))
+	fixture.expect(t, http.StatusOK, http.MethodPatch, "/api/inventory/items/"+stock.ID+"/stock", "member", `{"quantityDelta":2}`, true)
 	shoppingBody := fmt.Sprintf(`{"name":"Milk","inventoryItemID":%q}`, stock.ID)
-	shoppingResponse := fixture.request(t, http.MethodPost, "/api/shopping/items", "member", shoppingBody, true)
-	if shoppingResponse.Code != http.StatusCreated {
-		t.Fatalf("shopping: %d %s", shoppingResponse.Code, shoppingResponse.Body.String())
-	}
+	shoppingResponse := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/shopping/items", "member", shoppingBody, true)
 	var shopping struct {
 		ID         string  `json:"id"`
 		Version    int     `json:"version"`
 		PurchaseID *string `json:"purchaseID"`
 	}
-	if err := json.Unmarshal(shoppingResponse.Body.Bytes(), &shopping); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.Unmarshal(shoppingResponse.Body.Bytes(), &shopping))
 	purchaseBody := fmt.Sprintf(`{"purchased":true,"version":%d}`, shopping.Version)
-	purchased := fixture.request(t, http.MethodPatch, "/api/shopping/items/"+shopping.ID, "member", purchaseBody, true)
-	if purchased.Code != http.StatusOK {
-		t.Fatalf("purchase: %d %s", purchased.Code, purchased.Body.String())
-	}
-	if err := json.Unmarshal(purchased.Body.Bytes(), &shopping); err != nil {
-		t.Fatal(err)
-	}
+	purchased := fixture.expect(t, http.StatusOK, http.MethodPatch, "/api/shopping/items/"+shopping.ID, "member", purchaseBody, true)
+	assert.NoError(t, json.Unmarshal(purchased.Body.Bytes(), &shopping))
 	if shopping.PurchaseID == nil {
 		t.Fatal("purchase ID missing")
 	}
 	restockBody := fmt.Sprintf(`{"purchaseID":%q,"quantity":2}`, *shopping.PurchaseID)
-	restocked := fixture.request(t, http.MethodPost, "/api/shopping/items/"+shopping.ID+"/restock", "member", restockBody, true)
-	if restocked.Code != http.StatusOK {
-		t.Fatalf("restock: %d %s", restocked.Code, restocked.Body.String())
-	}
-	drawing := fixture.request(t, http.MethodPut, "/api/scratchpad", "member", `{"strokes":[{"color":"#3c654c","points":[{"x":0.2,"y":0.3}]}]}`, true)
-	if drawing.Code != http.StatusOK {
-		t.Fatalf("drawing: %d %s", drawing.Code, drawing.Body.String())
-	}
-	home := fixture.request(t, http.MethodPatch, "/api/home-info", "admin", `{"latitude":51.5,"longitude":-0.1,"timezone":"Europe/London","arrivalMarginMinutes":10}`, true)
-	if home.Code != http.StatusOK {
-		t.Fatalf("home: %d %s", home.Code, home.Body.String())
-	}
+	fixture.expect(t, http.StatusOK, http.MethodPost, "/api/shopping/items/"+shopping.ID+"/restock", "member", restockBody, true)
+	fixture.expect(t, http.StatusOK, http.MethodPut, "/api/scratchpad", "member", `{"strokes":[{"color":"#3c654c","points":[{"x":0.2,"y":0.3}]}]}`, true)
+	fixture.expect(t, http.StatusOK, http.MethodPatch, "/api/home-info", "admin", `{"latitude":51.5,"longitude":-0.1,"timezone":"Europe/London","arrivalMarginMinutes":10}`, true)
 }
 
 func TestOpenAPICalendarSubscriptionsContract(t *testing.T) {
 	fixture := newContractFixture(t)
-	listed := fixture.request(t, http.MethodGet, "/api/calendars", "admin", "", true)
-	if listed.Code != http.StatusOK {
-		t.Fatalf("list: %d %s", listed.Code, listed.Body.String())
-	}
-	missing := fixture.request(t, http.MethodPatch, "/api/calendars/missing/color", "admin", `{"color":"blue"}`, true)
-	if missing.Code != http.StatusNotFound {
-		t.Fatalf("missing calendar: %d %s", missing.Code, missing.Body.String())
-	}
+	fixture.expect(t, http.StatusOK, http.MethodGet, "/api/calendars", "admin", "", true)
+	fixture.expect(t, http.StatusNotFound, http.MethodPatch, "/api/calendars/missing/color", "admin", `{"color":"blue"}`, true)
 }
 
 func TestOpenAPIIdentityExchangeContract(t *testing.T) {
@@ -348,15 +300,12 @@ func TestOpenAPIIdentityExchangeContract(t *testing.T) {
 			return
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		_, _ = writer.Write([]byte(`{"sub":"contract-identity","email":"identity@example.com","name":"Family"}`))
+		assert.Write(t, writer, `{"sub":"contract-identity","email":"identity@example.com","name":"Family"}`)
 	}))
 	defer provider.Close()
 	fixture := newContractFixture(t)
 	fixture.application = New(fixture.database, config.Config{APIDocsEnabled: true, OIDCUserInfoURL: provider.URL})
-	response := fixture.request(t, http.MethodPost, "/api/auth/exchange?client=web", "oidc", "", true)
-	if response.Code != http.StatusOK {
-		t.Fatalf("exchange: %d %s", response.Code, response.Body.String())
-	}
+	response := fixture.expect(t, http.StatusOK, http.MethodPost, "/api/auth/exchange?client=web", "oidc", "", true)
 
 	var payload struct {
 		User map[string]json.RawMessage `json:"user"`
@@ -383,10 +332,7 @@ func TestOpenAPIIdentityExchangeContract(t *testing.T) {
 
 func TestOpenAPIDisplayAndReminderContract(t *testing.T) {
 	fixture := newContractFixture(t)
-	challenge := fixture.request(t, http.MethodPost, "/api/display-pairing/challenges", "", "", true)
-	if challenge.Code != http.StatusCreated {
-		t.Fatalf("challenge: %d %s", challenge.Code, challenge.Body.String())
-	}
+	challenge := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/display-pairing/challenges", "", "", true)
 	var data struct {
 		ID   string `json:"challengeId"`
 		Code string `json:"pairingCode"`
@@ -395,36 +341,21 @@ func TestOpenAPIDisplayAndReminderContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := fmt.Sprintf(`{"pairingCode":%q,"name":"Kitchen"}`, data.Code)
-	approved := fixture.request(t, http.MethodPost, "/api/display-pairing/challenges/"+data.ID+"/approve", "admin", body, true)
-	if approved.Code != http.StatusOK {
-		t.Fatalf("approve: %d %s", approved.Code, approved.Body.String())
-	}
-	claimed := fixture.request(t, http.MethodPost, "/api/display-pairing/challenges/"+data.ID+"/claim", "", fmt.Sprintf(`{"pairingCode":%q}`, data.Code), true)
-	if claimed.Code != http.StatusOK {
-		t.Fatalf("claim: %d %s", claimed.Code, claimed.Body.String())
-	}
+	fixture.expect(t, http.StatusOK, http.MethodPost, "/api/display-pairing/challenges/"+data.ID+"/approve", "admin", body, true)
+	claimed := fixture.expect(t, http.StatusOK, http.MethodPost, "/api/display-pairing/challenges/"+data.ID+"/claim", "", fmt.Sprintf(`{"pairingCode":%q}`, data.Code), true)
 	var credentials struct {
 		Token string `json:"token"`
 	}
 	if err := json.Unmarshal(claimed.Body.Bytes(), &credentials); err != nil {
 		t.Fatal(err)
 	}
-	settings := fixture.request(t, http.MethodGet, "/api/display/settings", credentials.Token, "", true)
-	if settings.Code != http.StatusOK {
-		t.Fatalf("settings: %d %s", settings.Code, settings.Body.String())
-	}
-	reminders := fixture.request(t, http.MethodPatch, "/api/chore-reminders", "admin", `{"enabled":false,"times":["09:00","18:00"]}`, true)
-	if reminders.Code != http.StatusOK {
-		t.Fatalf("reminders: %d %s", reminders.Code, reminders.Body.String())
-	}
+	fixture.expect(t, http.StatusOK, http.MethodGet, "/api/display/settings", credentials.Token, "", true)
+	fixture.expect(t, http.StatusOK, http.MethodPatch, "/api/chore-reminders", "admin", `{"enabled":false,"times":["09:00","18:00"]}`, true)
 }
 
 func TestOpenAPIRecipeCatalogueContract(t *testing.T) {
 	fixture := newContractFixture(t)
-	created := fixture.request(t, http.MethodPost, "/api/recipes", "member", `{"title":"Soup","steps":["Cook 10 minutes"],"ingredients":[{"name":"Main","items":["Water"]}]}`, true)
-	if created.Code != http.StatusCreated {
-		t.Fatalf("create: %d %s", created.Code, created.Body.String())
-	}
+	created := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/recipes", "member", `{"title":"Soup","steps":["Cook 10 minutes"],"ingredients":[{"name":"Main","items":["Water"]}]}`, true)
 	var item models.Recipe
 	if err := json.Unmarshal(created.Body.Bytes(), &item); err != nil {
 		t.Fatal(err)
@@ -432,27 +363,12 @@ func TestOpenAPIRecipeCatalogueContract(t *testing.T) {
 	if item.ID == "" {
 		t.Fatal("missing recipe ID")
 	}
-	list := fixture.request(t, http.MethodGet, "/api/recipes", "member", "", true)
-	if list.Code != http.StatusOK {
-		t.Fatalf("list: %d %s", list.Code, list.Body.String())
-	}
-	detail := fixture.request(t, http.MethodGet, "/api/recipes/"+item.ID, "member", "", true)
-	if detail.Code != http.StatusOK {
-		t.Fatalf("detail: %d %s", detail.Code, detail.Body.String())
-	}
-	updated := fixture.request(t, http.MethodPut, "/api/recipes/"+item.ID, "member", `{"title":"Stew","steps":["Simmer"],"ingredients":[]}`, true)
-	if updated.Code != http.StatusOK {
-		t.Fatalf("update: %d %s", updated.Code, updated.Body.String())
-	}
+	fixture.expect(t, http.StatusOK, http.MethodGet, "/api/recipes", "member", "", true)
+	fixture.expect(t, http.StatusOK, http.MethodGet, "/api/recipes/"+item.ID, "member", "", true)
+	fixture.expect(t, http.StatusOK, http.MethodPut, "/api/recipes/"+item.ID, "member", `{"title":"Stew","steps":["Simmer"],"ingredients":[]}`, true)
 	mealBody := fmt.Sprintf(`{"date":"2026-01-01","mealType":"dinner","name":"Stew","recipeID":%q}`, item.ID)
-	meal := fixture.request(t, http.MethodPost, "/api/meals", "member", mealBody, true)
-	if meal.Code != http.StatusOK {
-		t.Fatalf("meal: %d %s", meal.Code, meal.Body.String())
-	}
-	deleted := fixture.request(t, http.MethodDelete, "/api/recipes/"+item.ID, "member", "", true)
-	if deleted.Code != http.StatusNoContent {
-		t.Fatalf("delete: %d %s", deleted.Code, deleted.Body.String())
-	}
+	fixture.expect(t, http.StatusOK, http.MethodPost, "/api/meals", "member", mealBody, true)
+	fixture.expect(t, http.StatusNoContent, http.MethodDelete, "/api/recipes/"+item.ID, "member", "", true)
 	meals := fixture.request(t, http.MethodGet, "/api/meals?week=2026-01-01", "member", "", true)
 	var plans []mealapp.Meal
 	if err := json.Unmarshal(meals.Body.Bytes(), &plans); err != nil {
@@ -461,7 +377,17 @@ func TestOpenAPIRecipeCatalogueContract(t *testing.T) {
 	if meals.Code != http.StatusOK || len(plans) != 1 || plans[0].RecipeID != nil {
 		t.Fatalf("meal after deletion: %d %s", meals.Code, meals.Body.String())
 	}
+}
 
+type goalBody struct {
+	ID          string `json:"id"`
+	Status      string `json:"status"`
+	Flower      string `json:"flower"`
+	OpenPeriods []struct {
+		ID       string  `json:"id"`
+		Progress float64 `json:"progress"`
+		State    string  `json:"state"`
+	} `json:"openPeriods"`
 }
 
 func TestOpenAPIGoalLifecycleContract(t *testing.T) {
@@ -469,34 +395,18 @@ func TestOpenAPIGoalLifecycleContract(t *testing.T) {
 	users := map[string]string{}
 	for _, name := range []string{"member", "admin"} {
 		var user struct{ ID string }
-		if err := json.Unmarshal(fixture.request(t, http.MethodGet, "/api/me", name, "", true).Body.Bytes(), &user); err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, json.Unmarshal(fixture.request(t, http.MethodGet, "/api/me", name, "", true).Body.Bytes(), &user))
 		users[name] = user.ID
 	}
-	type goal struct {
-		ID          string `json:"id"`
-		Status      string `json:"status"`
-		Flower      string `json:"flower"`
-		OpenPeriods []struct {
-			ID       string  `json:"id"`
-			Progress float64 `json:"progress"`
-			State    string  `json:"state"`
-		} `json:"openPeriods"`
-	}
+
 	send := func(method, path, token, body string, want int, result any) {
 		t.Helper()
-		response := fixture.request(t, method, path, token, body, true)
-		if response.Code != want {
-			t.Fatalf("%s %s: got %d, want %d: %s", method, path, response.Code, want, response.Body.String())
-		}
+		response := fixture.expect(t, want, method, path, token, body, true)
 		if result != nil {
-			if err := json.Unmarshal(response.Body.Bytes(), result); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, json.Unmarshal(response.Body.Bytes(), result))
 		}
 	}
-	var created []goal
+	var created []goalBody
 	send(http.MethodPost, "/api/goals", "admin", fmt.Sprintf(`{"title":"Run","period":"weekly","measure":"count","repeating":true,"target":2,"unit":"runs","flower":"tulip","sharing":"each","starts":"current","assigneeIDs":[%q,%q]}`, users["member"], users["admin"]), http.StatusCreated, &created)
 	if len(created) != 2 {
 		t.Fatalf("created %+v", created)
@@ -504,7 +414,7 @@ func TestOpenAPIGoalLifecycleContract(t *testing.T) {
 	path := "/api/goals/" + created[0].ID
 	progress := fmt.Sprintf(`{"id":"entry","periodID":%q,"amount":2}`, created[0].OpenPeriods[0].ID)
 	send(http.MethodPost, path+"/progress", "admin", progress, http.StatusForbidden, nil)
-	var logged goal
+	var logged goalBody
 	send(http.MethodPost, path+"/progress", "member", progress, http.StatusOK, &logged)
 	if logged.OpenPeriods[0].State != "completed" || logged.Status != "active" {
 		t.Fatalf("logged %+v", logged)
@@ -513,6 +423,10 @@ func TestOpenAPIGoalLifecycleContract(t *testing.T) {
 	if logged.OpenPeriods[0].Progress != 0 {
 		t.Fatalf("undone %+v", logged)
 	}
+	checkGoalEdits(t, users, send, path, progress, logged)
+}
+
+func checkGoalEdits(t *testing.T, users map[string]string, send func(method string, path string, token string, body string, want int, result any), path string, progress string, logged goalBody) {
 	send(http.MethodPut, path, "admin", fmt.Sprintf(`{"title":"Run more","target":4,"assigneeIDs":[%q]}`, users["member"]), http.StatusOK, &logged)
 	if logged.Flower != "tulip" {
 		t.Fatalf("flower after an edit without one: %+v", logged)
@@ -526,7 +440,7 @@ func TestOpenAPIGoalLifecycleContract(t *testing.T) {
 	send(http.MethodGet, path+"/history", "member", "", http.StatusOK, nil)
 	send(http.MethodDelete, path, "member", "", http.StatusNoContent, nil)
 	send(http.MethodPut, path, "admin", fmt.Sprintf(`{"title":"Run","target":4,"assigneeIDs":[%q]}`, users["member"]), http.StatusNotFound, nil)
-	var listed []goal
+	var listed []goalBody
 	send(http.MethodGet, "/api/goals", "member", "", http.StatusOK, &listed)
 	if len(listed) != 1 {
 		t.Fatalf("listed %+v", listed)

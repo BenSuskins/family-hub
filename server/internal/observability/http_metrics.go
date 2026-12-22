@@ -1,6 +1,7 @@
 package observability
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/bensuskins/family-hub/internal/httpresponse"
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
@@ -145,30 +148,32 @@ func (metrics *HTTPMetrics) writePrometheus(writer http.ResponseWriter) {
 		return dependencyLabelsList[left].route < dependencyLabelsList[right].route
 	})
 
-	_, _ = fmt.Fprintln(writer, "# HELP familyhub_http_requests_total Total HTTP requests handled by the Family Hub API.")
-	_, _ = fmt.Fprintln(writer, "# TYPE familyhub_http_requests_total counter")
+	var body bytes.Buffer
+	fmt.Fprintln(&body, "# HELP familyhub_http_requests_total Total HTTP requests handled by the Family Hub API.")
+	fmt.Fprintln(&body, "# TYPE familyhub_http_requests_total counter")
 	for _, key := range labels {
 		series := seriesByLabels[key]
-		_, _ = fmt.Fprintf(writer, "familyhub_http_requests_total{method=%q,route=%q,status=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
+		fmt.Fprintf(&body, "familyhub_http_requests_total{method=%q,route=%q,status=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
 	}
 
-	_, _ = fmt.Fprintln(writer, "# HELP familyhub_http_request_duration_seconds HTTP request duration in seconds.")
-	_, _ = fmt.Fprintln(writer, "# TYPE familyhub_http_request_duration_seconds histogram")
+	fmt.Fprintln(&body, "# HELP familyhub_http_request_duration_seconds HTTP request duration in seconds.")
+	fmt.Fprintln(&body, "# TYPE familyhub_http_request_duration_seconds histogram")
 	for _, key := range labels {
 		series := seriesByLabels[key]
 		for index, bound := range durationBuckets {
-			_, _ = fmt.Fprintf(writer, "familyhub_http_request_duration_seconds_bucket{method=%q,route=%q,status=%q,le=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), strconv.FormatFloat(bound, 'f', -1, 64), series.buckets[index])
+			fmt.Fprintf(&body, "familyhub_http_request_duration_seconds_bucket{method=%q,route=%q,status=%q,le=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), strconv.FormatFloat(bound, 'f', -1, 64), series.buckets[index])
 		}
-		_, _ = fmt.Fprintf(writer, "familyhub_http_request_duration_seconds_bucket{method=%q,route=%q,status=%q,le=\"+Inf\"} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
-		_, _ = fmt.Fprintf(writer, "familyhub_http_request_duration_seconds_sum{method=%q,route=%q,status=%q} %s\n", key.method, key.route, strconv.Itoa(key.status), strconv.FormatFloat(series.sum, 'f', -1, 64))
-		_, _ = fmt.Fprintf(writer, "familyhub_http_request_duration_seconds_count{method=%q,route=%q,status=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
+		fmt.Fprintf(&body, "familyhub_http_request_duration_seconds_bucket{method=%q,route=%q,status=%q,le=\"+Inf\"} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
+		fmt.Fprintf(&body, "familyhub_http_request_duration_seconds_sum{method=%q,route=%q,status=%q} %s\n", key.method, key.route, strconv.Itoa(key.status), strconv.FormatFloat(series.sum, 'f', -1, 64))
+		fmt.Fprintf(&body, "familyhub_http_request_duration_seconds_count{method=%q,route=%q,status=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
 	}
 
-	_, _ = fmt.Fprintln(writer, "# HELP familyhub_dependency_failures_total Total failed calls to optional upstream dependencies.")
-	_, _ = fmt.Fprintln(writer, "# TYPE familyhub_dependency_failures_total counter")
+	fmt.Fprintln(&body, "# HELP familyhub_dependency_failures_total Total failed calls to optional upstream dependencies.")
+	fmt.Fprintln(&body, "# TYPE familyhub_dependency_failures_total counter")
 	for _, key := range dependencyLabelsList {
-		_, _ = fmt.Fprintf(writer, "familyhub_dependency_failures_total{dependency=%q,route=%q} %d\n", key.dependency, key.route, dependencyFailures[key])
+		fmt.Fprintf(&body, "familyhub_dependency_failures_total{dependency=%q,route=%q} %d\n", key.dependency, key.route, dependencyFailures[key])
 	}
+	httpresponse.Write(writer, body.Bytes())
 }
 
 func metricMethod(method string) string {

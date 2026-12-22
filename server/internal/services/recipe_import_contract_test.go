@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type contractPage struct {
@@ -22,7 +23,7 @@ func (contractPage) Metadata() recipeapp.Metadata              { return recipeap
 
 type contractRecipeSource struct{}
 
-func (contractRecipeSource) Validate(string) error                        { return nil }
+func (contractRecipeSource) Validate(context.Context, string) error       { return nil }
 func (contractRecipeSource) Resolve(_ context.Context, url string) string { return url }
 func (contractRecipeSource) Load(_ context.Context, url string) (recipeapp.Page, string, error) {
 	if strings.HasSuffix(url, "/blocked") {
@@ -30,12 +31,14 @@ func (contractRecipeSource) Load(_ context.Context, url string) (recipeapp.Page,
 	}
 	return contractPage{recipe: recipeapp.Recipe{Title: "Cake", Ingredients: []string{"flour"}, Steps: []string{"Mix"}}, complete: true}, url, nil
 }
+
 func (contractRecipeSource) OEmbed(_ context.Context, url string) (recipeapp.Recipe, bool) {
 	if strings.HasSuffix(url, "/blocked") {
 		return recipeapp.Recipe{Title: "Fallback"}, true
 	}
 	return recipeapp.Recipe{}, false
 }
+
 func (contractRecipeSource) CaptionEmbed(context.Context, string) (recipeapp.Recipe, bool) {
 	return recipeapp.Recipe{}, false
 }
@@ -48,11 +51,11 @@ func TestRecipeImportProviderContract(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/recipe":
-			writer.Write([]byte(`<script type="application/ld+json">{"@type":"Recipe","name":"Cake","recipeIngredient":["flour"],"recipeInstructions":[{"@type":"HowToStep","text":"Mix"}]}</script>`))
+			assert.Write(t, writer, `<script type="application/ld+json">{"@type":"Recipe","name":"Cake","recipeIngredient":["flour"],"recipeInstructions":[{"@type":"HowToStep","text":"Mix"}]}</script>`)
 		case "/blocked":
 			writer.WriteHeader(http.StatusForbidden)
 		case "/oembed":
-			writer.Write([]byte(`{"title":"Fallback"}`))
+			assert.Write(t, writer, `{"title":"Fallback"}`)
 		default:
 			writer.WriteHeader(http.StatusNotFound)
 		}

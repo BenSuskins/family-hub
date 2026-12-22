@@ -2,12 +2,14 @@ package repository_test
 
 import (
 	"context"
+	"testing"
+
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-	"testing"
 
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestInventoryRepository_AreaCRUD(t *testing.T) {
@@ -147,8 +149,8 @@ func TestInventoryRepository_FindAllAreasNestsItems(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	laundry, _ := invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Laundry", CreatedByUserID: user.ID})
-	pantry, _ := invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})
+	laundry := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Laundry", CreatedByUserID: user.ID}))(t)
+	pantry := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID}))(t)
 
 	if _, err := invRepo.CreateItem(ctx, inventorydomain.Item{AreaID: laundry.ID, Name: "Pods", Quantity: 45, Unit: "pods", LowAt: 20, CreatedByUserID: user.ID}); err != nil {
 		t.Fatalf("creating item: %v", err)
@@ -187,7 +189,7 @@ func TestInventoryRepository_DeleteAreaCascadesItems(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	area, _ := invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Cleaning closet", CreatedByUserID: user.ID})
+	area := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Cleaning closet", CreatedByUserID: user.ID}))(t)
 	item, err := invRepo.CreateItem(ctx, inventorydomain.Item{AreaID: area.ID, Name: "Bin bags", Quantity: 40, Unit: "bags", LowAt: 20, CreatedByUserID: user.ID})
 	if err != nil {
 		t.Fatalf("creating item: %v", err)
@@ -208,7 +210,7 @@ func TestInventoryRepository_QuantityClampsAtZero(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	area, _ := invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Shed", CreatedByUserID: user.ID})
+	area := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Shed", CreatedByUserID: user.ID}))(t)
 
 	created, err := invRepo.CreateItem(ctx, inventorydomain.Item{AreaID: area.ID, Name: "Screws", Quantity: -5, LowAt: -1, CreatedByUserID: user.ID})
 	if err != nil {
@@ -222,7 +224,7 @@ func TestInventoryRepository_QuantityClampsAtZero(t *testing.T) {
 	if err := invRepo.UpdateItem(ctx, created); err != nil {
 		t.Fatalf("updating item: %v", err)
 	}
-	updated, _ := invRepo.FindItemByID(ctx, created.ID)
+	updated := assert.Must(invRepo.FindItemByID(ctx, created.ID))(t)
 	if updated.Quantity != 0 {
 		t.Errorf("expected quantity clamped to 0 on update, got %d", updated.Quantity)
 	}
@@ -235,7 +237,7 @@ func TestInventoryRepository_LevelItem(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	area, _ := invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Laundry", CreatedByUserID: user.ID})
+	area := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Laundry", CreatedByUserID: user.ID}))(t)
 
 	created, err := invRepo.CreateItem(ctx, inventorydomain.Item{
 		AreaID:          area.ID,
@@ -265,7 +267,7 @@ func TestInventoryRepository_LevelClampsToHundred(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	area, _ := invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Laundry", CreatedByUserID: user.ID})
+	area := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Laundry", CreatedByUserID: user.ID}))(t)
 
 	created, err := invRepo.CreateItem(ctx, inventorydomain.Item{
 		AreaID:          area.ID,
@@ -286,7 +288,7 @@ func TestInventoryRepository_LevelClampsToHundred(t *testing.T) {
 	if err := invRepo.UpdateItem(ctx, created); err != nil {
 		t.Fatalf("updating level item: %v", err)
 	}
-	updated, _ := invRepo.FindItemByID(ctx, created.ID)
+	updated := assert.Must(invRepo.FindItemByID(ctx, created.ID))(t)
 	if updated.Level != 0 {
 		t.Errorf("expected level clamped to 0 on update, got %d", updated.Level)
 	}
@@ -325,10 +327,10 @@ func TestModifyStockRetriesWhenAnotherWriteWins(t *testing.T) {
 }
 
 func TestModifyStockPreservesLegacyValues(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
+	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
-	user := createTestUser(t, repository.NewUserRepository(db))
-	repo := repository.NewInventoryRepository(db)
+	user := createTestUser(t, repository.NewUserRepository(database))
+	repo := repository.NewInventoryRepository(database)
 	area, err := repo.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -337,7 +339,7 @@ func TestModifyStockPreservesLegacyValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE inventory_items SET low_at = -3 WHERE id = ?`, item.ID); err != nil {
+	if _, err := database.ExecContext(ctx, `UPDATE inventory_items SET low_at = -3 WHERE id = ?`, item.ID); err != nil {
 		t.Fatal(err)
 	}
 	delta := int64(2)

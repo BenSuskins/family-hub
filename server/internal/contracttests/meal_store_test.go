@@ -3,14 +3,16 @@ package contracttests
 import (
 	"context"
 	"errors"
+	"sort"
+	"testing"
+	"time"
+
 	app "github.com/bensuskins/family-hub/internal/application/meals"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
-	"sort"
-	"testing"
-	"time"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type mealStoreFake struct{ meals map[string]app.Meal }
@@ -23,6 +25,7 @@ func cloneMeal(meal app.Meal) app.Meal {
 	}
 	return meal
 }
+
 func (fake *mealStoreFake) FindByDateAndType(ctx context.Context, date string, typ app.Type) (app.Meal, error) {
 	if err := ctx.Err(); err != nil {
 		return app.Meal{}, err
@@ -33,6 +36,7 @@ func (fake *mealStoreFake) FindByDateAndType(ctx context.Context, date string, t
 	}
 	return cloneMeal(meal), nil
 }
+
 func (fake *mealStoreFake) FindAll(ctx context.Context, filter app.Filter) ([]app.Meal, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -62,6 +66,7 @@ func (fake *mealStoreFake) FindAll(ctx context.Context, filter app.Filter) ([]ap
 	})
 	return result, nil
 }
+
 func (fake *mealStoreFake) Upsert(ctx context.Context, meal app.Meal) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -81,6 +86,7 @@ func (fake *mealStoreFake) Upsert(ctx context.Context, meal app.Meal) error {
 	fake.meals[key] = cloneMeal(meal)
 	return nil
 }
+
 func (fake *mealStoreFake) Delete(ctx context.Context, date string, typ app.Type) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -88,6 +94,7 @@ func (fake *mealStoreFake) Delete(ctx context.Context, date string, typ app.Type
 	delete(fake.meals, mealKey(date, typ))
 	return nil
 }
+
 func (fake *mealStoreFake) ClearRecipeID(ctx context.Context, id string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -104,84 +111,74 @@ func (fake *mealStoreFake) ClearRecipeID(ctx context.Context, id string) error {
 
 func TestMealStoreContract(t *testing.T) {
 	for _, name := range []string{"fake", "sqlite"} {
-		t.Run(name, func(t *testing.T) {
-			ctx := context.Background()
-			var store app.Store
-			creator := "user"
-			recipeID := "recipe"
-			if name == "sqlite" {
-				db := testutil.NewTestDatabase(t)
-				user, err := repository.NewUserRepository(db).Create(ctx, models.User{OIDCSubject: "meal-contract", Email: "meal@example.com", Name: "Member", Role: models.RoleMember})
-				if err != nil {
-					t.Fatal(err)
-				}
-				creator = user.ID
-				recipe, err := repository.NewRecipeRepository(db).Create(ctx, recipeapp.SavedRecipe{Title: "Soup", CreatedByUserID: creator})
-				if err != nil {
-					t.Fatal(err)
-				}
-				recipeID = recipe.ID
-				store = repository.NewMealPlanRepository(db)
-			} else {
-				store = &mealStoreFake{meals: map[string]app.Meal{}}
-			}
-			if _, err := store.FindByDateAndType(ctx, "2026-01-01", app.Dinner); !errors.Is(err, app.ErrNotFound) {
-				t.Fatalf("missing: %v", err)
-			}
-			if err := store.Upsert(ctx, app.Meal{Date: "2026-01-01", MealType: "invalid", CreatedByUserID: creator}); err == nil {
-				t.Fatal("invalid meal type was accepted")
-			}
-			initial := app.Meal{Date: "2026-01-01", MealType: app.Dinner, Name: "Soup", RecipeID: &recipeID, CreatedByUserID: creator}
-			if err := store.Upsert(ctx, initial); err != nil {
-				t.Fatal(err)
-			}
-			first, err := store.FindByDateAndType(ctx, initial.Date, initial.MealType)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if first.CreatedAt.IsZero() || first.UpdatedAt.IsZero() || first.CreatedByUserID != creator {
-				t.Fatalf("creation metadata: %+v", first)
-			}
-			updated := initial
-			updated.Name = "Updated soup"
-			updated.CreatedByUserID = ""
-			if err := store.Upsert(ctx, updated); err != nil {
-				t.Fatal(err)
-			}
-			second, err := store.FindByDateAndType(ctx, initial.Date, initial.MealType)
-			if err != nil || second.Name != updated.Name || second.CreatedByUserID != creator || !second.CreatedAt.Equal(first.CreatedAt) || second.UpdatedAt.Before(first.UpdatedAt) {
-				t.Fatalf("update metadata: %+v %v", second, err)
-			}
-			*first.RecipeID = "changed"
-			saved, err := store.FindByDateAndType(ctx, initial.Date, initial.MealType)
-			if err != nil || *saved.RecipeID != recipeID {
-				t.Fatalf("storage alias: %+v %v", saved, err)
-			}
-			if err := store.Upsert(ctx, app.Meal{Date: initial.Date, MealType: app.Breakfast, Name: "Toast", CreatedByUserID: creator}); err != nil {
-				t.Fatal(err)
-			}
-			list, err := store.FindAll(ctx, app.Filter{DateFrom: initial.Date, DateTo: initial.Date})
-			if err != nil || len(list) != 2 || list[0].MealType != app.Breakfast || list[1].MealType != app.Dinner {
-				t.Fatalf("order: %+v %v", list, err)
-			}
-			if err := store.ClearRecipeID(ctx, recipeID); err != nil {
-				t.Fatal(err)
-			}
-			saved, err = store.FindByDateAndType(ctx, initial.Date, initial.MealType)
-			if err != nil || saved.RecipeID != nil || saved.Name != "Updated soup" {
-				t.Fatalf("unlink: %+v %v", saved, err)
-			}
-			if err := store.Delete(ctx, initial.Date, app.Dinner); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := store.FindByDateAndType(ctx, initial.Date, app.Dinner); !errors.Is(err, app.ErrNotFound) {
-				t.Fatalf("deleted: %v", err)
-			}
-			canceled, cancel := context.WithCancel(ctx)
-			cancel()
-			if _, err := store.FindAll(canceled, app.Filter{}); !errors.Is(err, context.Canceled) {
-				t.Fatalf("canceled: %v", err)
-			}
-		})
+		t.Run(name, func(t *testing.T) { checkMealStoreContract(t, name) })
 	}
+}
+
+func checkMealStoreContract(t *testing.T, name string) {
+	ctx := context.Background()
+	store, creator, recipeID := mealStoreFixture(t, name)
+	if _, err := store.FindByDateAndType(ctx, "2026-01-01", app.Dinner); !errors.Is(err, app.ErrNotFound) {
+		t.Fatalf("missing: %v", err)
+	}
+	if err := store.Upsert(ctx, app.Meal{Date: "2026-01-01", MealType: "invalid", CreatedByUserID: creator}); err == nil {
+		t.Fatal("invalid meal type was accepted")
+	}
+	initial := app.Meal{Date: "2026-01-01", MealType: app.Dinner, Name: "Soup", RecipeID: &recipeID, CreatedByUserID: creator}
+	assert.NoError(t, store.Upsert(ctx, initial))
+	first, err := store.FindByDateAndType(ctx, initial.Date, initial.MealType)
+	assert.NoError(t, err)
+	if first.CreatedAt.IsZero() || first.UpdatedAt.IsZero() || first.CreatedByUserID != creator {
+		t.Fatalf("creation metadata: %+v", first)
+	}
+	updated := initial
+	updated.Name = "Updated soup"
+	updated.CreatedByUserID = ""
+	assert.NoError(t, store.Upsert(ctx, updated))
+	second, err := store.FindByDateAndType(ctx, initial.Date, initial.MealType)
+	if err != nil || second.Name != updated.Name || second.CreatedByUserID != creator || !second.CreatedAt.Equal(first.CreatedAt) || second.UpdatedAt.Before(first.UpdatedAt) {
+		t.Fatalf("update metadata: %+v %v", second, err)
+	}
+	*first.RecipeID = "changed"
+	saved, err := store.FindByDateAndType(ctx, initial.Date, initial.MealType)
+	if err != nil || *saved.RecipeID != recipeID {
+		t.Fatalf("storage alias: %+v %v", saved, err)
+	}
+	checkMealQueries(t, ctx, store, creator, recipeID, initial)
+}
+
+func checkMealQueries(t *testing.T, ctx context.Context, store app.Store, creator string, recipeID string, initial app.Meal) {
+	assert.NoError(t, store.Upsert(ctx, app.Meal{Date: initial.Date, MealType: app.Breakfast, Name: "Toast", CreatedByUserID: creator}))
+	list, err := store.FindAll(ctx, app.Filter{DateFrom: initial.Date, DateTo: initial.Date})
+	if err != nil || len(list) != 2 || list[0].MealType != app.Breakfast || list[1].MealType != app.Dinner {
+		t.Fatalf("order: %+v %v", list, err)
+	}
+	assert.NoError(t, store.ClearRecipeID(ctx, recipeID))
+	saved, err := store.FindByDateAndType(ctx, initial.Date, initial.MealType)
+	if err != nil || saved.RecipeID != nil || saved.Name != "Updated soup" {
+		t.Fatalf("unlink: %+v %v", saved, err)
+	}
+	assert.NoError(t, store.Delete(ctx, initial.Date, app.Dinner))
+	if _, err := store.FindByDateAndType(ctx, initial.Date, app.Dinner); !errors.Is(err, app.ErrNotFound) {
+		t.Fatalf("deleted: %v", err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := store.FindAll(canceled, app.Filter{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled: %v", err)
+	}
+}
+
+func mealStoreFixture(t *testing.T, name string) (store app.Store, creator, recipeID string) {
+	t.Helper()
+	if name != "sqlite" {
+		return &mealStoreFake{meals: map[string]app.Meal{}}, "user", "recipe"
+	}
+	ctx := context.Background()
+	database := testutil.NewTestDatabase(t)
+	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "meal-contract", Email: "meal@example.com", Name: "Member", Role: models.RoleMember})
+	assert.NoError(t, err)
+	recipe, err := repository.NewRecipeRepository(database).Create(ctx, recipeapp.SavedRecipe{Title: "Soup", CreatedByUserID: user.ID})
+	assert.NoError(t, err)
+	return repository.NewMealPlanRepository(database), user.ID, recipe.ID
 }

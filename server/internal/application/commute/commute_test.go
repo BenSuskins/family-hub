@@ -20,6 +20,7 @@ func (provider *trainProvider) FetchTrains(_ context.Context, origin, destinatio
 	provider.destination = destination
 	return commute.Board{Trains: []commute.Train{{ServiceID: "first", Platform: &provider.platform}}}, nil
 }
+
 func TestFetchTrainsCachesNormalizedRouteForThirtySeconds(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	provider := &trainProvider{platform: "2"}

@@ -19,18 +19,22 @@ func (f *broadcastFake) Prepare(_ context.Context, _, _, _ string, now time.Time
 	f.events = append(f.events, "prepare")
 	return now.Add(time.Minute), f.prepareErr
 }
+
 func (f *broadcastFake) Deliveries(context.Context, string) ([]app.BroadcastDelivery, error) {
 	return []app.BroadcastDelivery{f.delivery}, nil
 }
+
 func (f *broadcastFake) Claim(context.Context, string, time.Time) (bool, error) {
 	f.events = append(f.events, "claim")
 	return true, nil
 }
+
 func (f *broadcastFake) Finish(_ context.Context, _ string, state app.DeliveryState) error {
 	f.events = append(f.events, "finish")
 	f.delivery.State = state
 	return nil
 }
+
 func (f *broadcastFake) Invalidate(context.Context, app.Device) error {
 	f.events = append(f.events, "invalidate")
 	return nil
@@ -45,6 +49,7 @@ func (f senderFake) SendMessage(_ context.Context, _ app.Device, _ app.PushMessa
 	f.store.events = append(f.store.events, "send")
 	return f.err
 }
+
 func TestBroadcastClaimsBeforeSendingAndFinishesAfter(t *testing.T) {
 	store := &broadcastFake{delivery: app.BroadcastDelivery{ID: "delivery", Device: app.Device{ID: "device"}}}
 	service := app.NewBroadcastService(store, store, senderFake{store: store})
@@ -53,6 +58,7 @@ func TestBroadcastClaimsBeforeSendingAndFinishesAfter(t *testing.T) {
 		t.Fatalf("result=%+v events=%v err=%v", result, store.events, err)
 	}
 }
+
 func TestBroadcastDoesNotSendWhenPrepareFails(t *testing.T) {
 	store := &broadcastFake{prepareErr: errors.New("commit failed")}
 	service := app.NewBroadcastService(store, store, senderFake{store: store})

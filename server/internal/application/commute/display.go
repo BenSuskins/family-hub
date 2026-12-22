@@ -61,6 +61,7 @@ type DisplayCommute struct {
 func NewDisplayCommute(preferences DisplayPreferencesSource, timezone DisplayTimezoneSource, rail DisplayRail, now func() time.Time) *DisplayCommute {
 	return &DisplayCommute{preferences, timezone, rail, now}
 }
+
 func (service *DisplayCommute) Trains(ctx context.Context, token string, observer DisplayObserver) (DisplayResult, error) {
 	result := DisplayResult{Boards: []DisplayBoard{}}
 	preferences, err := service.preferences.Preferences(ctx, token)
@@ -71,26 +72,7 @@ func (service *DisplayCommute) Trains(ctx context.Context, token string, observe
 		result.Status = "setup_required"
 		return result, nil
 	}
-	timezone := service.timezone.Timezone(ctx)
-	result.TimezoneReadError = timezone.ReadError
-	result.TimezoneDecodeError = timezone.DecodeError
-	if timezone.ReadError != nil && observer.TimezoneReadError != nil {
-		observer.TimezoneReadError(timezone.ReadError)
-	}
-	if timezone.DecodeError != nil && observer.TimezoneDecodeError != nil {
-		observer.TimezoneDecodeError(timezone.DecodeError)
-	}
-	if timezone.Value == "" {
-		timezone.Value = "Europe/London"
-	}
-	location, err := time.LoadLocation(timezone.Value)
-	if err != nil {
-		result.TimezoneLocationError = err
-		if observer.TimezoneLocationError != nil {
-			observer.TimezoneLocationError(err)
-		}
-		location = time.UTC
-	}
+	location := service.location(ctx, observer, &result)
 	result.Timezone = location.String()
 	now := service.now().In(location)
 	routes := []struct {
@@ -104,25 +86,54 @@ func (service *DisplayCommute) Trains(ctx context.Context, token string, observe
 		board, err := service.rail.Fetch(ctx, route.origin, route.destination, preferences.Count)
 		if err != nil {
 			result.Failures = append(result.Failures, err)
-			if observer.RailFailure != nil {
-				observer.RailFailure(err)
-			}
+			notify(observer.RailFailure, err)
 			continue
 		}
 		result.Boards = append(result.Boards, copyDisplayBoard(board))
 	}
-	switch {
-	case len(result.Boards) == 0 && len(result.Failures) > 0:
-		result.Status = "unavailable"
-	case len(result.Boards) > 0 && len(result.Failures) > 0:
-		result.Status = "partial"
-	case len(result.Boards) == 0:
-		result.Status = "outside_schedule"
-	default:
-		result.Status = "available"
-	}
+	result.Status = displayStatus(len(result.Boards), len(result.Failures))
 	return result, nil
 }
+
+// location falls back to London when no timezone is set, and to UTC when the
+// one that is set does not exist.
+func (service *DisplayCommute) location(ctx context.Context, observer DisplayObserver, result *DisplayResult) *time.Location {
+	timezone := service.timezone.Timezone(ctx)
+	result.TimezoneReadError = timezone.ReadError
+	result.TimezoneDecodeError = timezone.DecodeError
+	notify(observer.TimezoneReadError, timezone.ReadError)
+	notify(observer.TimezoneDecodeError, timezone.DecodeError)
+	if timezone.Value == "" {
+		timezone.Value = "Europe/London"
+	}
+	location, err := time.LoadLocation(timezone.Value)
+	if err != nil {
+		result.TimezoneLocationError = err
+		notify(observer.TimezoneLocationError, err)
+		return time.UTC
+	}
+	return location
+}
+
+func notify(observe func(error), err error) {
+	if err != nil && observe != nil {
+		observe(err)
+	}
+}
+
+func displayStatus(boards, failures int) string {
+	switch {
+	case boards == 0 && failures > 0:
+		return "unavailable"
+	case failures > 0:
+		return "partial"
+	case boards == 0:
+		return "outside_schedule"
+	default:
+		return "available"
+	}
+}
+
 func validDisplayStation(value string) bool {
 	if len(value) != 3 {
 		return false
@@ -134,6 +145,7 @@ func validDisplayStation(value string) bool {
 	}
 	return true
 }
+
 func activeDisplayWindow(schedule DisplaySchedule, now time.Time) bool {
 	if !schedule.Enabled {
 		return false
@@ -166,22 +178,24 @@ func activeDisplayWindow(schedule DisplaySchedule, now time.Time) bool {
 	}
 	return minute < last && selected(previous)
 }
+
 func copyDisplayBoard(board DisplayBoard) DisplayBoard {
 	if board.Trains != nil {
 		board.Trains = append([]DisplayTrain{}, board.Trains...)
 		for i := range board.Trains {
-			t := &board.Trains[i]
-			t.Platform = copyDisplayString(t.Platform)
-			t.ScheduledDeparture = copyDisplayString(t.ScheduledDeparture)
-			t.ExpectedDeparture = copyDisplayString(t.ExpectedDeparture)
-			t.ScheduledArrival = copyDisplayString(t.ScheduledArrival)
-			t.ExpectedArrival = copyDisplayString(t.ExpectedArrival)
-			t.CancellationReason = copyDisplayString(t.CancellationReason)
-			t.DelayReason = copyDisplayString(t.DelayReason)
+			timestamp := &board.Trains[i]
+			timestamp.Platform = copyDisplayString(timestamp.Platform)
+			timestamp.ScheduledDeparture = copyDisplayString(timestamp.ScheduledDeparture)
+			timestamp.ExpectedDeparture = copyDisplayString(timestamp.ExpectedDeparture)
+			timestamp.ScheduledArrival = copyDisplayString(timestamp.ScheduledArrival)
+			timestamp.ExpectedArrival = copyDisplayString(timestamp.ExpectedArrival)
+			timestamp.CancellationReason = copyDisplayString(timestamp.CancellationReason)
+			timestamp.DelayReason = copyDisplayString(timestamp.DelayReason)
 		}
 	}
 	return board
 }
+
 func copyDisplayString(value *string) *string {
 	if value == nil {
 		return nil

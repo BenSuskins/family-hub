@@ -25,14 +25,17 @@ type reminderDevicesFake struct{ events []string }
 func (f *reminderDevicesFake) Devices(context.Context) ([]app.Device, error) {
 	return []app.Device{{ID: "device"}}, nil
 }
+
 func (f *reminderDevicesFake) Claim(context.Context, string, string, int, time.Time) (string, error) {
 	f.events = append(f.events, "claim")
 	return "delivery", nil
 }
+
 func (f *reminderDevicesFake) Finish(context.Context, string, bool) error {
 	f.events = append(f.events, "finish")
 	return nil
 }
+
 func (f *reminderDevicesFake) Invalidate(context.Context, app.Device) error {
 	return nil
 }
@@ -44,6 +47,7 @@ func (f reminderSenderFake) Send(_ context.Context, _ app.Device, _ app.ChoreRem
 	f.devices.events = append(f.devices.events, "send")
 	return nil
 }
+
 func TestChoreReminderClaimsBeforeSending(t *testing.T) {
 	devices := &reminderDevicesFake{}
 	service := app.NewChoreReminderService(reminderConfigFake{}, reminderChoresFake{}, devices, reminderSenderFake{devices}, nil)

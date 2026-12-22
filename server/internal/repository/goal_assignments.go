@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	goalapp "github.com/bensuskins/family-hub/internal/application/goals"
 	"github.com/bensuskins/family-hub/internal/application/notifications"
 	goaldomain "github.com/bensuskins/family-hub/internal/domain/goals"
@@ -58,7 +60,7 @@ func (repository *SQLiteGoalAssignmentRepository) Pending(ctx context.Context, n
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 	result := []notifications.GoalAssignment{}
 	for rows.Next() {
 		var item notifications.GoalAssignment

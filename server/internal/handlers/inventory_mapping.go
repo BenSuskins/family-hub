@@ -1,8 +1,9 @@
 package handlers
 
 import (
-	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 	"time"
+
+	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 )
 
 type inventoryAreaResponse struct {
@@ -32,6 +33,7 @@ type inventoryItemResponse struct {
 func inventoryItemResponseFor(item inventorydomain.Item) inventoryItemResponse {
 	return inventoryItemResponse{ID: item.ID, AreaID: item.AreaID, Name: item.Name, TrackingMode: item.TrackingMode, Quantity: item.Quantity, Level: item.Level, Unit: item.Unit, LowAt: item.LowAt, CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 }
+
 func inventoryAreaResponseFor(area inventorydomain.Area) inventoryAreaResponse {
 	var items []inventoryItemResponse
 	if area.Items != nil {
@@ -42,6 +44,7 @@ func inventoryAreaResponseFor(area inventorydomain.Area) inventoryAreaResponse {
 	}
 	return inventoryAreaResponse{ID: area.ID, Name: area.Name, Icon: area.Icon, Tint: area.Tint, Items: items, CreatedByUserID: area.CreatedByUserID, CreatedAt: area.CreatedAt, UpdatedAt: area.UpdatedAt}
 }
+
 func inventoryAreaResponses(areas []inventorydomain.Area) []inventoryAreaResponse {
 	response := make([]inventoryAreaResponse, len(areas))
 	for index, area := range areas {

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 
 	"github.com/google/uuid"
@@ -21,7 +23,7 @@ func (repository *SQLiteBroadcastRepository) Prepare(ctx context.Context, identi
 	if err != nil {
 		return time.Time{}, err
 	}
-	defer transaction.Rollback()
+	defer cleanup.Rollback(transaction)
 	if _, err := transaction.ExecContext(ctx, `DELETE FROM notification_broadcasts WHERE created_at < ?`, now.AddDate(0, 0, -30).Unix()); err != nil {
 		return time.Time{}, err
 	}
@@ -42,28 +44,8 @@ func (repository *SQLiteBroadcastRepository) Prepare(ctx context.Context, identi
 		return time.Time{}, notifications.ErrBroadcastConflict
 	}
 	if changed > 0 {
-		rows, err := transaction.QueryContext(ctx, `SELECT d.id FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))`)
-		if err != nil {
+		if err := queueDeliveries(ctx, transaction, identifier); err != nil {
 			return time.Time{}, err
-		}
-		var identifiers []string
-		for rows.Next() {
-			var deviceID string
-			if err := rows.Scan(&deviceID); err != nil {
-				rows.Close()
-				return time.Time{}, err
-			}
-			identifiers = append(identifiers, deviceID)
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return time.Time{}, err
-		}
-		for _, deviceID := range identifiers {
-			if _, err := transaction.ExecContext(ctx, `INSERT INTO broadcast_deliveries (id,broadcast_id,device_id) VALUES (?,?,?)`, uuid.NewString(), identifier, deviceID); err != nil {
-				return time.Time{}, err
-			}
 		}
 	}
 	if err := transaction.Commit(); err != nil {
@@ -72,12 +54,42 @@ func (repository *SQLiteBroadcastRepository) Prepare(ctx context.Context, identi
 	return time.Unix(createdAt, 0).Add(5 * time.Minute), nil
 }
 
+func queueDeliveries(ctx context.Context, transaction *sql.Tx, broadcastID string) error {
+	devices, err := reachableDevices(ctx, transaction)
+	if err != nil {
+		return err
+	}
+	for _, deviceID := range devices {
+		if _, err := transaction.ExecContext(ctx, `INSERT INTO broadcast_deliveries (id,broadcast_id,device_id) VALUES (?,?,?)`, uuid.NewString(), broadcastID, deviceID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func reachableDevices(ctx context.Context, transaction *sql.Tx) ([]string, error) {
+	rows, err := transaction.QueryContext(ctx, `SELECT d.id FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))`)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup.Close(rows)
+	var devices []string
+	for rows.Next() {
+		var deviceID string
+		if err := rows.Scan(&deviceID); err != nil {
+			return nil, err
+		}
+		devices = append(devices, deviceID)
+	}
+	return devices, rows.Err()
+}
+
 func (repository *SQLiteBroadcastRepository) Deliveries(ctx context.Context, identifier string) ([]notifications.BroadcastDelivery, error) {
 	rows, err := repository.database.QueryContext(ctx, `SELECT b.id,b.state,COALESCE(d.id,''),COALESCE(d.user_id,''),COALESCE(d.token,''),COALESCE(d.environment,'') FROM broadcast_deliveries b LEFT JOIN notification_devices d ON d.id=b.device_id AND (d.api_token_hash IS NULL OR EXISTS(SELECT 1 FROM api_tokens t WHERE t.token_hash=d.api_token_hash AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))) WHERE b.broadcast_id=? ORDER BY b.id`, identifier)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 	result := []notifications.BroadcastDelivery{}
 	for rows.Next() {
 		var delivery notifications.BroadcastDelivery

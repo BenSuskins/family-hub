@@ -32,10 +32,9 @@ public struct CommuteSchedule: Codable, Equatable, Sendable {
         guard enabled, validationMessage == nil,
               let startMinute = Self.minutes(start), let endMinute = Self.minutes(end) else { return false }
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/London")!
-        let components = calendar.dateComponents([.weekday, .hour, .minute], from: date)
-        let minute = components.hour! * 60 + components.minute!
-        let weekday = components.weekday!
+        calendar.timeZone = TimeZone(identifier: "Europe/London") ?? .gmt
+        let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        let weekday = calendar.component(.weekday, from: date)
         if startMinute < endMinute {
             return weekdays.contains(weekday) && minute >= startMinute && minute < endMinute
         }

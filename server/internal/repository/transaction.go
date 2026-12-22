@@ -3,6 +3,9 @@ package repository
 import (
 	"context"
 	"database/sql"
+
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 )
 
@@ -20,7 +23,7 @@ func withTransaction(ctx context.Context, connection queryConnection, operation 
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer cleanup.Rollback(transaction)
 	if err := operation(transaction); err != nil {
 		return err
 	}

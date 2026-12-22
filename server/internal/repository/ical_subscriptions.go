@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	"github.com/google/uuid"
 )
@@ -27,7 +29,7 @@ func (repository *SQLiteICalSubscriptionRepository) FindAll(ctx context.Context)
 	if err != nil {
 		return nil, fmt.Errorf("querying ical subscriptions: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	var subs []calendarapp.Subscription
 	for rows.Next() {

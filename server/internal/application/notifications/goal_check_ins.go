@@ -61,6 +61,16 @@ func (service *GoalCheckInService) Check(ctx context.Context, now time.Time) err
 	if err != nil {
 		return err
 	}
+	people, devicesByPerson := groupByPerson(devices)
+	var failures []error
+	for _, person := range people {
+		failures = append(failures, service.checkPerson(ctx, person, devicesByPerson[person], local))
+	}
+	return errors.Join(failures...)
+}
+
+// groupByPerson keeps people in the order their devices were listed.
+func groupByPerson(devices []Device) ([]string, map[string][]Device) {
 	people := []string{}
 	devicesByPerson := map[string][]Device{}
 	for _, device := range devices {
@@ -69,31 +79,29 @@ func (service *GoalCheckInService) Check(ctx context.Context, now time.Time) err
 		}
 		devicesByPerson[device.UserID] = append(devicesByPerson[device.UserID], device)
 	}
+	return people, devicesByPerson
+}
+
+func (service *GoalCheckInService) checkPerson(ctx context.Context, person string, devices []Device, local time.Time) error {
+	schedule, err := service.goals.CheckInSchedule(ctx, person)
+	if err != nil {
+		return fmt.Errorf("goal check-in schedule: %w", err)
+	}
+	expires, due := schedule.due(local)
+	if !due {
+		return nil
+	}
+	goals, err := service.goals.CheckInGoals(ctx, person)
+	if err != nil {
+		return fmt.Errorf("goal check-in: %w", err)
+	}
+	if len(goals) == 0 {
+		return nil
+	}
+	message := GoalCheckInMessage(goals)
 	var failures []error
-	for _, person := range people {
-		schedule, err := service.goals.CheckInSchedule(ctx, person)
-		if err != nil {
-			failures = append(failures, fmt.Errorf("goal check-in schedule: %w", err))
-			continue
-		}
-		expires, due := schedule.due(local)
-		if !due {
-			continue
-		}
-		goals, err := service.goals.CheckInGoals(ctx, person)
-		if err != nil {
-			failures = append(failures, fmt.Errorf("goal check-in: %w", err))
-			continue
-		}
-		if len(goals) == 0 {
-			continue
-		}
-		message := GoalCheckInMessage(goals)
-		for _, device := range devicesByPerson[person] {
-			if err := service.deliver(ctx, device, message, local, expires); err != nil {
-				failures = append(failures, err)
-			}
-		}
+	for _, device := range devices {
+		failures = append(failures, service.deliver(ctx, device, message, local, expires))
 	}
 	return errors.Join(failures...)
 }
@@ -113,20 +121,17 @@ func (service *GoalCheckInService) deliver(ctx context.Context, device Device, m
 	if err != nil || identifier == "" {
 		return err
 	}
-	var failure error
-	retry := false
-	if err := service.sender.SendMessage(ctx, device, message, identifier, expires); err != nil {
-		failure = fmt.Errorf("goal check-in delivery %s: %w", identifier, err)
-		retry = true
-		var pushError *PushError
-		if errors.As(err, &pushError) {
-			retry = pushError.Retry
-			if pushError.InvalidDevice {
-				failure = errors.Join(failure, service.devices.Invalidate(ctx, device))
-			}
-		}
+	sendError := service.sender.SendMessage(ctx, device, message, identifier, expires)
+	retry, invalidDevice := pushOutcome(sendError)
+	var failures []error
+	if sendError != nil {
+		failures = append(failures, fmt.Errorf("goal check-in delivery %s: %w", identifier, sendError))
 	}
-	return errors.Join(failure, service.devices.Finish(ctx, identifier, retry))
+	if invalidDevice {
+		failures = append(failures, service.devices.Invalidate(ctx, device))
+	}
+	failures = append(failures, service.devices.Finish(ctx, identifier, retry))
+	return errors.Join(failures...)
 }
 
 func GoalCheckInMessage(goals []CheckInGoal) PushMessage {

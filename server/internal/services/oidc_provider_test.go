@@ -11,6 +11,7 @@ import (
 
 	app "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/bensuskins/family-hub/internal/services"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestOIDCProviderClassifiesResponsesAndLimitsBody(t *testing.T) {
@@ -28,12 +29,12 @@ func TestOIDCProviderClassifiesResponsesAndLimitsBody(t *testing.T) {
 		{"oversized", 200, `{"sub":"subject","padding":"` + strings.Repeat("x", 1<<20) + `"}`, app.ErrProviderResponse},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Header.Get("Authorization") != "Bearer oidc" {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				if request.Header.Get("Authorization") != "Bearer oidc" {
 					t.Error("missing bearer token")
 				}
-				w.WriteHeader(test.status)
-				_, _ = w.Write([]byte(test.body))
+				writer.WriteHeader(test.status)
+				assert.Write(t, writer, test.body)
 			}))
 			defer server.Close()
 			provider := services.NewOIDCProvider(server.URL, server.Client())
@@ -44,8 +45,9 @@ func TestOIDCProviderClassifiesResponsesAndLimitsBody(t *testing.T) {
 		})
 	}
 }
+
 func TestOIDCProviderHonorsTimeout(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) { <-request.Context().Done() }))
 	defer server.Close()
 	provider := services.NewOIDCProvider(server.URL, &http.Client{Timeout: 10 * time.Millisecond})
 	if _, err := provider.UserInfo(context.Background(), "oidc"); !errors.Is(err, app.ErrProviderUnavailable) {

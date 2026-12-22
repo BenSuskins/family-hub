@@ -22,6 +22,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestHomeInfoAdminAndValidation(t *testing.T) {
@@ -98,18 +99,14 @@ func TestShoppingPurchaseRestockAndDeletedInventory(t *testing.T) {
 	user := newInventoryTestUser(t, users)
 	inventory := repository.NewInventoryRepository(database)
 	area, err := inventory.CreateArea(context.Background(), inventorydomain.Area{Name: "Kitchen", CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	stock, err := inventory.CreateItem(context.Background(), inventorydomain.Item{AreaID: area.ID, Name: "Soap", TrackingMode: "count", Quantity: 1, LowAt: 1, CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	handler := NewHouseholdHandler(householdapp.New(repository.NewSettingsRepository(database), repository.NewSettingsRepository(database)), nil, nil, shoppingapp.New(repository.NewShoppingRepository(database, repository.NewShoppingInventory), uuid.NewString, time.Now))
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), middleware.UserContextKey, user)))
+		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			next.ServeHTTP(writer, request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, user)))
 		})
 	})
 	handler.RegisterShopping(router)
@@ -122,9 +119,7 @@ func TestShoppingPurchaseRestockAndDeletedInventory(t *testing.T) {
 		}
 		var item shoppingResponse
 		if status == 200 || status == 201 {
-			if err := json.Unmarshal(response.Body.Bytes(), &item); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &item))
 		}
 		return item
 	}
@@ -143,9 +138,7 @@ func TestShoppingPurchaseRestockAndDeletedInventory(t *testing.T) {
 	if err != nil || updated.Quantity != 4 {
 		t.Fatalf("stock must increase exactly once: %+v %v", updated, err)
 	}
-	if err := inventory.DeleteArea(context.Background(), area.ID); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, inventory.DeleteArea(context.Background(), area.ID))
 	list, err := handler.shopping.List(context.Background())
 	if err != nil || len(list) != 1 || list[0].InventoryItemID != nil {
 		t.Fatalf("shopping item must survive inventory deletion: %+v %v", list, err)

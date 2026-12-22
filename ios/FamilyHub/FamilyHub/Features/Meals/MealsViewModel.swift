@@ -68,13 +68,13 @@ final class MealsViewModel {
     }
 
     func nextWeek() {
-        displayWeek(Calendar.current.date(byAdding: .day, value: 7, to: currentWeek)!)
+        displayWeek(Calendar.current.adding(.day, value: 7, to: currentWeek))
         selectedDay = currentWeek
         Task { await load() }
     }
 
     func previousWeek() {
-        displayWeek(Calendar.current.date(byAdding: .day, value: -7, to: currentWeek)!)
+        displayWeek(Calendar.current.adding(.day, value: -7, to: currentWeek))
         selectedDay = weekDays.last ?? currentWeek
         Task { await load() }
     }

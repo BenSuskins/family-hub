@@ -50,6 +50,8 @@ func goalProgressText(goal goaldomain.Goal, period goaldomain.Period) string {
 		return ""
 	case goaldomain.Value:
 		return goaldomain.AmountText(period.Progress, goal.Unit) + ", aiming for " + goaldomain.AmountText(period.Target, goal.Unit)
+	case goaldomain.Count, goaldomain.Milestones:
+		fallthrough
 	default:
 		return goaldomain.AmountText(period.Progress, "") + " of " + goaldomain.AmountText(period.Target, goal.Unit)
 	}

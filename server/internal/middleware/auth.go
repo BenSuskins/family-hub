@@ -18,8 +18,10 @@ import (
 
 type contextKey string
 
-const UserContextKey contextKey = "user"
-const DisplayTokenIDContextKey contextKey = "display_token_id"
+const (
+	UserContextKey           contextKey = "user"
+	DisplayTokenIDContextKey contextKey = "display_token_id"
+)
 
 var errInvalidBearerToken = errors.New("invalid bearer token")
 
@@ -33,26 +35,26 @@ func RequireUser(
 	userRepo repository.UserRepository,
 ) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			authHeader := r.Header.Get("Authorization")
+		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			authHeader := request.Header.Get("Authorization")
 			if !strings.HasPrefix(authHeader, "Bearer ") {
-				httpresponse.Error(w, http.StatusUnauthorized, "missing bearer token")
+				httpresponse.Error(writer, http.StatusUnauthorized, "missing bearer token")
 				return
 			}
 
-			user, err := authenticateBearer(r.Context(), authHeader, tokenRepo, userRepo)
+			user, err := authenticateBearer(request.Context(), authHeader, tokenRepo, userRepo)
 			if errors.Is(err, errInvalidBearerToken) {
-				httpresponse.Error(w, http.StatusUnauthorized, "invalid bearer token")
+				httpresponse.Error(writer, http.StatusUnauthorized, "invalid bearer token")
 				return
 			}
 			if err != nil {
-				slog.Error("API authentication lookup failed", "method", r.Method, "route", observability.RoutePattern(r), "status", http.StatusInternalServerError, "error", err)
-				httpresponse.Error(w, http.StatusInternalServerError, "authentication unavailable")
+				slog.Error("API authentication lookup failed", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusInternalServerError, "error", err)
+				httpresponse.Error(writer, http.StatusInternalServerError, "authentication unavailable")
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+			ctx := context.WithValue(request.Context(), UserContextKey, user)
+			next.ServeHTTP(writer, request.WithContext(ctx))
 		})
 	}
 }
@@ -91,13 +93,13 @@ func authenticateBearer(
 }
 
 func RequireAdmin(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user := GetUser(r.Context())
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		user := GetUser(request.Context())
 		if user.Role != models.RoleAdmin {
-			httpresponse.Error(w, http.StatusForbidden, "admin access required")
+			httpresponse.Error(writer, http.StatusForbidden, "admin access required")
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(writer, request)
 	})
 }
 

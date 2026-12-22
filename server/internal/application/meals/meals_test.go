@@ -17,9 +17,11 @@ func (fake *mealFake) Upsert(_ context.Context, meal app.Meal) error {
 	fake.saved = meal
 	return fake.writeError
 }
+
 func (fake *mealFake) FindByDateAndType(context.Context, string, app.Type) (app.Meal, error) {
 	return fake.saved, fake.errorOnRead
 }
+
 func (fake *mealFake) FindAll(context.Context, app.Filter) ([]app.Meal, error) {
 	return nil, nil
 }

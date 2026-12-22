@@ -40,6 +40,7 @@ func TestInventoryResponseMappingPreservesLegacyJSON(t *testing.T) {
 		t.Fatalf("quantity: %s", items[0]["Quantity"])
 	}
 }
+
 func TestInventoryResponseMappingPreservesEmptyAndNilCollections(t *testing.T) {
 	if got := inventoryAreaResponses(nil); !reflect.DeepEqual(got, []inventoryAreaResponse{}) {
 		t.Fatalf("areas = %#v", got)

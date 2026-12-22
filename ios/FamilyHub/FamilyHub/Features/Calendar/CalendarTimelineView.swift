@@ -279,8 +279,8 @@ private struct CalendarHourAxis: View {
     }
 
     private func label(_ hour: Int) -> String {
-        let date = viewModel.schedule.calendar.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: hour))!
-        return date.formatted(date: .omitted, time: .shortened)
+        let date = viewModel.schedule.calendar.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: hour))
+        return (date ?? viewModel.today).formatted(date: .omitted, time: .shortened)
     }
 }
 

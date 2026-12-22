@@ -65,7 +65,7 @@ struct ChoreRemindersView: View {
             }.listRowBackground(AppTheme.surface)
             .disabled(!isLoaded || !isAdmin || isSaving)
         }
-        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+        .environment(\.timeZone, .gmt)
         .appListStyle()
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.large)

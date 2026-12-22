@@ -7,12 +7,15 @@ import (
 	"time"
 )
 
-type Collection struct{ Date, Type, Name string }
-type Schedule struct {
-	Collections []Collection
-	Enabled     bool
-	UploadedAt  string
-}
+type (
+	Collection struct{ Date, Type, Name string }
+	Schedule   struct {
+		Collections []Collection
+		Enabled     bool
+		UploadedAt  string
+	}
+)
+
 type Store interface {
 	Load(context.Context) (Schedule, error)
 	Save(context.Context, Schedule) error
@@ -49,6 +52,7 @@ func (service *Service) Get(ctx context.Context) (Schedule, error) {
 	}
 	return copySchedule(schedule), nil
 }
+
 func (service *Service) Upload(ctx context.Context, data string) (Schedule, error) {
 	collections, err := service.parser.Parse(data, service.now())
 	if err != nil {
@@ -63,6 +67,7 @@ func (service *Service) Upload(ctx context.Context, data string) (Schedule, erro
 	}
 	return copySchedule(schedule), nil
 }
+
 func (service *Service) SetEnabled(ctx context.Context, enabled bool) (Schedule, error) {
 	if enabled && !service.pushAvailable {
 		return Schedule{}, ErrPushUnavailable
@@ -86,6 +91,7 @@ func (service *Service) SetEnabled(ctx context.Context, enabled bool) (Schedule,
 	}
 	return copySchedule(schedule), nil
 }
+
 func copySchedule(schedule Schedule) Schedule {
 	if schedule.Collections != nil {
 		result := make([]Collection, len(schedule.Collections))

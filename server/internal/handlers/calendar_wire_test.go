@@ -15,23 +15,20 @@ import (
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestCalendarFeedEventWireContract(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
+	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
-	const id = "school"
+	const identifier = "school"
 	clock := time.Date(2026, time.April, 1, 12, 0, 0, 0, time.UTC)
 	now := func() time.Time { return clock }
 
-	subscriptions := repository.NewICalSubscriptionRepository(db)
-	if err := subscriptions.Create(ctx, calendarapp.Subscription{ID: id, Name: "School", URL: "https://example.com/calendar.ics", Color: "teal"}); err != nil {
-		t.Fatal(err)
-	}
-	settings := repository.NewSettingsRepository(db)
-	if err := settings.Set(ctx, "home_info", `{"timezone":"Local"}`); err != nil {
-		t.Fatal(err)
-	}
+	subscriptions := repository.NewICalSubscriptionRepository(database)
+	assert.NoError(t, subscriptions.Create(ctx, calendarapp.Subscription{ID: identifier, Name: "School", URL: "https://example.com/calendar.ics", Color: "teal"}))
+	settings := repository.NewSettingsRepository(database)
+	assert.NoError(t, settings.Set(ctx, "home_info", `{"timezone":"Local"}`))
 	local := func(day, hour int) string {
 		return time.Date(2026, time.April, day, hour, 0, 0, 0, time.Local).Format(time.RFC3339)
 	}
@@ -39,14 +36,12 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:timed\r\nSUMMARY:Pick up\r\nDESCRIPTION:Bring pass\r\nLOCATION:Main gate\r\nDTSTART:20260401T150000\r\nEND:VEVENT\r\n" +
 		"BEGIN:VEVENT\r\nUID:day\r\nSUMMARY:Open day\r\nDTSTART;VALUE=DATE:20260401\r\nDTEND;VALUE=DATE:20260402\r\nEND:VEVENT\r\n" +
 		"END:VCALENDAR\r\n"
-	if err := subscriptions.UpdateCache(ctx, id, feed, clock); err != nil {
-		t.Fatal(err)
-	}
-	chores := choreapp.NewChoreService(repository.NewChoreRepository(db), repository.NewChoreAssignmentRepository(db), repository.NewUserRepository(db), repository.NewChoreSeriesRepository(db))
+	assert.NoError(t, subscriptions.UpdateCache(ctx, identifier, feed, clock))
+	chores := choreapp.NewChoreService(repository.NewChoreRepository(database), repository.NewChoreAssignmentRepository(database), repository.NewUserRepository(database), repository.NewChoreSeriesRepository(database))
 	fetcher := calendarapp.New(ctx, subscriptions, services.NewICalAdapter(nil), now)
 	handler := &APIHandler{calendarView: services.NewCalendarView(settings, chores, fetcher, nil, now)}
 
-	for _, tc := range []struct {
+	for _, test := range []struct {
 		name, date, want string
 	}{
 		{"feed order and fields", "2026-04-01", fmt.Sprintf(`[
@@ -55,25 +50,19 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 		]`, local(1, 0), local(2, 0), local(1, 15))},
 		{"empty array, not null", "2026-04-02", "[]"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
-			handler.ListCalendar(res, httptest.NewRequest(http.MethodGet, "/api/calendar?view=day&date="+tc.date, nil))
+			handler.ListCalendar(res, httptest.NewRequest(http.MethodGet, "/api/calendar?view=day&date="+test.date, nil))
 			if res.Code != http.StatusOK {
 				t.Fatalf("status = %d: %s", res.Code, res.Body.String())
 			}
 			var got struct{ Events json.RawMessage }
-			if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, json.Unmarshal(res.Body.Bytes(), &got))
 			var actual, want any
-			if err := json.Unmarshal(got.Events, &actual); err != nil {
-				t.Fatal(err)
-			}
-			if err := json.Unmarshal([]byte(tc.want), &want); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, json.Unmarshal(got.Events, &actual))
+			assert.NoError(t, json.Unmarshal([]byte(test.want), &want))
 			if !reflect.DeepEqual(actual, want) {
-				t.Fatalf("events = %s; want %s", got.Events, tc.want)
+				t.Fatalf("events = %s; want %s", got.Events, test.want)
 			}
 		})
 	}

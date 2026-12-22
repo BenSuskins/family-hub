@@ -10,6 +10,7 @@ import (
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestCurrentTaskResolvesOnceAndRotatesFromOwner(t *testing.T) {
@@ -23,9 +24,7 @@ func TestCurrentTaskResolvesOnceAndRotatesFromOwner(t *testing.T) {
 	users := createUsers(t, people, 2)
 	due := time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC)
 	task := newRecurringChore(t, chores, definitions, choreapp.ChoreSeries{Name: "Bins", RecurrenceType: choredomain.RecurrenceDaily}, choreapp.Chore{Name: "Bins", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})
-	if _, err := assignments.Create(context.Background(), choreapp.ChoreAssignment{ChoreID: task.ID, UserID: users[0].ID}); err != nil {
-		t.Fatal(err)
-	}
+	assert.Must(assignments.Create(context.Background(), choreapp.ChoreAssignment{ChoreID: task.ID, UserID: users[0].ID}))(t)
 	var workers sync.WaitGroup
 	results := make(chan error, 2)
 	workers.Add(2)
@@ -46,9 +45,7 @@ func TestCurrentTaskResolvesOnceAndRotatesFromOwner(t *testing.T) {
 		t.Fatalf("successful actions: %d", successes)
 	}
 	current, err := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	if len(current) != 1 {
 		t.Fatalf("current tasks: %d", len(current))
 	}
@@ -58,10 +55,8 @@ func TestCurrentTaskResolvesOnceAndRotatesFromOwner(t *testing.T) {
 	if current[0].AssignedToUserID == nil || *current[0].AssignedToUserID != users[1].ID {
 		t.Fatal("rotation did not advance from owner")
 	}
-	if _, err := service.Forecast(context.Background(), now, now.AddDate(0, 0, 7)); err != nil {
-		t.Fatal(err)
-	}
-	currentAfter, _ := chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending}})
+	assert.Must(service.Forecast(context.Background(), now, now.AddDate(0, 0, 7)))(t)
+	currentAfter := assert.Must(chores.FindAll(context.Background(), choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending}}))(t)
 	if len(currentAfter) != 1 {
 		t.Fatal("forecast created tasks")
 	}
@@ -87,8 +82,8 @@ func TestTaskDatesPreserveRepeatRules(t *testing.T) {
 			assignments := repository.NewChoreAssignmentRepository(connection)
 			people := repository.NewUserRepository(connection)
 			definitions := repository.NewChoreSeriesRepository(connection)
-			now, _ := time.Parse(time.RFC3339, test.now)
-			due, _ := time.Parse("2006-01-02", test.due)
+			now := assert.Must(time.Parse(time.RFC3339, test.now))(t)
+			due := assert.Must(time.Parse("2006-01-02", test.due))(t)
 			service := choreapp.NewChoreService(chores, assignments, people, definitions, choreapp.WithChoreClock(func() time.Time { return now }))
 			users := createUsers(t, people, 1)
 			task := newRecurringChore(t, chores, definitions, choreapp.ChoreSeries{Name: "Routine", RecurrenceType: choredomain.RecurrenceType(test.rule), RecurrenceValue: test.config, RecurOnComplete: test.afterCompletion}, choreapp.Chore{Name: "Routine", CreatedByUserID: users[0].ID, AssignedToUserID: &users[0].ID, DueDate: &due})

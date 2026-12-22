@@ -9,6 +9,7 @@ import (
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type subscriptionFake struct {
@@ -22,6 +23,7 @@ func (fake *subscriptionFake) FindAll(context.Context) ([]calendarapp.Subscripti
 	}
 	return result, nil
 }
+
 func (fake *subscriptionFake) FindByID(_ context.Context, id string) (calendarapp.Subscription, error) {
 	item, ok := fake.items[id]
 	if !ok {
@@ -29,10 +31,12 @@ func (fake *subscriptionFake) FindByID(_ context.Context, id string) (calendarap
 	}
 	return item, nil
 }
+
 func (fake *subscriptionFake) Create(_ context.Context, item calendarapp.Subscription) error {
 	fake.items[item.ID] = item
 	return nil
 }
+
 func (fake *subscriptionFake) UpdateColor(_ context.Context, id, color string) error {
 	item, ok := fake.items[id]
 	if ok {
@@ -41,10 +45,12 @@ func (fake *subscriptionFake) UpdateColor(_ context.Context, id, color string) e
 	}
 	return nil
 }
+
 func (fake *subscriptionFake) Delete(_ context.Context, id string) error {
 	delete(fake.items, id)
 	return nil
 }
+
 func (fake *subscriptionFake) UpdateCache(_ context.Context, id, data string, at time.Time) error {
 	item, ok := fake.items[id]
 	if ok {
@@ -74,16 +80,10 @@ func TestCalendarSubscriptionStoreContract(t *testing.T) {
 			store := factory(t)
 			ctx := context.Background()
 			item := calendarapp.Subscription{ID: "school", Name: "School", URL: "https://example.com/calendar", Color: "blue"}
-			if err := store.Create(ctx, item); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, store.Create(ctx, item))
 			stamp := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-			if err := store.UpdateCache(ctx, item.ID, "feed", stamp); err != nil {
-				t.Fatal(err)
-			}
-			if err := store.UpdateColor(ctx, item.ID, "red"); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, store.UpdateCache(ctx, item.ID, "feed", stamp))
+			assert.NoError(t, store.UpdateColor(ctx, item.ID, "red"))
 			got, err := store.FindByID(ctx, item.ID)
 			if err != nil || got.Color != "red" || got.CachedData == nil || *got.CachedData != "feed" || got.LastFetchedAt == nil || !got.LastFetchedAt.Equal(stamp) {
 				t.Fatalf("stored=%+v err=%v", got, err)
@@ -92,9 +92,7 @@ func TestCalendarSubscriptionStoreContract(t *testing.T) {
 			if err != nil || len(all) != 1 || all[0].ID != item.ID {
 				t.Fatalf("all=%+v err=%v", all, err)
 			}
-			if err := store.Delete(ctx, item.ID); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, store.Delete(ctx, item.ID))
 			if _, err := store.FindByID(ctx, item.ID); !errors.Is(err, calendarapp.ErrNotFound) {
 				t.Fatalf("missing error=%v", err)
 			}

@@ -14,6 +14,7 @@ type storeFake struct{ subscriptions []calendar.Subscription }
 func (store *storeFake) FindAll(context.Context) ([]calendar.Subscription, error) {
 	return store.subscriptions, nil
 }
+
 func (store *storeFake) FindByID(context.Context, string) (calendar.Subscription, error) {
 	return store.subscriptions[0], nil
 }
@@ -28,9 +29,11 @@ func (feed *feedFake) Fetch(context.Context, string) (string, error) {
 	feed.fetched++
 	return "", errors.New("offline")
 }
+
 func (feed *feedFake) Parse(string, string, string) ([]calendar.Event, error) {
 	return feed.events, nil
 }
+
 func TestStaleCacheRemainsAvailableWhenFeedFails(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	cached := "old feed"

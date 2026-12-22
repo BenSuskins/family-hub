@@ -101,6 +101,10 @@ func (goal Goal) Normalize() (Goal, error) {
 	if goal.Measure != Value {
 		goal.StartValue = 0
 	}
+	return goal.normalizeMeasure()
+}
+
+func (goal Goal) normalizeMeasure() (Goal, error) {
 	switch goal.Measure {
 	case Count:
 		if !validAmount(goal.Target) || goal.Target <= 0 {
@@ -112,13 +116,9 @@ func (goal Goal) Normalize() (Goal, error) {
 		if len(goal.Milestones) == 0 || len(goal.Milestones) > maximumMilestones {
 			return goal, invalid("add between 1 and 50 milestones")
 		}
-		milestones := make([]Milestone, len(goal.Milestones))
-		for index, milestone := range goal.Milestones {
-			milestone.Title = strings.TrimSpace(milestone.Title)
-			if milestone.Title == "" || len([]rune(milestone.Title)) > 120 {
-				return goal, invalid("milestone titles must be 1 to 120 characters")
-			}
-			milestones[index] = milestone
+		milestones, err := normalizeMilestones(goal.Milestones)
+		if err != nil {
+			return goal, err
 		}
 		goal.Milestones = milestones
 		goal.Target, goal.Unit = float64(len(milestones)), ""
@@ -133,6 +133,18 @@ func (goal Goal) Normalize() (Goal, error) {
 		return goal, invalid("measure must be count, done, milestones or value")
 	}
 	return goal, nil
+}
+
+func normalizeMilestones(milestones []Milestone) ([]Milestone, error) {
+	normalized := make([]Milestone, len(milestones))
+	for index, milestone := range milestones {
+		milestone.Title = strings.TrimSpace(milestone.Title)
+		if milestone.Title == "" || len([]rune(milestone.Title)) > 120 {
+			return nil, invalid("milestone titles must be 1 to 120 characters")
+		}
+		normalized[index] = milestone
+	}
+	return normalized, nil
 }
 
 func validAmount(value float64) bool {
@@ -159,6 +171,10 @@ func (goal Goal) NewEntry(period Period, entry Entry, now time.Time, location *t
 	if goal.Measure != Milestones {
 		entry.MilestoneID = ""
 	}
+	return goal.checkAmount(period, entry)
+}
+
+func (goal Goal) checkAmount(period Period, entry Entry) (Entry, error) {
 	switch goal.Measure {
 	case Count:
 		if !validAmount(entry.Amount) || entry.Amount <= 0 {

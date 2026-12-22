@@ -63,22 +63,17 @@ func (service *GoalAssignmentService) deliver(ctx context.Context, assignment Go
 	if err != nil || !claimed {
 		return err
 	}
-	state := DeliveryAccepted
-	var failure error
-	if err := service.sender.SendMessage(ctx, assignment.Device, GoalAssignmentMessage(assignment), assignment.DeliveryID, assignment.Expires); err != nil {
-		failure = fmt.Errorf("goal assignment delivery %s: %w", assignment.DeliveryID, err)
-		state = DeliveryRetry
-		var pushError *PushError
-		if errors.As(err, &pushError) {
-			if !pushError.Retry {
-				state = DeliveryFailed
-			}
-			if pushError.InvalidDevice {
-				failure = errors.Join(failure, service.devices.Invalidate(ctx, assignment.Device))
-			}
-		}
+	sendError := service.sender.SendMessage(ctx, assignment.Device, GoalAssignmentMessage(assignment), assignment.DeliveryID, assignment.Expires)
+	retry, invalidDevice := pushOutcome(sendError)
+	var failures []error
+	if sendError != nil {
+		failures = append(failures, fmt.Errorf("goal assignment delivery %s: %w", assignment.DeliveryID, sendError))
 	}
-	return errors.Join(failure, service.assignments.Finish(ctx, assignment.DeliveryID, state))
+	if invalidDevice {
+		failures = append(failures, service.devices.Invalidate(ctx, assignment.Device))
+	}
+	failures = append(failures, service.assignments.Finish(ctx, assignment.DeliveryID, deliveryState(sendError, retry)))
+	return errors.Join(failures...)
 }
 
 func GoalAssignmentMessage(assignment GoalAssignment) PushMessage {

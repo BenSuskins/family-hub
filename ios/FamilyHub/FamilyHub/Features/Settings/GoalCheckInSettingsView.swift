@@ -39,7 +39,7 @@ struct GoalCheckInSettingsView: View {
             .disabled(isSaving)
         }
         // Times are household times, so show them exactly as they are stored.
-        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+        .environment(\.timeZone, .gmt)
         .appListStyle()
         .navigationTitle("Goal notifications")
         .navigationBarTitleDisplayMode(.inline)

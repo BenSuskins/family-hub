@@ -12,20 +12,25 @@ type settingsStoreFake struct{ display app.Display }
 func (s *settingsStoreFake) List(context.Context) ([]app.Display, error) {
 	return []app.Display{s.display}, nil
 }
+
 func (s *settingsStoreFake) FindByID(context.Context, string) (app.Display, error) {
 	return s.display, nil
 }
+
 func (s *settingsStoreFake) FindByTokenID(context.Context, string) (app.Display, error) {
 	return s.display, nil
 }
+
 func (s *settingsStoreFake) UpdateSections(_ context.Context, _ string, sections []string) error {
 	s.display.EnabledSections = sections
 	return nil
 }
+
 func (s *settingsStoreFake) UpdateDetails(_ context.Context, _, name string) error {
 	s.display.Name = name
 	return nil
 }
+
 func (s *settingsStoreFake) UpdateCommutePreferences(_ context.Context, _ string, p app.CommutePreferences) error {
 	s.display.CommutePreferences = p
 	return nil

@@ -22,9 +22,11 @@ func (store *administrationStoreFake) CreateManagedToken(_ context.Context, reco
 	store.records = append(store.records, record)
 	return record, nil
 }
+
 func (store *administrationStoreFake) ListManagedTokens(context.Context) ([]app.TokenRecord, error) {
 	return store.records, nil
 }
+
 func (store *administrationStoreFake) DeleteManagedToken(_ context.Context, id string) error {
 	for index, record := range store.records {
 		if record.ID == id {
@@ -34,6 +36,7 @@ func (store *administrationStoreFake) DeleteManagedToken(_ context.Context, id s
 	}
 	return nil
 }
+
 func TestTokenAdministrationCreatesAndRevokesCredential(t *testing.T) {
 	store := &administrationStoreFake{}
 	service := app.NewTokenAdministration(store, func() (string, error) { return "raw-secret", nil }, func(secret string) string { return "hash:" + secret })
@@ -52,6 +55,7 @@ func TestTokenAdministrationCreatesAndRevokesCredential(t *testing.T) {
 		t.Fatalf("records=%+v err=%v", store.records, err)
 	}
 }
+
 func TestTokenAdministrationDoesNotReturnSecretOnFailure(t *testing.T) {
 	store := &administrationStoreFake{}
 	service := app.NewTokenAdministration(store, func() (string, error) { return "", errors.New("random failed") }, func(string) string { return "hash" })

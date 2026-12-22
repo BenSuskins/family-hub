@@ -33,6 +33,7 @@ type Pairing struct {
 func NewPairing(store PairingStore, secret func() (string, error), hash func(string) string, id func() string, now func() time.Time) *Pairing {
 	return &Pairing{store: store, secret: secret, hash: hash, id: id, now: now}
 }
+
 func (service *Pairing) Create(ctx context.Context) (Challenge, error) {
 	secret, err := service.secret()
 	if err != nil {
@@ -44,9 +45,11 @@ func (service *Pairing) Create(ctx context.Context) (Challenge, error) {
 	}
 	return challenge, nil
 }
+
 func (service *Pairing) Approve(ctx context.Context, id, code, name, userID string) error {
 	return service.store.ApproveChallenge(ctx, id, service.hash(code), name, userID)
 }
+
 func (service *Pairing) Claim(ctx context.Context, id, code string) (string, error) {
 	secret, err := service.secret()
 	if err != nil {

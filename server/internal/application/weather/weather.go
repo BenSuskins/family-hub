@@ -25,6 +25,7 @@ func New(provider Provider, now func() time.Time) *Service {
 	}
 	return &Service{provider: provider, now: now}
 }
+
 func (service *Service) Forecast(ctx context.Context, home Location) (Forecast, error) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
@@ -42,6 +43,7 @@ func (service *Service) Forecast(ctx context.Context, home Location) (Forecast, 
 	service.cached, service.cacheKey = copyWeather(result), key
 	return copyWeather(result), nil
 }
+
 func copyWeather(value Forecast) Forecast {
 	if value.Hours != nil {
 		value.Hours = append([]Hour{}, value.Hours...)

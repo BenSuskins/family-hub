@@ -20,6 +20,7 @@ type binHandlerStore struct {
 func (store *binHandlerStore) Load(context.Context) (bins.Schedule, error) {
 	return store.schedule, store.loadErr
 }
+
 func (store *binHandlerStore) Save(_ context.Context, schedule bins.Schedule) error {
 	if store.saveErr != nil {
 		return store.saveErr
@@ -33,6 +34,7 @@ type binHandlerParser struct{ err error }
 func (parser binHandlerParser) Parse(string, time.Time) ([]bins.Collection, error) {
 	return []bins.Collection{{Date: "2099-01-01", Type: "food_caddy", Name: "Food caddy"}}, parser.err
 }
+
 func TestBinUploadFailureResponses(t *testing.T) {
 	failure := errors.New("failed")
 	tests := []struct {
@@ -49,7 +51,7 @@ func TestBinUploadFailureResponses(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			handler := NewBinCollectionsHandler(bins.New(&test.store, test.parser, true, time.Now))
-			request, _ := binScheduleUploadRequest(t, "schedule.ics", testBinScheduleICS)
+			request := binScheduleUploadRequest(t, "schedule.ics", testBinScheduleICS)
 			response := httptest.NewRecorder()
 			handler.Upload(response, request)
 			if response.Code != test.status || !strings.Contains(response.Body.String(), test.message) {
@@ -58,6 +60,7 @@ func TestBinUploadFailureResponses(t *testing.T) {
 		})
 	}
 }
+
 func TestBinUpdateFailureResponses(t *testing.T) {
 	failure := errors.New("failed")
 	tests := []struct {

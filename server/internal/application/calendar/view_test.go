@@ -18,15 +18,19 @@ func (fake *viewFake) Chores(_ context.Context, start, end time.Time) ([]ViewCho
 	fake.end = end
 	return nil, nil
 }
+
 func (fake *viewFake) Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error) {
 	return nil, fake.forecastErr
 }
+
 func (fake *viewFake) Events(context.Context, time.Time, time.Time) ([]Event, error) {
 	return nil, fake.eventsErr
 }
+
 func (fake *viewFake) Meals(context.Context, string, string) ([]ViewMeal, error) {
 	return nil, fake.mealsErr
 }
+
 func TestViewRetainsPartialFailuresAndDayRange(t *testing.T) {
 	fake := &viewFake{eventsErr: errors.New("events"), mealsErr: errors.New("meals")}
 	service := NewView(fake, fake, fake, fake, func() time.Time { return time.Date(2026, 4, 30, 12, 0, 0, 0, time.UTC) })
@@ -38,6 +42,7 @@ func TestViewRetainsPartialFailuresAndDayRange(t *testing.T) {
 		t.Fatalf("range %v to %v", fake.start, fake.end)
 	}
 }
+
 func TestViewStopsOnForecastFailure(t *testing.T) {
 	fake := &viewFake{forecastErr: errors.New("failure")}
 	_, err := NewView(fake, fake, fake, fake, time.Now).List(context.Background(), ViewQuery{})
@@ -55,15 +60,19 @@ type viewCopies struct {
 func (fake *viewCopies) Chores(context.Context, time.Time, time.Time) ([]ViewChore, error) {
 	return []ViewChore{fake.chore}, nil
 }
+
 func (fake *viewCopies) Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error) {
 	return nil, nil
 }
+
 func (fake *viewCopies) Events(context.Context, time.Time, time.Time) ([]Event, error) {
 	return []Event{fake.event}, nil
 }
+
 func (fake *viewCopies) Meals(context.Context, string, string) ([]ViewMeal, error) {
 	return []ViewMeal{fake.meal}, nil
 }
+
 func TestViewDefensivelyCopiesResults(t *testing.T) {
 	category, recipe := "category", "recipe"
 	end := time.Date(2026, 4, 1, 1, 0, 0, 0, time.UTC)
@@ -127,6 +136,7 @@ func (blocked viewBlockingMeals) Meals(context.Context, string, string) ([]ViewM
 	<-blocked.release
 	return nil, nil
 }
+
 func TestViewReportsFeedFailureBeforeBlockingMeals(t *testing.T) {
 	fake := &viewFake{eventsErr: errors.New("feed down")}
 	blocked := viewBlockingMeals{make(chan struct{}), make(chan struct{})}
@@ -161,6 +171,7 @@ func TestViewReportsFeedFailureBeforeBlockingMeals(t *testing.T) {
 		t.Fatal("feed failure not reported before meals blocked")
 	}
 }
+
 func TestViewReportsLocationFailureBeforeInvalidQuery(t *testing.T) {
 	fake := &viewFake{}
 	reported := false

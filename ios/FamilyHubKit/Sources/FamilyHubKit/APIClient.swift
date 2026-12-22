@@ -69,25 +69,7 @@ public final class APIClient: APIClientProtocol {
         if !forceRefresh, let snapshot, snapshot.metadata.isFresh,
            let value = try? JSONDecoder().decode(T.self, from: snapshot.data), canCache(value) { return value }
         do {
-            let requestKey = "\(namespace)|\(key)"
-            let requestID: UUID
-            let request: Task<Data, Error>
-            if let existing = inFlightGets[requestKey] {
-                requestID = existing.id
-                request = existing.task
-            } else {
-                requestID = UUID()
-                request = Task { @MainActor in try JSONEncoder().encode(try await operation()) }
-                inFlightGets[requestKey] = (requestID, request)
-            }
-            let data: Data
-            do {
-                data = try await request.value
-            } catch {
-                if inFlightGets[requestKey]?.id == requestID { inFlightGets[requestKey] = nil }
-                throw error
-            }
-            if inFlightGets[requestKey]?.id == requestID { inFlightGets[requestKey] = nil }
+            let data = try await sharedRequest(key: "\(namespace)|\(key)", operation: operation)
             let value = try JSONDecoder().decode(T.self, from: data)
             if canCache(value), cacheGeneration == generation, lastCacheNamespace == namespace {
                 await snapshotCache.write(data, namespace: namespace, key: key, freshness: freshness, generation: generation)
@@ -99,6 +81,17 @@ public final class APIClient: APIClientProtocol {
             if let snapshot, let value = try? JSONDecoder().decode(T.self, from: snapshot.data), canCache(value) { return value }
             throw error
         }
+    }
+
+    /// Joins a request already in flight for the same key instead of sending a second one.
+    private func sharedRequest<T: Codable>(key: String, operation: @MainActor @escaping () async throws -> T) async throws -> Data {
+        let request = inFlightGets[key] ?? (
+            id: UUID(),
+            task: Task { @MainActor in try JSONEncoder().encode(try await operation()) }
+        )
+        inFlightGets[key] = request
+        defer { if inFlightGets[key]?.id == request.id { inFlightGets[key] = nil } }
+        return try await request.task.value
     }
 
     private func cacheNamespace() async -> String? {

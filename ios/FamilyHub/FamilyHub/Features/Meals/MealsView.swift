@@ -201,66 +201,77 @@ struct MealsView: View {
     private func mealRow(_ mealType: String, on date: Date, meals: [MealPlan]) -> some View {
         let dateKey = APIDate.dayString(date)
         let plan = meals.first { $0.date == dateKey && $0.mealType == mealType }
-        let recipe = recipesViewModel.filteredRecipes.first { $0.id == plan?.recipeID }
-        let planned = plan?.name.isEmpty == false
         return HStack(alignment: .center, spacing: 8) {
             if let plan, let recipeID = plan.recipeID {
-                NavigationLink {
-                    RecipeDetailView(recipe: recipe ?? Recipe(id: recipeID, title: plan.name), apiClient: apiClient, viewModel: recipesViewModel)
-                } label: {
-                    HStack(spacing: 8) {
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            RecipeThumbView(recipeID: recipeID, apiClient: apiClient, size: 42, placeholderSymbol: "book.closed")
-                                .accessibilityHidden(true)
-                        }
-                        mealDescription(mealType, plan: plan, recipe: recipe)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("View recipe for \(plan.name)")
-
-                Button {
-                    editingMeal = EditingMeal(date: dateKey, mealType: mealType, name: plan.name, recipeID: recipeID)
-                } label: {
-                    Image(systemName: "pencil")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Edit \(mealType): \(plan.name)")
-                .accessibilityValue("Recipe linked")
+                recipeLink(mealType, plan: plan, recipeID: recipeID)
+                editButton(mealType, on: dateKey, plan: plan, recipeID: recipeID)
             } else {
-                Button {
-                    editingMeal = EditingMeal(date: dateKey, mealType: mealType, name: plan?.name ?? "", recipeID: nil)
-                } label: {
-                    HStack(spacing: 8) {
-                        mealDescription(mealType, plan: plan, recipe: nil)
-                        Spacer(minLength: 0)
-                        Image(systemName: planned ? "pencil" : "plus")
-                            .foregroundStyle(AppTheme.secondary)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(planned ? "Edit \(mealType): \(plan!.name)" : "Add \(mealType)")
+                customMealButton(mealType, on: dateKey, plannedName: plan?.name ?? "")
             }
         }
         .id("\(dateKey)-\(mealType)")
         .navigationLinkIndicatorVisibility(.hidden)
     }
 
-    private func mealDescription(_ mealType: String, plan: MealPlan?, recipe: Recipe?) -> some View {
+    private func recipeLink(_ mealType: String, plan: MealPlan, recipeID: String) -> some View {
+        let recipe = recipesViewModel.filteredRecipes.first { $0.id == recipeID }
+        return NavigationLink {
+            RecipeDetailView(recipe: recipe ?? Recipe(id: recipeID, title: plan.name), apiClient: apiClient, viewModel: recipesViewModel)
+        } label: {
+            HStack(spacing: 8) {
+                if !dynamicTypeSize.isAccessibilitySize {
+                    RecipeThumbView(recipeID: recipeID, apiClient: apiClient, size: 42, placeholderSymbol: "book.closed")
+                        .accessibilityHidden(true)
+                }
+                mealDescription(mealType, plannedName: plan.name, recipe: recipe)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("View recipe for \(plan.name)")
+    }
+
+    private func editButton(_ mealType: String, on dateKey: String, plan: MealPlan, recipeID: String) -> some View {
+        Button {
+            editingMeal = EditingMeal(date: dateKey, mealType: mealType, name: plan.name, recipeID: recipeID)
+        } label: {
+            Image(systemName: "pencil")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Edit \(mealType): \(plan.name)")
+        .accessibilityValue("Recipe linked")
+    }
+
+    /// A meal typed by hand, or an empty slot when `plannedName` is empty.
+    private func customMealButton(_ mealType: String, on dateKey: String, plannedName: String) -> some View {
+        Button {
+            editingMeal = EditingMeal(date: dateKey, mealType: mealType, name: plannedName, recipeID: nil)
+        } label: {
+            HStack(spacing: 8) {
+                mealDescription(mealType, plannedName: plannedName, recipe: nil)
+                Spacer(minLength: 0)
+                Image(systemName: plannedName.isEmpty ? "plus" : "pencil")
+                    .foregroundStyle(AppTheme.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(plannedName.isEmpty ? "Add \(mealType)" : "Edit \(mealType): \(plannedName)")
+    }
+
+    private func mealDescription(_ mealType: String, plannedName: String, recipe: Recipe?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(plan?.name.isEmpty == false ? plan!.name : mealType.capitalized)
+            Text(plannedName.isEmpty ? mealType.capitalized : plannedName)
                 .font(.body.weight(.medium))
                 .foregroundStyle(AppTheme.ink)
-            if plan?.name.isEmpty == false {
+            if !plannedName.isEmpty {
                 let cookingTime = recipe?.cookTime.map { " · " + $0 } ?? ""
                 Text(mealType.capitalized + cookingTime)
                     .font(.subheadline)

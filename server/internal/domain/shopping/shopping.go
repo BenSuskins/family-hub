@@ -38,6 +38,7 @@ func NormalizeName(name string) (string, error) {
 	}
 	return name, nil
 }
+
 func ApplyChange(item Item, change Change, purchaseID string) (Item, bool, error) {
 	if item.InventoryItemID != nil {
 		value := *item.InventoryItemID
@@ -69,6 +70,7 @@ func ApplyChange(item Item, change Change, purchaseID string) (Item, bool, error
 	}
 	return item, createPurchase, nil
 }
+
 func ValidateRestock(mode string, request Restock) error {
 	if mode == "count" {
 		if request.Quantity == nil || request.Level != nil || *request.Quantity <= 0 || *request.Quantity > 1000000 {

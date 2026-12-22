@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	"github.com/bensuskins/family-hub/internal/application/bins"
 )
 
@@ -16,85 +18,85 @@ func NewBinCollectionsHandler(service *bins.Service) *BinCollectionsHandler {
 	return &BinCollectionsHandler{service: service}
 }
 
-func (handler *BinCollectionsHandler) Get(w http.ResponseWriter, r *http.Request) {
-	schedule, err := handler.service.Get(r.Context())
+func (handler *BinCollectionsHandler) Get(writer http.ResponseWriter, request *http.Request) {
+	schedule, err := handler.service.Get(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load bin schedule", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load bin schedule", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, binScheduleResponse(schedule, handler.service.PushAvailable()))
+	writeJSON(writer, http.StatusOK, binScheduleResponse(schedule, handler.service.PushAvailable()))
 }
 
-func (handler *BinCollectionsHandler) GetForDisplay(w http.ResponseWriter, r *http.Request) {
-	schedule, err := handler.service.Get(r.Context())
+func (handler *BinCollectionsHandler) GetForDisplay(writer http.ResponseWriter, request *http.Request) {
+	schedule, err := handler.service.Get(request.Context())
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to load bin schedule", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load bin schedule", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"collections": binCollectionResponses(schedule.Collections)})
+	writeJSON(writer, http.StatusOK, map[string]any{"collections": binCollectionResponses(schedule.Collections)})
 }
 
-func (handler *BinCollectionsHandler) Upload(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBinScheduleBytes+64*1024)
-	if err := r.ParseMultipartForm(maxBinScheduleBytes); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "choose a valid ICS calendar file under 1 MB")
+func (handler *BinCollectionsHandler) Upload(writer http.ResponseWriter, request *http.Request) {
+	request.Body = http.MaxBytesReader(writer, request.Body, maxBinScheduleBytes+64*1024)
+	if err := request.ParseMultipartForm(maxBinScheduleBytes); err != nil {
+		writeJSONError(writer, http.StatusBadRequest, "choose a valid ICS calendar file under 1 MB")
 		return
 	}
 	defer func() {
-		if r.MultipartForm != nil {
-			_ = r.MultipartForm.RemoveAll()
+		if request.MultipartForm != nil {
+			cleanup.Run("removing upload files", request.MultipartForm.RemoveAll)
 		}
 	}()
-	file, _, err := r.FormFile("schedule")
+	file, _, err := request.FormFile("schedule")
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "schedule ICS file is required")
+		writeJSONError(writer, http.StatusBadRequest, "schedule ICS file is required")
 		return
 	}
-	defer file.Close()
+	defer cleanup.Close(file)
 	data, err := io.ReadAll(io.LimitReader(file, maxBinScheduleBytes+1))
 	if err != nil || len(data) > maxBinScheduleBytes {
-		writeJSONError(w, http.StatusBadRequest, "ICS calendar file must be under 1 MB")
+		writeJSONError(writer, http.StatusBadRequest, "ICS calendar file must be under 1 MB")
 		return
 	}
-	schedule, err := handler.service.Upload(r.Context(), string(data))
+	schedule, err := handler.service.Upload(request.Context(), string(data))
 	if err != nil {
 		switch {
 		case errors.Is(err, bins.ErrParse):
-			writeJSONError(w, http.StatusBadRequest, "calendar has no upcoming bin collections or is not a valid ICS file")
+			writeJSONError(writer, http.StatusBadRequest, "calendar has no upcoming bin collections or is not a valid ICS file")
 		case errors.Is(err, bins.ErrSave):
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to save bin schedule", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to save bin schedule", err)
 		default:
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load saved bin schedule", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load saved bin schedule", err)
 		}
 		return
 	}
 
-	writeJSON(w, http.StatusOK, binScheduleResponse(schedule, handler.service.PushAvailable()))
+	writeJSON(writer, http.StatusOK, binScheduleResponse(schedule, handler.service.PushAvailable()))
 }
 
-func (handler *BinCollectionsHandler) Update(w http.ResponseWriter, r *http.Request) {
+func (handler *BinCollectionsHandler) Update(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Enabled bool `json:"enabled"`
 	}
-	if !decodeJSONBody(w, r, &body) {
+	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	schedule, err := handler.service.SetEnabled(r.Context(), body.Enabled)
+	schedule, err := handler.service.SetEnabled(request.Context(), body.Enabled)
 	if err != nil {
 		switch {
 		case errors.Is(err, bins.ErrPushUnavailable):
-			writeJSONError(w, http.StatusServiceUnavailable, "push notifications are not configured on the server")
+			writeJSONError(writer, http.StatusServiceUnavailable, "push notifications are not configured on the server")
 		case errors.Is(err, bins.ErrNoCollections):
-			writeJSONError(w, http.StatusBadRequest, "upload a bin collection calendar before enabling reminders")
+			writeJSONError(writer, http.StatusBadRequest, "upload a bin collection calendar before enabling reminders")
 		case errors.Is(err, bins.ErrLoad):
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to load bin schedule", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load bin schedule", err)
 		default:
-			writeAPIError(w, r, http.StatusInternalServerError, "failed to update bin reminders", err)
+			writeAPIError(writer, request, http.StatusInternalServerError, "failed to update bin reminders", err)
 		}
 		return
 	}
 
-	writeJSON(w, http.StatusOK, binScheduleResponse(schedule, handler.service.PushAvailable()))
+	writeJSON(writer, http.StatusOK, binScheduleResponse(schedule, handler.service.PushAvailable()))
 }
 
 type binScheduleAPIResponse struct {

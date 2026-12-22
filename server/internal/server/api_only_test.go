@@ -12,6 +12,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestRetiredWebRoutesReturnJSONNotFound(t *testing.T) {
@@ -64,14 +65,10 @@ func TestAPIAuthenticationAndRoutingErrorsAreJSON(t *testing.T) {
 		Name:        "Member",
 		Role:        models.RoleMember,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tokens.Create(context.Background(), models.APIToken{
+	assert.NoError(t, err)
+	assert.Must(tokens.Create(context.Background(), models.APIToken{
 		Name: "test", TokenHash: repository.HashToken("member-token"), Scope: models.TokenScopeAPI, CreatedByUserID: member.ID,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	}))(t)
 
 	application := New(database, config.Config{}, nil)
 	requests := []struct {

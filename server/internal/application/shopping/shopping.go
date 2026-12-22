@@ -36,6 +36,7 @@ type Service struct {
 func New(store Store, newID func() string, now func() time.Time) *Service {
 	return &Service{store: store, newID: newID, now: now}
 }
+
 func (service *Service) List(ctx context.Context) ([]domain.Item, error) {
 	items, err := service.store.FindAll(ctx)
 	if err != nil || items == nil {
@@ -47,6 +48,7 @@ func (service *Service) List(ctx context.Context) ([]domain.Item, error) {
 	}
 	return result, nil
 }
+
 func (service *Service) Create(ctx context.Context, name string, inventoryID *string) (domain.Item, error) {
 	inventoryID = copyString(inventoryID)
 	normalized, err := domain.NormalizeName(name)
@@ -54,34 +56,40 @@ func (service *Service) Create(ctx context.Context, name string, inventoryID *st
 		return domain.Item{}, err
 	}
 	var item domain.Item
-	err = service.store.Transact(ctx, func(tx Transaction) (bool, error) {
-		if inventoryID != nil {
-			if _, err := tx.Inventory().TrackingMode(ctx, *inventoryID); err != nil {
-				return false, err
-			}
-			existing, found, err := tx.FindActive(ctx, *inventoryID)
-			if err != nil {
-				return false, err
-			}
-			if found {
-				item = copyItem(existing)
-				return false, nil
-			}
+	err = service.store.Transact(ctx, func(transaction Transaction) (bool, error) {
+		existing, found, err := findActive(ctx, transaction, inventoryID)
+		if err != nil {
+			return false, err
+		}
+		if found {
+			item = copyItem(existing)
+			return false, nil
 		}
 		aggregate, err := domain.New(service.newID(), normalized, inventoryID)
 		if err != nil {
 			return false, err
 		}
-		item, err = tx.Insert(ctx, aggregate.Snapshot())
+		item, err = transaction.Insert(ctx, aggregate.Snapshot())
 		return err == nil, err
 	})
 	return copyItem(item), err
 }
-func (service *Service) Update(ctx context.Context, id string, change domain.Change) (domain.Item, error) {
+
+func findActive(ctx context.Context, transaction Transaction, inventoryID *string) (domain.Item, bool, error) {
+	if inventoryID == nil {
+		return domain.Item{}, false, nil
+	}
+	if _, err := transaction.Inventory().TrackingMode(ctx, *inventoryID); err != nil {
+		return domain.Item{}, false, err
+	}
+	return transaction.FindActive(ctx, *inventoryID)
+}
+
+func (service *Service) Update(ctx context.Context, identifier string, change domain.Change) (domain.Item, error) {
 	var item domain.Item
-	err := service.store.Transact(ctx, func(tx Transaction) (bool, error) {
+	err := service.store.Transact(ctx, func(transaction Transaction) (bool, error) {
 		var err error
-		aggregate, err := tx.Find(ctx, id)
+		aggregate, err := transaction.Find(ctx, identifier)
 		item = aggregate.Snapshot()
 		if err != nil {
 			return false, err
@@ -93,11 +101,11 @@ func (service *Service) Update(ctx context.Context, id string, change domain.Cha
 			return false, err
 		}
 		if createPurchase {
-			if err = tx.InsertPurchase(ctx, *item.PurchaseID, id); err != nil {
+			if err = transaction.InsertPurchase(ctx, *item.PurchaseID, identifier); err != nil {
 				return false, err
 			}
 		}
-		if err = tx.Save(ctx, item); err != nil {
+		if err = transaction.Save(ctx, item); err != nil {
 			return false, err
 		}
 		item = aggregate.Saved().Snapshot()
@@ -105,19 +113,22 @@ func (service *Service) Update(ctx context.Context, id string, change domain.Cha
 	})
 	return copyItem(item), err
 }
+
 func (service *Service) Delete(ctx context.Context, id string) error {
 	return service.store.Delete(ctx, id)
 }
+
 func (service *Service) ClearPurchased(ctx context.Context) error {
 	return service.store.ClearPurchased(ctx)
 }
-func (service *Service) Restock(ctx context.Context, id string, request domain.Restock) (domain.Item, error) {
+
+func (service *Service) Restock(ctx context.Context, identifier string, request domain.Restock) (domain.Item, error) {
 	request.Quantity = copyInt(request.Quantity)
 	request.Level = copyInt(request.Level)
 	var item domain.Item
-	err := service.store.Transact(ctx, func(tx Transaction) (bool, error) {
+	err := service.store.Transact(ctx, func(transaction Transaction) (bool, error) {
 		var err error
-		aggregate, err := tx.Find(ctx, id)
+		aggregate, err := transaction.Find(ctx, identifier)
 		item = aggregate.Snapshot()
 		if err != nil {
 			return false, err
@@ -126,24 +137,7 @@ func (service *Service) Restock(ctx context.Context, id string, request domain.R
 		if err != nil || already {
 			return false, err
 		}
-		mode, err := tx.Inventory().TrackingMode(ctx, *item.InventoryItemID)
-		if err != nil {
-			return false, err
-		}
-		if err = domain.ValidateRestock(mode, request); err != nil {
-			return false, err
-		}
-		if err = tx.Inventory().ApplyRestock(ctx, *item.InventoryItemID, mode, request.Quantity, request.Level, service.now()); err != nil {
-			return false, err
-		}
-		claimed, err := tx.Claim(ctx, request.PurchaseID, service.now())
-		if err != nil {
-			return false, err
-		}
-		if !claimed {
-			return false, domain.ErrConflict
-		}
-		if err = tx.MarkRestocked(ctx, id); err != nil {
+		if err = service.applyRestock(ctx, transaction, item, request); err != nil {
 			return false, err
 		}
 		aggregate, err = aggregate.Restocked(request)
@@ -155,6 +149,28 @@ func (service *Service) Restock(ctx context.Context, id string, request domain.R
 	})
 	return copyItem(item), err
 }
+
+func (service *Service) applyRestock(ctx context.Context, transaction Transaction, item domain.Item, request domain.Restock) error {
+	mode, err := transaction.Inventory().TrackingMode(ctx, *item.InventoryItemID)
+	if err != nil {
+		return err
+	}
+	if err := domain.ValidateRestock(mode, request); err != nil {
+		return err
+	}
+	if err := transaction.Inventory().ApplyRestock(ctx, *item.InventoryItemID, mode, request.Quantity, request.Level, service.now()); err != nil {
+		return err
+	}
+	claimed, err := transaction.Claim(ctx, request.PurchaseID, service.now())
+	if err != nil {
+		return err
+	}
+	if !claimed {
+		return domain.ErrConflict
+	}
+	return transaction.MarkRestocked(ctx, item.ID)
+}
+
 func copyString(value *string) *string {
 	if value == nil {
 		return nil
@@ -162,6 +178,7 @@ func copyString(value *string) *string {
 	result := *value
 	return &result
 }
+
 func copyItem(item domain.Item) domain.Item {
 	item.InventoryItemID = copyString(item.InventoryItemID)
 	item.PurchaseID = copyString(item.PurchaseID)

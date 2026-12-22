@@ -35,6 +35,7 @@ func buildRecurrenceValueFrom(recurrenceType choredomain.RecurrenceType, interva
 		if config.Unit == "" {
 			config.Unit = "days"
 		}
+	case choredomain.RecurrenceNone, choredomain.RecurrenceDaily, choredomain.RecurrenceCalendar:
 	}
 
 	encoded, err := json.Marshal(config)

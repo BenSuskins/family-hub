@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/bensuskins/family-hub/internal/repository"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/getkin/kin-openapi/openapi3filter"
 )
 
@@ -56,23 +57,14 @@ func binUploadContractRequest(t *testing.T, fixture *contractFixture, token, con
 func TestOpenAPIBinCollectionsContract(t *testing.T) {
 	fixture := newContractFixture(t)
 	path := "/api/bin-collections"
-	if response := fixture.request(t, http.MethodGet, path, "", "", false); response.Code != http.StatusUnauthorized {
-		t.Fatalf("anonymous get: %d %s", response.Code, response.Body.String())
-	}
-	if response := fixture.request(t, http.MethodGet, "/api/display/bin-collections", "member", "", false); response.Code != http.StatusUnauthorized {
-		t.Fatalf("member display: %d %s", response.Code, response.Body.String())
-	}
-	if response := fixture.request(t, http.MethodPatch, path, "member", `{"enabled":true}`, true); response.Code != http.StatusForbidden {
-		t.Fatalf("member update: %d %s", response.Code, response.Body.String())
-	}
+	fixture.expect(t, http.StatusUnauthorized, http.MethodGet, path, "", "", false)
+	fixture.expect(t, http.StatusUnauthorized, http.MethodGet, "/api/display/bin-collections", "member", "", false)
+	fixture.expect(t, http.StatusForbidden, http.MethodPatch, path, "member", `{"enabled":true}`, true)
 	const calendar = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:food\r\nDTSTART;VALUE=DATE:20990101\r\nSUMMARY:Food Waste\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 	if response := binUploadContractRequest(t, fixture, "member", calendar); response.Code != http.StatusForbidden {
 		t.Fatalf("member upload: %d %s", response.Code, response.Body.String())
 	}
-	unavailable := fixture.request(t, http.MethodPatch, path, "admin", `{"enabled":true}`, true)
-	if unavailable.Code != http.StatusServiceUnavailable {
-		t.Fatalf("enable without push: %d %s", unavailable.Code, unavailable.Body.String())
-	}
+	fixture.expect(t, http.StatusServiceUnavailable, http.MethodPatch, path, "admin", `{"enabled":true}`, true)
 	uploaded := binUploadContractRequest(t, fixture, "admin", calendar)
 	if uploaded.Code != http.StatusOK {
 		t.Fatalf("upload: %d %s", uploaded.Code, uploaded.Body.String())
@@ -95,10 +87,7 @@ func TestOpenAPIBinCollectionsContract(t *testing.T) {
 	if response := binUploadContractRequest(t, fixture, "admin", "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"); response.Code != http.StatusBadRequest {
 		t.Fatalf("invalid upload: %d %s", response.Code, response.Body.String())
 	}
-	display := fixture.request(t, http.MethodGet, "/api/display/bin-collections", "display", "", true)
-	if display.Code != http.StatusOK {
-		t.Fatalf("display: %d %s", display.Code, display.Body.String())
-	}
+	display := fixture.expect(t, http.StatusOK, http.MethodGet, "/api/display/bin-collections", "display", "", true)
 	var data struct {
 		Collections []struct {
 			Date string `json:"date"`
@@ -109,9 +98,7 @@ func TestOpenAPIBinCollectionsContract(t *testing.T) {
 	if err := json.Unmarshal(display.Body.Bytes(), &data); err != nil || len(data.Collections) != 1 || data.Collections[0].Name != "Food caddy" || data.Collections[0].Date != "2099-01-01" {
 		t.Fatalf("display response: %s: %v", display.Body.String(), err)
 	}
-	if err := repository.NewSettingsRepository(fixture.database).Set(context.Background(), "bin_schedule", "{"); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, repository.NewSettingsRepository(fixture.database).Set(context.Background(), "bin_schedule", "{"))
 	for _, test := range []struct{ path, token string }{{path, "member"}, {"/api/display/bin-collections", "display"}} {
 		response := fixture.request(t, http.MethodGet, test.path, test.token, "", true)
 		var failure map[string]string

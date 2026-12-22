@@ -9,7 +9,7 @@ import (
 )
 
 func TestBrowserCORS(t *testing.T) {
-	handler := middleware.BrowserCORS("https://family.example.com")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	handler := middleware.BrowserCORS("https://family.example.com")(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) { writer.WriteHeader(http.StatusOK) }))
 	for _, test := range []struct {
 		name, origin string
 		method       string

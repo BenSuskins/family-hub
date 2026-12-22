@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
 	"time"
 )
 
@@ -27,9 +26,11 @@ type Meal struct {
 	UpdatedAt       time.Time
 }
 
-var ErrNotFound = errors.New("meal not found")
-var ErrSave = errors.New("saving meal")
-var ErrRead = errors.New("reading meal")
+var (
+	ErrNotFound = errors.New("meal not found")
+	ErrSave     = errors.New("saving meal")
+	ErrRead     = errors.New("reading meal")
+)
 
 type Filter struct {
 	DateFrom string
@@ -49,6 +50,7 @@ func (service *Service) FindAll(ctx context.Context, filter Filter) ([]Meal, err
 	meals, err := service.store.FindAll(ctx, filter)
 	return copyMeals(meals), err
 }
+
 func (service *Service) Save(ctx context.Context, meal Meal) (Meal, error) {
 	if err := service.store.Upsert(ctx, copyMeal(meal)); err != nil {
 		return Meal{}, fmt.Errorf("%w: %w", ErrSave, err)
@@ -59,9 +61,11 @@ func (service *Service) Save(ctx context.Context, meal Meal) (Meal, error) {
 	}
 	return copyMeal(result), nil
 }
+
 func (service *Service) Delete(ctx context.Context, date string, mealType Type) error {
 	return service.store.Delete(ctx, date, mealType)
 }
+
 func (service *Service) ClearRecipeID(ctx context.Context, id string) error {
 	return service.store.ClearRecipeID(ctx, id)
 }
@@ -73,6 +77,7 @@ func copyMeal(meal Meal) Meal {
 	}
 	return meal
 }
+
 func copyMeals(meals []Meal) []Meal {
 	if meals == nil {
 		return nil

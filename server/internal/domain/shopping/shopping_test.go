@@ -21,6 +21,7 @@ func TestPurchaseTransition(t *testing.T) {
 		t.Fatalf("stale version: %v", err)
 	}
 }
+
 func TestRestockValidation(t *testing.T) {
 	quantity, level := 2, 101
 	if err := shopping.ValidateRestock("count", shopping.Restock{Quantity: &quantity}); err != nil {

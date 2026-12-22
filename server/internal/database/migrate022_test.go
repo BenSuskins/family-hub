@@ -3,6 +3,7 @@ package database
 import (
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/golang-migrate/migrate/v4"
 	sqlitedriver "github.com/golang-migrate/migrate/v4/database/sqlite"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
@@ -10,26 +11,16 @@ import (
 
 func TestMigrate022PreservesHistoryAndOldestOwner(t *testing.T) {
 	connection, err := Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer connection.Close()
+	assert.NoError(t, err)
+	defer assert.Succeeds(t, connection.Close)
 	source, err := iofs.New(migrationsFS, "migrations")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer source.Close()
+	assert.NoError(t, err)
+	defer assert.Succeeds(t, source.Close)
 	driver, err := sqlitedriver.WithInstance(connection, &sqlitedriver.Config{NoTxWrap: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	migrator, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := migrator.Migrate(21); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
+	assert.NoError(t, migrator.Migrate(21))
 	_, err = connection.Exec(`
  INSERT INTO users (id,oidc_subject,email,name) VALUES ('ben','ben','ben@x','Ben'),('alex','alex','alex@x','Alex');
  INSERT INTO chore_series (id,name,created_by_user_id,recurrence_type,rotation_cursor_user_id) VALUES ('bins','Bins','ben','daily','alex');
@@ -42,12 +33,8 @@ func TestMigrate022PreservesHistoryAndOldestOwner(t *testing.T) {
  INSERT INTO chore_assignments (id,chore_id,user_id) VALUES ('assignment','old','ben'),('helped','done','ben');
 UPDATE chores SET completed_by_user_id='alex',completed_at='2026-09-01' WHERE id='done';
  INSERT INTO chore_eligible_assignees (chore_id,user_id) VALUES ('old','ben');`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := migrator.Migrate(22); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
+	assert.NoError(t, migrator.Migrate(22))
 	if got := scalar(t, connection, "SELECT COUNT(*) FROM chores"); got != 5 {
 		t.Fatalf("lost history: %d", got)
 	}
@@ -70,17 +57,13 @@ UPDATE chores SET completed_by_user_id='alex',completed_at='2026-09-01' WHERE id
 		t.Fatal(got)
 	}
 	rows, err := connection.Query("PRAGMA foreign_key_check")
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	if rows.Next() {
 		t.Fatal("broken foreign keys")
 	}
-	rows.Close()
+	assert.NoError(t, rows.Close())
 	if _, err := connection.Exec(`INSERT INTO chores (id,name,created_by_user_id,series_id) VALUES ('extra','Bins','ben','bins')`); err == nil {
 		t.Fatal("duplicate outstanding task accepted")
 	}
-	if err := Migrate(connection); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, Migrate(connection))
 }

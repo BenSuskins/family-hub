@@ -9,8 +9,8 @@ import (
 )
 
 func TestSecurityHeaders(t *testing.T) {
-	handler := middleware.SecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
+	handler := middleware.SecurityHeaders(http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+		writer.WriteHeader(http.StatusOK)
 	}))
 
 	request := httptest.NewRequest(http.MethodGet, "/", nil)

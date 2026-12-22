@@ -7,6 +7,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestUserRepository_CreateAndFindByID(t *testing.T) {
@@ -56,7 +57,7 @@ func TestUserRepository_FindByOIDCSubject(t *testing.T) {
 		Name:        "Test User",
 		Role:        models.RoleMember,
 	}
-	repo.Create(ctx, user)
+	assert.Must(repo.Create(ctx, user))(t)
 
 	found, err := repo.FindByOIDCSubject(ctx, "unique-subject")
 	if err != nil {
@@ -72,8 +73,8 @@ func TestUserRepository_FindAll(t *testing.T) {
 	repo := repository.NewUserRepository(db)
 	ctx := context.Background()
 
-	repo.Create(ctx, models.User{OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleAdmin})
-	repo.Create(ctx, models.User{OIDCSubject: "s2", Email: "b@test.com", Name: "Bob", Role: models.RoleMember})
+	assert.Must(repo.Create(ctx, models.User{OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleAdmin}))(t)
+	assert.Must(repo.Create(ctx, models.User{OIDCSubject: "s2", Email: "b@test.com", Name: "Bob", Role: models.RoleMember}))(t)
 
 	users, err := repo.FindAll(ctx)
 	if err != nil {
@@ -89,15 +90,15 @@ func TestUserRepository_UpdateRole(t *testing.T) {
 	repo := repository.NewUserRepository(db)
 	ctx := context.Background()
 
-	created, _ := repo.Create(ctx, models.User{
+	created := assert.Must(repo.Create(ctx, models.User{
 		OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleMember,
-	})
+	}))(t)
 
 	if err := repo.UpdateRole(ctx, created.ID, models.RoleAdmin); err != nil {
 		t.Fatalf("updating role: %v", err)
 	}
 
-	found, _ := repo.FindByID(ctx, created.ID)
+	found := assert.Must(repo.FindByID(ctx, created.ID))(t)
 	if found.Role != models.RoleAdmin {
 		t.Errorf("expected admin role, got '%s'", found.Role)
 	}
@@ -108,15 +109,15 @@ func TestUserRepository_UpdateProfile(t *testing.T) {
 	repo := repository.NewUserRepository(db)
 	ctx := context.Background()
 
-	created, _ := repo.Create(ctx, models.User{
+	created := assert.Must(repo.Create(ctx, models.User{
 		OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleMember,
-	})
+	}))(t)
 
 	if err := repo.UpdateProfile(ctx, created.ID, "Alice Updated", "new@test.com", "https://example.com/new.png"); err != nil {
 		t.Fatalf("updating profile: %v", err)
 	}
 
-	found, _ := repo.FindByID(ctx, created.ID)
+	found := assert.Must(repo.FindByID(ctx, created.ID))(t)
 	if found.Name != "Alice Updated" {
 		t.Errorf("expected name 'Alice Updated', got '%s'", found.Name)
 	}
@@ -133,9 +134,9 @@ func TestUserRepository_UpdateAvatar(t *testing.T) {
 	repo := repository.NewUserRepository(db)
 	ctx := context.Background()
 
-	created, _ := repo.Create(ctx, models.User{
+	created := assert.Must(repo.Create(ctx, models.User{
 		OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleMember,
-	})
+	}))(t)
 
 	dataURI := "data:image/png;base64,iVBORw0KGgo="
 
@@ -151,7 +152,7 @@ func TestUserRepository_UpdateAvatar(t *testing.T) {
 		t.Errorf("expected %q, got %q", dataURI, avatarData)
 	}
 
-	found, _ := repo.FindByID(ctx, created.ID)
+	found := assert.Must(repo.FindByID(ctx, created.ID))(t)
 	if found.AvatarURL != "/avatar/"+created.ID {
 		t.Errorf("expected avatar_url '/avatar/%s', got %q", created.ID, found.AvatarURL)
 	}
@@ -162,11 +163,11 @@ func TestUserRepository_ClearAvatar(t *testing.T) {
 	repo := repository.NewUserRepository(db)
 	ctx := context.Background()
 
-	created, _ := repo.Create(ctx, models.User{
+	created := assert.Must(repo.Create(ctx, models.User{
 		OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleMember,
-	})
+	}))(t)
 
-	repo.UpdateAvatar(ctx, created.ID, "data:image/png;base64,abc=")
+	assert.NoError(t, repo.UpdateAvatar(ctx, created.ID, "data:image/png;base64,abc="))
 
 	if err := repo.ClearAvatar(ctx, created.ID); err != nil {
 		t.Fatalf("ClearAvatar: %v", err)
@@ -180,7 +181,7 @@ func TestUserRepository_ClearAvatar(t *testing.T) {
 		t.Errorf("expected empty avatar_data after clear, got %q", avatarData)
 	}
 
-	found, _ := repo.FindByID(ctx, created.ID)
+	found := assert.Must(repo.FindByID(ctx, created.ID))(t)
 	if found.AvatarURL != "" {
 		t.Errorf("expected empty avatar_url after clear, got %q", found.AvatarURL)
 	}
@@ -191,9 +192,9 @@ func TestUserRepository_FindAvatarData_EmptyByDefault(t *testing.T) {
 	repo := repository.NewUserRepository(db)
 	ctx := context.Background()
 
-	created, _ := repo.Create(ctx, models.User{
+	created := assert.Must(repo.Create(ctx, models.User{
 		OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleMember,
-	})
+	}))(t)
 
 	avatarData, err := repo.FindAvatarData(ctx, created.ID)
 	if err != nil {
@@ -262,7 +263,7 @@ func TestUserRepository_Count(t *testing.T) {
 		t.Errorf("expected 0 users, got %d", count)
 	}
 
-	repo.Create(ctx, models.User{OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleAdmin})
+	assert.Must(repo.Create(ctx, models.User{OIDCSubject: "s1", Email: "a@test.com", Name: "Alice", Role: models.RoleAdmin}))(t)
 
 	count, err = repo.Count(ctx)
 	if err != nil {

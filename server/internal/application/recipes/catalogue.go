@@ -4,13 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	domain "github.com/bensuskins/family-hub/internal/domain/recipes"
 )
 
-var ErrNotFound = errors.New("recipe not found")
-var ErrLookup = errors.New("recipe lookup failed")
+var (
+	ErrNotFound = errors.New("recipe not found")
+	ErrLookup   = errors.New("recipe lookup failed")
+)
 
 type IngredientGroup struct {
 	Name  string
@@ -42,22 +45,28 @@ type ImageWriter interface {
 type MealLinks interface {
 	ClearRecipeID(context.Context, string) error
 }
-type PreparedUpdate struct{ existing SavedRecipe }
-type SaveResult struct {
-	Recipe         SavedRecipe
-	ImageError     error
-	ReloadFallback bool
-}
-type DeleteResult struct{ MealUnlinkError error }
-type Catalogue struct {
-	store  CatalogueStore
-	images ImageWriter
-	meals  MealLinks
-}
+type (
+	PreparedUpdate struct{ existing SavedRecipe }
+	SaveResult     struct {
+		Recipe         SavedRecipe
+		ImageError     error
+		ReloadFallback bool
+	}
+)
+
+type (
+	DeleteResult struct{ MealUnlinkError error }
+	Catalogue    struct {
+		store  CatalogueStore
+		images ImageWriter
+		meals  MealLinks
+	}
+)
 
 func NewCatalogue(store CatalogueStore, images ImageWriter, meals MealLinks) *Catalogue {
 	return &Catalogue{store: store, images: images, meals: meals}
 }
+
 func (catalogue *Catalogue) List(ctx context.Context) ([]SavedRecipe, error) {
 	items, err := catalogue.store.FindAll(ctx)
 	if items != nil {
@@ -69,6 +78,7 @@ func (catalogue *Catalogue) List(ctx context.Context) ([]SavedRecipe, error) {
 	}
 	return items, err
 }
+
 func (catalogue *Catalogue) PrepareUpdate(ctx context.Context, id string) (PreparedUpdate, error) {
 	item, err := catalogue.store.FindByID(ctx, id)
 	if err != nil {
@@ -76,6 +86,7 @@ func (catalogue *Catalogue) PrepareUpdate(ctx context.Context, id string) (Prepa
 	}
 	return PreparedUpdate{existing: copySavedRecipe(item)}, nil
 }
+
 func (catalogue *Catalogue) Detail(ctx context.Context, id string) (SavedRecipe, error) {
 	item, err := catalogue.store.FindByID(ctx, id)
 	if err != nil {
@@ -88,6 +99,7 @@ func (catalogue *Catalogue) Detail(ctx context.Context, id string) (SavedRecipe,
 	item.StepDurations = domain.StepDurations(item.Steps)
 	return item, nil
 }
+
 func (catalogue *Catalogue) Create(ctx context.Context, item SavedRecipe, image *string) (SaveResult, error) {
 	created, err := catalogue.store.Create(ctx, copySavedRecipe(item))
 	if err != nil {
@@ -102,6 +114,7 @@ func (catalogue *Catalogue) Create(ctx context.Context, item SavedRecipe, image 
 	}
 	return SaveResult{Recipe: copySavedRecipe(created), ImageError: warning}, nil
 }
+
 func (catalogue *Catalogue) Update(ctx context.Context, prepared PreparedUpdate, change SavedRecipe, image *string) (SaveResult, error) {
 	if prepared.existing.ID == "" {
 		return SaveResult{}, ErrNotFound
@@ -129,10 +142,12 @@ func (catalogue *Catalogue) Update(ctx context.Context, prepared PreparedUpdate,
 	}
 	updated, err := catalogue.store.FindByID(ctx, existing.ID)
 	if err != nil {
+		slog.WarnContext(ctx, "reloading saved recipe", "error", err)
 		return SaveResult{Recipe: copySavedRecipe(existing), ImageError: warning, ReloadFallback: true}, nil
 	}
 	return SaveResult{Recipe: copySavedRecipe(updated), ImageError: warning}, nil
 }
+
 func (catalogue *Catalogue) Delete(ctx context.Context, id string) (DeleteResult, error) {
 	if _, err := catalogue.store.FindByID(ctx, id); err != nil {
 		return DeleteResult{}, fmt.Errorf("%w: %w", ErrLookup, err)
@@ -140,6 +155,7 @@ func (catalogue *Catalogue) Delete(ctx context.Context, id string) (DeleteResult
 	warning := catalogue.meals.ClearRecipeID(ctx, id)
 	return DeleteResult{MealUnlinkError: warning}, catalogue.store.Delete(ctx, id)
 }
+
 func copySavedRecipe(item SavedRecipe) SavedRecipe {
 	if item.Steps != nil {
 		item.Steps = append([]string{}, item.Steps...)

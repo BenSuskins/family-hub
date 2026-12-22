@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/config"
 )

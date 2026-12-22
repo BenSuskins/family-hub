@@ -15,6 +15,7 @@ import (
 	"time"
 
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
+	"github.com/bensuskins/family-hub/internal/models"
 
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
@@ -22,6 +23,7 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -58,13 +60,9 @@ func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
 	repo := repository.NewInventoryRepository(database)
 	user := newInventoryTestUser(t, repository.NewUserRepository(database))
 	area, err := repo.CreateArea(context.Background(), inventorydomain.Area{Name: "Kitchen", CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	item, err := repo.CreateItem(context.Background(), inventorydomain.Item{AreaID: area.ID, Name: "Tins", Quantity: 5, CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(repo), inventoryapp.NewStockService(repo), nil, nil, nil, "", "")
 	router := chi.NewRouter()
 	router.Patch("/api/inventory/items/{id}/stock", handler.UpdateInventoryStock)
@@ -80,9 +78,7 @@ func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
 		t.Fatal(recorder.Body.String())
 	}
 	var saved inventorydomain.Item
-	if err := json.Unmarshal(recorder.Body.Bytes(), &saved); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &saved))
 	if saved.Quantity != 0 {
 		t.Fatalf("quantity = %d", saved.Quantity)
 	}
@@ -101,32 +97,30 @@ func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
 		}
 	}
 	saved, err = repo.FindItemByID(context.Background(), item.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	if saved.Quantity != 20 {
 		t.Fatalf("lost count changes: %d", saved.Quantity)
 	}
 	if code := doRequest(t, router, http.MethodPatch, "/api/inventory/items/missing/stock", `{"quantity":1}`).Code; code != http.StatusNotFound {
 		t.Fatalf("missing item: %d", code)
 	}
+	checkLevelStock(t, repo, user, area, router, saved)
+}
+
+func checkLevelStock(t *testing.T, repo *repository.SQLiteInventoryRepository, user models.User, area inventorydomain.Area, router *chi.Mux, saved inventorydomain.Item) {
 	level, err := repo.CreateItem(context.Background(), inventorydomain.Item{AreaID: area.ID, Name: "Soap", TrackingMode: inventorydomain.TrackingModeLevel, Level: 50, CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	path = "/api/inventory/items/" + level.ID + "/stock"
+	assert.NoError(t, err)
+	path := "/api/inventory/items/" + level.ID + "/stock"
 	for _, body := range []string{`{"quantityDelta":1}`, `{"level":-1}`, `{"level":101}`} {
 		if code := doRequest(t, router, http.MethodPatch, path, body).Code; code != http.StatusBadRequest {
 			t.Fatalf("%s: %d", body, code)
 		}
 	}
-	recorder = doRequest(t, router, http.MethodPatch, path, `{"level":0}`)
+	recorder := doRequest(t, router, http.MethodPatch, path, `{"level":0}`)
 	if recorder.Code != http.StatusOK {
 		t.Fatal(recorder.Body.String())
 	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &saved); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &saved))
 	if saved.Level != 0 {
 		t.Fatalf("level = %d", saved.Level)
 	}
@@ -143,24 +137,24 @@ func TestInventoryStockSwiftContract(t *testing.T) {
 	var uncertainRequests atomic.Int32
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("Authorization") != "Bearer siri-contract-token" {
-				w.WriteHeader(http.StatusUnauthorized)
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			if httpRequest.Header.Get("Authorization") != "Bearer siri-contract-token" {
+				writer.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), middleware.UserContextKey, user)))
+			next.ServeHTTP(writer, httpRequest.WithContext(context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)))
 		})
 	})
 	router.Get("/api/inventory", handler.ListInventory)
 	router.Post("/api/inventory/areas", handler.CreateInventoryArea)
 	router.Post("/api/inventory/areas/{id}/items", handler.CreateInventoryItem)
-	router.Patch("/api/inventory/items/{id}/stock", func(w http.ResponseWriter, r *http.Request) {
-		if chi.URLParam(r, "id") == "uncertain" {
+	router.Patch("/api/inventory/items/{id}/stock", func(writer http.ResponseWriter, request *http.Request) {
+		if chi.URLParam(request, "id") == "uncertain" {
 			uncertainRequests.Add(1)
-			writeJSONError(w, http.StatusServiceUnavailable, "write not confirmed")
+			writeJSONError(writer, http.StatusServiceUnavailable, "write not confirmed")
 			return
 		}
-		handler.UpdateInventoryStock(w, r)
+		handler.UpdateInventoryStock(writer, request)
 	})
 	fixture := httptest.NewServer(router)
 	defer fixture.Close()

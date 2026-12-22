@@ -22,6 +22,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -124,27 +125,27 @@ func TestCompleteChore_API(t *testing.T) {
 	assignmentRepo := repository.NewChoreAssignmentRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-complete",
 		Email:       "complete@example.com",
 		Name:        "Complete User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
+	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Chore to complete",
 		CreatedByUserID: user.ID,
 		Status:          choredomain.StatusPending,
-	})
+	}))(t)
 
 	choreService := choreapp.NewChoreService(choreRepo, assignmentRepo, userRepo, repository.NewChoreSeriesRepository(database))
 	handler := NewAPIHandler(userapp.New(userRepo), nil, nil, nil, nil, choreService, nil, nil, nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, httpRequest.WithContext(ctx))
 		})
 	})
 	router.Post("/api/chores/{id}/complete", handler.CompleteChore)
@@ -157,7 +158,7 @@ func TestCompleteChore_API(t *testing.T) {
 		t.Fatalf("expected 204, got %d: %s", recorder.Code, recorder.Body.String())
 	}
 
-	updated, _ := choreRepo.FindByID(ctx, chore.ID)
+	updated := assert.Must(choreRepo.FindByID(ctx, chore.ID))(t)
 	if updated.Status != choredomain.StatusCompleted {
 		t.Errorf("expected chore to be completed, got %s", updated.Status)
 	}
@@ -170,21 +171,21 @@ func TestCompleteChore_API_NotFound(t *testing.T) {
 	assignmentRepo := repository.NewChoreAssignmentRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-notfound",
 		Email:       "notfound@example.com",
 		Name:        "Not Found User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
 	choreService := choreapp.NewChoreService(choreRepo, assignmentRepo, userRepo, repository.NewChoreSeriesRepository(database))
 	handler := NewAPIHandler(userapp.New(userRepo), nil, nil, nil, nil, choreService, nil, nil, nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, httpRequest.WithContext(ctx))
 		})
 	})
 	router.Post("/api/chores/{id}/complete", handler.CompleteChore)
@@ -205,27 +206,27 @@ func TestCompleteChore_API_AlreadyComplete(t *testing.T) {
 	assignmentRepo := repository.NewChoreAssignmentRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-alreadycomplete",
 		Email:       "alreadycomplete@example.com",
 		Name:        "Already Complete User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
+	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Already completed chore",
 		CreatedByUserID: user.ID,
 		Status:          choredomain.StatusCompleted,
-	})
+	}))(t)
 
 	choreService := choreapp.NewChoreService(choreRepo, assignmentRepo, userRepo, repository.NewChoreSeriesRepository(database))
 	handler := NewAPIHandler(userapp.New(userRepo), nil, nil, nil, nil, choreService, nil, nil, nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, httpRequest.WithContext(ctx))
 		})
 	})
 	router.Post("/api/chores/{id}/complete", handler.CompleteChore)
@@ -245,19 +246,19 @@ func TestListMeals_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-meals",
 		Email:       "meals@example.com",
 		Name:        "Meals User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	_ = mealPlanRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealPlanRepo.Upsert(ctx, mealapp.Meal{
 		Date:            "2026-03-09",
 		MealType:        mealapp.Dinner,
 		Name:            "Pasta",
 		CreatedByUserID: user.ID,
-	})
+	}))
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, mealapp.New(mealPlanRepo), nil, nil, nil, nil, nil, nil, "", "")
 
@@ -273,7 +274,7 @@ func TestListMeals_API(t *testing.T) {
 	}
 
 	var meals []mealapp.Meal
-	json.NewDecoder(recorder.Body).Decode(&meals)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&meals))
 	if len(meals) != 1 {
 		t.Errorf("expected 1 meal, got %d", len(meals))
 	}
@@ -285,31 +286,31 @@ func TestListMeals_API_UsesWeekParamAsStartDate(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-meals-start",
 		Email:       "meals-start@example.com",
 		Name:        "Meals Start User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	_ = mealPlanRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealPlanRepo.Upsert(ctx, mealapp.Meal{
 		Date:            "2026-03-13",
 		MealType:        mealapp.Dinner,
 		Name:            "Friday Pasta",
 		CreatedByUserID: user.ID,
-	})
-	_ = mealPlanRepo.Upsert(ctx, mealapp.Meal{
+	}))
+	assert.NoError(t, mealPlanRepo.Upsert(ctx, mealapp.Meal{
 		Date:            "2026-03-19",
 		MealType:        mealapp.Dinner,
 		Name:            "Thursday Pasta",
 		CreatedByUserID: user.ID,
-	})
-	_ = mealPlanRepo.Upsert(ctx, mealapp.Meal{
+	}))
+	assert.NoError(t, mealPlanRepo.Upsert(ctx, mealapp.Meal{
 		Date:            "2026-03-20",
 		MealType:        mealapp.Dinner,
 		Name:            "Next Friday Pasta",
 		CreatedByUserID: user.ID,
-	})
+	}))
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, mealapp.New(mealPlanRepo), nil, nil, nil, nil, nil, nil, "", "")
 
@@ -325,7 +326,7 @@ func TestListMeals_API_UsesWeekParamAsStartDate(t *testing.T) {
 	}
 
 	var meals []mealapp.Meal
-	json.NewDecoder(recorder.Body).Decode(&meals)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&meals))
 	if len(meals) != 2 {
 		t.Errorf("expected 2 meals (Fri 2026-03-13 through Thu 2026-03-19), got %d", len(meals))
 	}
@@ -373,17 +374,17 @@ func TestListRecipes_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-recipes",
 		Email:       "recipes@example.com",
 		Name:        "Recipe User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	_, _ = recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title:           "Pasta Bake",
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
@@ -399,7 +400,7 @@ func TestListRecipes_API(t *testing.T) {
 	}
 
 	var recipes []models.Recipe
-	json.NewDecoder(recorder.Body).Decode(&recipes)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipes))
 	if len(recipes) != 1 {
 		t.Errorf("expected 1 recipe, got %d", len(recipes))
 	}
@@ -411,17 +412,17 @@ func TestGetRecipe_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-recipe-detail",
 		Email:       "detail@example.com",
 		Name:        "Detail User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	created, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title:           "Fish Pie",
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
@@ -437,7 +438,7 @@ func TestGetRecipe_API(t *testing.T) {
 	}
 
 	var recipe models.Recipe
-	json.NewDecoder(recorder.Body).Decode(&recipe)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if recipe.Title != "Fish Pie" {
 		t.Errorf("expected title Fish Pie, got %s", recipe.Title)
 	}
@@ -543,17 +544,17 @@ func TestListRecipes_API_OmitsStepDurations(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-list-durations",
 		Email:       "list@example.com",
 		Name:        "List User",
 		Role:        models.RoleMember,
-	})
-	recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	}))(t)
+	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title:           "Timed Pasta",
 		Steps:           []string{"Boil for 11 minutes"},
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 	request := httptest.NewRequest(http.MethodGet, "/api/recipes", nil)
@@ -561,7 +562,7 @@ func TestListRecipes_API_OmitsStepDurations(t *testing.T) {
 	handler.ListRecipes(recorder, request)
 
 	var recipes []models.Recipe
-	json.NewDecoder(recorder.Body).Decode(&recipes)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipes))
 	if len(recipes) != 1 {
 		t.Fatalf("got %d recipes, want 1", len(recipes))
 	}
@@ -641,20 +642,20 @@ func TestListCalendar_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-calendar",
 		Email:       "calendar@example.com",
 		Name:        "Calendar User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	dueDate, _ := time.Parse("2006-01-02", "2026-03-15")
-	_, _ = choreRepo.Create(ctx, choreapp.Chore{
+	dueDate := assert.Must(time.Parse("2006-01-02", "2026-03-15"))(t)
+	assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "March chore",
 		CreatedByUserID: user.ID,
 		DueDate:         &dueDate,
 		Status:          choredomain.StatusPending,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, choreapp.NewChoreService(choreRepo, repository.NewChoreAssignmentRepository(database), repository.NewUserRepository(database), repository.NewChoreSeriesRepository(database)), nil, nil, nil, nil, nil, nil, nil, "", "")
 
@@ -672,7 +673,7 @@ func TestListCalendar_API(t *testing.T) {
 	}
 
 	var body map[string]interface{}
-	json.NewDecoder(recorder.Body).Decode(&body)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&body))
 
 	chores, ok := body["chores"]
 	if !ok {
@@ -743,7 +744,7 @@ func TestListCalendar_API_EmptyResult(t *testing.T) {
 	}
 
 	var body map[string]interface{}
-	json.NewDecoder(recorder.Body).Decode(&body)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&body))
 
 	chores, ok := body["chores"]
 	if !ok {
@@ -778,7 +779,7 @@ func TestDashboardStats_EmptyListsAreNotNull(t *testing.T) {
 	}
 
 	var body map[string]json.RawMessage
-	json.NewDecoder(recorder.Body).Decode(&body)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&body))
 
 	if string(body["chores_due_today_list"]) == "null" {
 		t.Error("chores_due_today_list must be [] not null — iOS non-optional [Chore] cannot decode null")
@@ -834,20 +835,20 @@ func TestListRecipes_NilIngredientItemsAreEmptyArray(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-recipe-items",
 		Email:       "items@example.com",
 		Name:        "Items User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	_, _ = recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title:           "Recipe With Group",
 		CreatedByUserID: user.ID,
 		Ingredients: []recipeapp.IngredientGroup{
 			{Name: "Main", Items: nil},
 		},
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
@@ -893,16 +894,16 @@ func TestAPIHandler_ClientConfig(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tt.clientID, tt.oidcIssuer)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, test.clientID, test.oidcIssuer)
 
 			request := httptest.NewRequest(http.MethodGet, "/api/client-config", nil)
 			recorder := httptest.NewRecorder()
 			handler.ClientConfig(recorder, request)
 
-			if recorder.Code != tt.wantStatus {
-				t.Fatalf("want status %d, got %d", tt.wantStatus, recorder.Code)
+			if recorder.Code != test.wantStatus {
+				t.Fatalf("want status %d, got %d", test.wantStatus, recorder.Code)
 			}
 
 			var body struct {
@@ -912,11 +913,11 @@ func TestAPIHandler_ClientConfig(t *testing.T) {
 			if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
 				t.Fatalf("decoding response: %v", err)
 			}
-			if body.ClientID != tt.wantClientID {
-				t.Errorf("want clientID %q, got %q", tt.wantClientID, body.ClientID)
+			if body.ClientID != test.wantClientID {
+				t.Errorf("want clientID %q, got %q", test.wantClientID, body.ClientID)
 			}
-			if body.Issuer != tt.wantIssuer {
-				t.Errorf("want issuer %q, got %q", tt.wantIssuer, body.Issuer)
+			if body.Issuer != test.wantIssuer {
+				t.Errorf("want issuer %q, got %q", test.wantIssuer, body.Issuer)
 			}
 		})
 	}
@@ -928,28 +929,28 @@ func TestDashboardStats_IncludesChores(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-dashboard",
 		Email:       "dashboard@example.com",
 		Name:        "Dashboard User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
 	today := time.Now().Truncate(24 * time.Hour)
-	_, _ = choreRepo.Create(ctx, choreapp.Chore{
+	assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Due today chore",
 		CreatedByUserID: user.ID,
 		DueDate:         &today,
 		Status:          choredomain.StatusPending,
-	})
+	}))(t)
 
 	yesterday := today.AddDate(0, 0, -1)
-	_, _ = choreRepo.Create(ctx, choreapp.Chore{
+	assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Overdue chore",
 		CreatedByUserID: user.ID,
 		DueDate:         &yesterday,
 		Status:          choredomain.StatusOverdue,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(userapp.New(userRepo), nil, nil, nil, nil, choreapp.NewChoreService(choreRepo, repository.NewChoreAssignmentRepository(database), userRepo, repository.NewChoreSeriesRepository(database)), nil, nil, nil, nil, nil, nil, nil, "", "")
 
@@ -967,18 +968,22 @@ func TestDashboardStats_IncludesChores(t *testing.T) {
 	}
 
 	var body map[string]interface{}
-	json.NewDecoder(recorder.Body).Decode(&body)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&body))
 
-	dueTodayList, ok := body["chores_due_today_list"]
-	if !ok {
+	checkDashboardChores(t, body)
+}
+
+func checkDashboardChores(t *testing.T, body map[string]interface{}) {
+	dueTodayList, found := body["chores_due_today_list"]
+	if !found {
 		t.Fatal("expected chores_due_today_list in response")
 	}
 	if len(dueTodayList.([]interface{})) != 1 {
 		t.Errorf("expected 1 chore due today, got %d", len(dueTodayList.([]interface{})))
 	}
 
-	overdueList, ok := body["chores_overdue_list"]
-	if !ok {
+	overdueList, found := body["chores_overdue_list"]
+	if !found {
 		t.Fatal("expected chores_overdue_list in response")
 	}
 	if len(overdueList.([]interface{})) != 1 {
@@ -1004,19 +1009,19 @@ func TestCreateRecipe_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-create-recipe",
 		Email:       "create@example.com",
 		Name:        "Creator",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/recipes", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateRecipe(w, r.WithContext(ctx))
+	router.Post("/api/recipes", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateRecipe(writer, httpRequest.WithContext(ctx))
 	})
 
 	body := `{"title":"Pasta Carbonara","steps":["Boil pasta","Mix eggs"],"ingredients":[{"name":"Main","items":["pasta","eggs"]}],"mealType":"dinner","servings":4,"prepTime":"10 min","cookTime":"20 min","sourceURL":"https://example.com"}`
@@ -1030,7 +1035,7 @@ func TestCreateRecipe_API(t *testing.T) {
 	}
 
 	var recipe models.Recipe
-	json.NewDecoder(recorder.Body).Decode(&recipe)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if recipe.Title != "Pasta Carbonara" {
 		t.Errorf("expected title Pasta Carbonara, got %s", recipe.Title)
 	}
@@ -1051,19 +1056,19 @@ func TestCreateRecipe_API_MissingTitle(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-create-recipe-notitle",
 		Email:       "notitle@example.com",
 		Name:        "No Title",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/recipes", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateRecipe(w, r.WithContext(ctx))
+	router.Post("/api/recipes", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateRecipe(writer, httpRequest.WithContext(ctx))
 	})
 
 	body := `{"steps":["step 1"]}`
@@ -1083,19 +1088,19 @@ func TestCreateRecipe_API_WithImage(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-create-recipe-img",
 		Email:       "img@example.com",
 		Name:        "Img User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/recipes", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateRecipe(w, r.WithContext(ctx))
+	router.Post("/api/recipes", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateRecipe(writer, httpRequest.WithContext(ctx))
 	})
 
 	body := `{"title":"Photo Recipe","imageData":"data:image/png;base64,iVBORw0KGgo="}`
@@ -1109,12 +1114,12 @@ func TestCreateRecipe_API_WithImage(t *testing.T) {
 	}
 
 	var recipe models.Recipe
-	json.NewDecoder(recorder.Body).Decode(&recipe)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if !recipe.HasImage {
 		t.Error("expected HasImage to be true after uploading image data")
 	}
 
-	imageData, _ := recipeRepo.FindImageData(ctx, recipe.ID)
+	imageData := assert.Must(recipeRepo.FindImageData(ctx, recipe.ID))(t)
 	if imageData != "data:image/png;base64,iVBORw0KGgo=" {
 		t.Errorf("expected stored image data URI, got %q", imageData)
 	}
@@ -1126,17 +1131,17 @@ func TestUpdateRecipe_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-update-recipe",
 		Email:       "update@example.com",
 		Name:        "Updater",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	created, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title:           "Old Title",
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
@@ -1154,7 +1159,7 @@ func TestUpdateRecipe_API(t *testing.T) {
 	}
 
 	var recipe models.Recipe
-	json.NewDecoder(recorder.Body).Decode(&recipe)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if recipe.Title != "New Title" {
 		t.Errorf("expected title New Title, got %s", recipe.Title)
 	}
@@ -1189,17 +1194,17 @@ func TestUpdateRecipe_API_ImageHandling(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-update-recipe-img",
 		Email:       "updimg@example.com",
 		Name:        "Img Updater",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	created, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title:           "Img Recipe",
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
 
@@ -1217,7 +1222,7 @@ func TestUpdateRecipe_API_ImageHandling(t *testing.T) {
 	}
 
 	var recipe models.Recipe
-	json.NewDecoder(recorder.Body).Decode(&recipe)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if !recipe.HasImage {
 		t.Error("expected HasImage true after setting image")
 	}
@@ -1232,7 +1237,7 @@ func TestUpdateRecipe_API_ImageHandling(t *testing.T) {
 		t.Fatalf("expected 200, got %d", recorder.Code)
 	}
 
-	json.NewDecoder(recorder.Body).Decode(&recipe)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if recipe.HasImage {
 		t.Error("expected HasImage false after clearing image")
 	}
@@ -1247,23 +1252,23 @@ func TestCreateChore_API_FullOptions(t *testing.T) {
 	seriesRepo := repository.NewChoreSeriesRepository(database)
 	ctx := context.Background()
 
-	user, _ := userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-fullopts",
 		Email:       "fullopts@example.com",
 		Name:        "Full Options User",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	category, _ := categoryRepo.Create(ctx, categoryapp.Category{Name: "Kitchen", CreatedByUserID: user.ID})
+	category := assert.Must(categoryRepo.Create(ctx, categoryapp.Category{Name: "Kitchen", CreatedByUserID: user.ID}))(t)
 
 	choreService := choreapp.NewChoreService(choreRepo, assignmentRepo, userRepo, seriesRepo)
 	handler := NewAPIHandler(userapp.New(userRepo), categoryapp.New(categoryRepo), nil, nil, nil, choreService, nil, nil, nil, nil, nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+			ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, httpRequest.WithContext(ctx))
 		})
 	})
 	router.Post("/api/chores", handler.CreateChore)
@@ -1291,10 +1296,12 @@ func TestCreateChore_API_FullOptions(t *testing.T) {
 	}
 
 	var created choreapp.Chore
-	if err := json.NewDecoder(recorder.Body).Decode(&created); err != nil {
-		t.Fatalf("decoding response: %v", err)
-	}
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&created), "decoding response")
 
+	checkFullChoreOptions(t, seriesRepo, ctx, category, created)
+}
+
+func checkFullChoreOptions(t *testing.T, seriesRepo *repository.SQLiteChoreSeriesRepository, ctx context.Context, category categoryapp.Category, created choreapp.Chore) {
 	if created.RecurrenceType != choredomain.RecurrenceWeekly {
 		t.Errorf("expected weekly recurrence, got %q", created.RecurrenceType)
 	}
@@ -1315,9 +1322,7 @@ func TestCreateChore_API_FullOptions(t *testing.T) {
 		t.Fatalf("expected series id to be set for recurring chore")
 	}
 	series, err := seriesRepo.FindByID(ctx, *created.SeriesID)
-	if err != nil {
-		t.Fatalf("loading series: %v", err)
-	}
+	assert.NoError(t, err, "loading series")
 	if !series.RecurOnComplete {
 		t.Errorf("expected recurOnComplete true on series")
 	}
@@ -1338,12 +1343,12 @@ func TestExchangeTokenForWebDoesNotRevokeIOSToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("creating iOS token: %v", err)
 	}
-	identity := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer oidc-token" {
-			t.Errorf("unexpected userinfo authorization: %q", r.Header.Get("Authorization"))
+	identity := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
+		if httpRequest.Header.Get("Authorization") != "Bearer oidc-token" {
+			t.Errorf("unexpected userinfo authorization: %q", httpRequest.Header.Get("Authorization"))
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"sub":"web-login-subject","email":"web@example.com","name":"Web User"}`))
+		writer.Header().Set("Content-Type", "application/json")
+		assert.Write(t, writer, `{"sub":"web-login-subject","email":"web@example.com","name":"Web User"}`)
 	}))
 	defer identity.Close()
 	handler := NewAPIHandler(userapp.New(userRepo), nil, nil, identityapp.NewTokenAdministration(tokenRepo, services.NewCredentialSecret, repository.HashToken), nil, nil, nil, nil, nil, nil, nil, identityapp.New(services.NewOIDCProvider(identity.URL, nil), userRepo, tokenRepo, services.NewCredentialSecret, repository.HashToken), nil, "web-client", "https://identity.example")

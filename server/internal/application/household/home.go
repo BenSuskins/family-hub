@@ -23,11 +23,13 @@ type Service struct {
 func New(settings Settings, homes HomeStore) *Service {
 	return &Service{settings: settings, homes: homes}
 }
+
 func (service *Service) Home(ctx context.Context) (domain.Home, error) {
 	defaults := domain.Home{ArrivalMarginMinutes: 10, Timezone: "Europe/London"}
 	home, err := service.homes.LoadHome(ctx, defaults)
 	return copyHome(home), err
 }
+
 func (service *Service) FamilyName(ctx context.Context) string {
 	value, found, err := service.settings.Load(ctx, "family_name")
 	if err != nil || !found || strings.TrimSpace(value) == "" {
@@ -35,6 +37,7 @@ func (service *Service) FamilyName(ctx context.Context) string {
 	}
 	return value
 }
+
 func (service *Service) SaveHome(ctx context.Context, home domain.Home) (domain.Home, error) {
 	home = copyHome(home)
 	if err := domain.ValidateHome(home); err != nil {
@@ -45,6 +48,7 @@ func (service *Service) SaveHome(ctx context.Context, home domain.Home) (domain.
 	}
 	return copyHome(home), nil
 }
+
 func copyHome(home domain.Home) domain.Home {
 	if home.Latitude != nil {
 		value := *home.Latitude

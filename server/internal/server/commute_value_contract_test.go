@@ -23,13 +23,7 @@ func TestCommuteValueContracts(t *testing.T) {
 		}
 	}
 	for _, endpoint := range []string{"/api/departures", "/api/commute/trains/from/KEL/to/LST"} {
-		response := fixture.request(t, http.MethodGet, endpoint, "invalid", "", false)
-		if response.Code != http.StatusUnauthorized {
-			t.Fatalf("%s unauthorized: %d %s", endpoint, response.Code, response.Body.String())
-		}
+		fixture.expect(t, http.StatusUnauthorized, http.MethodGet, endpoint, "invalid", "", false)
 	}
-	bad := fixture.request(t, http.MethodGet, "/api/commute/trains/from/AB/to/LST", "member", "", false)
-	if bad.Code != http.StatusBadRequest {
-		t.Fatalf("invalid station: %d %s", bad.Code, bad.Body.String())
-	}
+	fixture.expect(t, http.StatusBadRequest, http.MethodGet, "/api/commute/trains/from/AB/to/LST", "member", "", false)
 }

@@ -90,55 +90,58 @@ func applyCaption(recipe *recipeapp.Recipe, caption string) {
 	}
 }
 
+type captionSection int
+
+const (
+	sectionNone captionSection = iota
+	sectionIngredients
+	sectionSteps
+)
+
+// captionSections files each line under the heading it follows.
+type captionSections struct {
+	current                    captionSection
+	titles, ingredients, steps []string
+}
+
+func (sections *captionSections) add(line string) {
+	if remainder, matched := matchHeading(line, ingredientsHeading); matched {
+		sections.current = sectionIngredients
+		if remainder != "" {
+			sections.ingredients = append(sections.ingredients, splitInlineItems(remainder)...)
+		}
+		return
+	}
+	if remainder, matched := matchHeading(line, methodHeading); matched {
+		sections.current = sectionSteps
+		if remainder != "" {
+			sections.steps = append(sections.steps, splitNumberedSteps(remainder)...)
+		}
+		return
+	}
+	text := cleanCaptionLine(line)
+	switch {
+	case sections.current == sectionSteps:
+		sections.steps = append(sections.steps, splitNumberedSteps(text)...)
+	case text == "":
+	case sections.current == sectionIngredients:
+		sections.ingredients = append(sections.ingredients, text)
+	default:
+		sections.titles = append(sections.titles, text)
+	}
+}
+
 // Guessing ingredients and steps from unlabelled lines produces noisy recipes.
 func parseCaption(caption string) recipeapp.Recipe {
-	lines := captionLines(caption)
-
-	const (
-		sectionNone = iota
-		sectionIngredients
-		sectionSteps
-	)
-
-	section := sectionNone
-	var titleCandidates []string
-	var ingredients []string
-	var steps []string
-
-	for _, line := range lines {
-		if remainder, matched := matchHeading(line, ingredientsHeading); matched {
-			section = sectionIngredients
-			if remainder != "" {
-				ingredients = append(ingredients, splitInlineItems(remainder)...)
-			}
-			continue
-		}
-		if remainder, matched := matchHeading(line, methodHeading); matched {
-			section = sectionSteps
-			if remainder != "" {
-				steps = append(steps, splitNumberedSteps(remainder)...)
-			}
-			continue
-		}
-
-		switch section {
-		case sectionIngredients:
-			if item := cleanCaptionLine(line); item != "" {
-				ingredients = append(ingredients, item)
-			}
-		case sectionSteps:
-			steps = append(steps, splitNumberedSteps(cleanCaptionLine(line))...)
-		default:
-			if candidate := cleanCaptionLine(line); candidate != "" {
-				titleCandidates = append(titleCandidates, candidate)
-			}
-		}
+	var sections captionSections
+	for _, line := range captionLines(caption) {
+		sections.add(line)
 	}
 
 	parsed := recipeapp.Recipe{
-		Title:       captionTitle(titleCandidates),
-		Ingredients: ingredients,
-		Steps:       steps,
+		Title:       captionTitle(sections.titles),
+		Ingredients: sections.ingredients,
+		Steps:       sections.steps,
 	}
 	parsed.Servings = captionServings(caption)
 	parsed.PrepTime = captionDuration(caption, prepTimePattern)

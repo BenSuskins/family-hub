@@ -16,6 +16,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -63,9 +64,9 @@ func TestCreateInventoryArea_API(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(invRepo), inventoryapp.NewStockService(invRepo), nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/inventory/areas", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateInventoryArea(w, r.WithContext(ctx))
+	router.Post("/api/inventory/areas", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateInventoryArea(writer, httpRequest.WithContext(ctx))
 	})
 
 	body := `{"name":"Laundry cupboard","icon":"drop","tint":"blue"}`
@@ -79,7 +80,7 @@ func TestCreateInventoryArea_API(t *testing.T) {
 	}
 
 	var area inventorydomain.Area
-	json.NewDecoder(recorder.Body).Decode(&area)
+	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&area))
 	if area.Name != "Laundry cupboard" || area.Icon != "drop" || area.Tint != "blue" {
 		t.Errorf("unexpected area: %+v", area)
 	}
@@ -97,9 +98,9 @@ func TestCreateInventoryArea_API_MissingName(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(invRepo), inventoryapp.NewStockService(invRepo), nil, nil, nil, "", "")
 
 	router := chi.NewRouter()
-	router.Post("/api/inventory/areas", func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-		handler.CreateInventoryArea(w, r.WithContext(ctx))
+	router.Post("/api/inventory/areas", func(writer http.ResponseWriter, httpRequest *http.Request) {
+		ctx := context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)
+		handler.CreateInventoryArea(writer, httpRequest.WithContext(ctx))
 	})
 
 	request := httptest.NewRequest(http.MethodPost, "/api/inventory/areas", strings.NewReader(`{"name":""}`))
@@ -121,9 +122,9 @@ func TestInventory_FullFlow(t *testing.T) {
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(invRepo), inventoryapp.NewStockService(invRepo), nil, nil, nil, "", "")
 
 	withUser := func(next http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next(w, r.WithContext(ctx))
+		return func(writer http.ResponseWriter, request *http.Request) {
+			ctx := context.WithValue(request.Context(), middleware.UserContextKey, user)
+			next(writer, request.WithContext(ctx))
 		}
 	}
 
@@ -139,7 +140,7 @@ func TestInventory_FullFlow(t *testing.T) {
 		t.Fatalf("create area: expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
 	var area inventorydomain.Area
-	json.NewDecoder(rec.Body).Decode(&area)
+	assert.NoError(t, json.NewDecoder(rec.Body).Decode(&area))
 
 	rec = doRequest(t, router, http.MethodPost, "/api/inventory/areas/"+area.ID+"/items",
 		`{"name":"Toilet roll","quantity":12,"unit":"rolls","lowAt":8}`)
@@ -147,25 +148,29 @@ func TestInventory_FullFlow(t *testing.T) {
 		t.Fatalf("create item: expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
 	var item inventorydomain.Item
-	json.NewDecoder(rec.Body).Decode(&item)
+	assert.NoError(t, json.NewDecoder(rec.Body).Decode(&item))
 	if item.AreaID != area.ID || item.TrackingMode != inventorydomain.TrackingModeCount || item.Quantity != 12 || item.LowAt != 8 {
 		t.Fatalf("unexpected item: %+v", item)
 	}
 
 	rec = doRequest(t, router, http.MethodGet, "/api/inventory", "")
 	var areas []inventorydomain.Area
-	json.NewDecoder(rec.Body).Decode(&areas)
+	assert.NoError(t, json.NewDecoder(rec.Body).Decode(&areas))
 	if len(areas) != 1 || len(areas[0].Items) != 1 {
 		t.Fatalf("expected 1 area with 1 item, got %+v", areas)
 	}
 
-	rec = doRequest(t, router, http.MethodPut, "/api/inventory/items/"+item.ID,
+	checkInventoryChanges(t, router, area, item)
+}
+
+func checkInventoryChanges(t *testing.T, router *chi.Mux, area inventorydomain.Area, item inventorydomain.Item) {
+	rec := doRequest(t, router, http.MethodPut, "/api/inventory/items/"+item.ID,
 		`{"name":"Toilet roll","quantity":3,"unit":"rolls","lowAt":8}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("update item: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 	var updated inventorydomain.Item
-	json.NewDecoder(rec.Body).Decode(&updated)
+	assert.NoError(t, json.NewDecoder(rec.Body).Decode(&updated))
 	if updated.Quantity != 3 {
 		t.Errorf("expected quantity 3, got %d", updated.Quantity)
 	}
@@ -176,7 +181,7 @@ func TestInventory_FullFlow(t *testing.T) {
 		t.Fatalf("create level item: expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
 	var levelItem inventorydomain.Item
-	json.NewDecoder(rec.Body).Decode(&levelItem)
+	assert.NoError(t, json.NewDecoder(rec.Body).Decode(&levelItem))
 	if levelItem.TrackingMode != inventorydomain.TrackingModeLevel || levelItem.Level != 40 || levelItem.LowAt != 20 {
 		t.Errorf("unexpected level item: %+v", levelItem)
 	}

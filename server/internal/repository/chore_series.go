@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/google/uuid"
@@ -160,7 +162,7 @@ func (repository *SQLiteChoreSeriesRepository) GetEligibleAssignees(ctx context.
 	if err != nil {
 		return nil, fmt.Errorf("finding series eligible assignees: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	var userIDs []string
 	for rows.Next() {
@@ -182,16 +184,16 @@ func (repository *SQLiteChoreSeriesRepository) FindAll(ctx context.Context) ([]c
 	for rows.Next() {
 		var identifier string
 		if err := rows.Scan(&identifier); err != nil {
-			rows.Close()
+			cleanup.Close(rows)
 			return nil, err
 		}
 		identifiers = append(identifiers, identifier)
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
+		cleanup.Close(rows)
 		return nil, err
 	}
-	rows.Close()
+	cleanup.Close(rows)
 	result := []choreapp.ChoreSeries{}
 	for _, identifier := range identifiers {
 		definition, err := repository.FindByID(ctx, identifier)

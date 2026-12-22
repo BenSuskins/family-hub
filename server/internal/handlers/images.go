@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/bensuskins/family-hub/internal/cleanup"
 )
 
 var allowedImageContentTypes = map[string]struct{}{
@@ -44,27 +46,27 @@ func decodeDataURI(dataURI string) ([]byte, bool) {
 	return imageBytes, true
 }
 
-func readUploadedImage(w http.ResponseWriter, r *http.Request, field string, maxBytes int) (imageBytes []byte, contentType string, ok bool) {
-	file, _, err := r.FormFile(field)
+func readUploadedImage(writer http.ResponseWriter, request *http.Request, field string, maxBytes int) (imageBytes []byte, contentType string, ok bool) {
+	file, _, err := request.FormFile(field)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "missing "+field+" file")
+		writeJSONError(writer, http.StatusBadRequest, "missing "+field+" file")
 		return nil, "", false
 	}
-	defer file.Close()
+	defer cleanup.Close(file)
 
 	imageBytes, err = io.ReadAll(io.LimitReader(file, int64(maxBytes)+1))
 	if err != nil {
-		writeAPIError(w, r, http.StatusInternalServerError, "failed to read file", err)
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to read file", err)
 		return nil, "", false
 	}
 	if len(imageBytes) > maxBytes {
-		writeJSONError(w, http.StatusBadRequest, "image exceeds size limit")
+		writeJSONError(writer, http.StatusBadRequest, "image exceeds size limit")
 		return nil, "", false
 	}
 
 	contentType, ok = detectImageContentType(imageBytes)
 	if !ok {
-		writeJSONError(w, http.StatusBadRequest, "unsupported image format")
+		writeJSONError(writer, http.StatusBadRequest, "unsupported image format")
 		return nil, "", false
 	}
 	return imageBytes, contentType, true

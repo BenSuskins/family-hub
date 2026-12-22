@@ -16,6 +16,7 @@ func (store *SQLiteRecipeRepository) FindByID(ctx context.Context, id string) (a
 	}
 	return recipeFromModel(item), err
 }
+
 func (store *SQLiteRecipeRepository) FindAll(ctx context.Context) ([]app.SavedRecipe, error) {
 	items, err := store.findAll(ctx)
 	if err != nil {
@@ -30,16 +31,20 @@ func (store *SQLiteRecipeRepository) FindAll(ctx context.Context) ([]app.SavedRe
 	}
 	return result, nil
 }
+
 func (store *SQLiteRecipeRepository) Create(ctx context.Context, item app.SavedRecipe) (app.SavedRecipe, error) {
 	created, err := store.create(ctx, recipeToModel(item))
 	return recipeFromModel(created), err
 }
+
 func (store *SQLiteRecipeRepository) Update(ctx context.Context, item app.SavedRecipe) error {
 	return store.update(ctx, recipeToModel(item))
 }
+
 func (store *SQLiteRecipeRepository) Delete(ctx context.Context, id string) error {
 	return store.delete(ctx, id)
 }
+
 func recipeFromModel(item models.Recipe) app.SavedRecipe {
 	result := app.SavedRecipe{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Servings: copyRecipePointer(item.Servings), PrepTime: copyRecipePointer(item.PrepTime), CookTime: copyRecipePointer(item.CookTime), SourceURL: copyRecipePointer(item.SourceURL), CategoryID: copyRecipePointer(item.CategoryID), HasImage: item.HasImage, StepDurations: copyRecipeDurations(item.StepDurations), CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 	if item.MealType != nil {
@@ -60,6 +65,7 @@ func recipeFromModel(item models.Recipe) app.SavedRecipe {
 	}
 	return result
 }
+
 func recipeToModel(item app.SavedRecipe) models.Recipe {
 	result := models.Recipe{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Servings: copyRecipePointer(item.Servings), PrepTime: copyRecipePointer(item.PrepTime), CookTime: copyRecipePointer(item.CookTime), SourceURL: copyRecipePointer(item.SourceURL), CategoryID: copyRecipePointer(item.CategoryID), HasImage: item.HasImage, StepDurations: copyRecipeDurations(item.StepDurations), CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 	if item.MealType != nil {
@@ -88,6 +94,7 @@ func copyRecipePointer[T any](value *T) *T {
 	copy := *value
 	return &copy
 }
+
 func copyRecipeDurations(values []*int) []*int {
 	if values == nil {
 		return nil

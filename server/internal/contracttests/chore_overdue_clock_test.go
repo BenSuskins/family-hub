@@ -10,6 +10,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/bensuskins/family-hub/internal/testutil/chorefakes"
 )
 
@@ -18,9 +19,7 @@ func TestChoreOverdueClockContract(t *testing.T) {
 		"sqlite": func(t *testing.T) (app.ChoreRepository, string) {
 			db := testutil.NewTestDatabase(t)
 			user, err := repository.NewUserRepository(db).Create(context.Background(), models.User{OIDCSubject: "clock", Email: "clock@example.com", Name: "Clock", Role: models.RoleMember})
-			if err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, err)
 			return repository.NewChoreRepository(db), user.ID
 		},
 		"fake": func(t *testing.T) (app.ChoreRepository, string) {
@@ -39,14 +38,10 @@ func TestChoreOverdueClockContract(t *testing.T) {
 				name string
 				due  *time.Time
 			}{{"past", &past}, {"future", &future}} {
-				if _, err := store.Create(ctx, app.Chore{Name: entry.name, CreatedByUserID: userID, DueDate: entry.due, Status: choredomain.StatusPending}); err != nil {
-					t.Fatal(err)
-				}
+				assert.Must(store.Create(ctx, app.Chore{Name: entry.name, CreatedByUserID: userID, DueDate: entry.due, Status: choredomain.StatusPending}))(t)
 			}
 			items, err := store.FindOverdueChores(ctx, now)
-			if err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, err)
 			if len(items) != 1 || items[0].Name != "past" {
 				t.Fatalf("overdue = %+v", items)
 			}

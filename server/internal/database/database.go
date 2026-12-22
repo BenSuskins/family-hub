@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -12,7 +13,7 @@ import (
 func Open(databasePath string) (*sql.DB, error) {
 	if databasePath != ":memory:" {
 		directory := filepath.Dir(databasePath)
-		if err := os.MkdirAll(directory, 0755); err != nil {
+		if err := os.MkdirAll(directory, 0o755); err != nil {
 			return nil, fmt.Errorf("creating database directory: %w", err)
 		}
 	}
@@ -25,14 +26,16 @@ func Open(databasePath string) (*sql.DB, error) {
 	// SQLite pragmas apply per connection. Keep foreign keys active for every request.
 	connection.SetMaxOpenConns(1)
 
-	if _, err := connection.Exec("PRAGMA journal_mode=WAL"); err != nil {
+	ctx := context.Background()
+
+	if _, err := connection.ExecContext(ctx, "PRAGMA journal_mode=WAL"); err != nil {
 		return nil, fmt.Errorf("setting WAL mode: %w", err)
 	}
-	if _, err := connection.Exec("PRAGMA foreign_keys=ON"); err != nil {
+	if _, err := connection.ExecContext(ctx, "PRAGMA foreign_keys=ON"); err != nil {
 		return nil, fmt.Errorf("enabling foreign keys: %w", err)
 	}
 
-	if err := connection.Ping(); err != nil {
+	if err := connection.PingContext(ctx); err != nil {
 		return nil, fmt.Errorf("pinging database: %w", err)
 	}
 

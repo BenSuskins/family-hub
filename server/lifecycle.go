@@ -43,7 +43,7 @@ func serve(ctx context.Context, server lifecycleServer, workers []worker, shutdo
 	defer cancelShutdown()
 	shutdownError := server.Shutdown(shutdownContext)
 	if shutdownError != nil {
-		_ = server.Close()
+		shutdownError = errors.Join(shutdownError, server.Close())
 	}
 	workersDone := make(chan struct{})
 	go func() { group.Wait(); close(workersDone) }()
@@ -54,6 +54,7 @@ func serve(ctx context.Context, server lifecycleServer, workers []worker, shutdo
 	}
 	return errors.Join(serveError, shutdownError)
 }
+
 func runWorker(ctx context.Context, job worker) {
 	ticker := time.NewTicker(job.interval)
 	defer ticker.Stop()

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	ical "github.com/arran4/golang-ical"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 )
@@ -25,7 +27,7 @@ func NewICalAdapter(client *http.Client) *ICalAdapter {
 const maxICalBodyBytes = 10 * 1024 * 1024
 
 func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, error) {
-	if err := ValidateExternalURL(rawURL); err != nil {
+	if err := ValidateExternalURL(ctx, rawURL); err != nil {
 		return "", fmt.Errorf("blocked URL: %w", err)
 	}
 
@@ -37,7 +39,7 @@ func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, e
 	if err != nil {
 		return "", fmt.Errorf("http get: %w", err)
 	}
-	defer resp.Body.Close()
+	defer cleanup.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("unexpected status %d", resp.StatusCode)
@@ -75,39 +77,31 @@ func eventPropertyValue(event *ical.VEvent, property ical.ComponentProperty, fal
 	return fallback
 }
 
-func convertICalEvent(e *ical.VEvent, subscriptionID string, subscriptionColor string) (calendarapp.Event, error) {
-	uid := subscriptionID + "-" + eventPropertyValue(e, ical.ComponentPropertyUniqueId, "unknown")
-	title := eventPropertyValue(e, ical.ComponentPropertySummary, "(No title)")
-	description := eventPropertyValue(e, ical.ComponentPropertyDescription, "")
-	location := eventPropertyValue(e, ical.ComponentPropertyLocation, "")
+func convertICalEvent(event *ical.VEvent, subscriptionID string, subscriptionColor string) (calendarapp.Event, error) {
+	uid := subscriptionID + "-" + eventPropertyValue(event, ical.ComponentPropertyUniqueId, "unknown")
+	title := eventPropertyValue(event, ical.ComponentPropertySummary, "(No title)")
+	description := eventPropertyValue(event, ical.ComponentPropertyDescription, "")
+	location := eventPropertyValue(event, ical.ComponentPropertyLocation, "")
 
-	dtStartProp := e.GetProperty(ical.ComponentPropertyDtStart)
+	dtStartProp := event.GetProperty(ical.ComponentPropertyDtStart)
 	if dtStartProp == nil {
 		return calendarapp.Event{}, fmt.Errorf("missing DTSTART for event %q", title)
 	}
 
 	allDay := isAllDayProperty(dtStartProp)
 
-	var startTime time.Time
-	var err error
+	startAt, endAt := event.GetStartAt, event.GetEndAt
 	if allDay {
-		startTime, err = e.GetAllDayStartAt()
-	} else {
-		startTime, err = e.GetStartAt()
+		startAt, endAt = event.GetAllDayStartAt, event.GetAllDayEndAt
 	}
+	startTime, err := startAt()
 	if err != nil {
 		return calendarapp.Event{}, fmt.Errorf("parsing DTSTART for event %q: %w", title, err)
 	}
 
 	var endTime *time.Time
-	if allDay {
-		if t, err := e.GetAllDayEndAt(); err == nil {
-			endTime = &t
-		}
-	} else {
-		if t, err := e.GetEndAt(); err == nil {
-			endTime = &t
-		}
+	if end, err := endAt(); err == nil {
+		endTime = &end
 	}
 
 	return calendarapp.Event{

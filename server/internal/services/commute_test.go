@@ -12,6 +12,7 @@ import (
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 
 	"github.com/bensuskins/family-hub/internal/services"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 const commuteBoard = `{
@@ -37,7 +38,7 @@ func TestHuxleyClientReturnsCommuteTimes(t *testing.T) {
 			t.Error("provider request lacks expanded details, token, or time window")
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		writer.Write([]byte(commuteBoard))
+		assert.Write(t, writer, commuteBoard)
 	}))
 	t.Cleanup(provider.Close)
 
@@ -77,14 +78,12 @@ func TestHuxleyClientReturnsTrainStatusAndUnknownValues(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				writer.Write([]byte(`{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":[{"serviceID":"train",` + test.train + `}]}`))
+				assert.Write(t, writer, `{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":[{"serviceID":"train",`+test.train+`}]}`)
 			}))
 			t.Cleanup(provider.Close)
 			client := services.NewHuxleyClient(provider.URL, "test-token", provider.Client(), nil)
 			board, err := client.FetchTrains(context.Background(), "KEL", "LST", 5)
-			if err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, err)
 			train := board.Trains[0]
 			if train.Status != test.status || train.Platform != nil {
 				t.Fatalf("unexpected status or platform: %+v", train)
@@ -117,11 +116,11 @@ func TestHuxleyClientReturnsHomeArrivalAtIntermediateStop(t *testing.T) {
 		if request.URL.Path != "/departures/LST/to/KEL/1" {
 			t.Errorf("unexpected return route: %s", request.URL.Path)
 		}
-		writer.Write([]byte(`{"generatedAt":"2026-10-18T23:30:00+01:00","trainServices":[{
+		assert.Write(t, writer, `{"generatedAt":"2026-10-18T23:30:00+01:00","trainServices":[{
 		  "serviceID":"return-service","std":"23:45","etd":"On time","platform":"12",
 		  "destination":[{"crs":"IPS","locationName":"Ipswich"}],
 		  "subsequentCallingPoints":[{"callingPoint":[{"crs":"KEL","st":"00:35","et":"00:40"},{"crs":"IPS","st":"01:00","et":"01:05"}]}]
-		}]}`))
+		}]}`)
 	}))
 	t.Cleanup(provider.Close)
 	client := services.NewHuxleyClient(provider.URL, "test-token", provider.Client(), nil)
@@ -143,11 +142,11 @@ func TestHuxleyClientOrdersDeparturesAcrossMidnightAndLimitsCount(t *testing.T) 
 	for _, generated := range []string{"2026-10-18T23:30:00+01:00", "2026-10-19T00:01:00+01:00"} {
 		t.Run(generated, func(t *testing.T) {
 			provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				writer.Write([]byte(`{"generatedAt":"` + generated + `","trainServices":[
+				assert.Write(t, writer, `{"generatedAt":"`+generated+`","trainServices":[
 				  {"serviceID":"third","std":"00:20","etd":"On time"},
 				  {"serviceID":"first","std":"23:55","etd":"00:05"},
 				  {"serviceID":"second","std":"00:10","etd":"On time"}
-				]}`))
+				]}`)
 			}))
 			t.Cleanup(provider.Close)
 			client := services.NewHuxleyClient(provider.URL, "test-token", provider.Client(), nil)
@@ -164,7 +163,7 @@ func TestHuxleyClientOrdersDeparturesAcrossMidnightAndLimitsCount(t *testing.T) 
 
 func TestHuxleyClientReturnsEmptyArray(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		writer.Write([]byte(`{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":null}`))
+		assert.Write(t, writer, `{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":null}`)
 	}))
 	t.Cleanup(provider.Close)
 	client := services.NewHuxleyClient(provider.URL, "test-token", provider.Client(), nil)
@@ -199,7 +198,7 @@ func TestHuxleyClientRejectsProviderFailuresWithoutLeakingToken(t *testing.T) {
 					writer.Header().Set("Location", "/redirected")
 				}
 				writer.WriteHeader(test.status)
-				writer.Write([]byte(test.body))
+				assert.Write(t, writer, test.body)
 			}))
 			t.Cleanup(provider.Close)
 			client := services.NewHuxleyClient(provider.URL, "private-test-token", provider.Client(), nil)
@@ -209,29 +208,35 @@ func TestHuxleyClientRejectsProviderFailuresWithoutLeakingToken(t *testing.T) {
 			}
 		})
 	}
-	t.Run("missing token", func(t *testing.T) {
-		client := services.NewHuxleyClient("https://example.invalid", "", nil, nil)
-		_, err := client.FetchTrains(context.Background(), "KEL", "LST", 5)
-		if !errors.Is(err, commuteapp.ErrCommuteUnavailable) {
-			t.Fatalf("expected unavailable, got %v", err)
-		}
-	})
-	t.Run("invalid URL", func(t *testing.T) {
-		client := services.NewHuxleyClient("https://example.invalid/%private-test-token", "private-test-token", nil, nil)
-		_, err := client.FetchTrains(context.Background(), "KEL", "LST", 5)
-		if !errors.Is(err, commuteapp.ErrCommuteProvider) || strings.Contains(err.Error(), "private-test-token") {
-			t.Fatalf("expected safe URL error, got %v", err)
-		}
-	})
-	t.Run("transport error", func(t *testing.T) {
-		provider := httptest.NewServer(http.NotFoundHandler())
-		provider.Close()
-		client := services.NewHuxleyClient(provider.URL, "private-test-token", provider.Client(), nil)
-		_, err := client.FetchTrains(context.Background(), "KEL", "LST", 5)
-		if !errors.Is(err, commuteapp.ErrCommuteProvider) || strings.Contains(err.Error(), "private-test-token") {
-			t.Fatalf("expected safe transport error, got %v", err)
-		}
-	})
+	t.Run("missing token", func(t *testing.T) { checkHuxleyClientRejectsProviderFailuresWithoutLeakingTokenMissingToken(t) })
+	t.Run("invalid URL", func(t *testing.T) { checkHuxleyClientRejectsProviderFailuresWithoutLeakingTokenInvalidURL(t) })
+	t.Run("transport error", func(t *testing.T) { checkHuxleyClientRejectsProviderFailuresWithoutLeakingTokenTransportError(t) })
+}
+
+func checkHuxleyClientRejectsProviderFailuresWithoutLeakingTokenTransportError(t *testing.T) {
+	provider := httptest.NewServer(http.NotFoundHandler())
+	provider.Close()
+	client := services.NewHuxleyClient(provider.URL, "private-test-token", provider.Client(), nil)
+	_, err := client.FetchTrains(context.Background(), "KEL", "LST", 5)
+	if !errors.Is(err, commuteapp.ErrCommuteProvider) || strings.Contains(err.Error(), "private-test-token") {
+		t.Fatalf("expected safe transport error, got %v", err)
+	}
+}
+
+func checkHuxleyClientRejectsProviderFailuresWithoutLeakingTokenInvalidURL(t *testing.T) {
+	client := services.NewHuxleyClient("https://example.invalid/%private-test-token", "private-test-token", nil, nil)
+	_, err := client.FetchTrains(context.Background(), "KEL", "LST", 5)
+	if !errors.Is(err, commuteapp.ErrCommuteProvider) || strings.Contains(err.Error(), "private-test-token") {
+		t.Fatalf("expected safe URL error, got %v", err)
+	}
+}
+
+func checkHuxleyClientRejectsProviderFailuresWithoutLeakingTokenMissingToken(t *testing.T) {
+	client := services.NewHuxleyClient("https://example.invalid", "", nil, nil)
+	_, err := client.FetchTrains(context.Background(), "KEL", "LST", 5)
+	if !errors.Is(err, commuteapp.ErrCommuteUnavailable) {
+		t.Fatalf("expected unavailable, got %v", err)
+	}
 }
 
 func TestHuxleyClientHandlesTimeoutAndCancellation(t *testing.T) {

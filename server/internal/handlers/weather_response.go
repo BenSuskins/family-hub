@@ -34,6 +34,7 @@ type weatherResponse struct {
 func weatherHourResponseFor(hour weatherapp.Hour) weatherHourResponse {
 	return weatherHourResponse{hour.Time, hour.Temperature, hour.Code, hour.RainProbability, hour.WindSpeed}
 }
+
 func weatherResponseFor(forecast weatherapp.Forecast) weatherResponse {
 	response := weatherResponse{Status: forecast.Status, FetchedAt: forecast.FetchedAt, Current: weatherHourResponseFor(forecast.Current), High: forecast.High, Low: forecast.Low, Advice: forecast.Advice}
 	if forecast.Hours != nil {

@@ -8,7 +8,7 @@ inventory. The Go server is a JSON and media API for the native Apple clients.
 `docs/endpoints.md` is the canonical list of every HTTP route (use case,
 callers, security, runnable `curl` example). Whenever you add, remove, rename,
 or change the auth or behavior of a route in
-`server/internal/server/server.go` or a handler, update that file in the same
+`server/internal/server/routes.go` or a handler, update that file in the same
 change.
 
 ## Monorepo Layout
@@ -161,6 +161,16 @@ Image and database backup routes return binary data on success.
 - Run server tests: `cd server && go test ./...`.
 - Run FamilyHubKit API contract tests from the iOS project’s documented test
   workflow.
+
+## Lint
+
+CI fails on any lint violation. Fix the code rather than disabling the rule.
+
+- Go: `cd server && golangci-lint run ./...` (v2.16.0, rules in
+  `server/.golangci.yml`). Tests follow the same rules.
+- Swift: `cd ios && swiftlint lint --strict` (0.65.1, rules in
+  `ios/.swiftlint.yml`). Do not pass `--config`: test folders have their own
+  `.swiftlint.yml`, which allows force unwrapping.
 
 ## Dev Workflow
 

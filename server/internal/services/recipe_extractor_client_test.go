@@ -30,7 +30,7 @@ func TestRecipeExtractorUsesInjectedClient(t *testing.T) {
 	if requested != "https://example.com/recipe" || !found || recipe.Title != "Soup" {
 		t.Fatalf("request %q, recipe %+v, found %v", requested, recipe, found)
 	}
-	if err := extractor.Validate("http://127.0.0.1/recipe"); err == nil {
+	if err := extractor.Validate(t.Context(), "http://127.0.0.1/recipe"); err == nil {
 		t.Fatal("injected client disabled URL validation")
 	}
 }
@@ -40,7 +40,7 @@ func TestRecipeExtractorDefaultClientIsSafe(t *testing.T) {
 	if extractor.client == nil || extractor.client.Timeout != 15*time.Second || extractor.client.CheckRedirect == nil {
 		t.Fatal("expected safe client with 15 second timeout and redirect guard")
 	}
-	if err := extractor.Validate("http://127.0.0.1/recipe"); err == nil {
+	if err := extractor.Validate(t.Context(), "http://127.0.0.1/recipe"); err == nil {
 		t.Fatal("private URL was accepted")
 	}
 	redirect, err := http.NewRequest(http.MethodGet, "http://127.0.0.1/recipe", nil)

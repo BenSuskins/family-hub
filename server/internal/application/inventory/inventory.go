@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"log/slog"
 
 	domain "github.com/bensuskins/family-hub/internal/domain/inventory"
 )
@@ -26,6 +27,7 @@ func copyArea(area domain.Area) domain.Area {
 	}
 	return area
 }
+
 func (service *Service) FindAllAreas(ctx context.Context) ([]domain.Area, error) {
 	areas, err := service.store.FindAllAreas(ctx)
 	if areas != nil {
@@ -37,43 +39,53 @@ func (service *Service) FindAllAreas(ctx context.Context) ([]domain.Area, error)
 	}
 	return areas, err
 }
+
 func (service *Service) FindAreaByID(ctx context.Context, id string) (domain.Area, error) {
 	area, err := service.store.FindAreaByID(ctx, id)
 	return copyArea(area), err
 }
+
 func (service *Service) CreateArea(ctx context.Context, area domain.Area) (domain.Area, error) {
 	result, err := service.store.CreateArea(ctx, copyArea(area))
 	return copyArea(result), err
 }
+
 func (service *Service) SaveArea(ctx context.Context, area domain.Area) (domain.Area, error) {
 	if err := service.store.UpdateArea(ctx, copyArea(area)); err != nil {
 		return domain.Area{}, err
 	}
 	updated, err := service.store.FindAreaByID(ctx, area.ID)
 	if err != nil {
+		slog.WarnContext(ctx, "reloading saved inventory area", "error", err)
 		return copyArea(area), nil
 	}
 	return copyArea(updated), nil
 }
+
 func (service *Service) DeleteArea(ctx context.Context, id string) error {
 	return service.store.DeleteArea(ctx, id)
 }
+
 func (service *Service) FindItemByID(ctx context.Context, id string) (domain.Item, error) {
 	return service.store.FindItemByID(ctx, id)
 }
+
 func (service *Service) CreateItem(ctx context.Context, item domain.Item) (domain.Item, error) {
 	return service.store.CreateItem(ctx, domain.NormalizeItem(item))
 }
+
 func (service *Service) SaveItem(ctx context.Context, item domain.Item) (domain.Item, error) {
 	if err := service.store.UpdateItem(ctx, domain.NormalizeItem(item)); err != nil {
 		return domain.Item{}, err
 	}
 	updated, err := service.store.FindItemByID(ctx, item.ID)
 	if err != nil {
+		slog.WarnContext(ctx, "reloading saved inventory item", "error", err)
 		return item, nil
 	}
 	return updated, nil
 }
+
 func (service *Service) DeleteItem(ctx context.Context, id string) error {
 	return service.store.DeleteItem(ctx, id)
 }

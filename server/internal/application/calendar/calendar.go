@@ -38,6 +38,7 @@ func New(ctx context.Context, store Store, feed Feed, now func() time.Time) *Ser
 	lifecycle, cancel := context.WithCancel(ctx)
 	return &Service{subRepo: store, feed: feed, now: now, cacheTTL: 30 * time.Minute, refreshing: make(map[string]chan struct{}), lifecycle: lifecycle, cancel: cancel}
 }
+
 func (fetcher *Service) ForceRefreshByID(ctx context.Context, id string) error {
 	sub, err := fetcher.subRepo.FindByID(ctx, id)
 	if err != nil {
@@ -74,11 +75,7 @@ func (fetcher *Service) Events(ctx context.Context, start, end time.Time) ([]Eve
 			continue
 		}
 		for _, event := range subEvents {
-			inRange := !event.StartTime.Before(start) && event.StartTime.Before(end)
-			if event.EndTime != nil && event.EndTime.After(event.StartTime) {
-				inRange = event.StartTime.Before(end) && event.EndTime.After(start)
-			}
-			if inRange {
+			if event.overlaps(start, end) {
 				events = append(events, event)
 			}
 		}
@@ -91,32 +88,20 @@ func (fetcher *Service) Events(ctx context.Context, start, end time.Time) ([]Eve
 	return events, nil
 }
 
+func (event Event) overlaps(start, end time.Time) bool {
+	if event.EndTime != nil && event.EndTime.After(event.StartTime) {
+		return event.StartTime.Before(end) && event.EndTime.After(start)
+	}
+	return !event.StartTime.Before(start) && event.StartTime.Before(end)
+}
+
 func (fetcher *Service) fetchSubscription(ctx context.Context, sub Subscription) ([]Event, error) {
 	needsFetch := sub.LastFetchedAt == nil || fetcher.now().Sub(*sub.LastFetchedAt) > fetcher.cacheTTL
-
-	if needsFetch && sub.CachedData != nil {
-		if _, started, _ := fetcher.beginRefresh(sub.ID, true); started {
-			go func() {
-				defer fetcher.background.Done()
-				defer fetcher.endRefresh(sub.ID)
-				refreshContext, cancel := context.WithTimeout(fetcher.lifecycle, 30*time.Second)
-				defer cancel()
-				if err := fetcher.refresh(refreshContext, sub); err != nil && fetcher.lifecycle.Err() == nil {
-					slog.Warn("refreshing ical subscription", "name", sub.Name, "error", err)
-				}
-			}()
-		}
-	} else if needsFetch {
-		data, err := fetcher.feed.Fetch(ctx, sub.URL)
-		if err != nil {
-			slog.Warn("fetching ical url", "url", sub.URL, "error", err)
-		} else {
-			now := fetcher.now()
-			if updateErr := fetcher.subRepo.UpdateCache(ctx, sub.ID, data, now); updateErr != nil {
-				slog.Error("updating ical cache", "error", updateErr)
-			}
-			sub.CachedData = &data
-		}
+	switch {
+	case needsFetch && sub.CachedData != nil:
+		fetcher.refreshInBackground(sub)
+	case needsFetch:
+		sub.CachedData = fetcher.fetchNow(ctx, sub)
 	}
 
 	if sub.CachedData == nil {
@@ -124,6 +109,34 @@ func (fetcher *Service) fetchSubscription(ctx context.Context, sub Subscription)
 	}
 
 	return fetcher.feed.Parse(*sub.CachedData, sub.ID, sub.Color)
+}
+
+func (fetcher *Service) refreshInBackground(sub Subscription) {
+	if _, started, _ := fetcher.beginRefresh(sub.ID, true); !started {
+		return
+	}
+	go func() {
+		defer fetcher.background.Done()
+		defer fetcher.endRefresh(sub.ID)
+		refreshContext, cancel := context.WithTimeout(fetcher.lifecycle, 30*time.Second)
+		defer cancel()
+		if err := fetcher.refresh(refreshContext, sub); err != nil && fetcher.lifecycle.Err() == nil {
+			slog.Warn("refreshing ical subscription", "name", sub.Name, "error", err)
+		}
+	}()
+}
+
+// fetchNow returns nil when the feed cannot be read.
+func (fetcher *Service) fetchNow(ctx context.Context, sub Subscription) *string {
+	data, err := fetcher.feed.Fetch(ctx, sub.URL)
+	if err != nil {
+		slog.Warn("fetching ical url", "url", sub.URL, "error", err)
+		return nil
+	}
+	if err := fetcher.subRepo.UpdateCache(ctx, sub.ID, data, fetcher.now()); err != nil {
+		slog.Error("updating ical cache", "error", err)
+	}
+	return &data
 }
 
 func (fetcher *Service) refresh(ctx context.Context, sub Subscription) error {
@@ -134,17 +147,17 @@ func (fetcher *Service) refresh(ctx context.Context, sub Subscription) error {
 	return fetcher.subRepo.UpdateCache(ctx, sub.ID, data, fetcher.now())
 }
 
-func (fetcher *Service) beginRefresh(id string, background bool) (<-chan struct{}, bool, bool) {
+func (fetcher *Service) beginRefresh(identifier string, background bool) (<-chan struct{}, bool, bool) {
 	fetcher.refreshMutex.Lock()
 	defer fetcher.refreshMutex.Unlock()
 	if fetcher.stopping || fetcher.lifecycle.Err() != nil {
 		return nil, false, false
 	}
-	if done, ok := fetcher.refreshing[id]; ok {
+	if done, ok := fetcher.refreshing[identifier]; ok {
 		return done, false, true
 	}
 	done := make(chan struct{})
-	fetcher.refreshing[id] = done
+	fetcher.refreshing[identifier] = done
 	if background {
 		fetcher.background.Add(1)
 	}

@@ -33,6 +33,7 @@ func TestBinScheduleAdapterReadsLegacyValuesWithoutRewriting(t *testing.T) {
 		t.Fatal("invalid stored JSON accepted")
 	}
 }
+
 func TestBinCalendarParserMapsLegacyCollectionTypes(t *testing.T) {
 	data := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:food\r\nDTSTART;VALUE=DATE:20990101\r\nSUMMARY:Food Waste\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 	got, err := (BinCalendarParser{}).Parse(data, time.Date(2098, 12, 31, 0, 0, 0, 0, time.UTC))

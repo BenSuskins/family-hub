@@ -1,8 +1,9 @@
 package handlers
 
 import (
-	dashboardapp "github.com/bensuskins/family-hub/internal/application/dashboard"
 	"time"
+
+	dashboardapp "github.com/bensuskins/family-hub/internal/application/dashboard"
 )
 
 type dashboardChoreResponse struct {

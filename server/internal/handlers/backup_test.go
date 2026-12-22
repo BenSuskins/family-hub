@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestBackupHandler_Restore_ValidBackup_RestartsServer(t *testing.T) {
@@ -126,7 +127,7 @@ func createTestBackupGz(t *testing.T, db *sql.DB) testBackupGz {
 	if _, err := gz.Write(raw); err != nil {
 		t.Fatalf("gzip write: %v", err)
 	}
-	gz.Close()
+	assert.NoError(t, gz.Close())
 
 	body, contentType := buildMultipartFile(t, "backup.db.gz", buf.Bytes())
 	return testBackupGz{body: body, contentType: contentType}
@@ -149,7 +150,7 @@ func buildMultipartFile(t *testing.T, filename string, data []byte) (io.Reader, 
 	if _, err := part.Write(data); err != nil {
 		t.Fatalf("writing multipart: %v", err)
 	}
-	writer.Close()
+	assert.NoError(t, writer.Close())
 
 	return &buf, writer.FormDataContentType()
 }

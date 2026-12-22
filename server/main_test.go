@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/config"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type lifecycleHTTPServer struct {
@@ -28,10 +29,10 @@ func TestShutdownCancelsWorkersAndDrainsActiveRequests(t *testing.T) {
 	release := make(chan struct{})
 	workerStarted := make(chan struct{})
 	workerStopped := make(chan struct{})
-	server := &lifecycleHTTPServer{server: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := &lifecycleHTTPServer{server: &http.Server{Handler: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		close(started)
 		<-release
-		w.WriteHeader(http.StatusNoContent)
+		writer.WriteHeader(http.StatusNoContent)
 	})}, listener: listener}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -48,7 +49,7 @@ func TestShutdownCancelsWorkersAndDrainsActiveRequests(t *testing.T) {
 	go func() {
 		result, err := http.Get("http://" + listener.Addr().String())
 		if err == nil {
-			result.Body.Close()
+			assert.Check(t, result.Body.Close())
 		}
 		response <- err
 	}()
@@ -72,6 +73,7 @@ func TestShutdownCancelsWorkersAndDrainsActiveRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
 func TestShutdownDeadlineBoundsUncooperativeWorker(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -138,7 +140,11 @@ func TestShutdownClosesRequestsAfterDeadline(t *testing.T) {
 	}
 	started := make(chan struct{})
 	finished := make(chan struct{})
-	handler := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done(); close(finished) })
+	handler := http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		close(started)
+		<-request.Context().Done()
+		close(finished)
+	})
 	server := &lifecycleHTTPServer{server: &http.Server{Handler: handler}, listener: listener}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -147,7 +153,7 @@ func TestShutdownClosesRequestsAfterDeadline(t *testing.T) {
 	go func() {
 		result, err := http.Get("http://" + listener.Addr().String())
 		if err == nil {
-			result.Body.Close()
+			assert.Check(t, result.Body.Close())
 		}
 		response <- err
 	}()
@@ -166,8 +172,11 @@ func TestShutdownClosesRequestsAfterDeadline(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("request was not closed")
 	}
-	<-response
+	if err := <-response; err == nil {
+		t.Fatal("interrupted request reported success")
+	}
 }
+
 func TestWorkerDoesNotRunAgainAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	count := 0

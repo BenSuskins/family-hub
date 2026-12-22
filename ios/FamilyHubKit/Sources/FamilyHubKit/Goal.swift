@@ -245,26 +245,28 @@ extension Goal {
         if period.state == .paused { return "Paused" }
         if !period.current { return "\(periodLabel(period)) · still open" }
         let days = period.pace.daysLeft <= 1 ? "last day" : "\(period.pace.daysLeft) days left"
-        let lead: String
         switch measure {
-        case .done:
-            return days.prefix(1).uppercased() + days.dropFirst()
-        case .milestones:
-            lead = "\(GoalNumber.text(period.pace.remaining)) to go"
-        case .count:
-            switch period.pace.status {
-            case .ahead: lead = "\(GoalNumber.text(max(1, period.pace.delta.rounded(.down)))) ahead of pace"
-            case .behind: lead = "\(GoalNumber.text((-period.pace.delta).rounded(.up))) to catch up"
-            default: lead = "\(GoalNumber.text(period.pace.remaining)) to go"
-            }
-        case .value:
-            switch period.pace.status {
-            case .ahead: lead = "Ahead of pace"
-            case .behind: lead = "A push will help"
-            default: lead = "On track"
-            }
+        case .done: return days.prefix(1).uppercased() + days.dropFirst()
+        case .milestones: return "\(GoalNumber.text(period.pace.remaining)) to go · \(days)"
+        case .count: return "\(countLead(period.pace)) · \(days)"
+        case .value: return "\(valueLead(period.pace)) · \(days)"
         }
-        return "\(lead) · \(days)"
+    }
+
+    private func countLead(_ pace: GoalPace) -> String {
+        switch pace.status {
+        case .ahead: "\(GoalNumber.text(max(1, pace.delta.rounded(.down)))) ahead of pace"
+        case .behind: "\(GoalNumber.text((-pace.delta).rounded(.up))) to catch up"
+        default: "\(GoalNumber.text(pace.remaining)) to go"
+        }
+    }
+
+    private func valueLead(_ pace: GoalPace) -> String {
+        switch pace.status {
+        case .ahead: "Ahead of pace"
+        case .behind: "A push will help"
+        default: "On track"
+        }
     }
 
     public func periodLabel(_ period: GoalPeriod) -> String {

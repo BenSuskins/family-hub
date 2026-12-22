@@ -10,21 +10,18 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestChoreTransactionRollsBackWrites(t *testing.T) {
 	ctx := context.Background()
-	db := testutil.NewTestDatabase(t)
-	users := repository.NewUserRepository(db)
+	database := testutil.NewTestDatabase(t)
+	users := repository.NewUserRepository(database)
 	user, err := users.Create(ctx, models.User{OIDCSubject: "transaction-user", Email: "transaction@example.com", Name: "Transaction", Role: models.RoleMember})
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := repository.NewChoreRepository(db)
+	assert.NoError(t, err)
+	store := repository.NewChoreRepository(database)
 	task, err := store.Create(ctx, choreapp.Chore{Name: "Before", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	failure := errors.New("cancel transaction")
 	err = store.Transact(ctx, func(chores choreapp.ChoreRepository, assignments choreapp.ChoreAssignmentRepository, users choreapp.UserRepository, series choreapp.ChoreSeriesRepository) error {
 		task.Name = "After"
@@ -46,30 +43,22 @@ func TestChoreTransactionRollsBackWrites(t *testing.T) {
 		t.Fatalf("expected transaction failure, got %v", err)
 	}
 	persisted, err := store.FindByID(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	if persisted.Name != "Before" {
 		t.Fatalf("chore update committed: %q", persisted.Name)
 	}
-	records, err := repository.NewChoreAssignmentRepository(db).FindByChoreID(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	records, err := repository.NewChoreAssignmentRepository(database).FindByChoreID(ctx, task.ID)
+	assert.NoError(t, err)
 	if len(records) != 0 {
 		t.Fatal("assignment committed")
 	}
-	definition, err := repository.NewChoreSeriesRepository(db).FindByID(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	definition, err := repository.NewChoreSeriesRepository(database).FindByID(ctx, task.ID)
+	assert.NoError(t, err)
 	if definition != nil {
 		t.Fatal("definition committed")
 	}
 	persistedUser, err := users.FindByID(ctx, user.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	if persistedUser.Role != models.RoleMember {
 		t.Fatal("user role committed")
 	}

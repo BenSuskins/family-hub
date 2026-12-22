@@ -15,9 +15,9 @@ struct DemoGoals {
     init(userID: String, otherID: String) {
         self.userID = userID
         let results: [GoalPeriodState] = [.completed, .completed, .missed, .completed, .completed, .completed, .completed, .active]
-        let week = Self.calendar.dateInterval(of: .weekOfYear, for: Date())!.start
+        let week = Self.calendar.interval(of: .weekOfYear, containing: Date()).start
         let recent = results.enumerated().map { index, state in
-            GoalResult(start: APIDate.dayString(Self.calendar.date(byAdding: .weekOfYear, value: index - results.count + 1, to: week)!), state: state)
+            GoalResult(start: APIDate.dayString(Self.calendar.adding(.weekOfYear, value: index - results.count + 1, to: week)), state: state)
         }
         var run = Self.make(id: "demo-goal-run", GoalRequest(title: "Go for a run", notes: "Clears my head before the school run.", target: 3, unit: "runs", flower: "daisy", assigneeIDs: [userID], period: .weekly, measure: .count, repeating: true), creator: userID)
         run.recent = recent
@@ -106,12 +106,12 @@ struct DemoGoals {
         let cadence = request.period ?? .weekly
         let measure = request.measure ?? .count
         let component: Calendar.Component = cadence == .weekly ? .weekOfYear : cadence == .monthly ? .month : .year
-        var interval = calendar.dateInterval(of: component, for: Date())!
+        var interval = calendar.interval(of: component, containing: Date())
         let startsNext = request.starts == .next
-        if startsNext { interval = calendar.dateInterval(of: component, for: interval.end)! }
+        if startsNext { interval = calendar.interval(of: component, containing: interval.end) }
         let target = measure == .milestones ? Double(request.milestones.count) : request.target
-        let lastDay = calendar.date(byAdding: .day, value: -1, to: interval.end)!
-        let closes = calendar.date(byAdding: .day, value: 2, to: interval.end)!
+        let lastDay = calendar.adding(.day, value: -1, to: interval.end)
+        let closes = calendar.adding(.day, value: 2, to: interval.end)
         let start = APIDate.dayString(interval.start)
         let period = GoalPeriod(id: "\(id)-period", start: start, lastDay: APIDate.dayString(lastDay), closesAt: APIDate.iso.string(from: closes),
                                 current: !startsNext, target: target, startValue: request.startValue)

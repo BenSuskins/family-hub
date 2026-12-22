@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 
 	"github.com/bensuskins/family-hub/internal/config"
@@ -20,39 +22,38 @@ import (
 )
 
 func main() {
-	cfg, err := config.Load()
-	if err != nil {
-		slog.Error("loading config", "error", err)
-		os.Exit(1)
-	}
-
-	db, err := database.Open(cfg.DatabasePath)
-	if err != nil {
-		slog.Error("opening database", "error", err)
-		os.Exit(1)
-	}
-	defer db.Close()
-
-	if err := database.Migrate(db); err != nil {
-		slog.Error("running migrations", "error", err)
-		os.Exit(1)
-	}
-
-	rootContext, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	srv, workers, err := compose(rootContext, db, cfg, time.Now)
-	if err != nil {
-		slog.Error("configuring server", "error", err)
-		os.Exit(1)
-	}
-	if err := serve(rootContext, srv, workers, 30*time.Second); err != nil {
-		slog.Error("server error", "error", err)
+	if err := run(); err != nil {
+		slog.Error("server stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func compose(ctx context.Context, db *sql.DB, cfg config.Config, now func() time.Time) (*server.Server, []worker, error) {
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("loading config: %w", err)
+	}
 
+	connection, err := database.Open(cfg.DatabasePath)
+	if err != nil {
+		return fmt.Errorf("opening database: %w", err)
+	}
+	defer cleanup.Close(connection)
+
+	if err := database.Migrate(connection); err != nil {
+		return fmt.Errorf("running migrations: %w", err)
+	}
+
+	rootContext, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	srv, workers, err := compose(rootContext, connection, cfg, time.Now)
+	if err != nil {
+		return fmt.Errorf("configuring server: %w", err)
+	}
+	return serve(rootContext, srv, workers, 30*time.Second)
+}
+
+func compose(ctx context.Context, database *sql.DB, cfg config.Config, now func() time.Time) (*server.Server, []worker, error) {
 	var reminderSender notifications.ReminderSender
 	var messageSender notifications.MessageSender
 	if cfg.PushConfigured() {
@@ -67,7 +68,7 @@ func compose(ctx context.Context, db *sql.DB, cfg config.Config, now func() time
 		reminderSender = sender
 		messageSender = sender
 	}
-	srv, composedWorkers := server.Compose(ctx, db, cfg, server.Dependencies{Now: now, ReminderSender: reminderSender, MessageSender: messageSender})
+	srv, composedWorkers := server.Compose(ctx, database, cfg, server.Dependencies{Now: now, ReminderSender: reminderSender, MessageSender: messageSender})
 	workers := make([]worker, len(composedWorkers))
 	for index, job := range composedWorkers {
 		workers[index] = worker{name: job.Name, interval: job.Interval, timeout: job.Timeout, run: job.Run}

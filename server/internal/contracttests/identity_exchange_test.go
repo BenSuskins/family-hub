@@ -8,6 +8,7 @@ import (
 	app "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type identityProviderFake struct{ subject string }
@@ -43,6 +44,7 @@ func (s *identityTokensFake) FindClientTokens(_ context.Context, user, name stri
 	}
 	return result, nil
 }
+
 func (s *identityTokensFake) Delete(_ context.Context, id string) error {
 	for i, token := range s.tokens {
 		if token.ID == id {
@@ -52,12 +54,14 @@ func (s *identityTokensFake) Delete(_ context.Context, id string) error {
 	}
 	return nil
 }
+
 func (s *identityTokensFake) CreateManagedToken(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
 	s.next++
 	token.ID = fmt.Sprint(s.next)
 	s.tokens = append(s.tokens, token)
 	return token, nil
 }
+
 func TestIdentityExchangeContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.Users, app.Tokens){
 		"fake": func(*testing.T) (app.Users, app.Tokens) {
@@ -69,36 +73,36 @@ func TestIdentityExchangeContract(t *testing.T) {
 		},
 	}
 	for name, factory := range factories {
-		t.Run(name, func(t *testing.T) {
-			users, tokens := factory(t)
-			provider := &identityProviderFake{subject: "first"}
-			next := 0
-			service := app.New(provider, users, tokens, func() (string, error) { next++; return fmt.Sprintf("secret-%d", next), nil }, repository.HashToken)
-			first, err := service.Exchange(context.Background(), "oidc", "")
-			if err != nil || first.User.Role != app.RoleAdmin {
-				t.Fatalf("first=%+v err=%v", first, err)
-			}
-			web, err := service.Exchange(context.Background(), "oidc", "web")
-			if err != nil || web.User.ID != first.User.ID {
-				t.Fatalf("web=%+v err=%v", web, err)
-			}
-			_, err = service.Exchange(context.Background(), "oidc", "web")
-			if err != nil {
-				t.Fatal(err)
-			}
-			ios, err := tokens.FindClientTokens(context.Background(), first.User.ID, "iOS App")
-			if err != nil || len(ios) != 1 || ios[0].TokenHash != repository.HashToken(first.Token) {
-				t.Fatalf("ios=%+v err=%v", ios, err)
-			}
-			webTokens, err := tokens.FindClientTokens(context.Background(), first.User.ID, "Web App")
-			if err != nil || len(webTokens) != 1 || webTokens[0].TokenHash == repository.HashToken(web.Token) {
-				t.Fatalf("web=%+v err=%v", webTokens, err)
-			}
-			provider.subject = "second"
-			second, err := service.Exchange(context.Background(), "oidc", "")
-			if err != nil || second.User.Role != app.RoleMember {
-				t.Fatalf("second=%+v err=%v", second, err)
-			}
-		})
+		t.Run(name, func(t *testing.T) { checkIdentityExchangeContract(t, factory) })
+	}
+}
+
+func checkIdentityExchangeContract(t *testing.T, factory func(*testing.T) (app.Users, app.Tokens)) {
+	users, tokens := factory(t)
+	provider := &identityProviderFake{subject: "first"}
+	next := 0
+	service := app.New(provider, users, tokens, func() (string, error) { next++; return fmt.Sprintf("secret-%d", next), nil }, repository.HashToken)
+	first, err := service.Exchange(context.Background(), "oidc", "")
+	if err != nil || first.User.Role != app.RoleAdmin {
+		t.Fatalf("first=%+v err=%v", first, err)
+	}
+	web, err := service.Exchange(context.Background(), "oidc", "web")
+	if err != nil || web.User.ID != first.User.ID {
+		t.Fatalf("web=%+v err=%v", web, err)
+	}
+	_, err = service.Exchange(context.Background(), "oidc", "web")
+	assert.NoError(t, err)
+	ios, err := tokens.FindClientTokens(context.Background(), first.User.ID, "iOS App")
+	if err != nil || len(ios) != 1 || ios[0].TokenHash != repository.HashToken(first.Token) {
+		t.Fatalf("ios=%+v err=%v", ios, err)
+	}
+	webTokens, err := tokens.FindClientTokens(context.Background(), first.User.ID, "Web App")
+	if err != nil || len(webTokens) != 1 || webTokens[0].TokenHash == repository.HashToken(web.Token) {
+		t.Fatalf("web=%+v err=%v", webTokens, err)
+	}
+	provider.subject = "second"
+	second, err := service.Exchange(context.Background(), "oidc", "")
+	if err != nil || second.User.Role != app.RoleMember {
+		t.Fatalf("second=%+v err=%v", second, err)
 	}
 }

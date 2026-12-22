@@ -17,9 +17,11 @@ type homeRecord struct {
 func homeRecordFor(home domain.Home) homeRecord {
 	return homeRecord{home.Latitude, home.Longitude, home.Timezone, home.ArrivalMarginMinutes}
 }
+
 func (record homeRecord) home() domain.Home {
 	return domain.Home{Latitude: record.Latitude, Longitude: record.Longitude, Timezone: record.Timezone, ArrivalMarginMinutes: record.ArrivalMarginMinutes}
 }
+
 func (repository *SQLiteSettingsRepository) LoadHome(ctx context.Context, defaults domain.Home) (domain.Home, error) {
 	value, found, err := repository.Load(ctx, "home_info")
 	if err != nil || !found {
@@ -29,6 +31,7 @@ func (repository *SQLiteSettingsRepository) LoadHome(ctx context.Context, defaul
 	err = json.Unmarshal([]byte(value), &record)
 	return record.home(), err
 }
+
 func (repository *SQLiteSettingsRepository) SaveHome(ctx context.Context, home domain.Home) error {
 	value, err := json.Marshal(homeRecordFor(home))
 	if err != nil {

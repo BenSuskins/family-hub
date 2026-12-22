@@ -8,6 +8,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestChoreRepository_SetAndGetEligibleAssignees(t *testing.T) {
@@ -17,17 +18,17 @@ func TestChoreRepository_SetAndGetEligibleAssignees(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	user2, _ := userRepo.Create(ctx, models.User{
+	user2 := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-2",
 		Email:       "user2@test.com",
 		Name:        "User Two",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
+	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	err := choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user.ID, user2.ID})
 	if err != nil {
@@ -51,20 +52,20 @@ func TestChoreRepository_SetEligibleAssignees_ReplaceExisting(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	user2, _ := userRepo.Create(ctx, models.User{
+	user2 := assert.Must(userRepo.Create(ctx, models.User{
 		OIDCSubject: "sub-2",
 		Email:       "user2@test.com",
 		Name:        "User Two",
 		Role:        models.RoleMember,
-	})
+	}))(t)
 
-	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
+	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
-	choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user.ID, user2.ID})
-	choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user2.ID})
+	assert.NoError(t, choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user.ID, user2.ID}))
+	assert.NoError(t, choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user2.ID}))
 
 	assignees, err := choreRepo.GetEligibleAssignees(ctx, chore.ID)
 	if err != nil {
@@ -86,10 +87,10 @@ func TestChoreRepository_GetEligibleAssignees_Empty(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
+	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	assignees, err := choreRepo.GetEligibleAssignees(ctx, chore.ID)
 	if err != nil {
@@ -107,13 +108,13 @@ func TestChoreRepository_SetEligibleAssignees_ClearAll(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	chore, _ := choreRepo.Create(ctx, choreapp.Chore{
+	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:            "Test Chore",
 		CreatedByUserID: user.ID,
-	})
+	}))(t)
 
-	choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user.ID})
-	choreRepo.SetEligibleAssignees(ctx, chore.ID, nil)
+	assert.NoError(t, choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user.ID}))
+	assert.NoError(t, choreRepo.SetEligibleAssignees(ctx, chore.ID, nil))
 
 	assignees, err := choreRepo.GetEligibleAssignees(ctx, chore.ID)
 	if err != nil {

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 
 	"golang.org/x/net/html"
@@ -18,7 +21,7 @@ import (
 
 type RecipeExtractor struct {
 	client              *http.Client
-	validateURL         func(string) error
+	validateURL         func(context.Context, string) error
 	oembedProviders     map[string]string
 	captionEmbedOrigins map[string]string
 }
@@ -50,7 +53,7 @@ func (extractor *RecipeExtractor) fetchDocument(ctx context.Context, rawURL stri
 	if err != nil {
 		return nil, rawURL, fmt.Errorf("fetching URL: %w", err)
 	}
-	defer response.Body.Close()
+	defer cleanup.Close(response.Body)
 
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return nil, rawURL, fmt.Errorf("unexpected status %d", response.StatusCode)
@@ -105,16 +108,18 @@ func extractFromJSONLD(document *html.Node) (recipeapp.Recipe, bool) {
 }
 
 func findJSONLDScripts(node *html.Node, results *[]string) {
-	if node.Type == html.ElementNode && node.Data == "script" {
-		if getAttr(node, "type") == "application/ld+json" {
-			if node.FirstChild != nil && node.FirstChild.Type == html.TextNode {
-				*results = append(*results, node.FirstChild.Data)
-			}
-		}
+	if isJSONLDScript(node) {
+		*results = append(*results, node.FirstChild.Data)
 	}
 	for child := node.FirstChild; child != nil; child = child.NextSibling {
 		findJSONLDScripts(child, results)
 	}
+}
+
+func isJSONLDScript(node *html.Node) bool {
+	return node.Type == html.ElementNode && node.Data == "script" &&
+		getAttr(node, "type") == "application/ld+json" &&
+		node.FirstChild != nil && node.FirstChild.Type == html.TextNode
 }
 
 func findRecipeObject(data any) (map[string]any, bool) {
@@ -124,17 +129,18 @@ func findRecipeObject(data any) (map[string]any, bool) {
 			return value, true
 		}
 		if graph, ok := value["@graph"].([]any); ok {
-			for _, item := range graph {
-				if dict, ok := item.(map[string]any); ok && isRecipeType(dict) {
-					return dict, true
-				}
-			}
+			return firstRecipeObject(graph)
 		}
 	case []any:
-		for _, item := range value {
-			if dict, ok := item.(map[string]any); ok && isRecipeType(dict) {
-				return dict, true
-			}
+		return firstRecipeObject(value)
+	}
+	return nil, false
+}
+
+func firstRecipeObject(items []any) (map[string]any, bool) {
+	for _, item := range items {
+		if dict, ok := item.(map[string]any); ok && isRecipeType(dict) {
+			return dict, true
 		}
 	}
 	return nil, false
@@ -189,106 +195,108 @@ func extractIngredients(recipe map[string]any) []string {
 	}
 	var result []string
 	for _, item := range items {
-		if str, ok := item.(string); ok {
-			trimmed := strings.TrimSpace(htmlDecode(str))
-			if trimmed != "" {
-				result = append(result, trimmed)
-			}
+		if text, ok := item.(string); ok {
+			result = appendDecoded(result, text)
 		}
 	}
 	return result
 }
 
-func extractSteps(recipe map[string]any) []string {
-	instructions, ok := recipe["recipeInstructions"]
-	if !ok {
-		return nil
+// appendDecoded adds the text with entities decoded, unless it is blank.
+func appendDecoded(result []string, text string) []string {
+	trimmed := strings.TrimSpace(htmlDecode(text))
+	if trimmed == "" {
+		return result
 	}
+	return append(result, trimmed)
+}
 
+func extractSteps(recipe map[string]any) []string {
 	var result []string
-
-	switch value := instructions.(type) {
+	switch value := recipe["recipeInstructions"].(type) {
 	case string:
 		for _, line := range strings.Split(value, "\n") {
-			trimmed := strings.TrimSpace(htmlDecode(line))
-			if trimmed != "" {
-				result = append(result, trimmed)
-			}
+			result = appendDecoded(result, line)
 		}
 	case []any:
 		for _, item := range value {
-			switch step := item.(type) {
-			case string:
-				trimmed := strings.TrimSpace(htmlDecode(step))
-				if trimmed != "" {
-					result = append(result, trimmed)
-				}
-			case map[string]any:
-				stepType, _ := step["@type"].(string)
-				if stepType == "HowToSection" {
-					if sectionItems, ok := step["itemListElement"].([]any); ok {
-						for _, sectionItem := range sectionItems {
-							if sectionStep, ok := sectionItem.(map[string]any); ok {
-								if text := stringField(sectionStep, "text"); text != "" {
-									result = append(result, htmlDecode(text))
-								}
-							}
-						}
-					}
-				} else if text := stringField(step, "text"); text != "" {
-					result = append(result, htmlDecode(text))
-				}
-			}
+			result = appendInstruction(result, item)
 		}
 	}
+	return result
+}
 
+func appendInstruction(result []string, item any) []string {
+	switch step := item.(type) {
+	case string:
+		return appendDecoded(result, step)
+	case map[string]any:
+		if stringField(step, "@type") == "HowToSection" {
+			return appendSection(result, step)
+		}
+		return appendStepText(result, step)
+	}
+	return result
+}
+
+func appendSection(result []string, section map[string]any) []string {
+	items, ok := section["itemListElement"].([]any)
+	if !ok {
+		return result
+	}
+	for _, item := range items {
+		if step, ok := item.(map[string]any); ok {
+			result = appendStepText(result, step)
+		}
+	}
+	return result
+}
+
+func appendStepText(result []string, step map[string]any) []string {
+	if text := stringField(step, "text"); text != "" {
+		return append(result, htmlDecode(text))
+	}
 	return result
 }
 
 func extractImageURL(recipe map[string]any) string {
-	switch value := recipe["image"].(type) {
+	return imageURLFrom(firstOrSelf(recipe["image"]))
+}
+
+func imageURLFrom(image any) string {
+	switch value := image.(type) {
 	case string:
 		return value
-	case []any:
-		if len(value) > 0 {
-			if str, ok := value[0].(string); ok {
-				return str
-			}
-			if obj, ok := value[0].(map[string]any); ok {
-				if u, ok := obj["url"].(string); ok {
-					return u
-				}
-			}
-		}
 	case map[string]any:
-		if u, ok := value["url"].(string); ok {
-			return u
+		if address, ok := value["url"].(string); ok {
+			return address
 		}
 	}
 	return ""
 }
 
 func extractServings(recipe map[string]any) *int {
-	switch value := recipe["recipeYield"].(type) {
+	switch value := firstOrSelf(recipe["recipeYield"]).(type) {
 	case float64:
-		n := int(value)
-		return &n
+		count := int(value)
+		return &count
 	case string:
-		if n := firstInt(value); n > 0 {
-			return &n
-		}
-	case []any:
-		if len(value) > 0 {
-			switch first := value[0].(type) {
-			case float64:
-				n := int(first)
-				return &n
-			case string:
-				if n := firstInt(first); n > 0 {
-					return &n
-				}
-			}
-		}
+		return positiveInt(value)
+	}
+	return nil
+}
+
+// firstOrSelf unwraps fields that schema.org allows as a value or a list.
+func firstOrSelf(field any) any {
+	if list, ok := field.([]any); ok && len(list) > 0 {
+		return list[0]
+	}
+	return field
+}
+
+func positiveInt(text string) *int {
+	if count := firstInt(text); count > 0 {
+		return &count
 	}
 	return nil
 }
@@ -300,8 +308,16 @@ func firstInt(text string) int {
 	if match == "" {
 		return 0
 	}
-	n, _ := strconv.Atoi(match)
-	return n
+	return parseCount(match)
+}
+
+// parseCount treats unreadable numbers in scraped pages as zero.
+func parseCount(text string) int {
+	count, err := strconv.Atoi(text)
+	if err != nil {
+		return 0
+	}
+	return count
 }
 
 // FormatDuration converts an ISO 8601 duration (e.g. "PT1H30M") to a human-readable string.
@@ -319,11 +335,11 @@ func FormatDuration(iso string) string {
 	var hours, minutes int
 
 	if idx := strings.Index(remaining, "H"); idx >= 0 {
-		hours, _ = strconv.Atoi(remaining[:idx])
+		hours = parseCount(remaining[:idx])
 		remaining = remaining[idx+1:]
 	}
 	if idx := strings.Index(remaining, "M"); idx >= 0 {
-		minutes, _ = strconv.Atoi(remaining[:idx])
+		minutes = parseCount(remaining[:idx])
 	}
 
 	if hours == 0 && minutes == 0 {
@@ -332,107 +348,74 @@ func FormatDuration(iso string) string {
 
 	var parts []string
 	if hours > 0 {
-		suffix := " hr"
-		if hours > 1 {
-			suffix = " hrs"
-		}
-		parts = append(parts, strconv.Itoa(hours)+suffix)
+		parts = append(parts, quantity(hours, "hr"))
 	}
 	if minutes > 0 {
-		suffix := " min"
-		if minutes > 1 {
-			suffix = " mins"
-		}
-		parts = append(parts, strconv.Itoa(minutes)+suffix)
+		parts = append(parts, quantity(minutes, "min"))
 	}
 	return strings.Join(parts, " ")
 }
 
-func extractFromMicrodata(document *html.Node) (recipeapp.Recipe, bool) {
-	var ingredients []string
-	var steps []string
-	var title string
-	var imageURL string
-	var prepTime string
-	var cookTime string
-	var servings *int
-
-	var walk func(*html.Node)
-	walk = func(node *html.Node) {
-		if node.Type == html.ElementNode {
-			itemprop := getAttr(node, "itemprop")
-			switch itemprop {
-			case "recipeIngredient", "ingredients":
-				if text := textContent(node); text != "" {
-					ingredients = append(ingredients, text)
-				}
-			case "recipeInstructions":
-				if text := textContent(node); text != "" {
-					for _, line := range strings.Split(text, "\n") {
-						trimmed := strings.TrimSpace(line)
-						if trimmed != "" {
-							steps = append(steps, trimmed)
-						}
-					}
-				}
-			case "name":
-				if title == "" {
-					if text := textContent(node); text != "" {
-						title = text
-					}
-				}
-			case "image":
-				if imageURL == "" {
-					if src := getAttr(node, "src"); src != "" {
-						imageURL = src
-					} else if content := getAttr(node, "content"); content != "" {
-						imageURL = content
-					}
-				}
-			case "prepTime":
-				if content := getAttr(node, "content"); content != "" {
-					prepTime = FormatDuration(content)
-				} else if datetime := getAttr(node, "datetime"); datetime != "" {
-					prepTime = FormatDuration(datetime)
-				}
-			case "cookTime":
-				if content := getAttr(node, "content"); content != "" {
-					cookTime = FormatDuration(content)
-				} else if datetime := getAttr(node, "datetime"); datetime != "" {
-					cookTime = FormatDuration(datetime)
-				}
-			case "recipeYield":
-				if content := getAttr(node, "content"); content != "" {
-					if n := firstInt(content); n > 0 {
-						servings = &n
-					}
-				} else if text := textContent(node); text != "" {
-					if n := firstInt(text); n > 0 {
-						servings = &n
-					}
-				}
-			}
-		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			walk(child)
-		}
+func quantity(count int, unit string) string {
+	if count > 1 {
+		unit += "s"
 	}
-	walk(document)
+	return strconv.Itoa(count) + " " + unit
+}
 
-	found := len(ingredients) > 0 || len(steps) > 0 || title != ""
+func extractFromMicrodata(document *html.Node) (recipeapp.Recipe, bool) {
+	var recipe recipeapp.Recipe
+	collectMicrodata(document, &recipe)
+	found := len(recipe.Ingredients) > 0 || len(recipe.Steps) > 0 || recipe.Title != ""
 	if !found {
 		return recipeapp.Recipe{}, false
 	}
+	return recipe, true
+}
 
-	return recipeapp.Recipe{
-		Title:       title,
-		Ingredients: ingredients,
-		Steps:       steps,
-		PrepTime:    prepTime,
-		CookTime:    cookTime,
-		Servings:    servings,
-		ImageURL:    imageURL,
-	}, true
+func collectMicrodata(node *html.Node, recipe *recipeapp.Recipe) {
+	if node.Type == html.ElementNode {
+		applyMicrodata(node, recipe)
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		collectMicrodata(child, recipe)
+	}
+}
+
+func applyMicrodata(node *html.Node, recipe *recipeapp.Recipe) {
+	switch getAttr(node, "itemprop") {
+	case "recipeIngredient", "ingredients":
+		recipe.Ingredients = appendLines(recipe.Ingredients, textContent(node))
+	case "recipeInstructions":
+		recipe.Steps = appendLines(recipe.Steps, strings.Split(textContent(node), "\n")...)
+	case "name":
+		recipe.Title = cmp.Or(recipe.Title, textContent(node))
+	case "image":
+		recipe.ImageURL = cmp.Or(recipe.ImageURL, getAttr(node, "src"), getAttr(node, "content"))
+	case "prepTime":
+		applyDuration(node, &recipe.PrepTime)
+	case "cookTime":
+		applyDuration(node, &recipe.CookTime)
+	case "recipeYield":
+		if servings := positiveInt(cmp.Or(getAttr(node, "content"), textContent(node))); servings != nil {
+			recipe.Servings = servings
+		}
+	}
+}
+
+func appendLines(result []string, lines ...string) []string {
+	for _, line := range lines {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+	return result
+}
+
+func applyDuration(node *html.Node, duration *string) {
+	if value := cmp.Or(getAttr(node, "content"), getAttr(node, "datetime")); value != "" {
+		*duration = FormatDuration(value)
+	}
 }
 
 func getAttr(node *html.Node, key string) string {

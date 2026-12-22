@@ -7,8 +7,10 @@ import (
 	"time"
 )
 
-var ErrReload = errors.New("category reload failed")
-var ErrNotFound = errors.New("category not found")
+var (
+	ErrReload   = errors.New("category reload failed")
+	ErrNotFound = errors.New("category not found")
+)
 
 type Category struct {
 	ID              string
@@ -37,9 +39,11 @@ func (service *Service) List(ctx context.Context) ([]Category, error) {
 	copy(result, items)
 	return result, nil
 }
+
 func (service *Service) Create(ctx context.Context, name, creatorID string) (Category, error) {
 	return service.store.Create(ctx, Category{Name: name, CreatedByUserID: creatorID})
 }
+
 func (service *Service) Update(ctx context.Context, id, name string) (Category, error) {
 	if err := service.store.Update(ctx, id, name); err != nil {
 		return Category{}, err
@@ -50,6 +54,7 @@ func (service *Service) Update(ctx context.Context, id, name string) (Category, 
 	}
 	return category, nil
 }
+
 func (service *Service) Delete(ctx context.Context, id string) error {
 	return service.store.Delete(ctx, id)
 }

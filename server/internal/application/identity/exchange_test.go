@@ -20,12 +20,14 @@ type usersFake struct {
 func (u *usersFake) LookupIdentityUser(context.Context, string) (app.User, bool, error) {
 	return u.user, u.exists, nil
 }
+
 func (u *usersFake) Count(context.Context) (int, error) {
 	if u.exists {
 		return 1, nil
 	}
 	return 0, nil
 }
+
 func (u *usersFake) CreateIdentityUser(_ context.Context, user app.User) (app.User, error) {
 	user.ID = "user"
 	u.user = user
@@ -47,6 +49,7 @@ func (s *tokensFake) FindClientTokens(_ context.Context, user, name string) ([]a
 	}
 	return result, nil
 }
+
 func (s *tokensFake) Delete(_ context.Context, id string) error {
 	for i, token := range s.tokens {
 		if token.ID == id {
@@ -56,6 +59,7 @@ func (s *tokensFake) Delete(_ context.Context, id string) error {
 	}
 	return nil
 }
+
 func (s *tokensFake) CreateManagedToken(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
 	if s.createErr != nil {
 		return app.TokenRecord{}, s.createErr
@@ -64,6 +68,7 @@ func (s *tokensFake) CreateManagedToken(_ context.Context, token app.TokenRecord
 	s.tokens = append(s.tokens, token)
 	return token, nil
 }
+
 func TestFirstExchangeCreatesAdminAndReplacesOnlyWebToken(t *testing.T) {
 	users := &usersFake{}
 	tokens := &tokensFake{tokens: []app.TokenRecord{{ID: "ios", Name: "iOS App", CreatedByUserID: "user"}, {ID: "web", Name: "Web App", CreatedByUserID: "user"}}}

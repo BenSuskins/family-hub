@@ -11,6 +11,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type fakeReminderSender struct {
@@ -144,39 +145,25 @@ func TestChoreReminderUsesHouseholdDateAndDaylightSaving(t *testing.T) {
 			ctx := context.Background()
 			database := testutil.NewTestDatabase(t)
 			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "timezone", Email: "timezone@example.com", Name: "Timezone", Role: models.RoleMember})
-			if err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, err)
 			settings := repository.NewSettingsRepository(database)
-			if err := settings.Set(ctx, "chore_reminders", `{"enabled":true,"times":["10:00","16:30"]}`); err != nil {
-				t.Fatal(err)
-			}
-			if err := settings.Set(ctx, "home_info", `{"timezone":"`+example.timezone+`"}`); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, settings.Set(ctx, "chore_reminders", `{"enabled":true,"times":["10:00","16:30"]}`))
+			assert.NoError(t, settings.Set(ctx, "home_info", `{"timezone":"`+example.timezone+`"}`))
 			devices := repository.NewNotificationRepository(database)
-			if err := devices.Register(ctx, notifications.Device{ID: "phone", UserID: user.ID, Token: "token", Environment: "production"}); err != nil {
-				t.Fatal(err)
-			}
-			now, _ := time.Parse(time.RFC3339, example.instant)
-			location, _ := time.LoadLocation(example.timezone)
+			assert.NoError(t, devices.Register(ctx, notifications.Device{ID: "phone", UserID: user.ID, Token: "token", Environment: "production"}))
+			now := assert.Must(time.Parse(time.RFC3339, example.instant))(t)
+			location := assert.Must(time.LoadLocation(example.timezone))(t)
 			local := now.In(location)
 			date := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 			chores := repository.NewChoreRepository(database)
-			if _, err := chores.Create(ctx, choreapp.Chore{Name: "Today", CreatedByUserID: user.ID, DueDate: &date, Status: choredomain.StatusPending}); err != nil {
-				t.Fatal(err)
-			}
+			assert.Must(chores.Create(ctx, choreapp.Chore{Name: "Today", CreatedByUserID: user.ID, DueDate: &date, Status: choredomain.StatusPending}))(t)
 			sender := &fakeReminderSender{}
 			service := notifications.NewChoreReminderService(NewReminderConfig(settings), NewReminderChores(chores), devices, sender)
-			if err := service.Check(ctx, now.Add(-time.Second)); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, service.Check(ctx, now.Add(-time.Second)))
 			if len(sender.counts) != 0 {
 				t.Fatal("sent before scheduled time")
 			}
-			if err := service.Check(ctx, now); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, service.Check(ctx, now))
 			if len(sender.counts) != 1 || sender.counts[0] != 1 {
 				t.Fatalf("missing local-day reminder: %v", sender.counts)
 			}
@@ -229,32 +216,22 @@ func TestChoreReminderRetriesOnlyFailedDevices(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "partial", Email: "partial@example.com", Name: "Partial", Role: models.RoleMember})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	settings := repository.NewSettingsRepository(database)
-	if err := settings.Set(ctx, "chore_reminders", `{"enabled":true,"times":["10:00","16:30"]}`); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, settings.Set(ctx, "chore_reminders", `{"enabled":true,"times":["10:00","16:30"]}`))
 	devices := repository.NewNotificationRepository(database)
 	for _, identifier := range []string{"accepted", "retry", "invalid"} {
-		if err := devices.Register(ctx, notifications.Device{ID: identifier, UserID: user.ID, Token: identifier, Environment: "production"}); err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, devices.Register(ctx, notifications.Device{ID: identifier, UserID: user.ID, Token: identifier, Environment: "production"}))
 	}
 	chores := repository.NewChoreRepository(database)
-	if _, err := chores.Create(ctx, choreapp.Chore{Name: "Overdue", CreatedByUserID: user.ID, Status: choredomain.StatusOverdue}); err != nil {
-		t.Fatal(err)
-	}
+	assert.Must(chores.Create(ctx, choreapp.Chore{Name: "Overdue", CreatedByUserID: user.ID, Status: choredomain.StatusOverdue}))(t)
 	sender := &partialReminderSender{attempts: map[string]int{}}
 	service := notifications.NewChoreReminderService(NewReminderConfig(settings), NewReminderChores(chores), devices, sender)
 	now := time.Date(2026, 10, 18, 9, 0, 0, 0, time.UTC)
 	if err := service.Check(ctx, now); err == nil {
 		t.Fatal("missing failure")
 	}
-	if err := service.Check(ctx, now.Add(30*time.Second)); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, service.Check(ctx, now.Add(30*time.Second)))
 	if sender.attempts["accepted"] != 1 || sender.attempts["retry"] != 2 || sender.attempts["invalid"] != 1 {
 		t.Fatalf("attempts: %v", sender.attempts)
 	}
@@ -263,12 +240,8 @@ func TestChoreReminderRetriesOnlyFailedDevices(t *testing.T) {
 		t.Fatalf("invalid device retained: %v %v", remaining, err)
 	}
 	// Editing a previously sent slot must not repeat it on the same date.
-	if err := settings.Set(ctx, "chore_reminders", `{"enabled":true,"times":["10:01","16:30"]}`); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Check(ctx, now.Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, settings.Set(ctx, "chore_reminders", `{"enabled":true,"times":["10:01","16:30"]}`))
+	assert.NoError(t, service.Check(ctx, now.Add(time.Minute)))
 	if sender.attempts["accepted"] != 1 || sender.attempts["retry"] != 2 {
 		t.Fatalf("schedule edit repeated a reminder: %v", sender.attempts)
 	}

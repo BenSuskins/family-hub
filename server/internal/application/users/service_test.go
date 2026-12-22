@@ -12,8 +12,10 @@ type fakeStore struct {
 	updateErr, findErr error
 }
 
-func (store *fakeStore) List(context.Context) ([]User, error)       { return []User{store.user}, nil }
+func (store *fakeStore) List(context.Context) ([]User, error) { return []User{store.user}, nil }
+
 func (store *fakeStore) Find(context.Context, string) (User, error) { return store.user, store.findErr }
+
 func (store *fakeStore) SetRole(_ context.Context, _ string, role Role) error {
 	store.user.Role = role
 	return store.updateErr

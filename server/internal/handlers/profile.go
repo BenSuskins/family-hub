@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/bensuskins/family-hub/internal/httpresponse"
+
 	"github.com/go-chi/chi/v5"
 )
 
@@ -21,28 +23,28 @@ func NewProfileHandler(userRepo avatarReader) *ProfileHandler {
 	return &ProfileHandler{userRepo: userRepo}
 }
 
-func (handler *ProfileHandler) Serve(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	userID := chi.URLParam(r, "userID")
+func (handler *ProfileHandler) Serve(writer http.ResponseWriter, request *http.Request) {
+	ctx := request.Context()
+	userID := chi.URLParam(request, "userID")
 
 	avatarData, err := handler.userRepo.FindAvatarData(ctx, userID)
 	if err != nil || avatarData == "" {
-		writeJSONError(w, http.StatusNotFound, "avatar not found")
+		writeJSONError(writer, http.StatusNotFound, "avatar not found")
 		return
 	}
 
-	imageBytes, ok := decodeDataURI(avatarData)
-	if !ok {
-		writeJSONError(w, http.StatusNotFound, "avatar not found")
+	imageBytes, found := decodeDataURI(avatarData)
+	if !found {
+		writeJSONError(writer, http.StatusNotFound, "avatar not found")
 		return
 	}
 
-	mimeType, ok := detectImageContentType(imageBytes)
-	if !ok {
-		writeJSONError(w, http.StatusNotFound, "avatar not found")
+	mimeType, found := detectImageContentType(imageBytes)
+	if !found {
+		writeJSONError(writer, http.StatusNotFound, "avatar not found")
 		return
 	}
 
-	w.Header().Set("Content-Type", mimeType)
-	w.Write(imageBytes)
+	writer.Header().Set("Content-Type", mimeType)
+	httpresponse.Write(writer, imageBytes)
 }

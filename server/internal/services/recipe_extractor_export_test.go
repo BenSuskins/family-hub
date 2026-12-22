@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"net/http"
 )
 
@@ -8,7 +9,7 @@ import (
 func NewRecipeExtractorForTest(client *http.Client) *RecipeExtractor {
 	return &RecipeExtractor{
 		client:      client,
-		validateURL: func(string) error { return nil },
+		validateURL: func(context.Context, string) error { return nil },
 	}
 }
 

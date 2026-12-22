@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -8,6 +9,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/bensuskins/family-hub/internal/cleanup"
 
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 
@@ -108,7 +111,7 @@ func (extractor *RecipeExtractor) extractViaOEmbed(ctx context.Context, endpoint
 	if err != nil {
 		return recipeapp.Recipe{}, false
 	}
-	defer response.Body.Close()
+	defer cleanup.Close(response.Body)
 
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return recipeapp.Recipe{}, false
@@ -151,14 +154,14 @@ func (extractor *RecipeExtractor) resolveShortLink(ctx context.Context, rawURL s
 	if err != nil {
 		return rawURL
 	}
-	defer response.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+	defer cleanup.Close(response.Body)
+	drainBody(response.Body)
 
 	if response.Request == nil || response.Request.URL == nil {
 		return rawURL
 	}
 	resolved := response.Request.URL.String()
-	if err := extractor.validateURL(resolved); err != nil {
+	if err := extractor.validateURL(ctx, resolved); err != nil {
 		return rawURL
 	}
 	return resolved
@@ -194,31 +197,29 @@ type pageMetadata struct {
 	Description string
 }
 
+// recordMetaProperty keeps the first value for each property.
+func recordMetaProperty(node *html.Node, properties map[string]string) {
+	key := strings.ToLower(strings.TrimSpace(cmp.Or(getAttr(node, "property"), getAttr(node, "name"))))
+	content := strings.TrimSpace(getAttr(node, "content"))
+	if key == "" || content == "" {
+		return
+	}
+	if _, exists := properties[key]; !exists {
+		properties[key] = content
+	}
+}
+
 func extractMetadata(document *html.Node) pageMetadata {
 	properties := map[string]string{}
 	var documentTitle string
 
 	var walk func(*html.Node)
 	walk = func(node *html.Node) {
-		if node.Type == html.ElementNode {
-			switch node.Data {
-			case "meta":
-				key := getAttr(node, "property")
-				if key == "" {
-					key = getAttr(node, "name")
-				}
-				key = strings.ToLower(strings.TrimSpace(key))
-				content := strings.TrimSpace(getAttr(node, "content"))
-				if key != "" && content != "" {
-					if _, exists := properties[key]; !exists {
-						properties[key] = content
-					}
-				}
-			case "title":
-				if documentTitle == "" {
-					documentTitle = textContent(node)
-				}
-			}
+		if node.Type == html.ElementNode && node.Data == "meta" {
+			recordMetaProperty(node, properties)
+		}
+		if node.Type == html.ElementNode && node.Data == "title" && documentTitle == "" {
+			documentTitle = textContent(node)
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			walk(child)
@@ -310,17 +311,18 @@ func findObjectOfType(data any, wanted string) (map[string]any, bool) {
 			return value, true
 		}
 		if graph, ok := value["@graph"].([]any); ok {
-			for _, item := range graph {
-				if found, ok := findObjectOfType(item, wanted); ok {
-					return found, true
-				}
-			}
+			return firstObjectOfType(graph, wanted)
 		}
 	case []any:
-		for _, item := range value {
-			if found, ok := findObjectOfType(item, wanted); ok {
-				return found, true
-			}
+		return firstObjectOfType(value, wanted)
+	}
+	return nil, false
+}
+
+func firstObjectOfType(items []any, wanted string) (map[string]any, bool) {
+	for _, item := range items {
+		if found, ok := findObjectOfType(item, wanted); ok {
+			return found, true
 		}
 	}
 	return nil, false
@@ -344,13 +346,13 @@ func objectHasType(dict map[string]any, wanted string) bool {
 // page is server rendered and public. It carries the caption and the poster
 // image, which is everything we can hope for from a Reel.
 func (extractor *RecipeExtractor) extractViaCaptionEmbed(ctx context.Context, rawURL string) (recipeapp.Recipe, bool) {
-	origin, ok := extractor.captionEmbedOriginFor(rawURL)
-	if !ok {
+	origin, found := extractor.captionEmbedOriginFor(rawURL)
+	if !found {
 		return recipeapp.Recipe{}, false
 	}
 
-	embedPath, ok := captionEmbedPath(rawURL)
-	if !ok {
+	embedPath, found := captionEmbedPath(rawURL)
+	if !found {
 		return recipeapp.Recipe{}, false
 	}
 
@@ -358,7 +360,7 @@ func (extractor *RecipeExtractor) extractViaCaptionEmbed(ctx context.Context, ra
 	// built from a strictly matched post id, so the request cannot be steered
 	// off the platform by the shared link.
 	embedURL := origin + embedPath
-	if err := extractor.validateURL(embedURL); err != nil {
+	if err := extractor.validateURL(ctx, embedURL); err != nil {
 		return recipeapp.Recipe{}, false
 	}
 

@@ -24,7 +24,7 @@ func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 	settings := repository.NewSettingsRepository(database)
 	handler := NewBinCollectionsHandler(bins.New(services.NewBinScheduleAdapter(settings), services.BinCalendarParser{}, true, time.Now))
 	router := binCollectionsRouter(handler, models.User{ID: "admin", Role: models.RoleAdmin})
-	request, _ := binScheduleUploadRequest(t, "route.ics", testBinScheduleICS)
+	request := binScheduleUploadRequest(t, "route.ics", testBinScheduleICS)
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK {
@@ -34,7 +34,7 @@ func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 	if err != nil || len(schedule.Collections) != 1 || schedule.Collections[0].Name != "Food caddy" {
 		t.Fatalf("unexpected uploaded schedule: %+v, %v", schedule, err)
 	}
-	request, _ = binScheduleUploadRequest(t, "bad.ics", "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")
+	request = binScheduleUploadRequest(t, "bad.ics", "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")
 	recorder = httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusBadRequest {
@@ -48,7 +48,7 @@ func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 
 const testBinScheduleICS = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:food\r\nDTSTART;VALUE=DATE:20990101\r\nSUMMARY:Food Waste\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 
-func binScheduleUploadRequest(t *testing.T, filename, contents string) (*http.Request, string) {
+func binScheduleUploadRequest(t *testing.T, filename, contents string) *http.Request {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -64,15 +64,15 @@ func binScheduleUploadRequest(t *testing.T, filename, contents string) (*http.Re
 	}
 	request := httptest.NewRequest(http.MethodPost, "/api/bin-collections", &body)
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	return request, writer.FormDataContentType()
+	return request
 }
 
 func binCollectionsRouter(handler *BinCollectionsHandler, user models.User) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			ctx := context.WithValue(request.Context(), middleware.UserContextKey, user)
+			next.ServeHTTP(writer, request.WithContext(ctx))
 		})
 	})
 	router.Use(middleware.RequireAdmin)

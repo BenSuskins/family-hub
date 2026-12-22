@@ -9,6 +9,7 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/notifications"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type checkInsFake struct {
@@ -20,9 +21,11 @@ type checkInsFake struct {
 func (fake checkInsFake) CheckInSchedule(_ context.Context, id string) (app.GoalCheckInSchedule, error) {
 	return fake.schedules[id], nil
 }
+
 func (fake checkInsFake) CheckInGoals(_ context.Context, id string) ([]app.CheckInGoal, error) {
 	return fake.goals[id], nil
 }
+
 func (fake checkInsFake) HouseholdLocation(context.Context) (*time.Location, error) {
 	return fake.location, nil
 }
@@ -36,6 +39,7 @@ type checkInDevicesFake struct {
 func (fake *checkInDevicesFake) Devices(context.Context) ([]app.Device, error) {
 	return fake.devices, nil
 }
+
 func (fake *checkInDevicesFake) Claim(_ context.Context, device, date string, slot int, _ time.Time) (string, error) {
 	key := device + "|" + date
 	if slot != 3 || fake.states[key] == "finished" {
@@ -44,10 +48,12 @@ func (fake *checkInDevicesFake) Claim(_ context.Context, device, date string, sl
 	fake.states[key] = "sending"
 	return key, nil
 }
+
 func (fake *checkInDevicesFake) Finish(_ context.Context, id string, retry bool) error {
 	fake.states[id] = map[bool]string{true: "retry", false: "finished"}[retry]
 	return nil
 }
+
 func (fake *checkInDevicesFake) Invalidate(_ context.Context, device app.Device) error {
 	fake.invalidated = append(fake.invalidated, device.ID)
 	return nil
@@ -68,14 +74,13 @@ func (fake *checkInSenderFake) SendMessage(_ context.Context, device app.Device,
 
 func TestGoalCheckInsReachOnlyTheRightPerson(t *testing.T) {
 	location, err := time.LoadLocation("Europe/London")
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	sunday := app.GoalCheckInSchedule{Enabled: true, Weekday: 1, Time: "18:00"}
 	off := sunday
 	off.Enabled = false
 	goals := []app.CheckInGoal{{Title: "Run", Progress: "2 of 3"}}
-	fake := checkInsFake{location: location,
+	fake := checkInsFake{
+		location:  location,
 		schedules: map[string]app.GoalCheckInSchedule{"ben": sunday, "alex": {Enabled: true, Weekday: 7, Time: "09:00"}, "off": off, "idle": sunday},
 		goals:     map[string][]app.CheckInGoal{"ben": goals, "alex": {{Title: "Read", Progress: "4 of 12"}}, "off": goals},
 	}
@@ -97,9 +102,7 @@ func TestGoalCheckInsReachOnlyTheRightPerson(t *testing.T) {
 			sender := &checkInSenderFake{bodies: map[string]string{}}
 			service := app.NewGoalCheckInService(fake, registry, sender)
 			for range 2 {
-				if err := service.Check(context.Background(), test.at); err != nil {
-					t.Fatal(err)
-				}
+				assert.NoError(t, service.Check(context.Background(), test.at))
 			}
 			if !slices.Equal(sender.sent, test.want) {
 				t.Fatalf("sent %v", sender.sent)
@@ -132,7 +135,9 @@ func TestGoalCheckInRetriesAndRemovesInvalidDevices(t *testing.T) {
 			if err := service.Check(context.Background(), now); !errors.Is(err, test.err) {
 				t.Fatalf("got %v", err)
 			}
-			_ = service.Check(context.Background(), now.Add(time.Minute))
+			if err := service.Check(context.Background(), now.Add(time.Minute)); test.attempts > 1 && !errors.Is(err, test.err) {
+				t.Fatalf("retry got %v", err)
+			}
 			if len(sender.sent) != test.attempts || len(registry.invalidated) != test.invalidated {
 				t.Fatalf("sent %v invalidated %v", sender.sent, registry.invalidated)
 			}

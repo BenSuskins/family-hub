@@ -41,6 +41,7 @@ func fromScratchpadRecords(records []scratchpadStrokeRecord) []domain.Stroke {
 	}
 	return strokes
 }
+
 func toScratchpadRecords(strokes []domain.Stroke) []scratchpadStrokeRecord {
 	if strokes == nil {
 		return nil
@@ -57,6 +58,7 @@ func toScratchpadRecords(strokes []domain.Stroke) []scratchpadStrokeRecord {
 	}
 	return records
 }
+
 func (repository *SQLiteScratchpadRepository) Get(ctx context.Context) (domain.Snapshot, error) {
 	var encoded string
 	var updatedAt time.Time
@@ -73,6 +75,7 @@ func (repository *SQLiteScratchpadRepository) Get(ctx context.Context) (domain.S
 	}
 	return domain.Snapshot{Strokes: strokes, UpdatedAt: updatedAt}, nil
 }
+
 func (repository *SQLiteScratchpadRepository) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
 	encoded, err := json.Marshal(toScratchpadRecords(strokes))
 	if err != nil {

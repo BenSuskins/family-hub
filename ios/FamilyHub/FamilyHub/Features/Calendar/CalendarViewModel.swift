@@ -60,8 +60,9 @@ final class CalendarViewModel {
         self.now = now
         self.preferences = preferences
         selectedDate = calendar.startOfDay(for: now())
-        viewMode = preferences?.string(forKey: "calendar.view").flatMap(CalendarViewMode.init(rawValue:)) ?? .month
-        timelineShowsWeek = viewMode == .week
+        let savedMode = preferences?.string(forKey: "calendar.view").flatMap(CalendarViewMode.init(rawValue:)) ?? .month
+        viewMode = savedMode
+        timelineShowsWeek = savedMode == .week
         monthScale = min(2, max(0.6, preferences?.object(forKey: "calendar.monthScale") as? Double ?? 1))
         hourHeight = min(120, max(44, preferences?.object(forKey: "calendar.hourHeight") as? Double ?? 64))
     }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/domain/chores"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestResolutionTransitions(t *testing.T) {
@@ -13,16 +14,12 @@ func TestResolutionTransitions(t *testing.T) {
 	for _, status := range []chores.Status{chores.StatusPending, chores.StatusOverdue} {
 		original := chores.Restore(status)
 		completed, err := original.Complete("member", instant)
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
 		if original.Status() != status || completed.Status() != chores.StatusCompleted || completed.UserID() != "member" || completed.ResolvedAt() != instant {
 			t.Fatalf("invalid completed transition")
 		}
 		skipped, err := original.Skip("member", instant)
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
 		if skipped.Status() != chores.StatusSkipped || original.Status() != status {
 			t.Fatalf("invalid skipped transition")
 		}

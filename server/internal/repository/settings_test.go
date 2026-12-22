@@ -6,6 +6,7 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestSettingsRepository_GetDefault(t *testing.T) {
@@ -45,8 +46,8 @@ func TestSettingsRepository_SetOverwrite(t *testing.T) {
 	repo := repository.NewSettingsRepository(db)
 	ctx := context.Background()
 
-	repo.Set(ctx, "family_name", "Jones")
-	repo.Set(ctx, "family_name", "Williams")
+	assert.NoError(t, repo.Set(ctx, "family_name", "Jones"))
+	assert.NoError(t, repo.Set(ctx, "family_name", "Williams"))
 
 	value, err := repo.Get(ctx, "family_name")
 	if err != nil {

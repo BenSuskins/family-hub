@@ -11,6 +11,7 @@ import (
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 
 	"github.com/bensuskins/family-hub/internal/services"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 const tiktokOEmbedBody = `{
@@ -44,11 +45,11 @@ func TestRecipeExtractor_OEmbedFallback(t *testing.T) {
 				if request.URL.Path == "/oembed" {
 					oembedRequests = append(oembedRequests, request.URL.Query().Get("url"))
 					writer.Header().Set("Content-Type", "application/json")
-					writer.Write([]byte(tiktokOEmbedBody))
+					assert.Write(t, writer, tiktokOEmbedBody)
 					return
 				}
 				writer.WriteHeader(test.status)
-				writer.Write([]byte(test.pageBody))
+				assert.Write(t, writer, test.pageBody)
 			}))
 			defer server.Close()
 
@@ -80,7 +81,7 @@ func TestRecipeExtractor_TitleAndImageOnly(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path == "/oembed" {
 			writer.Header().Set("Content-Type", "application/json")
-			writer.Write([]byte(`{"title":"the BEST garlic butter prawns you will ever make #seafood","thumbnail_url":"https://cdn.example.com/prawns.jpg"}`))
+			assert.Write(t, writer, `{"title":"the BEST garlic butter prawns you will ever make #seafood","thumbnail_url":"https://cdn.example.com/prawns.jpg"}`)
 			return
 		}
 		writer.WriteHeader(http.StatusForbidden)
@@ -105,10 +106,10 @@ func TestRecipeExtractor_TitleAndImageOnly(t *testing.T) {
 func TestRecipeExtractor_ResolvesRelativeImageURL(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "text/html")
-		writer.Write([]byte(`<html><head>
+		assert.Write(t, writer, `<html><head>
 			<meta property="og:title" content="Toad in the Hole">
 			<meta property="og:image" content="/media/toad.jpg">
-		</head><body></body></html>`))
+		</head><body></body></html>`)
 	}))
 	defer server.Close()
 
@@ -153,10 +154,10 @@ func TestRecipeExtractor_InstagramEmbedFallback(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "text/html")
 		if strings.HasSuffix(request.URL.Path, "/embed/captioned/") {
-			writer.Write([]byte(embedPage))
+			assert.Write(t, writer, embedPage)
 			return
 		}
-		writer.Write([]byte(`<html><head><title>Instagram</title></head><body>Log in to continue</body></html>`))
+		assert.Write(t, writer, `<html><head><title>Instagram</title></head><body>Log in to continue</body></html>`)
 	}))
 	defer server.Close()
 

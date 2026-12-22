@@ -130,23 +130,7 @@ func (service *Service) Stats(ctx context.Context, includeDepartures bool) (Stat
 		ChoresToday: []Chore{}, ChoresOverdue: []Chore{}, TodayMeals: []Meal{}, BinCollectionsTomorrow: []BinCollection{},
 		Events: []Event{}, TomorrowEvents: []Event{},
 	}
-	type due struct{ today, overdue []Chore }
-	chores := start(ctx, service.timeout, func(ctx context.Context) (due, error) {
-		today, overdue, err := src.Chores.Due(ctx, now)
-		return due{today, overdue}, err
-	})
-	meals := start(ctx, service.timeout, func(ctx context.Context) ([]Meal, error) {
-		if src.Meals == nil {
-			return nil, nil
-		}
-		return src.Meals.Between(ctx, first, now.AddDate(0, 0, 6).Format(time.DateOnly))
-	})
-	bins := start(ctx, service.timeout, func(ctx context.Context) ([]BinCollection, error) {
-		if src.Bins == nil {
-			return nil, nil
-		}
-		return src.Bins.Collections(ctx)
-	})
+	reads := service.startReads(ctx, now)
 	sections := sectionResults{stats: &result, attempted: 3}
 	// Independent reads start together. Only driving estimates depend on
 	// the calendar. Reuse the events instead of fetching every feed twice.
@@ -170,9 +154,9 @@ func (service *Service) Stats(ctx context.Context, includeDepartures bool) (Stat
 	}
 	collect(&sections, "weather", errors.New("load weather"), forecast, func(value weather.Forecast) { result.Weather = &value })
 	collect(&sections, "departures", errors.New("load departures"), departures, func(value commute.Departures) { result.Departures = &value })
-	collect(&sections, "chores", ErrChores, chores, func(tasks due) { result.addChores(tasks.today, tasks.overdue) })
-	collect(&sections, "meals", ErrWeeklyMeals, meals, func(week []Meal) { result.addMeals(week, first) })
-	collect(&sections, "bins", ErrBins, bins, func(collections []BinCollection) {
+	collect(&sections, "chores", ErrChores, reads.chores, func(tasks dueChores) { result.addChores(tasks.today, tasks.overdue) })
+	collect(&sections, "meals", ErrWeeklyMeals, reads.meals, func(week []Meal) { result.addMeals(week, first) })
+	collect(&sections, "bins", ErrBins, reads.bins, func(collections []BinCollection) {
 		result.addBins(collections, tomorrow.Format(time.DateOnly))
 	})
 	if ctx.Err() != nil {
@@ -182,6 +166,36 @@ func (service *Service) Stats(ctx context.Context, includeDepartures bool) (Stat
 		return Stats{}, errors.Join(sections.failures...)
 	}
 	return result, errors.Join(sections.failures...)
+}
+
+type dueChores struct{ today, overdue []Chore }
+
+type dailyReads struct {
+	chores func() (dueChores, error)
+	meals  func() ([]Meal, error)
+	bins   func() ([]BinCollection, error)
+}
+
+func (service *Service) startReads(ctx context.Context, now time.Time) dailyReads {
+	src := service.sources
+	return dailyReads{
+		chores: start(ctx, service.timeout, func(ctx context.Context) (dueChores, error) {
+			today, overdue, err := src.Chores.Due(ctx, now)
+			return dueChores{today, overdue}, err
+		}),
+		meals: start(ctx, service.timeout, func(ctx context.Context) ([]Meal, error) {
+			if src.Meals == nil {
+				return nil, nil
+			}
+			return src.Meals.Between(ctx, now.Format(time.DateOnly), now.AddDate(0, 0, 6).Format(time.DateOnly))
+		}),
+		bins: start(ctx, service.timeout, func(ctx context.Context) ([]BinCollection, error) {
+			if src.Bins == nil {
+				return nil, nil
+			}
+			return src.Bins.Collections(ctx)
+		}),
+	}
 }
 
 // household reads the home settings and moves now into the home's timezone.

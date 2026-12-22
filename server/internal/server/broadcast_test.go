@@ -15,6 +15,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/google/uuid"
 )
 
@@ -41,15 +42,9 @@ func TestAdminBroadcastIsValidatedAndDoesNotRepeatOnRetry(t *testing.T) {
 	tokens := repository.NewAPITokenRepository(database)
 	for _, role := range []models.Role{models.RoleAdmin, models.RoleMember} {
 		user, err := users.Create(ctx, models.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tokens.Create(ctx, models.APIToken{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
-			t.Fatal(err)
-		}
-		if err := repository.NewNotificationRepository(database).Register(ctx, notifications.Device{ID: string(role), UserID: user.ID, Token: string(role), Environment: "sandbox"}); err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
+		assert.Must(tokens.Create(ctx, models.APIToken{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}))(t)
+		assert.NoError(t, repository.NewNotificationRepository(database).Register(ctx, notifications.Device{ID: string(role), UserID: user.ID, Token: string(role), Environment: "sandbox"}))
 	}
 	sender := &fakeBroadcastSender{attempts: map[string]int{}}
 	started := time.Date(2026, time.April, 8, 17, 0, 0, 0, time.UTC)
@@ -66,9 +61,7 @@ func TestAdminBroadcastIsValidatedAndDoesNotRepeatOnRetry(t *testing.T) {
 		}
 		var result models.BroadcastResult
 		if status == 200 {
-			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
 		}
 		return result
 	}

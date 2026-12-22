@@ -51,7 +51,7 @@ func TestBinUploadFailureResponses(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			handler := NewBinCollectionsHandler(bins.New(&test.store, test.parser, true, time.Now))
-			request, _ := binScheduleUploadRequest(t, "schedule.ics", testBinScheduleICS)
+			request := binScheduleUploadRequest(t, "schedule.ics", testBinScheduleICS)
 			response := httptest.NewRecorder()
 			handler.Upload(response, request)
 			if response.Code != test.status || !strings.Contains(response.Body.String(), test.message) {

@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/bensuskins/family-hub/internal/handlers"
 	"github.com/bensuskins/family-hub/internal/repository"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestTokenAdministrationHTTPContract(t *testing.T) {
@@ -19,66 +22,32 @@ func TestTokenAdministrationHTTPContract(t *testing.T) {
 		token  string
 		status int
 	}{{"", http.StatusUnauthorized}, {"member", http.StatusForbidden}} {
-		response := fixture.request(t, http.MethodPost, "/api/tokens", test.token, `{"name":"Tablet"}`, true)
-		if response.Code != test.status {
-			t.Fatalf("create with %q: %d %s", test.token, response.Code, response.Body.String())
-		}
+		fixture.expect(t, test.status, http.MethodPost, "/api/tokens", test.token, `{"name":"Tablet"}`, true)
 	}
-	response := fixture.request(t, http.MethodPost, "/api/tokens", "admin", `{"name":"Tablet"}`, true)
-	if response.Code != http.StatusCreated {
-		t.Fatalf("create: %d %s", response.Code, response.Body.String())
-	}
+	response := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/tokens", "admin", `{"name":"Tablet"}`, true)
 	var created map[string]string
-	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &created))
 	if len(created) != 3 || created["id"] == "" || created["name"] != "Tablet" || len(created["token"]) != 64 {
 		t.Fatalf("create fields=%v", created)
 	}
-	listed := fixture.request(t, http.MethodGet, "/api/tokens", "admin", "", true)
-	if listed.Code != http.StatusOK {
-		t.Fatalf("list: %d %s", listed.Code, listed.Body.String())
-	}
+	listed := fixture.expect(t, http.StatusOK, http.MethodGet, "/api/tokens", "admin", "", true)
 	var records []map[string]json.RawMessage
-	if err := json.Unmarshal(listed.Body.Bytes(), &records); err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, record := range records {
-		var id string
-		if err := json.Unmarshal(record["ID"], &id); err != nil {
-			t.Fatalf("missing uppercase ID: %v", err)
-		}
-		if id != created["id"] {
-			continue
-		}
-		found = true
-		if len(record) != 7 {
-			t.Fatalf("token fields=%v", record)
-		}
-		for _, key := range []string{"ID", "Name", "TokenHash", "Scope", "CreatedByUserID", "ExpiresAt", "CreatedAt"} {
-			if _, ok := record[key]; !ok {
-				t.Fatalf("missing %s: %v", key, record)
-			}
-		}
-		var hash, scope string
-		if err := json.Unmarshal(record["TokenHash"], &hash); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(record["Scope"], &scope); err != nil {
-			t.Fatal(err)
-		}
-		if hash != repository.HashToken(created["token"]) || scope != "api" {
-			t.Fatalf("hash=%q scope=%q", hash, scope)
-		}
-	}
-	if !found {
+	assert.NoError(t, json.Unmarshal(listed.Body.Bytes(), &records))
+	index := slices.IndexFunc(records, func(record map[string]json.RawMessage) bool {
+		return string(record["ID"]) == strconv.Quote(created["id"])
+	})
+	if index < 0 {
 		t.Fatalf("created token absent from list: %s", listed.Body.String())
 	}
-	denied := fixture.request(t, http.MethodGet, "/api/tokens", "member", "", true)
-	if denied.Code != http.StatusForbidden {
-		t.Fatalf("member list: %d %s", denied.Code, denied.Body.String())
+	record := records[index]
+	assertFields(t, record, "ID", "Name", "TokenHash", "Scope", "CreatedByUserID", "ExpiresAt", "CreatedAt")
+	var hash, scope string
+	assert.NoError(t, json.Unmarshal(record["TokenHash"], &hash))
+	assert.NoError(t, json.Unmarshal(record["Scope"], &scope))
+	if hash != repository.HashToken(created["token"]) || scope != "api" {
+		t.Fatalf("hash=%q scope=%q", hash, scope)
 	}
+	fixture.expect(t, http.StatusForbidden, http.MethodGet, "/api/tokens", "member", "", true)
 }
 
 type emptyManagedTokenStore struct{}

@@ -2,11 +2,13 @@ package calendar_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/application/calendar"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type refreshStore struct {
@@ -73,7 +75,11 @@ func TestStaleFeedReturnsImmediatelyAndRefreshesOnce(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	result := make(chan []calendar.Event, 1)
-	go func() { events, _ := service.Events(ctx, now, now.Add(time.Hour)); result <- events }()
+	go func() {
+		events, err := service.Events(ctx, now, now.Add(time.Hour))
+		assert.Check(t, err)
+		result <- events
+	}()
 	select {
 	case events := <-result:
 		if len(events) != 1 || events[0].ID != "old" {
@@ -124,7 +130,7 @@ func TestForceRefreshWaitsForBackgroundRefresh(t *testing.T) {
 	<-feed.started
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := service.ForceRefreshByID(ctx, "a"); err != context.Canceled {
+	if err := service.ForceRefreshByID(ctx, "a"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("force refresh error=%v", err)
 	}
 	done := make(chan error, 1)

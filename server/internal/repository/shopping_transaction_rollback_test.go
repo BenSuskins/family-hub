@@ -16,6 +16,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type shoppingRollbackFixture struct {
@@ -94,50 +95,50 @@ func TestShoppingPurchaseInsertRollsBackWhenItemUpdateFails(t *testing.T) {
 	}
 }
 
+type shoppingRestockRollsBackAtEachWriteBoundaryCase struct{ name, trigger string }
+
 func TestShoppingRestockRollsBackAtEachWriteBoundary(t *testing.T) {
-	for _, test := range []struct{ name, trigger string }{
+	for _, test := range []shoppingRestockRollsBackAtEachWriteBoundaryCase{
 		{"purchase claim", `CREATE TRIGGER fail_restock BEFORE UPDATE ON shopping_purchases BEGIN SELECT RAISE(ABORT, 'injected restock failure'); END`},
 		{"shopping item", `CREATE TRIGGER fail_restock BEFORE UPDATE ON shopping_items BEGIN SELECT RAISE(ABORT, 'injected restock failure'); END`},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			fixture := newShoppingRollbackFixture(t)
-			ctx := context.Background()
-			purchased := true
-			item, err := fixture.shopping.Update(ctx, fixture.item.ID, domain.Change{Purchased: &purchased, Version: fixture.item.Version})
-			if err != nil || item.PurchaseID == nil {
-				t.Fatalf("purchase = %+v, %v", item, err)
-			}
-			if _, err := fixture.database.ExecContext(ctx, test.trigger); err != nil {
-				t.Fatal(err)
-			}
-			quantity := 3
-			request := domain.Restock{PurchaseID: *item.PurchaseID, Quantity: &quantity}
-			if _, err := fixture.shopping.Restock(ctx, item.ID, request); err == nil || !strings.Contains(err.Error(), "injected restock failure") {
-				t.Fatalf("restock error = %v", err)
-			}
-			stock, err := fixture.inventory.FindItemByID(ctx, fixture.stock.ID)
-			if err != nil || stock.Quantity != fixture.stock.Quantity {
-				t.Fatalf("stock after rollback = %+v, %v", stock, err)
-			}
-			fixture.assertItem(t, item)
-			var unclaimed bool
-			if err := fixture.database.QueryRowContext(ctx, `SELECT restocked_at IS NULL FROM shopping_purchases WHERE id = ?`, *item.PurchaseID).Scan(&unclaimed); err != nil || !unclaimed {
-				t.Fatalf("purchase unclaimed = %v, %v", unclaimed, err)
-			}
-			if _, err := fixture.database.ExecContext(ctx, `DROP TRIGGER fail_restock`); err != nil {
-				t.Fatal(err)
-			}
-			restocked, err := fixture.shopping.Restock(ctx, item.ID, request)
-			if err != nil || !restocked.Restocked || restocked.Version != item.Version+1 {
-				t.Fatalf("retry = %+v, %v", restocked, err)
-			}
-			stock, err = fixture.inventory.FindItemByID(ctx, fixture.stock.ID)
-			if err != nil || stock.Quantity != fixture.stock.Quantity+quantity {
-				t.Fatalf("stock after retry = %+v, %v", stock, err)
-			}
-			if err := fixture.database.QueryRowContext(ctx, `SELECT restocked_at IS NULL FROM shopping_purchases WHERE id = ?`, *item.PurchaseID).Scan(&unclaimed); err != nil || unclaimed {
-				t.Fatalf("purchase unclaimed after retry = %v, %v", unclaimed, err)
-			}
-		})
+		t.Run(test.name, func(t *testing.T) { checkShoppingRestockRollsBackAtEachWriteBoundary(t, test) })
+	}
+}
+
+func checkShoppingRestockRollsBackAtEachWriteBoundary(t *testing.T, test shoppingRestockRollsBackAtEachWriteBoundaryCase) {
+	fixture := newShoppingRollbackFixture(t)
+	ctx := context.Background()
+	purchased := true
+	item, err := fixture.shopping.Update(ctx, fixture.item.ID, domain.Change{Purchased: &purchased, Version: fixture.item.Version})
+	if err != nil || item.PurchaseID == nil {
+		t.Fatalf("purchase = %+v, %v", item, err)
+	}
+	assert.Must(fixture.database.ExecContext(ctx, test.trigger))(t)
+	quantity := 3
+	request := domain.Restock{PurchaseID: *item.PurchaseID, Quantity: &quantity}
+	if _, err := fixture.shopping.Restock(ctx, item.ID, request); err == nil || !strings.Contains(err.Error(), "injected restock failure") {
+		t.Fatalf("restock error = %v", err)
+	}
+	stock, err := fixture.inventory.FindItemByID(ctx, fixture.stock.ID)
+	if err != nil || stock.Quantity != fixture.stock.Quantity {
+		t.Fatalf("stock after rollback = %+v, %v", stock, err)
+	}
+	fixture.assertItem(t, item)
+	var unclaimed bool
+	if err := fixture.database.QueryRowContext(ctx, `SELECT restocked_at IS NULL FROM shopping_purchases WHERE id = ?`, *item.PurchaseID).Scan(&unclaimed); err != nil || !unclaimed {
+		t.Fatalf("purchase unclaimed = %v, %v", unclaimed, err)
+	}
+	assert.Must(fixture.database.ExecContext(ctx, `DROP TRIGGER fail_restock`))(t)
+	restocked, err := fixture.shopping.Restock(ctx, item.ID, request)
+	if err != nil || !restocked.Restocked || restocked.Version != item.Version+1 {
+		t.Fatalf("retry = %+v, %v", restocked, err)
+	}
+	stock, err = fixture.inventory.FindItemByID(ctx, fixture.stock.ID)
+	if err != nil || stock.Quantity != fixture.stock.Quantity+quantity {
+		t.Fatalf("stock after retry = %+v, %v", stock, err)
+	}
+	if err := fixture.database.QueryRowContext(ctx, `SELECT restocked_at IS NULL FROM shopping_purchases WHERE id = ?`, *item.PurchaseID).Scan(&unclaimed); err != nil || unclaimed {
+		t.Fatalf("purchase unclaimed after retry = %v, %v", unclaimed, err)
 	}
 }

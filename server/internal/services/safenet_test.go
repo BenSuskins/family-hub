@@ -10,14 +10,17 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/services"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
+type validateExternalURLCase struct {
+	name    string
+	url     string
+	wantErr bool
+}
+
 func TestValidateExternalURL(t *testing.T) {
-	tests := []struct {
-		name    string
-		url     string
-		wantErr bool
-	}{
+	tests := []validateExternalURLCase{
 		{
 			name:    "valid HTTPS URL",
 			url:     "https://8.8.8.8/recipe",
@@ -81,15 +84,17 @@ func TestValidateExternalURL(t *testing.T) {
 	}
 
 	for _, testCase := range tests {
-		t.Run(testCase.name, func(t *testing.T) {
-			err := services.ValidateExternalURL(t.Context(), testCase.url)
-			if testCase.wantErr && err == nil {
-				t.Errorf("expected error for URL %q, got nil", testCase.url)
-			}
-			if !testCase.wantErr && err != nil {
-				t.Errorf("unexpected error for URL %q: %v", testCase.url, err)
-			}
-		})
+		t.Run(testCase.name, func(t *testing.T) { checkValidateExternalURL(t, testCase) })
+	}
+}
+
+func checkValidateExternalURL(t *testing.T, testCase validateExternalURLCase) {
+	err := services.ValidateExternalURL(t.Context(), testCase.url)
+	if testCase.wantErr && err == nil {
+		t.Errorf("expected error for URL %q, got nil", testCase.url)
+	}
+	if !testCase.wantErr && err != nil {
+		t.Errorf("unexpected error for URL %q: %v", testCase.url, err)
 	}
 }
 
@@ -128,13 +133,13 @@ func TestSafeHTTPClient_BlocksDirectPrivateIP(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		requests.Add(1)
-		writer.Write([]byte("internal secret data"))
+		assert.Write(t, writer, "internal secret data")
 	}))
 	defer server.Close()
 
 	response, err := client.Get(server.URL)
 	if response != nil {
-		response.Body.Close()
+		assert.NoError(t, response.Body.Close())
 	}
 	if err == nil || requests.Load() != 0 {
 		t.Fatalf("private connection: requests=%d, error=%v", requests.Load(), err)

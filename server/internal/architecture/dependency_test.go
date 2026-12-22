@@ -6,9 +6,12 @@ import (
 	"io/fs"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestDomainAndApplicationDependencies(t *testing.T) {
@@ -19,11 +22,8 @@ func TestDomainAndApplicationDependencies(t *testing.T) {
 	internal := filepath.Dir(filepath.Dir(file))
 	for _, layer := range []string{"domain", "application"} {
 		err := filepath.WalkDir(filepath.Join(internal, layer), func(path string, entry fs.DirEntry, walkError error) error {
-			if walkError != nil {
+			if walkError != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return walkError
-			}
-			if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return nil
 			}
 			parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 			if err != nil {
@@ -34,24 +34,30 @@ func TestDomainAndApplicationDependencies(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				prohibited := name == "database/sql" || name == "net/http" || strings.Contains(name, "/internal/repository") || strings.Contains(name, "/internal/handlers") || strings.Contains(name, "/internal/server") || strings.Contains(name, "/internal/services")
-				if layer == "domain" && strings.Contains(name, "/internal/application/") {
-					prohibited = true
-				}
-				if layer == "application" && strings.Contains(name, "/internal/application/") {
-					t.Errorf("%s imports another application package %s", path, name)
-				}
-				if strings.HasSuffix(name, "/internal/models") {
-					t.Errorf("%s imports shared transport models %s", path, name)
-				}
-				if prohibited {
-					t.Errorf("%s imports adapter or transport package %s", path, name)
+				if problem := importProblem(layer, name); problem != "" {
+					t.Errorf("%s imports %s %s", path, problem, name)
 				}
 			}
 			return nil
 		})
-		if err != nil {
-			t.Fatal(err)
+		assert.NoError(t, err)
+	}
+}
+
+func importProblem(layer, name string) string {
+	application := strings.Contains(name, "/internal/application/")
+	switch {
+	case layer == "application" && application:
+		return "another application package"
+	case strings.HasSuffix(name, "/internal/models"):
+		return "shared transport models"
+	case layer == "domain" && application, slices.Contains([]string{"database/sql", "net/http"}, name):
+		return "adapter or transport package"
+	}
+	for _, adapter := range []string{"repository", "handlers", "server", "services"} {
+		if strings.Contains(name, "/internal/"+adapter) {
+			return "adapter or transport package"
 		}
 	}
+	return ""
 }

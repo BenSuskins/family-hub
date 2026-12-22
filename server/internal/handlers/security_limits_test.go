@@ -91,7 +91,7 @@ func TestCopyRestoreDatabasePropagatesReaderErrors(t *testing.T) {
 	expectedError := io.ErrUnexpectedEOF
 	reader := errorReader{err: expectedError}
 	var destination bytes.Buffer
-	if err := copyRestoreDatabase(&destination, reader, 8); err != expectedError {
+	if err := copyRestoreDatabase(&destination, reader, 8); !errors.Is(err, expectedError) {
 		t.Fatalf("expected %v, got %v", expectedError, err)
 	}
 }

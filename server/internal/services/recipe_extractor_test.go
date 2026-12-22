@@ -9,16 +9,19 @@ import (
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 
 	"github.com/bensuskins/family-hub/internal/services"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func intPtr(n int) *int { return &n }
 
+type recipeExtractorExtractCase struct {
+	name string
+	html string
+	want recipeapp.Recipe
+}
+
 func TestRecipeExtractor_Extract(t *testing.T) {
-	tests := []struct {
-		name string
-		html string
-		want recipeapp.Recipe
-	}{
+	tests := []recipeExtractorExtractCase{
 		{
 			name: "JSON-LD top-level Recipe",
 			html: `<html><head><script type="application/ld+json">{
@@ -311,28 +314,28 @@ func TestRecipeExtractor_Extract(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				writer.Header().Set("Content-Type", "text/html")
-				writer.Write([]byte(test.html))
-			}))
-			defer server.Close()
-
-			extractor := services.NewRecipeExtractorForTest(server.Client())
-			got, err := recipeapp.New(extractor, extractor).Import(context.Background(), server.URL)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-
-			assertStringEqual(t, "Title", got.Title, test.want.Title)
-			assertStringSliceEqual(t, "Ingredients", got.Ingredients, test.want.Ingredients)
-			assertStringSliceEqual(t, "Steps", got.Steps, test.want.Steps)
-			assertStringEqual(t, "PrepTime", got.PrepTime, test.want.PrepTime)
-			assertStringEqual(t, "CookTime", got.CookTime, test.want.CookTime)
-			assertStringEqual(t, "ImageURL", got.ImageURL, test.want.ImageURL)
-			assertIntPtrEqual(t, "Servings", got.Servings, test.want.Servings)
-		})
+		t.Run(test.name, func(t *testing.T) { checkRecipeExtractorExtract(t, test) })
 	}
+}
+
+func checkRecipeExtractorExtract(t *testing.T, test recipeExtractorExtractCase) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "text/html")
+		assert.Write(t, writer, test.html)
+	}))
+	defer server.Close()
+
+	extractor := services.NewRecipeExtractorForTest(server.Client())
+	got, err := recipeapp.New(extractor, extractor).Import(context.Background(), server.URL)
+	assert.NoError(t, err, "unexpected error")
+
+	assertStringEqual(t, "Title", got.Title, test.want.Title)
+	assertStringSliceEqual(t, "Ingredients", got.Ingredients, test.want.Ingredients)
+	assertStringSliceEqual(t, "Steps", got.Steps, test.want.Steps)
+	assertStringEqual(t, "PrepTime", got.PrepTime, test.want.PrepTime)
+	assertStringEqual(t, "CookTime", got.CookTime, test.want.CookTime)
+	assertStringEqual(t, "ImageURL", got.ImageURL, test.want.ImageURL)
+	assertIntPtrEqual(t, "Servings", got.Servings, test.want.Servings)
 }
 
 func TestFormatDuration(t *testing.T) {

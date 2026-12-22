@@ -11,6 +11,7 @@ import (
 
 	app "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/bensuskins/family-hub/internal/services"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestOIDCProviderClassifiesResponsesAndLimitsBody(t *testing.T) {
@@ -33,7 +34,7 @@ func TestOIDCProviderClassifiesResponsesAndLimitsBody(t *testing.T) {
 					t.Error("missing bearer token")
 				}
 				writer.WriteHeader(test.status)
-				_, _ = writer.Write([]byte(test.body))
+				assert.Write(t, writer, test.body)
 			}))
 			defer server.Close()
 			provider := services.NewOIDCProvider(server.URL, server.Client())

@@ -14,6 +14,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/google/uuid"
 )
 
@@ -22,25 +23,17 @@ func TestRestockAndStockChangePreserveBothUpdates(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "restock-stock-race", Email: "restock-stock@example.com", Name: "Member", Role: models.RoleMember})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	inventory := repository.NewInventoryRepository(database)
 	area, err := inventory.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	shopping := shoppingapp.New(repository.NewShoppingRepository(database, repository.NewShoppingInventory), uuid.NewString, time.Now)
 	stock := inventoryapp.NewStockService(inventory)
 	for iteration := range 8 {
 		item, err := inventory.CreateItem(ctx, inventorydomain.Item{AreaID: area.ID, Name: fmt.Sprintf("Item %d", iteration), TrackingMode: inventorydomain.TrackingModeCount, Quantity: 5, CreatedByUserID: user.ID})
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
 		entry, err := shopping.Create(ctx, item.Name, &item.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
 		purchased := true
 		entry, err = shopping.Update(ctx, entry.ID, shoppingdomain.Change{Version: entry.Version, Purchased: &purchased})
 		if err != nil || entry.PurchaseID == nil {
@@ -60,9 +53,7 @@ func TestRestockAndStockChangePreserveBothUpdates(t *testing.T) {
 		for range 2 {
 			select {
 			case err := <-results:
-				if err != nil {
-					t.Fatal(err)
-				}
+				assert.NoError(t, err)
 			case <-ctx.Done():
 				t.Fatalf("concurrent operations did not finish: %v", ctx.Err())
 			}
@@ -71,9 +62,7 @@ func TestRestockAndStockChangePreserveBothUpdates(t *testing.T) {
 		if err != nil || updated.Quantity != 10 {
 			t.Fatalf("stock %+v: %v", updated, err)
 		}
-		if _, err := shopping.Restock(ctx, entry.ID, request); err != nil {
-			t.Fatal(err)
-		}
+		assert.Must(shopping.Restock(ctx, entry.ID, request))(t)
 		updated, err = inventory.FindItemByID(ctx, item.ID)
 		if err != nil || updated.Quantity != 10 {
 			t.Fatalf("repeated restock changed stock %+v: %v", updated, err)

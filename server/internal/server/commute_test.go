@@ -10,6 +10,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestCommuteRouteRequiresBearerToken(t *testing.T) {
@@ -29,7 +30,7 @@ func TestCommuteRouteRequiresBearerToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		writer.Write([]byte(`{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":[]}`))
+		assert.Write(t, writer, `{"generatedAt":"2026-10-18T08:00:00+01:00","trainServices":[]}`)
 	}))
 	t.Cleanup(provider.Close)
 	configuration := config.Config{HuxleyBaseURL: provider.URL, HuxleyAccessToken: "test-provider-token"}

@@ -10,6 +10,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type displaySettingsFake struct{ item *app.Display }
@@ -73,19 +74,11 @@ func TestDisplaySettingsStoreContract(t *testing.T) {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
 			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "display-settings", Email: "display-settings@example.com", Name: "Admin", Role: models.RoleAdmin})
-			if err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, err)
 			store := repository.NewDisplayPairingRepository(database)
-			if err := store.CreateChallenge(ctx, "display", "hash", time.Now().Add(5*time.Minute)); err != nil {
-				t.Fatal(err)
-			}
-			if err := store.ApproveChallenge(ctx, "display", "hash", "Kitchen", user.ID); err != nil {
-				t.Fatal(err)
-			}
-			if err := store.ClaimChallenge(ctx, "display", "hash", "display-token"); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, store.CreateChallenge(ctx, "display", "hash", time.Now().Add(5*time.Minute)))
+			assert.NoError(t, store.ApproveChallenge(ctx, "display", "hash", "Kitchen", user.ID))
+			assert.NoError(t, store.ClaimChallenge(ctx, "display", "hash", "display-token"))
 			return store
 		},
 	}
@@ -93,24 +86,16 @@ func TestDisplaySettingsStoreContract(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			service := app.NewSettings(factory(t))
 			ctx := context.Background()
-			if err := service.UpdateSections(ctx, "display", []string{"calendar", "weather"}); err != nil {
-				t.Fatal(err)
-			}
-			if err := service.UpdateDetails(ctx, "display", "Hall"); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, service.UpdateSections(ctx, "display", []string{"calendar", "weather"}))
+			assert.NoError(t, service.UpdateDetails(ctx, "display", "Hall"))
 			p := app.CommutePreferences{ToWork: app.CommuteSchedule{Weekdays: []int{2, 3}, Start: "06:30", End: "09:30"}, TrainCount: 3}
 			p.HomeStationCode = "KEL"
-			if err := service.UpdateCommutePreferences(ctx, "display", p); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, service.UpdateCommutePreferences(ctx, "display", p))
 			item, err := service.FindByID(ctx, "display")
 			if err != nil || item.Name != "Hall" || len(item.EnabledSections) != 2 || item.CommutePreferences.HomeStationCode != "KEL" {
 				t.Fatalf("display=%+v err=%v", item, err)
 			}
-			if err := service.Revoke(ctx, "display"); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, service.Revoke(ctx, "display"))
 			if _, err := service.FindByID(ctx, "display"); !errors.Is(err, app.ErrDisplayNotFound) {
 				t.Fatalf("missing error=%v", err)
 			}

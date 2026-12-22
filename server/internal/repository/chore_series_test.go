@@ -10,6 +10,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func createTestUserNamed(t *testing.T, repo *repository.SQLiteUserRepository, name string) models.User {
@@ -128,7 +129,7 @@ func TestChoreSeriesRepository_RotationCursorAndEligible(t *testing.T) {
 	if err := seriesRepo.MarkDeleted(ctx, series.ID); err != nil {
 		t.Fatalf("mark deleted: %v", err)
 	}
-	found, _ = seriesRepo.FindByID(ctx, series.ID)
+	found = assert.Must(seriesRepo.FindByID(ctx, series.ID))(t)
 	if found.DeletedAt == nil {
 		t.Error("expected deleted_at to be set after MarkDeleted")
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestDisplayPairingRoutesEnforceScopeAndRevocation(t *testing.T) {
@@ -21,19 +22,11 @@ func TestDisplayPairingRoutesEnforceScopeAndRevocation(t *testing.T) {
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
 	admin, err := users.Create(ctx, models.User{OIDCSubject: "pair-route-admin", Email: "pair-route@example.com", Name: "Admin", Role: models.RoleAdmin})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = tokens.Create(ctx, models.APIToken{Name: "Web App", TokenHash: repository.HashToken("admin-token"), Scope: models.TokenScopeAPI, CreatedByUserID: admin.ID}); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
+	assert.Must(tokens.Create(ctx, models.APIToken{Name: "Web App", TokenHash: repository.HashToken("admin-token"), Scope: models.TokenScopeAPI, CreatedByUserID: admin.ID}))(t)
 	member, err := users.Create(ctx, models.User{OIDCSubject: "pair-route-member", Email: "pair-member@example.com", Name: "Member", Role: models.RoleMember})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = tokens.Create(ctx, models.APIToken{Name: "Web App", TokenHash: repository.HashToken("member-token"), Scope: models.TokenScopeAPI, CreatedByUserID: member.ID}); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
+	assert.Must(tokens.Create(ctx, models.APIToken{Name: "Web App", TokenHash: repository.HashToken("member-token"), Scope: models.TokenScopeAPI, CreatedByUserID: member.ID}))(t)
 	application := New(database, config.Config{}, nil)
 	for _, test := range []struct {
 		method string
@@ -61,9 +54,7 @@ func TestDisplayPairingRoutesEnforceScopeAndRevocation(t *testing.T) {
 		ID   string `json:"challengeId"`
 		Code string `json:"pairingCode"`
 	}
-	if err := json.NewDecoder(response.Body).Decode(&challenge); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.NewDecoder(response.Body).Decode(&challenge))
 	request = httptest.NewRequest(http.MethodPost, "/api/display-pairing/challenges/"+challenge.ID+"/approve", strings.NewReader(`{"name":"Kitchen","pairingCode":"`+challenge.Code+`"}`))
 	request.Header.Set("Authorization", "Bearer admin-token")
 	response = httptest.NewRecorder()
@@ -80,9 +71,17 @@ func TestDisplayPairingRoutesEnforceScopeAndRevocation(t *testing.T) {
 	var claimed struct {
 		Token string `json:"token"`
 	}
-	if err := json.NewDecoder(response.Body).Decode(&claimed); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.NewDecoder(response.Body).Decode(&claimed))
+	checkClaimedDisplay(t, application, request, response, challenge, claimed)
+}
+
+func checkClaimedDisplay(t *testing.T, application *Server, request *http.Request, response *httptest.ResponseRecorder, challenge struct {
+	ID   string "json:\"challengeId\""
+	Code string "json:\"pairingCode\""
+}, claimed struct {
+	Token string "json:\"token\""
+},
+) {
 	settingsRequest := httptest.NewRequest(http.MethodGet, "/api/display/settings", nil)
 	settingsRequest.Header.Set("Authorization", "Bearer "+claimed.Token)
 	settingsResponse := httptest.NewRecorder()
@@ -90,9 +89,7 @@ func TestDisplayPairingRoutesEnforceScopeAndRevocation(t *testing.T) {
 	var settings struct {
 		EnabledSections []string `json:"enabledSections"`
 	}
-	if err := json.NewDecoder(settingsResponse.Body).Decode(&settings); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.NewDecoder(settingsResponse.Body).Decode(&settings))
 	if settingsResponse.Code != http.StatusOK || !slices.Contains(settings.EnabledSections, "inventory") {
 		t.Fatalf("new display settings = %d %v, expected inventory enabled", settingsResponse.Code, settings.EnabledSections)
 	}
@@ -113,9 +110,7 @@ func TestDisplayPairingRoutesEnforceScopeAndRevocation(t *testing.T) {
 	settingsRequest.Header.Set("Authorization", "Bearer "+claimed.Token)
 	settingsResponse = httptest.NewRecorder()
 	application.router.ServeHTTP(settingsResponse, settingsRequest)
-	if err := json.NewDecoder(settingsResponse.Body).Decode(&settings); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.NewDecoder(settingsResponse.Body).Decode(&settings))
 	if !slices.Equal(settings.EnabledSections, []string{"calendar"}) {
 		t.Fatalf("saved sections changed unexpectedly: %v", settings.EnabledSections)
 	}

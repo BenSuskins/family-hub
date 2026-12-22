@@ -122,13 +122,13 @@ func (service *Service) ClearPurchased(ctx context.Context) error {
 	return service.store.ClearPurchased(ctx)
 }
 
-func (service *Service) Restock(ctx context.Context, id string, request domain.Restock) (domain.Item, error) {
+func (service *Service) Restock(ctx context.Context, identifier string, request domain.Restock) (domain.Item, error) {
 	request.Quantity = copyInt(request.Quantity)
 	request.Level = copyInt(request.Level)
 	var item domain.Item
 	err := service.store.Transact(ctx, func(transaction Transaction) (bool, error) {
 		var err error
-		aggregate, err := transaction.Find(ctx, id)
+		aggregate, err := transaction.Find(ctx, identifier)
 		item = aggregate.Snapshot()
 		if err != nil {
 			return false, err

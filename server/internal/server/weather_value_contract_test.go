@@ -20,8 +20,5 @@ func TestWeatherSetupContract(t *testing.T) {
 			t.Fatalf("%s: %d %s (%v)", endpoint.path, response.Code, response.Body.String(), err)
 		}
 	}
-	unauthorized := fixture.request(t, http.MethodGet, "/api/weather", "invalid", "", false)
-	if unauthorized.Code != http.StatusUnauthorized {
-		t.Fatalf("unauthorized: %d %s", unauthorized.Code, unauthorized.Body.String())
-	}
+	fixture.expect(t, http.StatusUnauthorized, http.MethodGet, "/api/weather", "invalid", "", false)
 }

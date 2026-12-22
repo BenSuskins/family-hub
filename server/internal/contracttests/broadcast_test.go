@@ -11,6 +11,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type broadcastStoreFake struct {
@@ -65,67 +66,67 @@ func TestBroadcastStoreContract(t *testing.T) {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
 			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "broadcast-contract", Email: "broadcast@example.com", Name: "Admin", Role: models.RoleAdmin})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := repository.NewNotificationRepository(database).Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, err)
+			assert.NoError(t, repository.NewNotificationRepository(database).Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}))
 			return repository.NewBroadcastRepository(database), user.ID
 		},
 	}
 	for name, factory := range factories {
-		t.Run(name, func(t *testing.T) {
-			store, user := factory(t)
-			ctx := context.Background()
-			now := time.Now().UTC().Truncate(time.Second)
-			expires, err := store.Prepare(ctx, "broadcast", user, "hello", now)
-			if err != nil || !expires.Equal(now.Add(5*time.Minute)) {
-				t.Fatalf("prepare expires=%s err=%v", expires, err)
-			}
-			later, err := store.Prepare(ctx, "broadcast", user, "hello", now.Add(time.Minute))
-			if err != nil || !later.Equal(expires) {
-				t.Fatalf("retry expires=%s err=%v", later, err)
-			}
-			if _, err := store.Prepare(ctx, "broadcast", user, "different", now); !errors.Is(err, app.ErrBroadcastConflict) {
-				t.Fatalf("conflict=%v", err)
-			}
-			deliveries, err := store.Deliveries(ctx, "broadcast")
-			if err != nil || len(deliveries) != 1 || deliveries[0].Device.ID != "device" {
-				t.Fatalf("deliveries=%+v err=%v", deliveries, err)
-			}
-			const count = 12
-			results := make(chan bool, count)
-			errs := make(chan error, count)
-			start := make(chan struct{})
-			for range count {
-				go func() {
-					<-start
-					claimed, err := store.Claim(ctx, deliveries[0].ID, now)
-					results <- claimed
-					errs <- err
-				}()
-			}
-			close(start)
-			wins := 0
-			for range count {
-				if <-results {
-					wins++
-				}
-				if err := <-errs; err != nil {
-					t.Fatal(err)
-				}
-			}
-			if wins != 1 {
-				t.Fatalf("claims=%d", wins)
-			}
-			if err := store.Finish(ctx, deliveries[0].ID, app.DeliveryRetry); err != nil {
-				t.Fatal(err)
-			}
+		t.Run(name, func(t *testing.T) { checkBroadcastStoreContract(t, factory) })
+	}
+}
+
+func checkBroadcastStoreContract(t *testing.T, factory func(*testing.T) (app.BroadcastStore, string)) {
+	store, user := factory(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	expires, err := store.Prepare(ctx, "broadcast", user, "hello", now)
+	if err != nil || !expires.Equal(now.Add(5*time.Minute)) {
+		t.Fatalf("prepare expires=%s err=%v", expires, err)
+	}
+	later, err := store.Prepare(ctx, "broadcast", user, "hello", now.Add(time.Minute))
+	if err != nil || !later.Equal(expires) {
+		t.Fatalf("retry expires=%s err=%v", later, err)
+	}
+	if _, err := store.Prepare(ctx, "broadcast", user, "different", now); !errors.Is(err, app.ErrBroadcastConflict) {
+		t.Fatalf("conflict=%v", err)
+	}
+	deliveries, err := store.Deliveries(ctx, "broadcast")
+	if err != nil || len(deliveries) != 1 || deliveries[0].Device.ID != "device" {
+		t.Fatalf("deliveries=%+v err=%v", deliveries, err)
+	}
+	checkBroadcastClaimedOnce(t, store, ctx, now, deliveries)
+}
+
+func checkBroadcastClaimedOnce(t *testing.T, store app.BroadcastStore, ctx context.Context, now time.Time, deliveries []app.BroadcastDelivery) {
+	const count = 12
+	results := make(chan bool, count)
+	errs := make(chan error, count)
+	start := make(chan struct{})
+	for range count {
+		go func() {
+			<-start
 			claimed, err := store.Claim(ctx, deliveries[0].ID, now)
-			if err != nil || !claimed {
-				t.Fatalf("retry claimed=%v err=%v", claimed, err)
-			}
-		})
+			results <- claimed
+			errs <- err
+		}()
+	}
+	close(start)
+	wins := 0
+	for range count {
+		if <-results {
+			wins++
+		}
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if wins != 1 {
+		t.Fatalf("claims=%d", wins)
+	}
+	assert.NoError(t, store.Finish(ctx, deliveries[0].ID, app.DeliveryRetry))
+	claimed, err := store.Claim(ctx, deliveries[0].ID, now)
+	if err != nil || !claimed {
+		t.Fatalf("retry claimed=%v err=%v", claimed, err)
 	}
 }

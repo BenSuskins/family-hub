@@ -2,10 +2,12 @@ package server_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -19,27 +21,22 @@ import (
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/server"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestCompositionSharesClockAcrossHTTPAndWorkers(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "composition-clock", Email: "clock@example.com", Name: "Clock", Role: models.RoleMember})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	_, err = repository.NewAPITokenRepository(database).Create(ctx, models.APIToken{Name: "test", TokenHash: repository.HashToken("composition-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	due := time.Date(2001, time.March, 15, 12, 0, 0, 0, time.UTC)
 	chore, err := repository.NewChoreRepository(database).Create(ctx, choreapp.Chore{Name: "Future chore", CreatedByUserID: user.ID, DueDate: &due})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	fixed := time.Date(2001, time.March, 5, 12, 0, 0, 0, time.UTC)
 	application, workers := server.Compose(ctx, database, config.Config{}, server.Dependencies{Now: func() time.Time { return fixed }})
-	t.Cleanup(func() { _ = application.Shutdown(context.Background()) })
+	t.Cleanup(func() { assert.NoError(t, application.Shutdown(context.Background())) })
 	request := httptest.NewRequest(http.MethodGet, "/api/calendar", nil)
 	request.Header.Set("Authorization", "Bearer composition-token")
 	response := httptest.NewRecorder()
@@ -50,45 +47,14 @@ func TestCompositionSharesClockAcrossHTTPAndWorkers(t *testing.T) {
 	var result struct {
 		Chores []struct{ ID string } `json:"chores"`
 	}
-	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
 	if len(result.Chores) != 1 || result.Chores[0].ID != chore.ID {
 		t.Fatalf("calendar does not use injected month: %s", response.Body.String())
 	}
-	wantWorkers := map[string]struct{ interval, timeout time.Duration }{
-		"sending chore reminders":  {30 * time.Second, 25 * time.Second},
-		"sending bin reminders":    {30 * time.Second, 25 * time.Second},
-		"sending goal check-ins":   {30 * time.Second, 25 * time.Second},
-		"sending goal assignments": {30 * time.Second, 25 * time.Second},
-		"updating goal periods":    {5 * time.Minute, 0},
-		"updating overdue chores":  {5 * time.Minute, 0},
-	}
-	if len(workers) != len(wantWorkers) {
-		t.Fatalf("worker count = %d, want %d", len(workers), len(wantWorkers))
-	}
-	var overdue *server.Worker
-	for index := range workers {
-		worker := &workers[index]
-		want, found := wantWorkers[worker.Name]
-		if !found || worker.Interval != want.interval || worker.Timeout != want.timeout {
-			t.Fatalf("unexpected worker: %+v", worker)
-		}
-		delete(wantWorkers, worker.Name)
-		if worker.Name == "updating overdue chores" {
-			overdue = worker
-		}
-	}
-	if overdue == nil {
-		t.Fatal("overdue worker missing")
-	}
-	if err := overdue.Run(ctx); err != nil {
-		t.Fatal(err)
-	}
+	checkWorkerSchedule(t, workers)
+	assert.NoError(t, workerNamed(t, workers, "updating overdue chores").Run(ctx))
 	saved, err := repository.NewChoreRepository(database).FindByID(ctx, chore.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	if saved.Status != choredomain.StatusPending {
 		t.Fatalf("worker did not use injected clock: status %q", saved.Status)
 	}
@@ -116,22 +82,14 @@ func TestComposedShutdownCancelsWorkerAndCalendarRefresh(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
 	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "composition-shutdown", Email: "shutdown@example.com", Name: "Shutdown", Role: models.RoleMember})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	_, err = repository.NewAPITokenRepository(database).Create(ctx, models.APIToken{Name: "test", TokenHash: repository.HashToken("shutdown-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	subscriptions := repository.NewICalSubscriptionRepository(database)
-	if err := subscriptions.Create(ctx, calendarapp.Subscription{ID: "calendar", Name: "Calendar", URL: "https://8.8.8.8/calendar.ics"}); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, subscriptions.Create(ctx, calendarapp.Subscription{ID: "calendar", Name: "Calendar", URL: "https://8.8.8.8/calendar.ics"}))
 	now := time.Date(2001, time.March, 5, 12, 0, 0, 0, time.UTC)
 	calendar := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
-	if err := subscriptions.UpdateCache(ctx, "calendar", calendar, now.Add(-time.Hour)); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, subscriptions.UpdateCache(ctx, "calendar", calendar, now.Add(-time.Hour)))
 	transport := &cancelableCalendarTransport{started: make(chan struct{}), stopped: make(chan struct{})}
 	application, workers := server.Compose(root, database, config.Config{}, server.Dependencies{Now: func() time.Time { return now }, ICalClient: &http.Client{Transport: transport}})
 	request := httptest.NewRequest(http.MethodGet, "/api/calendar", nil)
@@ -141,28 +99,72 @@ func TestComposedShutdownCancelsWorkerAndCalendarRefresh(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("calendar response = %d: %s", response.Code, response.Body.String())
 	}
-	select {
-	case <-transport.started:
-	case <-time.After(5 * time.Second):
-		t.Fatal("calendar refresh did not start")
+	waitFor(t, transport.started, "calendar refresh did not start")
+	checkBlockedWorkerStops(t, database, workerNamed(t, workers, "sending chore reminders"), root, cancel)
+	waitFor(t, transport.stopped, "calendar refresh did not stop after cancellation")
+	shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stop()
+	assert.NoError(t, application.Shutdown(shutdown))
+	response = httptest.NewRecorder()
+	application.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("calendar after shutdown = %d: %s", response.Code, response.Body.String())
 	}
-	transaction, err := database.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatal(err)
+	if calls := transport.calls.Load(); calls != 1 {
+		t.Fatalf("calendar refresh calls after shutdown = %d", calls)
 	}
-	t.Cleanup(func() { _ = transaction.Rollback() })
-	var reminder *server.Worker
-	for index := range workers {
-		if workers[index].Name == "sending chore reminders" {
-			reminder = &workers[index]
+}
+
+func checkWorkerSchedule(t *testing.T, workers []server.Worker) {
+	t.Helper()
+	wantWorkers := map[string]struct{ interval, timeout time.Duration }{
+		"sending chore reminders":  {30 * time.Second, 25 * time.Second},
+		"sending bin reminders":    {30 * time.Second, 25 * time.Second},
+		"sending goal check-ins":   {30 * time.Second, 25 * time.Second},
+		"sending goal assignments": {30 * time.Second, 25 * time.Second},
+		"updating goal periods":    {5 * time.Minute, 0},
+		"updating overdue chores":  {5 * time.Minute, 0},
+	}
+	if len(workers) != len(wantWorkers) {
+		t.Fatalf("worker count = %d, want %d", len(workers), len(wantWorkers))
+	}
+	for _, worker := range workers {
+		want, found := wantWorkers[worker.Name]
+		if !found || worker.Interval != want.interval || worker.Timeout != want.timeout {
+			t.Fatalf("unexpected worker: %+v", worker)
 		}
+		delete(wantWorkers, worker.Name)
 	}
-	if reminder == nil {
-		t.Fatal("chore reminder worker missing")
+}
+
+func workerNamed(t *testing.T, workers []server.Worker, name string) server.Worker {
+	t.Helper()
+	index := slices.IndexFunc(workers, func(worker server.Worker) bool { return worker.Name == name })
+	if index < 0 {
+		t.Fatalf("worker missing: %s", name)
 	}
+	return workers[index]
+}
+
+func waitFor(t *testing.T, done <-chan struct{}, failure string) {
+	t.Helper()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal(failure)
+	}
+}
+
+// checkBlockedWorkerStops holds the only database connection, so the worker is
+// waiting for it when the context is cancelled.
+func checkBlockedWorkerStops(t *testing.T, database *sql.DB, worker server.Worker, root context.Context, cancel context.CancelFunc) {
+	t.Helper()
+	transaction, err := database.BeginTx(context.Background(), nil)
+	assert.NoError(t, err)
+	defer assert.Succeeds(t, transaction.Rollback)
 	started := make(chan struct{})
 	done := make(chan error, 1)
-	go func() { close(started); done <- reminder.Run(root) }()
+	go func() { close(started); done <- worker.Run(root) }()
 	<-started
 	cancel()
 	select {
@@ -172,26 +174,5 @@ func TestComposedShutdownCancelsWorkerAndCalendarRefresh(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("worker did not stop after cancellation")
-	}
-	if err := transaction.Rollback(); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-transport.stopped:
-	case <-time.After(5 * time.Second):
-		t.Fatal("calendar refresh did not stop after cancellation")
-	}
-	shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
-	defer stop()
-	if err := application.Shutdown(shutdown); err != nil {
-		t.Fatal(err)
-	}
-	response = httptest.NewRecorder()
-	application.ServeHTTP(response, request)
-	if response.Code != http.StatusOK {
-		t.Fatalf("calendar after shutdown = %d: %s", response.Code, response.Body.String())
-	}
-	if calls := transport.calls.Load(); calls != 1 {
-		t.Fatalf("calendar refresh calls after shutdown = %d", calls)
 	}
 }

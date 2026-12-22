@@ -7,6 +7,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestAPITokenRepository_CreateAndFindByHash(t *testing.T) {
@@ -51,12 +52,12 @@ func TestAPITokenRepository_FindAll(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	tokenRepo.Create(ctx, models.APIToken{
+	assert.Must(tokenRepo.Create(ctx, models.APIToken{
 		Name: "Token 1", TokenHash: "hash1", CreatedByUserID: user.ID,
-	})
-	tokenRepo.Create(ctx, models.APIToken{
+	}))(t)
+	assert.Must(tokenRepo.Create(ctx, models.APIToken{
 		Name: "Token 2", TokenHash: "hash2", CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	tokens, err := tokenRepo.FindAll(ctx)
 	if err != nil {
@@ -75,15 +76,15 @@ func TestAPITokenRepository_Delete(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	created, _ := tokenRepo.Create(ctx, models.APIToken{
+	created := assert.Must(tokenRepo.Create(ctx, models.APIToken{
 		Name: "To Delete", TokenHash: "hash-delete", CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	if err := tokenRepo.Delete(ctx, created.ID); err != nil {
 		t.Fatalf("deleting token: %v", err)
 	}
 
-	tokens, _ := tokenRepo.FindAll(ctx)
+	tokens := assert.Must(tokenRepo.FindAll(ctx))(t)
 	if len(tokens) != 0 {
 		t.Errorf("expected 0 tokens after delete, got %d", len(tokens))
 	}
@@ -97,12 +98,12 @@ func TestAPITokenRepository_FindByUserIDAndName(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	tokenRepo.Create(ctx, models.APIToken{
+	assert.Must(tokenRepo.Create(ctx, models.APIToken{
 		Name: "iCal Feed", TokenHash: "hash-ical-1", CreatedByUserID: user.ID,
-	})
-	tokenRepo.Create(ctx, models.APIToken{
+	}))(t)
+	assert.Must(tokenRepo.Create(ctx, models.APIToken{
 		Name: "Other Token", TokenHash: "hash-other", CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	tokens, err := tokenRepo.FindByUserIDAndName(ctx, user.ID, "iCal Feed")
 	if err != nil {

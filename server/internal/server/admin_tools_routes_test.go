@@ -11,6 +11,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestAdminToolsRoutesRequireAdminAndServeMobileBackupAPI(t *testing.T) {
@@ -25,14 +26,10 @@ func TestAdminToolsRoutesRequireAdminAndServeMobileBackupAPI(t *testing.T) {
 			Name:        subject,
 			Role:        role,
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tokens.Create(context.Background(), models.APIToken{
+		assert.NoError(t, err)
+		assert.Must(tokens.Create(context.Background(), models.APIToken{
 			Name: "test", TokenHash: repository.HashToken(value), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID,
-		}); err != nil {
-			t.Fatal(err)
-		}
+		}))(t)
 	}
 	createToken("admin", models.RoleAdmin, "admin-token")
 	createToken("member", models.RoleMember, "member-token")
@@ -70,6 +67,10 @@ func TestAdminToolsRoutesRequireAdminAndServeMobileBackupAPI(t *testing.T) {
 		t.Fatalf("shared settings: %s", response.Body.String())
 	}
 
+	checkAdminOnlyTools(t, request)
+}
+
+func checkAdminOnlyTools(t *testing.T, request func(method string, path string, token string) *httptest.ResponseRecorder) {
 	if response := request(http.MethodGet, "/api/calendars", "member-token"); response.Code != http.StatusForbidden {
 		t.Fatalf("member listed calendars: %d", response.Code)
 	}

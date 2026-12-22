@@ -15,6 +15,7 @@ import (
 	"time"
 
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
+	"github.com/bensuskins/family-hub/internal/models"
 
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
@@ -22,6 +23,7 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -58,13 +60,9 @@ func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
 	repo := repository.NewInventoryRepository(database)
 	user := newInventoryTestUser(t, repository.NewUserRepository(database))
 	area, err := repo.CreateArea(context.Background(), inventorydomain.Area{Name: "Kitchen", CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	item, err := repo.CreateItem(context.Background(), inventorydomain.Item{AreaID: area.ID, Name: "Tins", Quantity: 5, CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(repo), inventoryapp.NewStockService(repo), nil, nil, nil, "", "")
 	router := chi.NewRouter()
 	router.Patch("/api/inventory/items/{id}/stock", handler.UpdateInventoryStock)
@@ -80,9 +78,7 @@ func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
 		t.Fatal(recorder.Body.String())
 	}
 	var saved inventorydomain.Item
-	if err := json.Unmarshal(recorder.Body.Bytes(), &saved); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &saved))
 	if saved.Quantity != 0 {
 		t.Fatalf("quantity = %d", saved.Quantity)
 	}
@@ -101,32 +97,30 @@ func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
 		}
 	}
 	saved, err = repo.FindItemByID(context.Background(), item.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	if saved.Quantity != 20 {
 		t.Fatalf("lost count changes: %d", saved.Quantity)
 	}
 	if code := doRequest(t, router, http.MethodPatch, "/api/inventory/items/missing/stock", `{"quantity":1}`).Code; code != http.StatusNotFound {
 		t.Fatalf("missing item: %d", code)
 	}
+	checkLevelStock(t, repo, user, area, router, saved)
+}
+
+func checkLevelStock(t *testing.T, repo *repository.SQLiteInventoryRepository, user models.User, area inventorydomain.Area, router *chi.Mux, saved inventorydomain.Item) {
 	level, err := repo.CreateItem(context.Background(), inventorydomain.Item{AreaID: area.ID, Name: "Soap", TrackingMode: inventorydomain.TrackingModeLevel, Level: 50, CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	path = "/api/inventory/items/" + level.ID + "/stock"
+	assert.NoError(t, err)
+	path := "/api/inventory/items/" + level.ID + "/stock"
 	for _, body := range []string{`{"quantityDelta":1}`, `{"level":-1}`, `{"level":101}`} {
 		if code := doRequest(t, router, http.MethodPatch, path, body).Code; code != http.StatusBadRequest {
 			t.Fatalf("%s: %d", body, code)
 		}
 	}
-	recorder = doRequest(t, router, http.MethodPatch, path, `{"level":0}`)
+	recorder := doRequest(t, router, http.MethodPatch, path, `{"level":0}`)
 	if recorder.Code != http.StatusOK {
 		t.Fatal(recorder.Body.String())
 	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &saved); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &saved))
 	if saved.Level != 0 {
 		t.Fatalf("level = %d", saved.Level)
 	}

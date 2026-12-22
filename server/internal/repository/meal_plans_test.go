@@ -9,6 +9,7 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestMealPlanRepository_UpsertAndFindByDateAndType(t *testing.T) {
@@ -51,15 +52,15 @@ func TestMealPlanRepository_UpsertOverwrites(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Lunch,
 		Name: "Original", CreatedByUserID: user.ID,
-	})
+	}))
 
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Lunch,
 		Name: "Updated", Notes: "New notes", CreatedByUserID: user.ID,
-	})
+	}))
 
 	found, err := mealRepo.FindByDateAndType(ctx, "2025-06-15", mealapp.Lunch)
 	if err != nil {
@@ -81,18 +82,18 @@ func TestMealPlanRepository_FindAll_SingleDayOrdered(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Dinner,
 		Name: "Steak", CreatedByUserID: user.ID,
-	})
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	}))
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Breakfast,
 		Name: "Eggs", CreatedByUserID: user.ID,
-	})
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	}))
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Lunch,
 		Name: "Sandwich", CreatedByUserID: user.ID,
-	})
+	}))
 
 	meals, err := mealRepo.FindAll(ctx, mealapp.Filter{DateFrom: "2025-06-15", DateTo: "2025-06-15"})
 	if err != nil {
@@ -120,22 +121,22 @@ func TestMealPlanRepository_FindAll_DateRange(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-14", MealType: mealapp.Dinner,
 		Name: "Before range", CreatedByUserID: user.ID,
-	})
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	}))
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Dinner,
 		Name: "In range", CreatedByUserID: user.ID,
-	})
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	}))
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-16", MealType: mealapp.Lunch,
 		Name: "Also in range", CreatedByUserID: user.ID,
-	})
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	}))
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-17", MealType: mealapp.Dinner,
 		Name: "After range", CreatedByUserID: user.ID,
-	})
+	}))
 
 	meals, err := mealRepo.FindAll(ctx, mealapp.Filter{
 		DateFrom: "2025-06-15",
@@ -163,10 +164,10 @@ func TestMealPlanRepository_Delete(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Dinner,
 		Name: "To Delete", CreatedByUserID: user.ID,
-	})
+	}))
 
 	if err := mealRepo.Delete(ctx, "2025-06-15", mealapp.Dinner); err != nil {
 		t.Fatalf("deleting meal: %v", err)
@@ -187,21 +188,21 @@ func TestMealPlanRepository_ClearRecipeID_PreservesName(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	recipe, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	recipe := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Test Recipe", Instructions: "Cook it", CreatedByUserID: user.ID,
 		Ingredients: []recipeapp.IngredientGroup{},
-	})
+	}))(t)
 
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Dinner,
 		RecipeID: &recipe.ID, Name: "Test Recipe",
 		CreatedByUserID: user.ID,
-	})
+	}))
 
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Lunch,
 		Name: "Freeform Meal", CreatedByUserID: user.ID,
-	})
+	}))
 
 	if err := mealRepo.ClearRecipeID(ctx, recipe.ID); err != nil {
 		t.Fatalf("clearing recipe id: %v", err)
@@ -236,16 +237,16 @@ func TestMealPlanRepository_WithRecipeID(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	recipe, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	recipe := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Linked Recipe", Instructions: "Cook it", CreatedByUserID: user.ID,
 		Ingredients: []recipeapp.IngredientGroup{},
-	})
+	}))(t)
 
-	mealRepo.Upsert(ctx, mealapp.Meal{
+	assert.NoError(t, mealRepo.Upsert(ctx, mealapp.Meal{
 		Date: "2025-06-15", MealType: mealapp.Breakfast,
 		RecipeID: &recipe.ID, Name: "Linked Recipe",
 		CreatedByUserID: user.ID,
-	})
+	}))
 
 	found, err := mealRepo.FindByDateAndType(ctx, "2025-06-15", mealapp.Breakfast)
 	if err != nil {

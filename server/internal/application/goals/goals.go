@@ -250,8 +250,8 @@ func (service *Service) change(ctx context.Context, identifier string, operation
 // Update edits the goal. A new target applies to the latest period only, so a
 // period in its grace window keeps the target people were working towards.
 // Removed milestones are the exception: an unfinished period cannot need them.
-func (service *Service) Update(ctx context.Context, id string, edit Edit, userID string) (domain.Goal, Clock, error) {
-	return service.change(ctx, id, func(transaction Transaction, clock Clock, goal domain.Goal) error {
+func (service *Service) Update(ctx context.Context, identifier string, edit Edit, userID string) (domain.Goal, Clock, error) {
+	return service.change(ctx, identifier, func(transaction Transaction, clock Clock, goal domain.Goal) error {
 		previous := goal.AssigneeIDs
 		goal, err := service.applyEdit(goal, edit)
 		if err != nil {
@@ -264,7 +264,7 @@ func (service *Service) Update(ctx context.Context, id string, edit Edit, userID
 			return err
 		}
 		// Read again because removing a milestone removes its progress.
-		goals, err := transaction.Find(ctx, Query{ID: id, EntriesFrom: openEntriesFrom(clock)})
+		goals, err := transaction.Find(ctx, Query{ID: identifier, EntriesFrom: openEntriesFrom(clock)})
 		if err != nil {
 			return err
 		}

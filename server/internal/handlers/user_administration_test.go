@@ -17,6 +17,7 @@ import (
 	app "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/middleware"
 	"github.com/bensuskins/family-hub/internal/models"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -77,46 +78,44 @@ func TestUserAdministrationWriteAndReloadErrors(t *testing.T) {
 	failure := errors.New("storage unavailable")
 	for _, operation := range []string{"promote", "demote", "avatar"} {
 		for _, stage := range []string{"write", "reload"} {
-			t.Run(operation+"/"+stage, func(t *testing.T) {
-				fake := &userHandlerFake{}
-				if stage == "write" {
-					fake.writeErr = failure
-				} else {
-					fake.readErr = failure
-				}
-				handler := &APIHandler{users: app.New(fake)}
-				recorder := httptest.NewRecorder()
-				if operation == "avatar" {
-					handler.UploadAvatar(recorder, avatarRequest(t))
-				} else {
-					router := chi.NewRouter()
-					if operation == "promote" {
-						router.Post("/users/{id}", handler.PromoteUser)
-					} else {
-						router.Post("/users/{id}", handler.DemoteUser)
-					}
-					router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/users/user", nil))
-				}
-				expected := "failed to reload user"
-				if stage == "write" {
-					expected = map[string]string{"promote": "failed to promote user", "demote": "failed to demote user", "avatar": "failed to save avatar"}[operation]
-				}
-				var response map[string]string
-				if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
-					t.Fatal(err)
-				}
-				if recorder.Code != http.StatusInternalServerError || response["error"] != expected {
-					t.Fatalf("response: %d %v", recorder.Code, response)
-				}
-				wantReads := 1
-				if stage == "write" {
-					wantReads = 0
-				}
-				if fake.writes != 1 || fake.reads != wantReads {
-					t.Fatalf("writes = %d, reads = %d", fake.writes, fake.reads)
-				}
-			})
+			t.Run(operation+"/"+stage, func(t *testing.T) { checkUserAdministrationWriteAndReloadErrors(t, failure, operation, stage) })
 		}
+	}
+}
+
+func checkUserAdministrationWriteAndReloadErrors(t *testing.T, failure error, operation string, stage string) {
+	fake := &userHandlerFake{}
+	if stage == "write" {
+		fake.writeErr = failure
+	} else {
+		fake.readErr = failure
+	}
+	handler := &APIHandler{users: app.New(fake)}
+	recorder := httptest.NewRecorder()
+	router := chi.NewRouter()
+	router.Post("/promote/{id}", handler.PromoteUser)
+	router.Post("/demote/{id}", handler.DemoteUser)
+	switch operation {
+	case "avatar":
+		handler.UploadAvatar(recorder, avatarRequest(t))
+	default:
+		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/"+operation+"/user", nil))
+	}
+	expected := "failed to reload user"
+	if stage == "write" {
+		expected = map[string]string{"promote": "failed to promote user", "demote": "failed to demote user", "avatar": "failed to save avatar"}[operation]
+	}
+	var response map[string]string
+	assert.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
+	if recorder.Code != http.StatusInternalServerError || response["error"] != expected {
+		t.Fatalf("response: %d %v", recorder.Code, response)
+	}
+	wantReads := 1
+	if stage == "write" {
+		wantReads = 0
+	}
+	if fake.writes != 1 || fake.reads != wantReads {
+		t.Fatalf("writes = %d, reads = %d", fake.writes, fake.reads)
 	}
 }
 

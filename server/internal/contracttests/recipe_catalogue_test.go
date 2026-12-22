@@ -11,6 +11,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type recipeStoreFake struct {
@@ -144,78 +145,72 @@ func TestRecipeCatalogueStoreContract(t *testing.T) {
 		"sqlite": func(t *testing.T) (app.CatalogueStore, string) {
 			db := testutil.NewTestDatabase(t)
 			user, err := repository.NewUserRepository(db).Create(context.Background(), models.User{OIDCSubject: "recipe-contract", Email: "recipe-contract@example.com", Name: "Cook", Role: models.RoleAdmin})
-			if err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, err)
 			return repository.NewRecipeRepository(db), user.ID
 		},
 	}
 	for name, factory := range factories {
-		t.Run(name, func(t *testing.T) {
-			store, user := factory(t)
-			ctx := context.Background()
-			prep := "10 min"
-			duration := 60
-			item, err := store.Create(ctx, app.SavedRecipe{ID: "fixed", Title: "Soup", PrepTime: &prep, HasImage: true, StepDurations: []*int{&duration}, CreatedByUserID: user, Ingredients: []app.IngredientGroup{{Name: "Main"}}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			*item.PrepTime = "changed"
-			if prep != "10 min" {
-				t.Fatal("create result shares caller pointer")
-			}
-			if item.Ingredients[0].Items == nil {
-				t.Fatal("create response has nil ingredient items")
-			}
-			found, err := store.FindByID(ctx, item.ID)
-			if err != nil || found.Title != "Soup" || found.HasImage || found.StepDurations != nil || found.PrepTime == nil || *found.PrepTime != "10 min" || found.Ingredients[0].Items == nil || found.Steps == nil {
-				t.Fatalf("found=%+v err=%v", found, err)
-			}
-			found.Title = "Stew"
-			found.Steps = []string{"Cook"}
-			if err := store.Update(ctx, found); err != nil {
-				t.Fatal(err)
-			}
-			all, err := store.FindAll(ctx)
-			if err != nil || len(all) != 1 || all[0].Title != "Stew" || all[0].Steps != nil {
-				t.Fatalf("list=%+v err=%v", all, err)
-			}
-			if _, err := store.Create(ctx, app.SavedRecipe{ID: item.ID, Title: "Duplicate", CreatedByUserID: user}); err == nil {
-				t.Fatal("duplicate ID accepted")
-			}
-			second, err := store.Create(ctx, app.SavedRecipe{Title: "Bread", Instructions: "Legacy", CreatedByUserID: user, Ingredients: []app.IngredientGroup{{Name: "Main", Items: []string{"Flour"}}}})
-			if err != nil || second.ID == item.ID {
-				t.Fatalf("second=%+v err=%v", second, err)
-			}
-			loaded, err := store.FindByID(ctx, second.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			loaded.Ingredients[0].Items[0] = "changed"
-			again, err := store.FindByID(ctx, second.ID)
-			if err != nil || again.Ingredients[0].Items[0] != "Flour" {
-				t.Fatalf("stored=%+v err=%v", again, err)
-			}
-			again.Instructions = "replace"
-			again.Ingredients = []app.IngredientGroup{{Name: "Main"}}
-			again.Steps = nil
-			if err := store.Update(ctx, again); err != nil {
-				t.Fatal(err)
-			}
-			again, err = store.FindByID(ctx, second.ID)
-			if err != nil || again.Instructions != "Legacy" || again.Steps == nil || again.Ingredients[0].Items == nil {
-				t.Fatalf("updated=%+v err=%v", again, err)
-			}
-			all, err = store.FindAll(ctx)
-			if err != nil || len(all) != 2 || all[0].Title != "Bread" || all[0].Instructions != "" {
-				t.Fatalf("list=%+v err=%v", all, err)
-			}
-			if err := store.Delete(ctx, item.ID); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := store.FindByID(ctx, item.ID); !errors.Is(err, app.ErrNotFound) {
-				t.Fatalf("missing=%v", err)
-			}
-		})
+		t.Run(name, func(t *testing.T) { checkRecipeCatalogueStoreContract(t, factory) })
+	}
+}
+
+func checkRecipeCatalogueStoreContract(t *testing.T, factory func(*testing.T) (app.CatalogueStore, string)) {
+	store, user := factory(t)
+	ctx := context.Background()
+	prep := "10 min"
+	duration := 60
+	item, err := store.Create(ctx, app.SavedRecipe{ID: "fixed", Title: "Soup", PrepTime: &prep, HasImage: true, StepDurations: []*int{&duration}, CreatedByUserID: user, Ingredients: []app.IngredientGroup{{Name: "Main"}}})
+	assert.NoError(t, err)
+	*item.PrepTime = "changed"
+	if prep != "10 min" {
+		t.Fatal("create result shares caller pointer")
+	}
+	if item.Ingredients[0].Items == nil {
+		t.Fatal("create response has nil ingredient items")
+	}
+	found, err := store.FindByID(ctx, item.ID)
+	if err != nil || found.Title != "Soup" || found.HasImage || found.StepDurations != nil || found.PrepTime == nil || *found.PrepTime != "10 min" || found.Ingredients[0].Items == nil || found.Steps == nil {
+		t.Fatalf("found=%+v err=%v", found, err)
+	}
+	found.Title = "Stew"
+	found.Steps = []string{"Cook"}
+	assert.NoError(t, store.Update(ctx, found))
+	all, err := store.FindAll(ctx)
+	if err != nil || len(all) != 1 || all[0].Title != "Stew" || all[0].Steps != nil {
+		t.Fatalf("list=%+v err=%v", all, err)
+	}
+	if _, err := store.Create(ctx, app.SavedRecipe{ID: item.ID, Title: "Duplicate", CreatedByUserID: user}); err == nil {
+		t.Fatal("duplicate ID accepted")
+	}
+	checkSecondRecipe(t, store, user, ctx, item)
+}
+
+func checkSecondRecipe(t *testing.T, store app.CatalogueStore, user string, ctx context.Context, item app.SavedRecipe) {
+	second, err := store.Create(ctx, app.SavedRecipe{Title: "Bread", Instructions: "Legacy", CreatedByUserID: user, Ingredients: []app.IngredientGroup{{Name: "Main", Items: []string{"Flour"}}}})
+	if err != nil || second.ID == item.ID {
+		t.Fatalf("second=%+v err=%v", second, err)
+	}
+	loaded, err := store.FindByID(ctx, second.ID)
+	assert.NoError(t, err)
+	loaded.Ingredients[0].Items[0] = "changed"
+	again, err := store.FindByID(ctx, second.ID)
+	if err != nil || again.Ingredients[0].Items[0] != "Flour" {
+		t.Fatalf("stored=%+v err=%v", again, err)
+	}
+	again.Instructions = "replace"
+	again.Ingredients = []app.IngredientGroup{{Name: "Main"}}
+	again.Steps = nil
+	assert.NoError(t, store.Update(ctx, again))
+	again, err = store.FindByID(ctx, second.ID)
+	if err != nil || again.Instructions != "Legacy" || again.Steps == nil || again.Ingredients[0].Items == nil {
+		t.Fatalf("updated=%+v err=%v", again, err)
+	}
+	all, err := store.FindAll(ctx)
+	if err != nil || len(all) != 2 || all[0].Title != "Bread" || all[0].Instructions != "" {
+		t.Fatalf("list=%+v err=%v", all, err)
+	}
+	assert.NoError(t, store.Delete(ctx, item.ID))
+	if _, err := store.FindByID(ctx, item.ID); !errors.Is(err, app.ErrNotFound) {
+		t.Fatalf("missing=%v", err)
 	}
 }

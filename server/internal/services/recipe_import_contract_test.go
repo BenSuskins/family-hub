@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type contractPage struct {
@@ -50,11 +51,11 @@ func TestRecipeImportProviderContract(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/recipe":
-			writer.Write([]byte(`<script type="application/ld+json">{"@type":"Recipe","name":"Cake","recipeIngredient":["flour"],"recipeInstructions":[{"@type":"HowToStep","text":"Mix"}]}</script>`))
+			assert.Write(t, writer, `<script type="application/ld+json">{"@type":"Recipe","name":"Cake","recipeIngredient":["flour"],"recipeInstructions":[{"@type":"HowToStep","text":"Mix"}]}</script>`)
 		case "/blocked":
 			writer.WriteHeader(http.StatusForbidden)
 		case "/oembed":
-			writer.Write([]byte(`{"title":"Fallback"}`))
+			assert.Write(t, writer, `{"title":"Fallback"}`)
 		default:
 			writer.WriteHeader(http.StatusNotFound)
 		}

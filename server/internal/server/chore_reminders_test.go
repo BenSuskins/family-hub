@@ -12,6 +12,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestReminderRoutesAndDeviceOwnership(t *testing.T) {
@@ -20,12 +21,8 @@ func TestReminderRoutesAndDeviceOwnership(t *testing.T) {
 	tokens := repository.NewAPITokenRepository(database)
 	for _, role := range []models.Role{models.RoleAdmin, models.RoleMember} {
 		user, err := users.Create(context.Background(), models.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tokens.Create(context.Background(), models.APIToken{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, err)
+		assert.Must(tokens.Create(context.Background(), models.APIToken{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}))(t)
 	}
 	server := New(database, config.Config{}, nil)
 	call := func(method, path, body, token string, status int) []byte {
@@ -43,9 +40,7 @@ func TestReminderRoutesAndDeviceOwnership(t *testing.T) {
 	}
 	call("GET", "/api/chore-reminders", "", "invalid", http.StatusUnauthorized)
 	var settings models.ChoreReminders
-	if err := json.Unmarshal(call("GET", "/api/chore-reminders", "", "member", 200), &settings); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, json.Unmarshal(call("GET", "/api/chore-reminders", "", "member", 200), &settings))
 	if settings.Enabled || settings.Times != [2]string{"10:00", "16:30"} || settings.Timezone != "Europe/London" {
 		t.Fatalf("defaults: %+v", settings)
 	}

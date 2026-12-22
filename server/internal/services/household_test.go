@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +14,7 @@ import (
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 	weatherapp "github.com/bensuskins/family-hub/internal/application/weather"
 	"github.com/bensuskins/family-hub/internal/models"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestWeatherForecastAdviceAndExpiry(t *testing.T) {
@@ -28,7 +28,7 @@ func TestWeatherForecastAdviceAndExpiry(t *testing.T) {
 			writer.WriteHeader(503)
 			return
 		}
-		fmt.Fprint(writer, weatherFixture(time.Unix(1792324800, 0), 24))
+		assert.Write(t, writer, weatherFixture(t, time.Unix(1792324800, 0), 24))
 	}))
 	defer server.Close()
 	now := time.Unix(1792324800, 0)
@@ -90,15 +90,17 @@ func TestDeparturesSelectStartTimeAndSubtractMargin(t *testing.T) {
 	}
 }
 
+type googleDrivingContractCase struct {
+	name, geocode, route string
+	status               int
+	seconds              int
+	unresolved           bool
+}
+
 func TestGoogleDrivingContract(t *testing.T) {
 	latitude, longitude := 51.8, 0.7
 	home := commuteapp.Home{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}
-	for _, example := range []struct {
-		name, geocode, route string
-		status               int
-		seconds              int
-		unresolved           bool
-	}{
+	for _, example := range []googleDrivingContractCase{
 		{"valid", `{"status":"OK","results":[{"place_id":"place-one","address_components":[{"types":["street_number"]}]}]}`, `{"routes":[{"duration":"1200.5s"}]}`, 200, 1201, false},
 		{"no match", `{"status":"ZERO_RESULTS","results":[]}`, `{}`, 200, 0, true},
 		{"ambiguous", `{"status":"OK","results":[{"place_id":"one"},{"place_id":"two"}]}`, `{}`, 200, 0, true},
@@ -109,45 +111,51 @@ func TestGoogleDrivingContract(t *testing.T) {
 		{"malformed", `invalid`, `{}`, 200, 0, false},
 		{"missing route", `{"status":"OK","results":[{"place_id":"one","address_components":[{"types":["street_number"]}]}]}`, `{"routes":[]}`, 200, 0, true},
 	} {
-		t.Run(example.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				writer.WriteHeader(example.status)
-				if request.URL.Path == "/geocode" {
-					fmt.Fprint(writer, example.geocode)
-					return
-				}
-				if request.Header.Get("X-Goog-Api-Key") != "do-not-expose-key" || request.Header.Get("X-Goog-FieldMask") != "routes.duration" {
-					t.Error("missing route credentials or field mask")
-				}
-				var body map[string]any
-				if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
-					t.Error(err)
-				}
-				if body["travelMode"] != "DRIVE" || body["routingPreference"] != "TRAFFIC_AWARE" {
-					t.Error("route must use driving traffic")
-				}
-				fmt.Fprint(writer, example.route)
-			}))
-			defer server.Close()
-			provider := NewGoogleDriving(server.Client(), "do-not-expose-key", server.URL+"/geocode", server.URL+"/routes")
-			seconds, err := provider.DrivingSeconds(context.Background(), home, "10 High Street")
-			if example.seconds > 0 {
-				if err != nil || seconds != example.seconds {
-					t.Fatalf("got %d %v", seconds, err)
-				}
-			} else {
-				if err == nil {
-					t.Fatal("expected error")
-				}
-				if errors.Is(err, commuteapp.ErrUnresolvedDestination) != example.unresolved {
-					t.Fatalf("wrong error: %v", err)
-				}
-				if strings.Contains(err.Error(), "do-not-expose-key") {
-					t.Fatal("credential exposed")
-				}
-			}
-		})
+		t.Run(example.name, func(t *testing.T) { checkGoogleDrivingContract(t, home, example) })
 	}
+}
+
+func checkGoogleDrivingContract(t *testing.T, home commuteapp.Home, example googleDrivingContractCase) {
+	server := httptest.NewServer(googleStub(t, example))
+	defer server.Close()
+	provider := NewGoogleDriving(server.Client(), "do-not-expose-key", server.URL+"/geocode", server.URL+"/routes")
+	seconds, err := provider.DrivingSeconds(context.Background(), home, "10 High Street")
+	if example.seconds > 0 {
+		if err != nil || seconds != example.seconds {
+			t.Fatalf("got %d %v", seconds, err)
+		}
+		return
+	}
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if errors.Is(err, commuteapp.ErrUnresolvedDestination) != example.unresolved {
+		t.Fatalf("wrong error: %v", err)
+	}
+	if strings.Contains(err.Error(), "do-not-expose-key") {
+		t.Fatal("credential exposed")
+	}
+}
+
+func googleStub(t *testing.T, example googleDrivingContractCase) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.WriteHeader(example.status)
+		if request.URL.Path == "/geocode" {
+			assert.Write(t, writer, example.geocode)
+			return
+		}
+		if request.Header.Get("X-Goog-Api-Key") != "do-not-expose-key" || request.Header.Get("X-Goog-FieldMask") != "routes.duration" {
+			t.Error("missing route credentials or field mask")
+		}
+		var body map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if body["travelMode"] != "DRIVE" || body["routingPreference"] != "TRAFFIC_AWARE" {
+			t.Error("route must use driving traffic")
+		}
+		assert.Write(t, writer, example.route)
+	})
 }
 
 func TestDeparturesRespectLocalDayAcrossClockChanges(t *testing.T) {
@@ -157,7 +165,7 @@ func TestDeparturesRespectLocalDayAcrossClockChanges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		local, _ := time.LoadLocation("Europe/London")
+		local := assert.Must(time.LoadLocation("Europe/London"))(t)
 		day := now.In(local)
 		end := time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, local)
 		events := []commuteapp.Event{{ID: "today", Location: "10 High Street", StartTime: now.Add(10 * time.Minute)}, {ID: "tomorrow", Location: "10 High Street", StartTime: end.Add(time.Minute)}}
@@ -169,7 +177,7 @@ func TestDeparturesRespectLocalDayAcrossClockChanges(t *testing.T) {
 	}
 }
 
-func weatherFixture(now time.Time, count int) string {
+func weatherFixture(t testing.TB, now time.Time, count int) string {
 	times := []int64{}
 	temperatures := []int{}
 	codes := []int{}
@@ -190,14 +198,14 @@ func weatherFixture(now time.Time, count int) string {
 		dailyCodes = append(dailyCodes, 3)
 		dailyRain = append(dailyRain, 40)
 	}
-	data, _ := json.Marshal(map[string]any{"current": map[string]any{"time": now.Unix(), "temperature_2m": 9, "weather_code": 3, "wind_speed_10m": 12}, "hourly": map[string]any{"time": times, "temperature_2m": temperatures, "weather_code": codes, "precipitation_probability": rain, "wind_speed_10m": wind}, "daily": map[string]any{"time": dailyTimes, "temperature_2m_max": dailyHigh, "temperature_2m_min": dailyLow, "weather_code": dailyCodes, "precipitation_probability_max": dailyRain}})
+	data := assert.Must(json.Marshal(map[string]any{"current": map[string]any{"time": now.Unix(), "temperature_2m": 9, "weather_code": 3, "wind_speed_10m": 12}, "hourly": map[string]any{"time": times, "temperature_2m": temperatures, "weather_code": codes, "precipitation_probability": rain, "wind_speed_10m": wind}, "daily": map[string]any{"time": dailyTimes, "temperature_2m_max": dailyHigh, "temperature_2m_min": dailyLow, "weather_code": dailyCodes, "precipitation_probability_max": dailyRain}}))(t)
 	return string(data)
 }
 
 func TestWeatherRejectsShortAndOldForecasts(t *testing.T) {
 	now := time.Unix(1792324800, 0)
-	for _, body := range []string{weatherFixture(now, 2), weatherFixture(now.Add(-48*time.Hour), 24), `{"current":null}`} {
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { fmt.Fprint(writer, body) }))
+	for _, body := range []string{weatherFixture(t, now, 2), weatherFixture(t, now.Add(-48*time.Hour), 24), `{"current":null}`} {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { assert.Write(t, writer, body) }))
 		latitude, longitude := 51.8, 0.7
 		provider := NewOpenMeteo(server.Client(), server.URL, func() time.Time { return now })
 		if _, err := provider.Forecast(context.Background(), weatherapp.Location{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}); err == nil {

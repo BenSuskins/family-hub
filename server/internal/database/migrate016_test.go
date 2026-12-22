@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/golang-migrate/migrate/v4"
 	sqlitedriver "github.com/golang-migrate/migrate/v4/database/sqlite"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
@@ -12,31 +13,19 @@ import (
 
 func TestMigrate016_DropsRuleColumnsAddsFKPreservesData(t *testing.T) {
 	database, err := Open(":memory:")
-	if err != nil {
-		t.Fatalf("opening database: %v", err)
-	}
-	defer database.Close()
+	assert.NoError(t, err, "opening database")
+	defer assert.Succeeds(t, database.Close)
 
-	if err := convertLegacyMigrationsTable(database); err != nil {
-		t.Fatalf("legacy conversion: %v", err)
-	}
+	assert.NoError(t, convertLegacyMigrationsTable(database), "legacy conversion")
 	source, err := iofs.New(migrationsFS, "migrations")
-	if err != nil {
-		t.Fatalf("source: %v", err)
-	}
-	defer source.Close()
+	assert.NoError(t, err, "source")
+	defer assert.Succeeds(t, source.Close)
 	driver, err := sqlitedriver.WithInstance(database, &sqlitedriver.Config{NoTxWrap: true})
-	if err != nil {
-		t.Fatalf("driver: %v", err)
-	}
+	assert.NoError(t, err, "driver")
 	migrator, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
-	if err != nil {
-		t.Fatalf("migrator: %v", err)
-	}
+	assert.NoError(t, err, "migrator")
 
-	if err := migrator.Migrate(15); err != nil {
-		t.Fatalf("migrate to 15: %v", err)
-	}
+	assert.NoError(t, migrator.Migrate(15), "migrate to 15")
 
 	// Seed representative pre-016 data using the old schema (rule columns live
 	// on chores; no chore_series rows yet).
@@ -62,10 +51,12 @@ func TestMigrate016_DropsRuleColumnsAddsFKPreservesData(t *testing.T) {
 	exec(`INSERT INTO chore_assignments (id, chore_id, user_id, status) VALUES ('a1','c1','u1','assigned')`)
 	exec(`INSERT INTO chore_eligible_assignees (chore_id, user_id) VALUES ('c1','u1')`)
 
-	if err := migrator.Migrate(16); err != nil {
-		t.Fatalf("migrate to 16: %v", err)
-	}
+	assert.NoError(t, migrator.Migrate(16), "migrate to 16")
 
+	checkMigrated016Data(t, database)
+}
+
+func checkMigrated016Data(t *testing.T, database *sql.DB) {
 	for _, col := range []string{"recurrence_type", "recurrence_value", "recur_on_complete", "recurrence_until", "recurrence_count"} {
 		if _, err := database.Exec("SELECT " + col + " FROM chores LIMIT 1"); err == nil {
 			t.Errorf("expected column %s to be dropped from chores", col)

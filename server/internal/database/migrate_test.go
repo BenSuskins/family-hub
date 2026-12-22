@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestMigrate_Success(t *testing.T) {
@@ -14,7 +16,7 @@ func TestMigrate_Success(t *testing.T) {
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer database.Close()
+	defer assert.Succeeds(t, database.Close)
 
 	if err := Migrate(database); err != nil {
 		t.Fatalf("running migrations: %v", err)
@@ -44,7 +46,7 @@ func TestMigrate_Idempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer database.Close()
+	defer assert.Succeeds(t, database.Close)
 
 	if err := Migrate(database); err != nil {
 		t.Fatalf("first migration: %v", err)
@@ -72,7 +74,7 @@ func TestMigrate_CreatesAllTables(t *testing.T) {
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer database.Close()
+	defer assert.Succeeds(t, database.Close)
 
 	if err := Migrate(database); err != nil {
 		t.Fatalf("running migrations: %v", err)
@@ -93,7 +95,7 @@ func TestMigrate_LegacyTableConversion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer database.Close()
+	defer assert.Succeeds(t, database.Close)
 
 	if _, err := database.Exec(`
 		CREATE TABLE schema_migrations (
@@ -130,7 +132,7 @@ func TestMigrate_LegacyTableConversion_NoOpWhenAlreadyNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
-	defer database.Close()
+	defer assert.Succeeds(t, database.Close)
 
 	if _, err := database.Exec(`
 		CREATE TABLE schema_migrations (version bigint not null primary key, dirty boolean not null)

@@ -18,10 +18,7 @@ func TestDisplaySettingsValueContract(t *testing.T) {
 	if err := json.Unmarshal(created.Body.Bytes(), &challenge); err != nil || created.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s %v", created.Code, created.Body.String(), err)
 	}
-	approved := fixture.request(t, http.MethodPost, "/api/display-pairing/challenges/"+challenge.ID+"/approve", "admin", fmt.Sprintf(`{"pairingCode":%q,"name":"Kitchen"}`, challenge.Code), true)
-	if approved.Code != http.StatusOK {
-		t.Fatalf("approve: %d %s", approved.Code, approved.Body.String())
-	}
+	fixture.expect(t, http.StatusOK, http.MethodPost, "/api/display-pairing/challenges/"+challenge.ID+"/approve", "admin", fmt.Sprintf(`{"pairingCode":%q,"name":"Kitchen"}`, challenge.Code), true)
 	claimed := fixture.request(t, http.MethodPost, "/api/display-pairing/challenges/"+challenge.ID+"/claim", "", fmt.Sprintf(`{"pairingCode":%q}`, challenge.Code), true)
 	var credential struct {
 		Token string `json:"token"`
@@ -29,10 +26,7 @@ func TestDisplaySettingsValueContract(t *testing.T) {
 	if err := json.Unmarshal(claimed.Body.Bytes(), &credential); err != nil || claimed.Code != http.StatusOK || credential.Token == "" {
 		t.Fatalf("claim: %d %s %v", claimed.Code, claimed.Body.String(), err)
 	}
-	again := fixture.request(t, http.MethodPost, "/api/display-pairing/challenges/"+challenge.ID+"/claim", "", fmt.Sprintf(`{"pairingCode":%q}`, challenge.Code), true)
-	if again.Code != http.StatusConflict {
-		t.Fatalf("second claim: %d %s", again.Code, again.Body.String())
-	}
+	fixture.expect(t, http.StatusConflict, http.MethodPost, "/api/display-pairing/challenges/"+challenge.ID+"/claim", "", fmt.Sprintf(`{"pairingCode":%q}`, challenge.Code), true)
 	route := "/api/displays/" + challenge.ID + "/commute"
 	defaults := fixture.request(t, http.MethodGet, route, "admin", "", true)
 	wantDefaults := `{"toWork":{"enabled":false,"weekdays":[2,3,4,5,6],"start":"06:30","end":"09:30"},"toHome":{"enabled":false,"weekdays":[2,3,4,5,6],"start":"16:00","end":"19:30"},"homeStationCode":"","workStationCode":"","trainCount":3}`
@@ -50,8 +44,5 @@ func TestDisplaySettingsValueContract(t *testing.T) {
 			t.Fatalf("read %s: %d %s", endpoint.path, result.Code, result.Body.String())
 		}
 	}
-	denied := fixture.request(t, http.MethodPut, route, "member", body, true)
-	if denied.Code != http.StatusForbidden {
-		t.Fatalf("member: %d %s", denied.Code, denied.Body.String())
-	}
+	fixture.expect(t, http.StatusForbidden, http.MethodPut, route, "member", body, true)
 }

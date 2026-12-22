@@ -12,6 +12,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 type categoryStoreFake struct {
@@ -79,76 +80,64 @@ func (fake *categoryStoreFake) Delete(ctx context.Context, id string) error {
 
 func TestCategoryStoreContract(t *testing.T) {
 	for _, name := range []string{"fake", "sqlite"} {
-		t.Run(name, func(t *testing.T) {
-			var store app.Store
-			userID := "user"
-			if name == "fake" {
-				store = &categoryStoreFake{items: make(map[string]app.Category)}
-			} else {
-				database := testutil.NewTestDatabase(t)
-				user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: "category-contract", Email: "category@example.com", Name: "Category", Role: models.RoleAdmin})
-				if err != nil {
-					t.Fatal(err)
-				}
-				userID = user.ID
-				store = repository.NewCategoryRepository(database)
-			}
-			ctx := context.Background()
-			cancelled, cancel := context.WithCancel(ctx)
-			cancel()
-			if _, err := store.FindAll(cancelled); !errors.Is(err, context.Canceled) {
-				t.Fatalf("cancelled list: %v", err)
-			}
-			if _, err := store.FindByID(cancelled, "missing"); !errors.Is(err, context.Canceled) {
-				t.Fatalf("cancelled lookup: %v", err)
-			}
-			if _, err := store.Create(cancelled, app.Category{ID: "cancelled", Name: "Cancelled", CreatedByUserID: userID}); !errors.Is(err, context.Canceled) {
-				t.Fatalf("cancelled create: %v", err)
-			}
-			if err := store.Update(cancelled, "missing", "Name"); !errors.Is(err, context.Canceled) {
-				t.Fatalf("cancelled update: %v", err)
-			}
-			if err := store.Delete(cancelled, "missing"); !errors.Is(err, context.Canceled) {
-				t.Fatalf("cancelled delete: %v", err)
-			}
-			empty, err := store.FindAll(ctx)
-			if err != nil || empty != nil {
-				t.Fatalf("empty list = %#v, %v", empty, err)
-			}
-			first, err := store.Create(ctx, app.Category{ID: "first", Name: "Zebra", CreatedByUserID: userID})
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = store.Create(ctx, app.Category{ID: "second", Name: "Alpha", CreatedByUserID: userID})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err = store.Create(ctx, app.Category{ID: "first", Name: "duplicate", CreatedByUserID: userID}); err == nil {
-				t.Fatal("duplicate ID succeeded")
-			}
-			list, err := store.FindAll(ctx)
-			if err != nil || len(list) != 2 || list[0].Name != "Alpha" || list[1].Name != "Zebra" {
-				t.Fatalf("list = %#v, %v", list, err)
-			}
-			if err := store.Update(ctx, first.ID, "Kitchen"); err != nil {
-				t.Fatal(err)
-			}
-			item, err := store.FindByID(ctx, first.ID)
-			if err != nil || item.Name != "Kitchen" || item.CreatedByUserID != userID || item.CreatedAt.IsZero() {
-				t.Fatalf("updated = %#v, %v", item, err)
-			}
-			if err := store.Update(ctx, "missing", "Unused"); err != nil {
-				t.Fatal(err)
-			}
-			if err := store.Delete(ctx, first.ID); err != nil {
-				t.Fatal(err)
-			}
-			if err := store.Delete(ctx, "missing"); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := store.FindByID(ctx, first.ID); !errors.Is(err, app.ErrNotFound) {
-				t.Fatalf("missing error = %v", err)
-			}
-		})
+		t.Run(name, func(t *testing.T) { checkCategoryStoreContract(t, name) })
+	}
+}
+
+func checkCategoryStoreContract(t *testing.T, name string) {
+	var store app.Store
+	userID := "user"
+	if name == "fake" {
+		store = &categoryStoreFake{items: make(map[string]app.Category)}
+	} else {
+		database := testutil.NewTestDatabase(t)
+		user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: "category-contract", Email: "category@example.com", Name: "Category", Role: models.RoleAdmin})
+		assert.NoError(t, err)
+		userID = user.ID
+		store = repository.NewCategoryRepository(database)
+	}
+	ctx := context.Background()
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := store.FindAll(cancelled); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled list: %v", err)
+	}
+	if _, err := store.FindByID(cancelled, "missing"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled lookup: %v", err)
+	}
+	if _, err := store.Create(cancelled, app.Category{ID: "cancelled", Name: "Cancelled", CreatedByUserID: userID}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled create: %v", err)
+	}
+	if err := store.Update(cancelled, "missing", "Name"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled update: %v", err)
+	}
+	if err := store.Delete(cancelled, "missing"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled delete: %v", err)
+	}
+	empty, err := store.FindAll(ctx)
+	if err != nil || empty != nil {
+		t.Fatalf("empty list = %#v, %v", empty, err)
+	}
+	first, err := store.Create(ctx, app.Category{ID: "first", Name: "Zebra", CreatedByUserID: userID})
+	assert.NoError(t, err)
+	_, err = store.Create(ctx, app.Category{ID: "second", Name: "Alpha", CreatedByUserID: userID})
+	assert.NoError(t, err)
+	if _, err = store.Create(ctx, app.Category{ID: "first", Name: "duplicate", CreatedByUserID: userID}); err == nil {
+		t.Fatal("duplicate ID succeeded")
+	}
+	list, err := store.FindAll(ctx)
+	if err != nil || len(list) != 2 || list[0].Name != "Alpha" || list[1].Name != "Zebra" {
+		t.Fatalf("list = %#v, %v", list, err)
+	}
+	assert.NoError(t, store.Update(ctx, first.ID, "Kitchen"))
+	item, err := store.FindByID(ctx, first.ID)
+	if err != nil || item.Name != "Kitchen" || item.CreatedByUserID != userID || item.CreatedAt.IsZero() {
+		t.Fatalf("updated = %#v, %v", item, err)
+	}
+	assert.NoError(t, store.Update(ctx, "missing", "Unused"))
+	assert.NoError(t, store.Delete(ctx, first.ID))
+	assert.NoError(t, store.Delete(ctx, "missing"))
+	if _, err := store.FindByID(ctx, first.ID); !errors.Is(err, app.ErrNotFound) {
+		t.Fatalf("missing error = %v", err)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestCalendarFeedEventWireContract(t *testing.T) {
@@ -25,13 +26,9 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 	now := func() time.Time { return clock }
 
 	subscriptions := repository.NewICalSubscriptionRepository(database)
-	if err := subscriptions.Create(ctx, calendarapp.Subscription{ID: identifier, Name: "School", URL: "https://example.com/calendar.ics", Color: "teal"}); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, subscriptions.Create(ctx, calendarapp.Subscription{ID: identifier, Name: "School", URL: "https://example.com/calendar.ics", Color: "teal"}))
 	settings := repository.NewSettingsRepository(database)
-	if err := settings.Set(ctx, "home_info", `{"timezone":"Local"}`); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, settings.Set(ctx, "home_info", `{"timezone":"Local"}`))
 	local := func(day, hour int) string {
 		return time.Date(2026, time.April, day, hour, 0, 0, 0, time.Local).Format(time.RFC3339)
 	}
@@ -39,9 +36,7 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:timed\r\nSUMMARY:Pick up\r\nDESCRIPTION:Bring pass\r\nLOCATION:Main gate\r\nDTSTART:20260401T150000\r\nEND:VEVENT\r\n" +
 		"BEGIN:VEVENT\r\nUID:day\r\nSUMMARY:Open day\r\nDTSTART;VALUE=DATE:20260401\r\nDTEND;VALUE=DATE:20260402\r\nEND:VEVENT\r\n" +
 		"END:VCALENDAR\r\n"
-	if err := subscriptions.UpdateCache(ctx, identifier, feed, clock); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, subscriptions.UpdateCache(ctx, identifier, feed, clock))
 	chores := choreapp.NewChoreService(repository.NewChoreRepository(database), repository.NewChoreAssignmentRepository(database), repository.NewUserRepository(database), repository.NewChoreSeriesRepository(database))
 	fetcher := calendarapp.New(ctx, subscriptions, services.NewICalAdapter(nil), now)
 	handler := &APIHandler{calendarView: services.NewCalendarView(settings, chores, fetcher, nil, now)}
@@ -62,16 +57,10 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 				t.Fatalf("status = %d: %s", res.Code, res.Body.String())
 			}
 			var got struct{ Events json.RawMessage }
-			if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, json.Unmarshal(res.Body.Bytes(), &got))
 			var actual, want any
-			if err := json.Unmarshal(got.Events, &actual); err != nil {
-				t.Fatal(err)
-			}
-			if err := json.Unmarshal([]byte(test.want), &want); err != nil {
-				t.Fatal(err)
-			}
+			assert.NoError(t, json.Unmarshal(got.Events, &actual))
+			assert.NoError(t, json.Unmarshal([]byte(test.want), &want))
 			if !reflect.DeepEqual(actual, want) {
 				t.Fatalf("events = %s; want %s", got.Events, test.want)
 			}

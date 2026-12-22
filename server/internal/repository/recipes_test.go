@@ -10,6 +10,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestRecipeRepository_CreateAndFindByID(t *testing.T) {
@@ -40,17 +41,17 @@ func TestRecipeRepository_CreateAndFindByID(t *testing.T) {
 	}
 
 	created, err := recipeRepo.Create(ctx, recipe)
-	if err != nil {
-		t.Fatalf("creating recipe: %v", err)
-	}
+	assert.NoError(t, err, "creating recipe")
 	if created.ID == "" {
 		t.Fatal("expected non-empty ID")
 	}
 
 	found, err := recipeRepo.FindByID(ctx, created.ID)
-	if err != nil {
-		t.Fatalf("finding recipe: %v", err)
-	}
+	assert.NoError(t, err, "finding recipe")
+	checkCarbonara(t, found)
+}
+
+func checkCarbonara(t *testing.T, found recipeapp.SavedRecipe) {
 	if found.Title != "Pasta Carbonara" {
 		t.Errorf("expected title 'Pasta Carbonara', got '%s'", found.Title)
 	}
@@ -135,14 +136,14 @@ func TestRecipeRepository_FindAll(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Zebra Cake", Instructions: "Bake it.", CreatedByUserID: user.ID,
 		Ingredients: []recipeapp.IngredientGroup{},
-	})
-	recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	}))(t)
+	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Apple Pie", Instructions: "Bake it.", CreatedByUserID: user.ID,
 		Ingredients: []recipeapp.IngredientGroup{},
-	})
+	}))(t)
 
 	recipes, err := recipeRepo.FindAll(ctx)
 	if err != nil {
@@ -167,10 +168,10 @@ func TestRecipeRepository_Update(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	created, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Original", Instructions: "Old instructions", CreatedByUserID: user.ID,
 		Ingredients: []recipeapp.IngredientGroup{{Name: "Main", Items: []string{"item1"}}},
-	})
+	}))(t)
 
 	created.Title = "Updated"
 	created.Ingredients = []recipeapp.IngredientGroup{{Name: "New Group", Items: []string{"new item"}}}
@@ -181,7 +182,7 @@ func TestRecipeRepository_Update(t *testing.T) {
 		t.Fatalf("updating recipe: %v", err)
 	}
 
-	found, _ := recipeRepo.FindByID(ctx, created.ID)
+	found := assert.Must(recipeRepo.FindByID(ctx, created.ID))(t)
 	if found.Title != "Updated" {
 		t.Errorf("expected 'Updated', got '%s'", found.Title)
 	}
@@ -204,10 +205,10 @@ func TestRecipeRepository_Delete(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	created, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "To Delete", Instructions: "Delete me", CreatedByUserID: user.ID,
 		Ingredients: []recipeapp.IngredientGroup{},
-	})
+	}))(t)
 
 	if err := recipeRepo.Delete(ctx, created.ID); err != nil {
 		t.Fatalf("deleting recipe: %v", err)
@@ -244,12 +245,12 @@ func TestRecipeRepository_CategoryFK_OnDeleteSetNull(t *testing.T) {
 		t.Fatalf("creating recipe: %v", err)
 	}
 
-	found, _ := recipeRepo.FindByID(ctx, created.ID)
+	found := assert.Must(recipeRepo.FindByID(ctx, created.ID))(t)
 	if found.CategoryID == nil || *found.CategoryID != category.ID {
 		t.Fatalf("expected category ID %s, got %v", category.ID, found.CategoryID)
 	}
 
-	database.ExecContext(ctx, "PRAGMA foreign_keys = ON")
+	assert.Must(database.ExecContext(ctx, "PRAGMA foreign_keys = ON"))(t)
 	if err := categoryRepo.Delete(ctx, category.ID); err != nil {
 		t.Fatalf("deleting category: %v", err)
 	}
@@ -297,9 +298,9 @@ func TestRecipeRepository_ImageMethods(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	created, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Photo Recipe", Ingredients: []recipeapp.IngredientGroup{}, CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	data, err := recipeRepo.FindImageData(ctx, created.ID)
 	if err != nil {
@@ -309,7 +310,7 @@ func TestRecipeRepository_ImageMethods(t *testing.T) {
 		t.Errorf("expected empty image data, got %q", data)
 	}
 
-	found, _ := recipeRepo.FindByID(ctx, created.ID)
+	found := assert.Must(recipeRepo.FindByID(ctx, created.ID))(t)
 	if found.HasImage {
 		t.Error("expected HasImage false before upload")
 	}
@@ -327,7 +328,7 @@ func TestRecipeRepository_ImageMethods(t *testing.T) {
 		t.Errorf("expected %q, got %q", fakeDataURI, data)
 	}
 
-	found, _ = recipeRepo.FindByID(ctx, created.ID)
+	found = assert.Must(recipeRepo.FindByID(ctx, created.ID))(t)
 	if !found.HasImage {
 		t.Error("expected HasImage true after upload")
 	}
@@ -336,7 +337,7 @@ func TestRecipeRepository_ImageMethods(t *testing.T) {
 		t.Fatalf("ClearImage: %v", err)
 	}
 
-	data, _ = recipeRepo.FindImageData(ctx, created.ID)
+	data = assert.Must(recipeRepo.FindImageData(ctx, created.ID))(t)
 	if data != "" {
 		t.Errorf("expected empty after clear, got %q", data)
 	}
@@ -386,11 +387,11 @@ func TestRecipeRepository_FindAll_IncludesMealTypeAndHasImage(t *testing.T) {
 	user := createTestUser(t, userRepo)
 
 	mealType := string(models.RecipeMealTypeBreakfast)
-	recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Pancakes", MealType: &mealType,
 		Steps:       []string{"Mix batter.", "Cook on griddle."},
 		Ingredients: []recipeapp.IngredientGroup{}, CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	recipes, err := recipeRepo.FindAll(ctx)
 	if err != nil {
@@ -415,10 +416,10 @@ func TestRecipeRepository_Update_PreservesInstructionsUpdatesSteps(t *testing.T)
 
 	user := createTestUser(t, userRepo)
 
-	created, _ := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
+	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Legacy Recipe", Instructions: "Old free text instructions.",
 		Ingredients: []recipeapp.IngredientGroup{}, CreatedByUserID: user.ID,
-	})
+	}))(t)
 
 	created.Steps = []string{"Step one.", "Step two."}
 	mealType := string(models.RecipeMealTypeLunch)
@@ -428,7 +429,7 @@ func TestRecipeRepository_Update_PreservesInstructionsUpdatesSteps(t *testing.T)
 		t.Fatalf("updating: %v", err)
 	}
 
-	found, _ := recipeRepo.FindByID(ctx, created.ID)
+	found := assert.Must(recipeRepo.FindByID(ctx, created.ID))(t)
 	if found.Instructions != "Old free text instructions." {
 		t.Errorf("expected legacy instructions preserved, got: %s", found.Instructions)
 	}

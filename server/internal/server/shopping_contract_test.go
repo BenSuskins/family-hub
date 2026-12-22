@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestOpenAPIShoppingTransitionsContract(t *testing.T) {
@@ -17,81 +18,44 @@ func TestOpenAPIShoppingTransitionsContract(t *testing.T) {
 		{http.MethodGet, "/api/display/shopping", "member", ""},
 		{http.MethodPost, "/api/shopping/items", "", `{"name":"Milk"}`},
 	} {
-		response := fixture.request(t, request.method, request.path, request.token, request.body, false)
-		if response.Code != http.StatusUnauthorized {
-			t.Fatalf("%s %s %q: %d %s", request.method, request.path, request.token, response.Code, response.Body.String())
-		}
+		fixture.expect(t, http.StatusUnauthorized, request.method, request.path, request.token, request.body, false)
 	}
 	list := fixture.request(t, http.MethodGet, "/api/display/shopping", "display", "", true)
 	if list.Code != http.StatusOK || list.Body.String() != "[]\n" {
 		t.Fatalf("empty display list: %d %s", list.Code, list.Body.String())
 	}
-	unlinked := fixture.request(t, http.MethodPost, "/api/shopping/items", "member", `{"name":"Note"}`, true)
-	if unlinked.Code != http.StatusCreated {
-		t.Fatalf("unlinked: %d %s", unlinked.Code, unlinked.Body.String())
-	}
+	unlinked := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/shopping/items", "member", `{"name":"Note"}`, true)
 	assertShoppingJSON(t, unlinked.Body.Bytes(), true)
-	areaResponse := fixture.request(t, http.MethodPost, "/api/inventory/areas", "member", `{"name":"Pantry"}`, true)
-	if areaResponse.Code != http.StatusCreated {
-		t.Fatalf("area: %d %s", areaResponse.Code, areaResponse.Body.String())
-	}
+	areaResponse := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/inventory/areas", "member", `{"name":"Pantry"}`, true)
 	var area inventorydomain.Area
-	if err := json.Unmarshal(areaResponse.Body.Bytes(), &area); err != nil {
-		t.Fatal(err)
-	}
-	stockResponse := fixture.request(t, http.MethodPost, "/api/inventory/areas/"+area.ID+"/items", "member", `{"name":"Milk","trackingMode":"count","quantity":5}`, true)
-	if stockResponse.Code != http.StatusCreated {
-		t.Fatalf("stock: %d %s", stockResponse.Code, stockResponse.Body.String())
-	}
+	assert.NoError(t, json.Unmarshal(areaResponse.Body.Bytes(), &area))
+	stockResponse := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/inventory/areas/"+area.ID+"/items", "member", `{"name":"Milk","trackingMode":"count","quantity":5}`, true)
 	var stock inventorydomain.Item
-	if err := json.Unmarshal(stockResponse.Body.Bytes(), &stock); err != nil {
-		t.Fatal(err)
-	}
-	create := fixture.request(t, http.MethodPost, "/api/shopping/items", "member", fmt.Sprintf(`{"name":"Milk","inventoryItemID":%q}`, stock.ID), true)
-	if create.Code != http.StatusCreated {
-		t.Fatalf("create: %d %s", create.Code, create.Body.String())
-	}
+	assert.NoError(t, json.Unmarshal(stockResponse.Body.Bytes(), &stock))
+	create := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/shopping/items", "member", fmt.Sprintf(`{"name":"Milk","inventoryItemID":%q}`, stock.ID), true)
 	item := assertShoppingJSON(t, create.Body.Bytes(), false)
 	path := "/api/shopping/items/" + item.ID
-	noop := fixture.request(t, http.MethodPatch, path, "member", fmt.Sprintf(`{"version":%d}`, item.Version), true)
-	if noop.Code != http.StatusOK {
-		t.Fatalf("no-op: %d %s", noop.Code, noop.Body.String())
-	}
+	noop := fixture.expect(t, http.StatusOK, http.MethodPatch, path, "member", fmt.Sprintf(`{"version":%d}`, item.Version), true)
 	item = assertShoppingJSON(t, noop.Body.Bytes(), false)
 	if item.Version != 1 || item.Purchased || item.PurchaseID != nil {
 		t.Fatalf("no-op version: %+v", item)
 	}
-	stale := fixture.request(t, http.MethodPatch, path, "member", `{"name":"stale","version":0}`, true)
-	if stale.Code != http.StatusConflict {
-		t.Fatalf("stale version: %d %s", stale.Code, stale.Body.String())
-	}
-	purchase := fixture.request(t, http.MethodPatch, path, "member", fmt.Sprintf(`{"purchased":true,"version":%d}`, item.Version), true)
-	if purchase.Code != http.StatusOK {
-		t.Fatalf("purchase: %d %s", purchase.Code, purchase.Body.String())
-	}
+	fixture.expect(t, http.StatusConflict, http.MethodPatch, path, "member", `{"name":"stale","version":0}`, true)
+	purchase := fixture.expect(t, http.StatusOK, http.MethodPatch, path, "member", fmt.Sprintf(`{"purchased":true,"version":%d}`, item.Version), true)
 	item = assertShoppingJSON(t, purchase.Body.Bytes(), false)
 	if !item.Purchased || item.PurchaseID == nil || item.Version != 2 {
 		t.Fatalf("purchase: %+v", item)
 	}
 	restockBody := fmt.Sprintf(`{"purchaseID":%q,"quantity":2}`, *item.PurchaseID)
-	staleID := fixture.request(t, http.MethodPost, path+"/restock", "member", `{"purchaseID":"stale","quantity":2}`, true)
-	if staleID.Code != http.StatusConflict {
-		t.Fatalf("stale purchase: %d %s", staleID.Code, staleID.Body.String())
-	}
+	fixture.expect(t, http.StatusConflict, http.MethodPost, path+"/restock", "member", `{"purchaseID":"stale","quantity":2}`, true)
 	for index := 0; index < 2; index++ {
-		response := fixture.request(t, http.MethodPost, path+"/restock", "member", restockBody, true)
-		if response.Code != http.StatusOK {
-			t.Fatalf("restock %d: %d %s", index, response.Code, response.Body.String())
-		}
+		response := fixture.expect(t, http.StatusOK, http.MethodPost, path+"/restock", "member", restockBody, true)
 		item = assertShoppingJSON(t, response.Body.Bytes(), false)
 		if !item.Restocked || item.Version != 3 {
 			t.Fatalf("restock %d: %+v", index, item)
 		}
 	}
-	inventory := fixture.request(t, http.MethodGet, "/api/inventory", "member", "", true)
-	if inventory.Code != http.StatusOK {
-		t.Fatalf("inventory: %d %s", inventory.Code, inventory.Body.String())
-	}
+	inventory := fixture.expect(t, http.StatusOK, http.MethodGet, "/api/inventory", "member", "", true)
 	var areas []inventorydomain.Area
 	if err := json.Unmarshal(inventory.Body.Bytes(), &areas); err != nil || len(areas) != 1 || len(areas[0].Items) != 1 || areas[0].Items[0].Quantity != 7 {
 		t.Fatalf("inventory after repeated restock: %s, %v", inventory.Body.String(), err)

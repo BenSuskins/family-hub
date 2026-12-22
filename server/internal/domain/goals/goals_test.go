@@ -9,6 +9,7 @@ import (
 	"time"
 
 	goals "github.com/bensuskins/family-hub/internal/domain/goals"
+	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func london(t *testing.T) *time.Location {
@@ -34,7 +35,7 @@ func TestBounds(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(string(test.cadence)+" "+test.day, func(t *testing.T) {
-			day, _ := time.Parse("2006-01-02", test.day)
+			day := assert.Must(time.Parse("2006-01-02", test.day))(t)
 			start, end := goals.Bounds(test.cadence, day)
 			if goals.FormatDay(start) != test.start || goals.FormatDay(end) != test.end {
 				t.Fatalf("got %s to %s", goals.FormatDay(start), goals.FormatDay(end))

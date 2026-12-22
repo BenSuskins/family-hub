@@ -101,6 +101,10 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Keep photo changes and sign-out in Your account, and server address, API tokens
   and backup in Server and data.
 - Keep chore categories in Chores, the only feature that uses them.
+- Keep the family name, meal week and home location in Family details.
+- Keep every notification choice on the Notifications screen, grouped as This iPhone,
+  Your goals and Family reminders. Save each change as it is made, and show why
+  beside the setting when a save fails.
 
 ### Calendar
 

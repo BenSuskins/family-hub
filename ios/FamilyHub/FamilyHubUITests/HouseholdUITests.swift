@@ -67,6 +67,10 @@ extension HouseholdUITests {
         app.buttons["Try Demo"].tap()
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 5))
         app.buttons["Open profile"].tap()
+        let details = app.buttons["Family details"]
+        reveal(details, in: app)
+        details.tap()
+        XCTAssertTrue(app.navigationBars["Family details"].waitForExistence(timeout: 5))
         let homeInfo = app.buttons["Home location"]
         reveal(homeInfo, in: app)
         XCTAssertTrue(homeInfo.waitForExistence(timeout: 5))

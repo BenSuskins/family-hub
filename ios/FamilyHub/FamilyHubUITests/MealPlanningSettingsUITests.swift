@@ -12,11 +12,11 @@ final class MealPlanningSettingsUITests: XCTestCase {
         app.buttons["Try Demo"].tap()
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 10))
         app.buttons["Open profile"].tap()
-        let entry = app.buttons["Meal planning"]
+        let entry = app.buttons["Family details"]
         for _ in 0..<5 where !entry.isHittable { app.swipeUp() }
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         entry.tap()
-        XCTAssertTrue(app.navigationBars["Meal planning"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Family details"].waitForExistence(timeout: 5))
         let save = app.buttons["Save"]
         XCTAssertFalse(save.isEnabled)
         app.buttons["Meal week starts on"].tap()

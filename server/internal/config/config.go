@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"os"
+	"strings"
 )
 
 type Config struct {
@@ -22,6 +24,9 @@ type Config struct {
 
 	LogLevel string
 	Port     string
+
+	// TrustedProxies may report the client's address in X-Forwarded-For.
+	TrustedProxies []netip.Prefix
 }
 
 func Load() (Config, error) {
@@ -44,6 +49,12 @@ func Load() (Config, error) {
 		Port:     envOrDefault("PORT", "8080"),
 	}
 
+	trustedProxies, err := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		return Config{}, err
+	}
+	config.TrustedProxies = trustedProxies
+
 	pushValues := []string{config.APNsKeyID, config.APNsTeamID, config.APNsTopic, config.APNsKeyPath}
 	pushCount := 0
 	for _, value := range pushValues {
@@ -60,6 +71,26 @@ func Load() (Config, error) {
 	}
 
 	return config, nil
+}
+
+func parseTrustedProxies(value string) ([]netip.Prefix, error) {
+	var proxies []netip.Prefix
+	for _, entry := range strings.Split(value, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		if address, err := netip.ParseAddr(entry); err == nil {
+			proxies = append(proxies, netip.PrefixFrom(address, address.BitLen()))
+			continue
+		}
+		network, err := netip.ParsePrefix(entry)
+		if err != nil {
+			return nil, fmt.Errorf("TRUSTED_PROXIES must list IP addresses or CIDR ranges: %w", err)
+		}
+		proxies = append(proxies, network)
+	}
+	return proxies, nil
 }
 
 func envOrDefault(key, defaultValue string) string {

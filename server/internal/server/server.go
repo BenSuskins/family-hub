@@ -46,7 +46,12 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	stores := newRepositories(database)
 	app := newApplication(ctx, database, cfg, stores, dependencies)
 	router := newRouter(cfg, stores, newEndpoints(database, cfg, stores, app, dependencies))
-	httpServer := &http.Server{Addr: ":" + cfg.Port, Handler: router}
+	httpServer := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
 	return &Server{router: router, httpServer: httpServer, calendar: app.calendar}, newWorkers(database, stores, app, dependencies)
 }
 

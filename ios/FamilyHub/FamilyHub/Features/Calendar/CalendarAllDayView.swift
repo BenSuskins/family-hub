@@ -237,7 +237,7 @@ struct CalendarAllDaySheet: View {
                         .listRowBackground(AppTheme.surface)
                 } else {
                     ForEach(items) { item in
-                        CalendarItemRow(item: item)
+                        CalendarItemRow(item: item, showsChevron: false)
                             .listRowBackground(AppTheme.surface)
                     }
                 }

@@ -11,6 +11,7 @@ struct CalendarTimelineView: View {
     @State private var pinchStart: (offset: Double, height: Double)?
     @State private var pinchedHourHeight: Double?
     @GestureState private var isPinching = false
+    @State private var pinchGuard = CalendarPinchGuard()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ScaledMetric(relativeTo: .caption2) private var weekBarHeight: CGFloat = 20
@@ -54,11 +55,11 @@ struct CalendarTimelineView: View {
                         CalendarPagedHeader(state: state, width: pageWidth) { dayStrip(days(on: $0)) }
                     }
                 } else {
-                    weekStrip
+                    weekStrip(width: max(1, geometry.size.width))
                 }
                 allDaySection(width: pageWidth)
                 Divider()
-                timeline
+                timeline(pageWidth: pageWidth)
             }
         }
         .onChange(of: viewModel.selectedDate) { _, _ in
@@ -85,17 +86,17 @@ struct CalendarTimelineView: View {
     // MARK: Dates
 
     /// Day view's week of dates. Swiping it moves a week and keeps the weekday.
-    private var weekStrip: some View {
+    private func weekStrip(width: CGFloat) -> some View {
         let schedule = viewModel.schedule
         let start = schedule.weekStart(containing: anchor)
         let days = schedule.calendar.dateComponents([.day], from: start, to: viewModel.currentWeekStart).day ?? 0
         let selection = days / 7
-        return CalendarPager(pages: -104...104, selection: selection, selectsWhileScrolling: false, onSelect: { week in
+        return CalendarPager(pages: -104...104, selection: selection, width: width, selectsWhileScrolling: false, onSelect: { week in
             viewModel.selectDate(schedule.adding(.day, value: (week - selection) * 7, to: viewModel.selectedDate))
         }, page: { week in
             dayStrip((0..<7).map { schedule.adding(.day, value: week * 7 + $0, to: start) })
         })
-        .id(anchor)
+        .id(CalendarPagerIdentity(anchor: anchor, width: width))
         .frame(height: 62)
     }
 
@@ -158,16 +159,16 @@ struct CalendarTimelineView: View {
 
     // MARK: Hours
 
-    private var timeline: some View {
+    private func timeline(pageWidth: CGFloat) -> some View {
         ScrollView {
             HStack(alignment: .top, spacing: 0) {
                 CalendarHourAxis(viewModel: viewModel, hourHeight: hourHeight)
                     .frame(width: axisWidth, height: contentHeight, alignment: .topLeading)
-                CalendarPager(pages: pages, selection: currentPage, onScroll: { state.progress = $0 },
+                CalendarPager(pages: pages, selection: currentPage, width: pageWidth, onScroll: { state.progress = $0 },
                               onSelect: { select(page: $0) }, page: { page in
-                    CalendarTimelinePage(viewModel: viewModel, days: days(on: page), hourHeight: hourHeight)
+                    CalendarTimelinePage(viewModel: viewModel, days: days(on: page), hourHeight: hourHeight, pinchGuard: pinchGuard)
                 })
-                .id(anchor)
+                .id(CalendarPagerIdentity(anchor: anchor, width: pageWidth))
                 .frame(height: contentHeight)
             }
             .background(alignment: .topLeading) { hourLines }
@@ -189,7 +190,10 @@ struct CalendarTimelineView: View {
                 .onEnded { _ in finishPinch() }
         )
         // A cancelled pinch never calls onEnded.
-        .onChange(of: isPinching) { _, isPinching in if !isPinching { finishPinch() } }
+        .onChange(of: isPinching) { _, isPinching in
+            pinchGuard.update(isPinching: isPinching)
+            if !isPinching { finishPinch() }
+        }
     }
 
     /// Resizes the hours around the fingers instead of the top of the day.
@@ -277,6 +281,7 @@ private struct CalendarTimelinePage: View {
     let viewModel: CalendarViewModel
     let days: [Date]
     let hourHeight: Double
+    let pinchGuard: CalendarPinchGuard
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -300,7 +305,9 @@ private struct CalendarTimelinePage: View {
                 }
                 ForEach(placements) { placement in
                     let width = geometry.size.width / CGFloat(placement.columnCount)
-                    NavigationLink(value: CalendarRoute.event(placement.event)) {
+                    Button {
+                        pinchGuard.tap { viewModel.path.append(.event(placement.event)) }
+                    } label: {
                         eventBlock(placement.event)
                             .frame(width: max(1, width - 3), height: max(44, (placement.endMinute - placement.startMinute) / 60 * hourHeight - 2), alignment: .topLeading)
                             .clipped()

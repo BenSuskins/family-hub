@@ -45,7 +45,7 @@ final class CalendarUITests: XCTestCase {
         ] {
             XCTAssertTrue(app.descendants(matching: .any)["calendar-item-\(identifier)"].exists)
         }
-        app.descendants(matching: .any)["calendar-item-meal-2026-03-15-lunch"].swipeUp()
+        app.descendants(matching: .any)["calendar-all-day-sheet"].firstMatch.swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["calendar-item-meal-2026-03-15-dinner"].waitForExistence(timeout: 5))
 
         app.buttons["calendar-all-day-done"].tap()
@@ -87,6 +87,7 @@ final class CalendarUITests: XCTestCase {
             XCTAssertTrue(zoomTarget.waitForExistence(timeout: 5))
             zoomTarget.pinch(withScale: 0.6, velocity: -1)
             capture(app, "calendar-month-minimum-zoom")
+            XCTAssertTrue(months.exists, "A pinch must not open the day under a finger")
             let lastDay = app.buttons["calendar-date-2026-03-31"]
             let april = app.staticTexts["April"]
             XCTAssertTrue(lastDay.waitForExistence(timeout: 5))

@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Typography } from "@/components/typography";
-import { apiBase } from "@/features/display/api/display-api";
+import {
+  sendDisplayChange,
+  updateShoppingItem,
+} from "@/features/display/api/display-api";
+import { ResourceStatus } from "@/features/display/components/resource-status";
+import type { DisplayShoppingItem } from "@/features/display/model/display-types";
 
-type ShoppingItem = {
-  id: string;
-  name: string;
-  purchased: boolean;
-  version: number;
-};
+const newItemKey = "new-shopping";
+const undoMilliseconds = 5_000;
 
 export function ShoppingApp({
   token,
@@ -18,148 +19,37 @@ export function ShoppingApp({
   reload,
 }: {
   token: string;
-  items: ShoppingItem[] | null;
+  items: DisplayShoppingItem[] | null;
   error: string;
   reload: () => Promise<void>;
 }) {
-  const [busy, setBusy] = useState("");
-  const [newName, setNewName] = useState("");
-  const [mutationError, setMutationError] = useState("");
-  const [undoItem, setUndoItem] = useState<ShoppingItem | null>(null);
-  const undoTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+  const { busy, mutationError, undoItem, toggle, add } = useShoppingChanges(
+    token,
+    reload,
+  );
+  const visibleError = mutationError || error;
 
-  async function update(item: ShoppingItem) {
-    setBusy(item.id);
-    setMutationError("");
-    try {
-      const response = await fetch(
-        `${apiBase}/api/display/shopping/items/${item.id}`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            purchased: !item.purchased,
-            version: item.version,
-          }),
-        },
-      );
-      if (!response.ok) throw new Error();
-      const updated = (await response.json()) as ShoppingItem;
-      await reload();
-      window.clearTimeout(undoTimer.current);
-      if (item.purchased) setUndoItem(null);
-      else {
-        setUndoItem(updated);
-        undoTimer.current = window.setTimeout(() => {
-          setUndoItem(null);
-          void reload();
-        }, 5_000);
-      }
-    } catch {
-      setMutationError(
-        "We couldn’t update the shopping list. Please try again.",
-      );
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = newName.trim();
-    if (!name) return;
-    setBusy("new-shopping");
-    setMutationError("");
-    try {
-      const response = await fetch(`${apiBase}/api/display/shopping/items`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ name }),
-      });
-      if (!response.ok) throw new Error();
-      setNewName("");
-      await reload();
-    } catch {
-      setMutationError("We couldn’t add that item. Please try again.");
-    } finally {
-      setBusy("");
-    }
-  }
-
-  if ((mutationError || error) && !items)
-    return (
-      <Typography as="p" variant="body" role="alert">
-        {mutationError || error}
-      </Typography>
-    );
-  if (!items)
-    return (
-      <Typography as="p" variant="body" role="status">
-        Loading…
-      </Typography>
-    );
+  if (!items) return <ResourceStatus error={visibleError} />;
   return (
     <div className="kiosk-list shopping-app">
       <Typography as="p" variant="dialogLabel" className="dialog-label">
         {items.filter((item) => !item.purchased).length} items to pick up
       </Typography>
-      <form className="inline-form" onSubmit={(event) => void add(event)}>
-        <label>
-          <span className="visually-hidden">Item</span>
-          <input
-            aria-label="Shopping item"
-            value={newName}
-            onChange={(event) => setNewName(event.target.value)}
-            placeholder="Add an item"
-          />
-        </label>
-        <button
-          className="action-button"
-          disabled={!newName.trim() || busy === "new-shopping"}
-        >
-          <Typography as="span" variant="caption">
-            {busy === "new-shopping" ? "Adding…" : "Add item"}
-          </Typography>
-        </button>
-      </form>
-      {(mutationError || error) && (
+      <AddItemForm adding={busy === newItemKey} onAdd={add} />
+      {visibleError && (
         <Typography as="p" variant="body" role="alert">
-          {mutationError || error}
+          {visibleError}
         </Typography>
       )}
       {items
         .filter((item) => !item.purchased || item.id === undoItem?.id)
         .map((item) => (
-          <button
-            className={`shopping-row${item.purchased ? " purchased" : ""}`}
+          <ShoppingRow
             key={item.id}
-            disabled={busy === item.id}
-            aria-label={`${item.purchased ? "Undo purchased:" : "Mark purchased:"} ${item.name}`}
-            onClick={() => void update(item)}
-          >
-            <span className="check-ring" aria-hidden="true">
-              {item.purchased ? "✓" : ""}
-            </span>
-            <Typography as="span" variant="shoppingItem">
-              {item.name}
-            </Typography>
-            {busy === item.id && (
-              <Typography
-                as="small"
-                variant="caption"
-                className="pending-label"
-              >
-                Saving…
-              </Typography>
-            )}
-          </button>
+            item={item}
+            busy={busy === item.id}
+            onToggle={() => void toggle(item)}
+          />
         ))}
       {undoItem && (
         <Typography
@@ -169,7 +59,7 @@ export function ShoppingApp({
           role="status"
         >
           {undoItem.name} purchased{" "}
-          <button onClick={() => void update(undoItem)}>
+          <button onClick={() => void toggle(undoItem)}>
             <Typography as="span" variant="caption">
               Undo
             </Typography>
@@ -182,4 +72,123 @@ export function ShoppingApp({
       </Typography>
     </div>
   );
+}
+
+type ShoppingRowProps = {
+  item: DisplayShoppingItem;
+  busy: boolean;
+  onToggle: () => void;
+};
+
+function ShoppingRow({ item, busy, onToggle }: ShoppingRowProps) {
+  return (
+    <button
+      className={`shopping-row${item.purchased ? " purchased" : ""}`}
+      disabled={busy}
+      aria-label={`${item.purchased ? "Undo purchased:" : "Mark purchased:"} ${item.name}`}
+      onClick={onToggle}
+    >
+      <span className="check-ring" aria-hidden="true">
+        {item.purchased ? "✓" : ""}
+      </span>
+      <Typography as="span" variant="shoppingItem">
+        {item.name}
+      </Typography>
+      {busy && (
+        <Typography as="small" variant="caption" className="pending-label">
+          Saving…
+        </Typography>
+      )}
+    </button>
+  );
+}
+
+type AddItemFormProps = {
+  adding: boolean;
+  onAdd: (name: string) => Promise<boolean>;
+};
+
+function AddItemForm({ adding, onAdd }: AddItemFormProps) {
+  const [name, setName] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (name.trim() && (await onAdd(name.trim()))) setName("");
+  }
+
+  return (
+    <form className="inline-form" onSubmit={(event) => void submit(event)}>
+      <label>
+        <span className="visually-hidden">Item</span>
+        <input
+          aria-label="Shopping item"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Add an item"
+        />
+      </label>
+      <button className="action-button" disabled={!name.trim() || adding}>
+        <Typography as="span" variant="caption">
+          {adding ? "Adding…" : "Add item"}
+        </Typography>
+      </button>
+    </form>
+  );
+}
+
+function useShoppingChanges(token: string, reload: () => Promise<void>) {
+  const [busy, setBusy] = useState("");
+  const [mutationError, setMutationError] = useState("");
+  const [undoItem, setUndoItem] = useState<DisplayShoppingItem | null>(null);
+  const undoTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+
+  function offerUndo(item: DisplayShoppingItem) {
+    setUndoItem(item);
+    undoTimer.current = window.setTimeout(() => {
+      setUndoItem(null);
+      void reload();
+    }, undoMilliseconds);
+  }
+
+  async function toggle(item: DisplayShoppingItem) {
+    setBusy(item.id);
+    setMutationError("");
+    try {
+      const updated = await updateShoppingItem(item, !item.purchased, token);
+      await reload();
+      window.clearTimeout(undoTimer.current);
+      if (item.purchased) setUndoItem(null);
+      else offerUndo(updated);
+    } catch {
+      setMutationError(
+        "We couldn’t update the shopping list. Please try again.",
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function add(name: string) {
+    setBusy(newItemKey);
+    setMutationError("");
+    try {
+      const response = await sendDisplayChange(
+        "POST",
+        "/api/display/shopping/items",
+        token,
+        { name },
+      );
+      if (!response.ok) throw new Error("The shopping item was not added.");
+      await reload();
+      return true;
+    } catch {
+      setMutationError("We couldn’t add that item. Please try again.");
+      return false;
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return { busy, mutationError, undoItem, toggle, add };
 }

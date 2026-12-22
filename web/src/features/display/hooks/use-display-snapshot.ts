@@ -11,40 +11,24 @@ import {
   displayTokenKey,
   snapshotKey,
   localMocksEnabled,
-  readStorage,
   writeStorage,
   removeStorage,
   displayRequest,
   DisplayAccessRevoked,
 } from "@/features/display/api/display-api";
+import { requestSections } from "@/features/display/api/snapshot-requests";
+import { resourceName } from "@/features/display/model/display-formatters";
 import type {
-  BinSchedule,
-  CommuteResult,
-  DisplayChore,
-  DisplayMeal,
-  DisplayPerson,
   DisplaySettings,
   Snapshot,
-  Weather,
 } from "@/features/display/model/display-types";
-import { resourceName } from "@/features/display/model/display-formatters";
 import {
-  addDaysKey,
-  dayKeyAt,
-  isDisplaySnapshot,
-  mondayKey,
-  rollingDateKeys,
-  type DisplayEvent,
-} from "@/lib/display-logic";
+  buildSnapshot,
+  readStoredSnapshot,
+} from "@/features/display/api/snapshot";
+import { dayKeyAt } from "@/lib/display-logic";
 
-type Dashboard = {
-  unavailable?: string[];
-  household_date: string;
-  chores_due_today_list: DisplayChore[];
-  chores_overdue_list: DisplayChore[];
-  weather?: Weather;
-  departures?: Snapshot["departures"];
-};
+type HomeInfo = { timezone: string; familyName?: string };
 
 type DisplaySnapshotState = {
   snapshot: Snapshot | null;
@@ -60,271 +44,22 @@ export function useDisplaySnapshot(
   onAccessRevoked: () => void,
   onRefreshComplete?: () => void,
 ): DisplaySnapshotState {
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [householdName, setHouseholdName] = useState("Family");
+  const { snapshot, householdName, snapshotRef, show, forget } =
+    useShownSnapshot();
   const [loading, setLoading] = useState(true);
   const [failures, setFailures] = useState<string[]>([]);
-  const snapshotRef = useRef<Snapshot | null>(null);
   const refreshInFlight = useRef(false);
 
   const refresh = useCallback(async () => {
     if (!token || refreshInFlight.current) return;
     refreshInFlight.current = true;
-    const successfulResources: string[] = [];
     try {
-      const [settingsResult, homeResult] = await Promise.allSettled([
-        displayRequest<DisplaySettings>("/api/display/settings", token),
-        displayRequest<{ timezone: string; familyName?: string }>(
-          "/api/display/home-info",
-          token,
-        ),
-      ]);
-      if (settingsResult.status === "rejected") throw settingsResult.reason;
-      const displaySettings = settingsResult.value;
-      if (!displaySettings.id)
-        throw new Error("The server returned incomplete display settings.");
-      const storageKey = snapshotKey(displaySettings.id);
-      let previous =
-        snapshotRef.current?.displayId === displaySettings.id
-          ? snapshotRef.current
-          : null;
-      if (!previous) {
-        const stored = readStorage(storageKey);
-        if (stored) {
-          try {
-            const decoded: unknown = JSON.parse(stored);
-            if (
-              isDisplaySnapshot(decoded) &&
-              decoded.displayId === displaySettings.id
-            )
-              previous = decoded as Snapshot;
-            else removeStorage(storageKey);
-          } catch {
-            removeStorage(storageKey);
-          }
-        }
-      }
-      if (previous) {
-        snapshotRef.current = previous;
-        setSnapshot(previous);
-        if (previous.householdName) setHouseholdName(previous.householdName);
-      }
-      if (
-        homeResult.status === "rejected" &&
-        homeResult.reason instanceof DisplayAccessRevoked
-      )
-        throw homeResult.reason;
-      const timezone =
-        homeResult.status === "fulfilled"
-          ? homeResult.value.timezone
-          : (previous?.timezone ?? "Europe/London");
-      const nextHouseholdName =
-        homeResult.status === "fulfilled"
-          ? homeResult.value.familyName?.trim() || "Family"
-          : previous?.householdName || "Family";
-      setHouseholdName(nextHouseholdName);
-      if (homeResult.status === "fulfilled") successfulResources.push("home");
-      const now = localMocksEnabled
-        ? (clockRef.current ?? new Date())
-        : new Date();
-      const sections = new Set(displaySettings.enabledSections ?? []);
-      const today = dayKeyAt(now, timezone);
-      const weekDates = rollingDateKeys(today, 7);
-      const calendarWeeks = sections.has("calendar")
-        ? [...new Set([mondayKey(today), mondayKey(weekDates.at(-1) ?? today)])]
-        : [];
-      const fetches: [string, Promise<unknown>][] = [];
-      for (const week of calendarWeeks) {
-        fetches.push([
-          `calendar-week-${week}`,
-          displayRequest(`/api/display/calendar?view=week&date=${week}`, token),
-        ]);
-      }
-      if (sections.has("meals"))
-        fetches.push([
-          "meals",
-          displayRequest(`/api/display/meals?week=${today}`, token),
-        ]);
-      const shared = ["chores", "weather", "departures"] as const;
-      const enabled = shared.filter((key) => sections.has(key));
-      if (enabled.length) {
-        const dashboard = displayRequest<Dashboard>(
-          sections.has("departures")
-            ? "/api/display/dashboard?departures=true"
-            : "/api/display/dashboard",
-          token,
-        );
-        for (const key of enabled) {
-          fetches.push([
-            key,
-            dashboard.then((day) => {
-              if (
-                day.household_date !== today ||
-                day.unavailable?.includes(key)
-              )
-                throw new Error(resourceName(key));
-              if (key === "chores")
-                return [
-                  ...day.chores_overdue_list,
-                  ...day.chores_due_today_list,
-                ];
-              return day[key];
-            }),
-          ]);
-        }
-      }
-      if (sections.has("bins"))
-        fetches.push([
-          "bins",
-          displayRequest("/api/display/bin-collections", token),
-        ]);
-      if (sections.has("chores"))
-        fetches.push(["people", displayRequest("/api/display/people", token)]);
-      if (sections.has("trains")) {
-        fetches.push([
-          "commute",
-          displayRequest("/api/display/commute", token),
-        ]);
-        fetches.push(["trains", displayRequest("/api/display/trains", token)]);
-      }
-      const results = await Promise.allSettled(
-        fetches.map(([, promise]) => promise),
-      );
-      if (
-        results.some(
-          (result) =>
-            result.status === "rejected" &&
-            result.reason instanceof DisplayAccessRevoked,
-        )
-      )
-        throw new DisplayAccessRevoked();
-      const values = new Map<string, unknown>();
-      const nextFailures: string[] =
-        homeResult.status === "rejected" ? ["Home settings"] : [];
-      results.forEach((result, index) => {
-        const key = fetches[index][0];
-        const resource = key.startsWith("calendar-week-") ? "calendar" : key;
-        if (result.status === "fulfilled") {
-          values.set(key, result.value);
-          successfulResources.push(resource);
-        } else nextFailures.push(resourceName(resource));
-      });
-      const calendarResponses = calendarWeeks.map(
-        (week) =>
-          values.get(`calendar-week-${week}`) as
-            | { events?: DisplayEvent[]; availability?: Record<string, string> }
-            | undefined,
-      );
-      const calendarEventsAvailable =
-        calendarWeeks.length > 0 &&
-        calendarResponses.every(
-          (response) =>
-            response && response.availability?.events !== "unavailable",
-        );
-      const weekEventIds = new Set<string>();
-      const weekEvents = calendarEventsAvailable
-        ? calendarResponses
-            .flatMap((response) => response?.events ?? [])
-            .filter((event) => {
-              const eventDate = event.AllDay
-                ? event.StartTime.slice(0, 10)
-                : dayKeyAt(new Date(event.StartTime), timezone);
-              const isInWindow =
-                eventDate >= today && eventDate <= addDaysKey(today, 6);
-              if (!isInWindow || weekEventIds.has(event.ID)) return false;
-              weekEventIds.add(event.ID);
-              return true;
-            })
-        : (previous?.events ?? []);
-      const resourceAvailability = { ...previous?.availability };
-      for (const [key, result] of results.entries()) {
-        const resourceKey = fetches[key][0];
-        const resource = resourceKey.startsWith("calendar-week-")
-          ? "calendar"
-          : resourceKey;
-        if (result.status === "fulfilled")
-          resourceAvailability[resource] = "available";
-        else if (previous?.resourceUpdatedAt[resource])
-          resourceAvailability[resource] = "stale";
-        else resourceAvailability[resource] = "unavailable";
-      }
-      if (calendarWeeks.length) {
-        if (calendarEventsAvailable) {
-          resourceAvailability.events = "available";
-        } else if (previous?.resourceUpdatedAt.events) {
-          resourceAvailability.events = "stale";
-        } else {
-          resourceAvailability.events = "unavailable";
-        }
-      }
-      if (sections.has("meals")) {
-        if (!values.has("meals")) {
-          resourceAvailability.meals = previous?.resourceUpdatedAt.meals
-            ? "stale"
-            : "unavailable";
-        } else {
-          resourceAvailability.meals = "available";
-        }
-      }
-      const next: Snapshot = {
-        schemaVersion: 2,
-        displayId: displaySettings.id,
-        householdName: nextHouseholdName,
-        events: weekEvents,
-        chores: values.has("chores")
-          ? (values.get("chores") as DisplayChore[])
-          : (previous?.chores ?? []).filter(
-              (chore) =>
-                chore.Status === "overdue" ||
-                Boolean(chore.DueDate && chore.DueDate.slice(0, 10) <= today),
-            ),
-        meals: values.has("meals")
-          ? (values.get("meals") as DisplayMeal[])
-          : (previous?.meals ?? []),
-        weather: values.has("weather")
-          ? (values.get("weather") as Weather)
-          : previous?.weather,
-        departures: values.has("departures")
-          ? (values.get("departures") as Snapshot["departures"])
-          : previous?.departures,
-        bins: values.has("bins")
-          ? (values.get("bins") as BinSchedule)
-          : previous?.bins,
-        commute: values.has("trains")
-          ? (values.get("trains") as CommuteResult)
-          : previous?.commute,
-        people: values.has("people")
-          ? (values.get("people") as DisplayPerson[])
-          : (previous?.people ?? []),
-        enabledSections: displaySettings.enabledSections ?? [],
-        timezone,
-        resourceUpdatedAt: { ...previous?.resourceUpdatedAt },
-        availability: resourceAvailability,
-      };
-      for (const resource of successfulResources)
-        next.resourceUpdatedAt[resource] = now.toISOString();
-      if (calendarEventsAvailable)
-        next.resourceUpdatedAt.events = now.toISOString();
-      if (sections.has("meals") && resourceAvailability.meals === "available")
-        next.resourceUpdatedAt.meals = now.toISOString();
-      snapshotRef.current = next;
-      setSnapshot(next);
-      setFailures([...new Set(nextFailures)]);
-      if (
-        (previous || successfulResources.length > 1) &&
-        !writeStorage(storageKey, JSON.stringify(next)) &&
-        !nextFailures.length
-      )
-        setFailures([
-          "This browser cannot save display data. It will refresh again when reopened.",
-        ]);
+      const now = () =>
+        (localMocksEnabled ? clockRef.current : null) ?? new Date();
+      setFailures(await loadSnapshot(token, snapshotRef.current, now, show));
     } catch (reason) {
       if (reason instanceof DisplayAccessRevoked) {
-        removeStorage(displayTokenKey);
-        if (snapshotRef.current?.displayId)
-          removeStorage(snapshotKey(snapshotRef.current.displayId));
-        snapshotRef.current = null;
-        setSnapshot(null);
+        forget();
         onAccessRevoked();
         setFailures([]);
       } else {
@@ -337,22 +72,17 @@ export function useDisplaySnapshot(
       refreshInFlight.current = false;
       onRefreshComplete?.();
     }
-  }, [token, clockRef, onAccessRevoked, onRefreshComplete]);
+  }, [
+    token,
+    clockRef,
+    snapshotRef,
+    show,
+    forget,
+    onAccessRevoked,
+    onRefreshComplete,
+  ]);
 
-  useEffect(() => {
-    if (!localMocksEnabled || !token) return;
-    const refreshForMockClock = () => void refresh();
-    window.addEventListener(
-      "family-hub:mock-clock-changed",
-      refreshForMockClock,
-    );
-    return () =>
-      window.removeEventListener(
-        "family-hub:mock-clock-changed",
-        refreshForMockClock,
-      );
-  }, [token, refresh]);
-
+  useMockClockChanges(token, refresh);
   useEffect(() => {
     if (!token) return;
     void refresh();
@@ -366,4 +96,120 @@ export function useDisplaySnapshot(
   }, [token, refresh]);
 
   return { snapshot, householdName, loading, failures, refresh };
+}
+
+function useShownSnapshot() {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [householdName, setHouseholdName] = useState("Family");
+  const snapshotRef = useRef<Snapshot | null>(null);
+
+  const show = useCallback((next: Snapshot) => {
+    snapshotRef.current = next;
+    setSnapshot(next);
+    if (next.householdName) setHouseholdName(next.householdName);
+  }, []);
+  const forget = useCallback(() => {
+    removeStorage(displayTokenKey);
+    if (snapshotRef.current?.displayId)
+      removeStorage(snapshotKey(snapshotRef.current.displayId));
+    snapshotRef.current = null;
+    setSnapshot(null);
+  }, []);
+
+  return { snapshot, householdName, snapshotRef, show, forget };
+}
+
+function useMockClockChanges(token: string, refresh: () => Promise<void>) {
+  useEffect(() => {
+    if (!localMocksEnabled || !token) return;
+    const refreshForMockClock = () => void refresh();
+    window.addEventListener(
+      "family-hub:mock-clock-changed",
+      refreshForMockClock,
+    );
+    return () =>
+      window.removeEventListener(
+        "family-hub:mock-clock-changed",
+        refreshForMockClock,
+      );
+  }, [token, refresh]);
+}
+
+/**
+ * Shows the saved snapshot straight away, then the updated one.
+ * Returns what went wrong, in words for the display.
+ */
+async function loadSnapshot(
+  token: string,
+  current: Snapshot | null,
+  readClock: () => Date,
+  show: (snapshot: Snapshot) => void,
+): Promise<string[]> {
+  const [settingsResult, homeResult] = await Promise.allSettled([
+    displayRequest<DisplaySettings>("/api/display/settings", token),
+    displayRequest<HomeInfo>("/api/display/home-info", token),
+  ]);
+  if (settingsResult.status === "rejected") throw settingsResult.reason;
+  const { id: displayId, enabledSections = [] } = settingsResult.value;
+  if (!displayId)
+    throw new Error("The server returned incomplete display settings.");
+
+  const previous =
+    current?.displayId === displayId ? current : readStoredSnapshot(displayId);
+  if (previous) show(previous);
+  if (
+    homeResult.status === "rejected" &&
+    homeResult.reason instanceof DisplayAccessRevoked
+  )
+    throw homeResult.reason;
+
+  const home = resolveHome(homeResult, previous);
+  const now = readClock();
+  const today = dayKeyAt(now, home.timezone);
+  const responses = await requestSections(
+    new Set(enabledSections),
+    today,
+    token,
+  );
+  const next = buildSnapshot(responses, {
+    ...home,
+    displayId,
+    enabledSections,
+    now,
+    today,
+    homeUpdated: homeResult.status === "fulfilled",
+    previous,
+  });
+  show(next);
+
+  const failures = responses.outcomes
+    .filter(({ succeeded }) => !succeeded)
+    .map(({ resource }) => resourceName(resource));
+  if (homeResult.status === "rejected") failures.unshift("Home settings");
+  const homeUpdated = homeResult.status === "fulfilled" ? 1 : 0;
+  const isWorthSaving =
+    previous !== null || responses.successes.length + homeUpdated > 1;
+  const saved =
+    !isWorthSaving ||
+    writeStorage(snapshotKey(displayId), JSON.stringify(next));
+  if (!saved && !failures.length)
+    return [
+      "This browser cannot save display data. It will refresh again when reopened.",
+    ];
+  return [...new Set(failures)];
+}
+
+function resolveHome(
+  result: PromiseSettledResult<HomeInfo>,
+  previous: Snapshot | null,
+) {
+  if (result.status === "fulfilled")
+    return {
+      timezone: result.value.timezone,
+      householdName: result.value.familyName?.trim() || "Family",
+    };
+  return {
+    timezone: previous?.timezone ?? "Europe/London",
+    householdName: previous?.householdName || "Family",
+  };
 }

@@ -36,7 +36,7 @@ function ResourceProbe({ path }: { path: string }) {
     path,
     "test-token",
   );
-  return <p>{data?.name ?? error ?? "Loading resource"}</p>;
+  return <p>{data?.name ?? error}</p>;
 }
 
 function SnapshotProbe() {

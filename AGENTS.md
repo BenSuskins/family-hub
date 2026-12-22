@@ -171,6 +171,8 @@ CI fails on any lint violation. Fix the code rather than disabling the rule.
 - Swift: `cd ios && swiftlint lint --strict` (0.65.1, rules in
   `ios/.swiftlint.yml`). Do not pass `--config`: test folders have their own
   `.swiftlint.yml`, which allows force unwrapping.
+- Web: `cd web && bun run lint && bun run format:check` (rules in
+  `web/eslint.config.mjs`). `bun run format` fixes the formatting.
 
 ## Dev Workflow
 

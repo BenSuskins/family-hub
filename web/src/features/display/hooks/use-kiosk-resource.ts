@@ -12,15 +12,24 @@ type KioskResource<T> = {
 
 type ResourceResult<T> = { data: T; error: "" } | { data: null; error: string };
 
-async function requestResource<T>(path: string, token: string): Promise<ResourceResult<T>> {
+async function requestResource<T>(
+  path: string,
+  token: string,
+): Promise<ResourceResult<T>> {
   try {
     return { data: await displayRequest<T>(path, token), error: "" };
   } catch {
-    return { data: null, error: "This family information is unavailable right now." };
+    return {
+      data: null,
+      error: "This family information is unavailable right now.",
+    };
   }
 }
 
-export function useKioskResource<T>(path: string, token: string): KioskResource<T> {
+export function useKioskResource<T>(
+  path: string,
+  token: string,
+): KioskResource<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const requestGeneration = useRef(0);
@@ -34,12 +43,14 @@ export function useKioskResource<T>(path: string, token: string): KioskResource<
 
   useEffect(() => {
     const generation = ++requestGeneration.current;
-    void requestResource<T>(path, token).then(result => {
+    void requestResource<T>(path, token).then((result) => {
       if (generation !== requestGeneration.current) return;
       if (!result.error) setData(result.data);
       setError(result.error);
     });
-    return () => { requestGeneration.current += 1; };
+    return () => {
+      requestGeneration.current += 1;
+    };
   }, [path, token]);
 
   return { data, error, setError, reload };

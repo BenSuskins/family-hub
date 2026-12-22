@@ -58,55 +58,63 @@ function dateAtOffset(offset: number) {
     .slice(0, 10);
 }
 
-function resolveFixture(value: unknown): unknown {
-  if (typeof value === "string") {
-    if (value === "{{today}}") return dateAtOffset(0);
-    if (value === "{{tomorrow}}") return dateAtOffset(1);
-    if (value === "{{now}}") return mockNow().toISOString();
-    const hourOffset = value.match(/^\{\{hour:(\d+)\}\}$/);
-    if (hourOffset) {
+function timeOnDay(offset: number, hours: number, minutes: number) {
+  const date = new Date(`${dateAtOffset(offset)}T12:00:00`);
+  date.setHours(hours, minutes, 0, 0);
+  return date.toISOString();
+}
+
+function minutesFromNow(minutes: string) {
+  return new Date(mockNow().getTime() + Number(minutes) * 60_000);
+}
+
+/** Placeholders in the fixture file, so its dates always follow the clock. */
+const placeholders: [RegExp, (...values: string[]) => string][] = [
+  [/^\{\{today\}\}$/, () => dateAtOffset(0)],
+  [/^\{\{tomorrow\}\}$/, () => dateAtOffset(1)],
+  [/^\{\{now\}\}$/, () => mockNow().toISOString()],
+  [
+    /^\{\{hour:(\d+)\}\}$/,
+    (hours) => {
       const date = mockNow();
-      date.setHours(date.getHours() + Number(hourOffset[1]), 0, 0, 0);
+      date.setHours(date.getHours() + Number(hours), 0, 0, 0);
       return date.toISOString();
-    }
-    const dateOffset = value.match(/^\{\{date:(-?\d+)\}\}$/);
-    if (dateOffset) return dateAtOffset(Number(dateOffset[1]));
-    const dateTime = value.match(
-      /^\{\{dateAt:(-?\d+):([01]\d|2[0-3]):([0-5]\d)\}\}$/,
-    );
-    if (dateTime) {
-      const date = new Date(`${dateAtOffset(Number(dateTime[1]))}T12:00:00`);
-      date.setHours(Number(dateTime[2]), Number(dateTime[3]), 0, 0);
-      return date.toISOString();
-    }
-    const timeOffset = value.match(
-      /^\{\{(today|tomorrow)At:([01]\d|2[0-3]):([0-5]\d)\}\}$/,
-    );
-    if (timeOffset) {
-      const date = new Date(
-        `${dateAtOffset(timeOffset[1] === "today" ? 0 : 1)}T12:00:00`,
-      );
-      date.setHours(Number(timeOffset[2]), Number(timeOffset[3]), 0, 0);
-      return date.toISOString();
-    }
-    const minuteOffset = value.match(/^\{\{in:(\d+)\}\}$/);
-    if (minuteOffset)
-      return new Date(
-        mockNow().getTime() + Number(minuteOffset[1]) * 60_000,
-      ).toISOString();
-    const clockOffset = value.match(/^\{\{clock:(\d+)\}\}$/);
-    if (clockOffset) {
-      return new Intl.DateTimeFormat("en-GB", {
+    },
+  ],
+  [/^\{\{date:(-?\d+)\}\}$/, (offset) => dateAtOffset(Number(offset))],
+  [
+    /^\{\{dateAt:(-?\d+):([01]\d|2[0-3]):([0-5]\d)\}\}$/,
+    (offset, hours, minutes) =>
+      timeOnDay(Number(offset), Number(hours), Number(minutes)),
+  ],
+  [
+    /^\{\{(today|tomorrow)At:([01]\d|2[0-3]):([0-5]\d)\}\}$/,
+    (day, hours, minutes) =>
+      timeOnDay(day === "today" ? 0 : 1, Number(hours), Number(minutes)),
+  ],
+  [/^\{\{in:(\d+)\}\}$/, (minutes) => minutesFromNow(minutes).toISOString()],
+  [
+    /^\{\{clock:(\d+)\}\}$/,
+    (minutes) =>
+      new Intl.DateTimeFormat("en-GB", {
         timeZone: "Europe/London",
         hour: "2-digit",
         minute: "2-digit",
         hourCycle: "h23",
-      }).format(
-        new Date(mockNow().getTime() + Number(clockOffset[1]) * 60_000),
-      );
-    }
-    return value;
+      }).format(minutesFromNow(minutes)),
+  ],
+];
+
+function resolvePlaceholder(value: string) {
+  for (const [pattern, resolve] of placeholders) {
+    const match = pattern.exec(value);
+    if (match) return resolve(...match.slice(1));
   }
+  return value;
+}
+
+function resolveFixture(value: unknown): unknown {
+  if (typeof value === "string") return resolvePlaceholder(value);
   if (Array.isArray(value)) return value.map(resolveFixture);
   if (value && typeof value === "object")
     return Object.fromEntries(
@@ -141,6 +149,94 @@ function json(value: unknown, status = 200) {
 
 function isDisplayRequest(request: Request) {
   return request.headers.get("authorization") === `Bearer ${displayToken}`;
+}
+
+const prototypeEventIds = new Set([
+  "event-school-dropoff",
+  "event-library",
+  "event-football",
+  "event-thursday-swim",
+  "event-pizza",
+]);
+
+function mockCalendar(
+  view: string | null,
+  week: { start: string; end: string },
+) {
+  const calendar = resolveFixture(state.data.calendar) as Fixture["calendar"];
+  const inWeek = (value: string) => value >= week.start && value < week.end;
+  const inView = (event: Fixture["calendar"]["events"][number]) => {
+    if (view === "week") return prototypeEventIds.has(event.ID);
+    if (view === "dashboard")
+      return event.StartTime.slice(0, 10) === dateAtOffset(0);
+    return true;
+  };
+  return {
+    ...calendar,
+    events: calendar.events.filter(
+      (event) => inView(event) && inWeek(event.StartTime.slice(0, 10)),
+    ),
+    chores: calendar.chores.filter(
+      (chore) => !chore.DueDate || inWeek(chore.DueDate),
+    ),
+    meals: calendar.meals.filter((meal) => inWeek(meal.Date)),
+  };
+}
+
+function mockDashboard(chores: Fixture["calendar"]["chores"]) {
+  const today = dateAtOffset(0);
+  return {
+    household_date: today,
+    chores_due_today_list: chores.filter(
+      (item) =>
+        item.Status === "pending" &&
+        (!item.DueDate || item.DueDate.slice(0, 10) === today),
+    ),
+    chores_overdue_list: chores.filter((item) => item.Status === "overdue"),
+    weather: resolveFixture(state.data.weather),
+    departures: resolveFixture(state.data.departures),
+  };
+}
+
+function mockMeals(query: URLSearchParams) {
+  const start = query.get("week") ?? dateAtOffset(0);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start))
+    return json({ error: "Invalid week format, use YYYY-MM-DD." }, 400);
+  const end = dateAtOffsetFrom(start, 7);
+  const { meals } = resolveFixture(state.data.calendar) as Fixture["calendar"];
+  return json(meals.filter((meal) => meal.Date >= start && meal.Date < end));
+}
+
+function mockResource(resource: string, query: URLSearchParams) {
+  const data = state.data;
+  const week = calendarWeek(query.get("date") ?? dateAtOffset(0));
+  if (!week)
+    return json({ error: "Invalid date format, use YYYY-MM-DD." }, 400);
+  if (resource === "meals") return mockMeals(query);
+  const calendar = mockCalendar(
+    resource === "calendar" ? query.get("view") : null,
+    week,
+  );
+  const resources: Record<string, unknown> = {
+    dashboard: mockDashboard(calendar.chores),
+    settings: data.settings,
+    "home-info": data.home,
+    people: data.people,
+    calendar,
+    chores: resolveFixture(data.calendar.chores),
+    weather: resolveFixture(data.weather),
+    departures: resolveFixture(data.departures),
+    "bin-collections": resolveFixture(data.bins),
+    commute: resolveFixture(data.commute),
+    trains: resolveFixture(data.commute),
+    shopping: data.shopping,
+    inventory: data.inventory,
+    recipes: data.recipes,
+    scratchpad: data.scratchpad,
+  };
+  return resource in resources
+    ? json(resources[resource])
+    : json({ error: "Mock route not found." }, 404);
 }
 
 export const handlers = [
@@ -201,82 +297,10 @@ export const handlers = [
   http.get("*/api/display/:resource", ({ params, request }) => {
     if (!isDisplayRequest(request))
       return json({ error: "Display token is invalid." }, 401);
-    const data = state.data;
-    const resource = String(params.resource ?? "");
-    const calendar = resolveFixture(data.calendar) as Fixture["calendar"];
-    const allMeals = [...calendar.meals];
-    const query = new URL(request.url).searchParams;
-    const date = query.get("date") ?? dateAtOffset(0);
-    if (resource === "calendar" && query.get("view") === "week") {
-      const prototypeEventIds = new Set([
-        "event-school-dropoff",
-        "event-library",
-        "event-football",
-        "event-thursday-swim",
-        "event-pizza",
-      ]);
-      calendar.events = calendar.events.filter((event) =>
-        prototypeEventIds.has(event.ID),
-      );
-    } else if (resource === "calendar" && query.get("view") === "dashboard") {
-      calendar.events = calendar.events.filter(
-        (event) => event.StartTime.slice(0, 10) === dateAtOffset(0),
-      );
-    }
-    const week = calendarWeek(date);
-    if (!week)
-      return json({ error: "Invalid date format, use YYYY-MM-DD." }, 400);
-    const inWeek = (value: string) => value >= week.start && value < week.end;
-    calendar.events = calendar.events.filter((event) =>
-      inWeek(event.StartTime.slice(0, 10)),
+    return mockResource(
+      String(params.resource ?? ""),
+      new URL(request.url).searchParams,
     );
-    calendar.chores = calendar.chores.filter(
-      (chore) => !chore.DueDate || inWeek(chore.DueDate),
-    );
-    calendar.meals = calendar.meals.filter((meal) => inWeek(meal.Date));
-    const resources: Record<string, unknown> = {
-      dashboard: {
-        household_date: dateAtOffset(0),
-        chores_due_today_list: calendar.chores.filter(
-          (item) =>
-            item.Status === "pending" &&
-            (!item.DueDate || item.DueDate.slice(0, 10) === dateAtOffset(0)),
-        ),
-        chores_overdue_list: calendar.chores.filter(
-          (item) => item.Status === "overdue",
-        ),
-        weather: resolveFixture(data.weather),
-        departures: resolveFixture(data.departures),
-      },
-      settings: data.settings,
-      "home-info": data.home,
-      people: data.people,
-      calendar,
-      chores: resolveFixture(data.calendar.chores),
-      meals: resolveFixture(data.calendar.meals),
-      weather: resolveFixture(data.weather),
-      departures: resolveFixture(data.departures),
-      "bin-collections": resolveFixture(data.bins),
-      commute: resolveFixture(data.commute),
-      trains: resolveFixture(data.commute),
-      shopping: data.shopping,
-      inventory: data.inventory,
-      recipes: data.recipes,
-      scratchpad: data.scratchpad,
-    };
-    if (resource === "meals") {
-      const start = query.get("week") ?? dateAtOffset(0);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) {
-        return json({ error: "Invalid week format, use YYYY-MM-DD." }, 400);
-      }
-      const end = dateAtOffsetFrom(start, 7);
-      return json(
-        allMeals.filter((meal) => meal.Date >= start && meal.Date < end),
-      );
-    }
-    return resource in resources
-      ? json(resources[resource])
-      : json({ error: "Mock route not found." }, 404);
   }),
   http.get("*/api/display/recipes/:recipeId", ({ params, request }) => {
     if (!isDisplayRequest(request))

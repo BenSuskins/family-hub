@@ -37,6 +37,7 @@ type endpoints struct {
 
 func newRouter(cfg config.Config, stores repositories, endpoints endpoints) *chi.Mux {
 	router := chi.NewRouter()
+	router.Use(middleware.ClientAddress(cfg.TrustedProxies))
 	router.Use(chimiddleware.Logger)
 	httpMetrics := observability.NewHTTPMetrics()
 	router.Use(httpMetrics.Middleware)

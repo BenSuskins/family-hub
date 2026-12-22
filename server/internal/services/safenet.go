@@ -60,16 +60,26 @@ func isBlockedHost(hostname string) bool {
 	return false
 }
 
+// isPrivateIP reports whether an address can reach this host or its networks.
 func isPrivateIP(address net.IP) bool {
+	if address.IsUnspecified() || address.IsMulticast() {
+		return true
+	}
 	privateRanges := []struct {
 		network *net.IPNet
 	}{
+		{parseCIDR("0.0.0.0/8")},
 		{parseCIDR("10.0.0.0/8")},
+		{parseCIDR("100.64.0.0/10")}, // carrier-grade NAT, which Tailscale uses
 		{parseCIDR("172.16.0.0/12")},
 		{parseCIDR("192.168.0.0/16")},
 		{parseCIDR("127.0.0.0/8")},
 		{parseCIDR("169.254.0.0/16")},
+		{parseCIDR("198.18.0.0/15")},
+		{parseCIDR("240.0.0.0/4")},
 		{parseCIDR("::1/128")},
+		{parseCIDR("64:ff9b::/96")}, // NAT64, which can carry a private IPv4 address
+		{parseCIDR("64:ff9b:1::/48")},
 		{parseCIDR("fc00::/7")},
 		{parseCIDR("fe80::/10")},
 	}

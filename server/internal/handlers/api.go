@@ -691,7 +691,13 @@ func (handler *APIHandler) UploadAvatar(writer http.ResponseWriter, request *htt
 	ctx := request.Context()
 	user := middleware.GetUser(ctx)
 
+	request.Body = http.MaxBytesReader(writer, request.Body, maxAvatarBytes+64*1024)
 	if err := request.ParseMultipartForm(maxAvatarBytes + 1024); err != nil {
+		var maxBytesError *http.MaxBytesError
+		if errors.As(err, &maxBytesError) {
+			writeJSONError(writer, http.StatusRequestEntityTooLarge, "image exceeds size limit")
+			return
+		}
 		writeJSONError(writer, http.StatusBadRequest, "failed to parse form")
 		return
 	}

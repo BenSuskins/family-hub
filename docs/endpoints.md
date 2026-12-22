@@ -2,7 +2,7 @@
 
 All routes wired in `server/internal/server/routes.go`.
 
-**Global middleware** (all routes): request logger, bounded-cardinality Prometheus request metrics, panic recovery, browser CORS, gzip compression, security headers, and per-IP rate limiting (100 req/min). Request metrics cover every route. Server failures log the method, route, status, and underlying error without logging credentials or request bodies. Authenticated routes require a Bearer token scoped for that route.
+**Global middleware** (all routes): request logger, bounded-cardinality Prometheus request metrics, panic recovery, browser CORS, gzip compression, security headers, and per-IP rate limiting (100 req/min). Behind a reverse proxy, set `TRUSTED_PROXIES` so that limits count each client and not the proxy. Request metrics cover every route. Server failures log the method, route, status, and underlying error without logging credentials or request bodies. Authenticated routes require a Bearer token scoped for that route.
 
 **Conventions used below:**
 

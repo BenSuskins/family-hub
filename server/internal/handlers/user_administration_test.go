@@ -57,13 +57,18 @@ func avatarRequest(t *testing.T) *http.Request {
 	if err := png.Encode(&imageData, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
 		t.Fatal(err)
 	}
+	return avatarRequestWithFile(t, imageData.Bytes())
+}
+
+func avatarRequestWithFile(t *testing.T, file []byte) *http.Request {
+	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	part, err := writer.CreateFormFile("avatar", "avatar.png")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := part.Write(imageData.Bytes()); err != nil {
+	if _, err := part.Write(file); err != nil {
 		t.Fatal(err)
 	}
 	if err := writer.Close(); err != nil {
@@ -72,6 +77,17 @@ func avatarRequest(t *testing.T) *http.Request {
 	request := httptest.NewRequest(http.MethodPost, "/avatar", &body)
 	request.Header.Set("Content-Type", writer.FormDataContentType())
 	return request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, models.User{ID: "user"}))
+}
+
+func TestUploadAvatarRejectsOversizedRequest(t *testing.T) {
+	fake := &userHandlerFake{}
+	handler := &APIHandler{users: app.New(fake)}
+	request := avatarRequestWithFile(t, make([]byte, 2*maxAvatarBytes))
+	recorder := httptest.NewRecorder()
+	handler.UploadAvatar(recorder, request)
+	if recorder.Code != http.StatusRequestEntityTooLarge || fake.writes != 0 {
+		t.Fatalf("status = %d, writes = %d", recorder.Code, fake.writes)
+	}
 }
 
 func TestUserAdministrationWriteAndReloadErrors(t *testing.T) {

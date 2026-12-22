@@ -23,6 +23,8 @@ final class CommuteUITests: XCTestCase {
         capture(app, "commute-settings")
         enabled.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(enabled.value as? String, "0")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Settings saved to this display."].waitForExistence(timeout: 5))
         app.navigationBars.buttons["BackButton"].tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["To work"].waitForNonExistence(timeout: 5))
@@ -54,7 +56,11 @@ final class CommuteUITests: XCTestCase {
         let settings = app.buttons["Commute settings"]
         for _ in 0..<8 where !settings.isHittable { app.swipeUp() }
         settings.tap()
-        XCTAssertTrue(app.switches["commute-to_work-enabled"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Commute"].waitForExistence(timeout: 5))
+        // At this size the station fields fill the screen, and the form only creates rows near it.
+        let enabled = app.switches["commute-to_work-enabled"]
+        for _ in 0..<8 where !enabled.exists { app.swipeUp() }
+        XCTAssertTrue(enabled.waitForExistence(timeout: 5))
         capture(app, "commute-large-settings")
     }
 

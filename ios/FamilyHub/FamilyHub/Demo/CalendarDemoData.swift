@@ -33,7 +33,8 @@ enum CalendarDemoData {
             event("busy-\(index)", "Family activity \(index + 1)", day: 16, hour: 9 + index, duration: 45, color: "#5856D6")
         }
         if usesLayoutFixtures {
-            events.append(event("long-title", "Tottenham Hotspur - Coventry City", day: 12, hour: 13, duration: 90, color: "#007AFF"))
+            // The same day as `now`, so it is in the visible week whichever day weeks start on.
+            events.append(event("long-title", "Tottenham Hotspur - Coventry City", day: 15, hour: 13, duration: 90, color: "#007AFF"))
         }
         let chores = [
             Chore(id: "fixture-dishes", name: "Do the dishes", description: "", status: .pending,

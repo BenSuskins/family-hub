@@ -13,11 +13,10 @@ struct HomeView: View {
     @State private var activeSheet: ActiveSheet?
 
     private enum ActiveSheet: Identifiable {
-        case profile, shopping, meal(EditingMeal)
+        case profile, meal(EditingMeal)
         var id: String {
             switch self {
             case .profile: return "profile"
-            case .shopping: return "shopping"
             case .meal(let meal): return meal.id
             }
         }
@@ -27,11 +26,9 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let apiClient: any APIClientProtocol
 
-    private let shopping: ShoppingViewModel
     private let goals: GoalsViewModel
 
-    init(apiClient: any APIClientProtocol, navigation: AppNavigation, shopping: ShoppingViewModel, goals: GoalsViewModel) {
-        self.shopping = shopping
+    init(apiClient: any APIClientProtocol, navigation: AppNavigation, goals: GoalsViewModel) {
         self.goals = goals
         self.apiClient = apiClient
         self.navigation = navigation
@@ -54,7 +51,6 @@ struct HomeView: View {
                                 .padding(.top, 8)
                         }
                         homeHeader
-                        dayControls
                         StateContentView(state: viewModel.state, retry: { await viewModel.load(forceRefresh: true) }) { stats in
                             TimelineView(.periodic(from: .now, by: 30)) { context in
                                 dayContent(stats, at: context.date)
@@ -116,15 +112,6 @@ struct HomeView: View {
                 Task { await viewModel.load() }
             }) { sheet in
                 switch sheet {
-                case .shopping:
-                    NavigationStack {
-                        ShoppingListView(apiClient: apiClient, model: shopping, focusNewItem: true)
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) {
-                                    Button("Done") { activeSheet = nil }
-                                }
-                            }
-                    }
                 case .profile: ProfileView(apiClient: apiClient, navigation: navigation)
                 case .meal(let meal): MealEditSheet(meal: meal, viewModel: mealsViewModel, apiClient: apiClient)
                 }
@@ -253,22 +240,6 @@ struct HomeView: View {
                 recipeID: plan?.recipeID
             ))
         }
-    }
-
-    private var dayControls: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
-        return layout {
-            Button { activeSheet = .shopping } label: {
-                Label("Shopping", systemImage: "cart.badge.plus").frame(maxWidth: .infinity, minHeight: 32)
-            }
-            Button { navigation.openMealPlan() } label: {
-                Label("Plan meals", systemImage: "fork.knife").frame(maxWidth: .infinity, minHeight: 32)
-            }
-        }
-        .font(.subheadline.weight(.medium))
-        .buttonStyle(.bordered)
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
     }
 
     private func dayContent(_ stats: DashboardStats, at now: Date) -> some View {

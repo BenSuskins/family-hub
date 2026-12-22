@@ -6,7 +6,6 @@ struct ShoppingListView: View {
     @State private var model: ShoppingViewModel
     @State private var inventoryModel: InventoryViewModel
     private let isHouseholdHome: Bool
-    @State private var focusNewItem: Bool
     @State private var newName = ""
     @State private var renameID: String?
     @State private var renameDraft = ""
@@ -18,8 +17,7 @@ struct ShoppingListView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isVisible = false
 
-    init(apiClient: any APIClientProtocol, isHouseholdHome: Bool = false, model: ShoppingViewModel? = nil, focusNewItem: Bool = false) {
-        _focusNewItem = State(initialValue: focusNewItem)
+    init(apiClient: any APIClientProtocol, isHouseholdHome: Bool = false, model: ShoppingViewModel? = nil) {
         self.apiClient = apiClient
         self.isHouseholdHome = isHouseholdHome
         _model = State(wrappedValue: model ?? ShoppingViewModel(apiClient: apiClient))
@@ -80,12 +78,6 @@ struct ShoppingListView: View {
                             .buttonStyle(.borderless)
                             TextField("Item name", text: $newName, prompt: Text("Add an item"))
                                 .focused($addFocused)
-                                .task(id: model.canEdit) {
-                                    if focusNewItem && model.canEdit {
-                                        focusNewItem = false
-                                        addFocused = true
-                                    }
-                                }
                                 .accessibilityLabel("Item name")
                                 .accessibilityIdentifier("Item name")
                                 .submitLabel(.done)

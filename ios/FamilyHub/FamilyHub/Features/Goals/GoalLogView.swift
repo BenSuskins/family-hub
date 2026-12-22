@@ -158,23 +158,19 @@ struct GoalLogEntries: View {
                 ForEach(period.entries.reversed()) { entry in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(amount(entry)).foregroundStyle(AppTheme.ink)
+                            Text(goal.entryText(entry.amount)).foregroundStyle(AppTheme.ink)
                             Text(caption(entry)).font(.caption).foregroundStyle(AppTheme.secondary)
                         }
                         Spacer()
                         Button("Undo") { Task { await model.undoProgress(goalID: goal.id, entryID: entry.id) } }
                             .buttonStyle(.borderless)
                             .disabled(model.savingGoalIDs.contains(goal.id))
-                            .accessibilityLabel("Undo \(amount(entry))")
+                            .accessibilityLabel("Undo \(goal.entryText(entry.amount))")
                     }
                 }
             }
             .listRowBackground(AppTheme.surface)
         }
-    }
-
-    private func amount(_ entry: GoalEntry) -> String {
-        goal.measure == .count ? "+\(goal.amountText(entry.amount))" : goal.amountText(entry.amount)
     }
 
     private func caption(_ entry: GoalEntry) -> String {

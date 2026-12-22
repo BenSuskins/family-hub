@@ -66,6 +66,17 @@ final class GoalTests: XCTestCase {
         ])
     }
 
+    func testLoggedEntriesReadNaturally() async {
+        await MainActor.run {
+            let tests: [(measure: GoalMeasure, unit: String, amount: Double, text: String)] = [
+                (.count, "runs", 1, "+1"), (.count, "", 2, "+2"), (.count, "£", 20, "+£20"), (.value, "kg", 71.5, "71.5 kg"), (.value, "£", 780, "£780"),
+            ]
+            for test in tests {
+                XCTAssertEqual(Goal(id: "goal", title: "Goal", measure: test.measure, unit: test.unit).entryText(test.amount), test.text)
+            }
+        }
+    }
+
     func testWordingSaysWhatIsNext() async {
         await MainActor.run {
             func period(_ progress: Double, of target: Double, _ status: GoalPaceStatus = .onTrack, delta: Double = 0, days: Int = 3) -> GoalPeriod {

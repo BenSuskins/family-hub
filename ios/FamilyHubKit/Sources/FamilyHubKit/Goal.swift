@@ -212,14 +212,22 @@ extension Goal {
     public func amountText(_ value: Double) -> String {
         let number = GoalNumber.text(value)
         if unit.isEmpty { return number }
-        if ["£", "€", "$"].contains(unit) { return unit + number }
+        if isCurrency { return unit + number }
         return "\(number) \(unit)"
+    }
+
+    private var isCurrency: Bool { ["£", "€", "$"].contains(unit) }
+
+    /// One logged entry, such as "+1" or "+£20". A reading, such as a weight, has no plus sign.
+    public func entryText(_ amount: Double) -> String {
+        guard measure == .count else { return amountText(amount) }
+        return "+" + (isCurrency ? amountText(amount) : GoalNumber.text(amount))
     }
 
     public func progressText(_ period: GoalPeriod) -> String {
         switch measure {
         case .count:
-            if ["£", "€", "$"].contains(unit) { return "\(amountText(period.progress)) of \(amountText(period.target))" }
+            if isCurrency { return "\(amountText(period.progress)) of \(amountText(period.target))" }
             return "\(GoalNumber.text(period.progress)) of \(amountText(period.target))"
         case .done:
             return period.isComplete ? "Done" : "Not done yet"

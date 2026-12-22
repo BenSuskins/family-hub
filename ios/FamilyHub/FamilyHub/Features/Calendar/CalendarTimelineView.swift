@@ -134,8 +134,8 @@ struct CalendarTimelineView: View {
     // MARK: All day
 
     private var allDayStyle: CalendarAllDayStyle {
-        CalendarAllDayStyle(isWeek: isWeek, showsNames: !isWeek || horizontalSizeClass == .regular,
-                            lineHeight: isWeek ? Double(weekBarHeight) : 44)
+        let isWide = !isWeek || horizontalSizeClass == .regular
+        return CalendarAllDayStyle(isWeek: isWeek, isWide: isWide, lineHeight: isWide ? 44 : Double(weekBarHeight))
     }
 
     private func allDaySection(width: CGFloat) -> some View {

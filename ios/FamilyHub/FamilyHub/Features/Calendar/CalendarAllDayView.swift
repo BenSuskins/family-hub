@@ -5,14 +5,15 @@ import FamilyHubKit
 /// chores in a slim area underneath.
 struct CalendarAllDayStyle {
     let isWeek: Bool
-    /// Names need more width than a day column has on iPhone, so its week shows numbers.
-    let showsNames: Bool
+    /// Whether a column fits names and events that open on a tap. An iPhone week is too
+    /// narrow, so it shows numbers and opens the day's list instead.
+    let isWide: Bool
     let lineHeight: Double
 
     static let capacity = 3
     static let padding = 4.0
 
-    var summaryHeight: Double { showsNames ? 44 : lineHeight }
+    var summaryHeight: Double { isWide ? 44 : lineHeight }
 
     @MainActor
     func layout(for days: [Date], in viewModel: CalendarViewModel) -> CalendarWeekLayout {
@@ -48,14 +49,16 @@ struct CalendarAllDayPage: View {
                 bars(layout)
                 HStack(spacing: 0) {
                     ForEach(days, id: \.self) { day in
-                        summary(day).frame(maxWidth: .infinity, alignment: style.showsNames ? .leading : .center)
+                        summary(day).frame(maxWidth: .infinity, alignment: style.isWide ? .leading : .center)
                     }
-                }.frame(height: style.summaryHeight)
+                }
+                .frame(height: style.summaryHeight)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
             .padding(.vertical, CalendarAllDayStyle.padding)
-            .accessibilityHidden(true)
             .frame(maxHeight: .infinity, alignment: .top)
-            .overlay {
+            .background {
                 HStack(spacing: 0) {
                     ForEach(days, id: \.self) { dayButton($0) }
                 }
@@ -87,8 +90,8 @@ struct CalendarAllDayPage: View {
             ForEach(layout.bars) { bar in
                 let columns = CGFloat(bar.lastColumn - bar.firstColumn + 1)
                 Group {
-                    if style.isWeek {
-                        eventBar(bar)
+                    if !style.isWide {
+                        eventBar(bar).allowsHitTesting(false).accessibilityHidden(true)
                     } else {
                         NavigationLink(value: CalendarRoute.event(bar.event)) { eventBar(bar) }
                             .buttonStyle(.plain)
@@ -121,7 +124,7 @@ struct CalendarAllDayPage: View {
         return HStack(spacing: style.isWeek ? 3 : 8) {
             Rectangle().fill(color).frame(width: style.isWeek ? 3 : 4)
             Text(bar.event.title)
-                .font((style.isWeek ? Font.caption2 : .subheadline).weight(.semibold))
+                .font((style.isWide ? (style.isWeek ? Font.caption : .subheadline) : .caption2).weight(.semibold))
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -137,6 +140,7 @@ struct CalendarAllDayPage: View {
     private func hiddenCount(_ count: Int, on day: Date) -> some View {
         if style.isWeek {
             Text("+\(count)").font(.caption2.weight(.semibold)).foregroundStyle(AppTheme.accent)
+                .allowsHitTesting(false).accessibilityHidden(true)
         } else {
             Button { state.allDaySheetDate = day } label: {
                 Text("+\(count) more").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.accent)
@@ -161,7 +165,7 @@ struct CalendarAllDayPage: View {
     private func summary(_ day: Date) -> some View {
         let meals = viewModel.meals(for: day).map(\.name)
         let chores = viewModel.chores(for: day).map(\.name)
-        if style.showsNames {
+        if style.isWide {
             VStack(alignment: .leading, spacing: 2) {
                 names(meals, symbol: "fork.knife", color: AppTheme.accent)
                 names(chores, symbol: "checkmark.circle", color: AppTheme.clay)
@@ -200,7 +204,7 @@ struct CalendarAllDayPage: View {
 
     // MARK: Week taps
 
-    /// Bars and numbers are too small to tap in a week, so each day is one target.
+    /// Sits behind the week's items, so a tap anywhere but on an event opens the day's list.
     private func dayButton(_ day: Date) -> some View {
         let count = viewModel.items(for: day, untimedOnly: true).count
         return Button { state.allDaySheetDate = day } label: {

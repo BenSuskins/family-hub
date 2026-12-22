@@ -72,6 +72,7 @@ func TestShutdownCancelsWorkersAndDrainsActiveRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
 func TestShutdownDeadlineBoundsUncooperativeWorker(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -168,6 +169,7 @@ func TestShutdownClosesRequestsAfterDeadline(t *testing.T) {
 	}
 	<-response
 }
+
 func TestWorkerDoesNotRunAgainAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	count := 0

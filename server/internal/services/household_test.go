@@ -65,6 +65,7 @@ func (fakeDrivingProvider) DrivingSeconds(_ context.Context, _ commuteapp.Home, 
 	}
 	return 1200, nil
 }
+
 func TestDeparturesSelectStartTimeAndSubtractMargin(t *testing.T) {
 	now := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
 	events := []commuteapp.Event{
@@ -192,6 +193,7 @@ func weatherFixture(now time.Time, count int) string {
 	data, _ := json.Marshal(map[string]any{"current": map[string]any{"time": now.Unix(), "temperature_2m": 9, "weather_code": 3, "wind_speed_10m": 12}, "hourly": map[string]any{"time": times, "temperature_2m": temperatures, "weather_code": codes, "precipitation_probability": rain, "wind_speed_10m": wind}, "daily": map[string]any{"time": dailyTimes, "temperature_2m_max": dailyHigh, "temperature_2m_min": dailyLow, "weather_code": dailyCodes, "precipitation_probability_max": dailyRain}})
 	return string(data)
 }
+
 func TestWeatherRejectsShortAndOldForecasts(t *testing.T) {
 	now := time.Unix(1792324800, 0)
 	for _, body := range []string{weatherFixture(now, 2), weatherFixture(now.Add(-48*time.Hour), 24), `{"current":null}`} {

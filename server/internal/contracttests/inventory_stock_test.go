@@ -42,6 +42,7 @@ func (fake *stockFake) ModifyStock(ctx context.Context, id string, change func(d
 	fake.item.UpdatedAt = time.Now()
 	return fake.item, nil
 }
+
 func TestStockOperationContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (*app.StockService, string){
 		"sqlite": func(t *testing.T) (*app.StockService, string) {

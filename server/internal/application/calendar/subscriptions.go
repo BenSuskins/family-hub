@@ -36,6 +36,7 @@ func NewSubscriptions(store SubscriptionStore, refresher Refresher, newID func()
 	}
 	return &Subscriptions{store: store, refresher: refresher, newID: newID}
 }
+
 func (service *Subscriptions) List(ctx context.Context) ([]Subscription, error) {
 	items, err := service.store.FindAll(ctx)
 	if items != nil {
@@ -47,6 +48,7 @@ func (service *Subscriptions) List(ctx context.Context) ([]Subscription, error) 
 	}
 	return items, err
 }
+
 func (service *Subscriptions) Create(ctx context.Context, name, url, color string) (Subscription, error) {
 	item := Subscription{ID: service.newID(), Name: name, URL: url, Color: color}
 	if err := service.store.Create(ctx, item); err != nil {
@@ -58,6 +60,7 @@ func (service *Subscriptions) Create(ctx context.Context, name, url, color strin
 	}
 	return copySubscription(result), nil
 }
+
 func (service *Subscriptions) UpdateColor(ctx context.Context, id, color string) (Subscription, error) {
 	item, err := service.store.FindByID(ctx, id)
 	if err != nil {
@@ -69,6 +72,7 @@ func (service *Subscriptions) UpdateColor(ctx context.Context, id, color string)
 	item.Color = color
 	return copySubscription(item), nil
 }
+
 func (service *Subscriptions) Delete(ctx context.Context, id string) error {
 	if _, err := service.store.FindByID(ctx, id); err != nil {
 		return err
@@ -78,6 +82,7 @@ func (service *Subscriptions) Delete(ctx context.Context, id string) error {
 	}
 	return nil
 }
+
 func (service *Subscriptions) Refresh(ctx context.Context, id string) error {
 	return service.refresher.ForceRefreshByID(ctx, id)
 }

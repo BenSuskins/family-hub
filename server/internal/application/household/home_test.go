@@ -20,6 +20,7 @@ func (fake *settingsFake) Load(_ context.Context, key string) (string, bool, err
 	value, found := fake.values[key]
 	return value, found, fake.failure
 }
+
 func (fake *settingsFake) Set(_ context.Context, key, value string) error {
 	fake.writes++
 	fake.values[key] = value
@@ -44,6 +45,7 @@ func (fake *settingsFake) LoadHome(ctx context.Context, defaults domain.Home) (d
 	err = json.Unmarshal([]byte(value), &record)
 	return domain.Home{Latitude: record.Latitude, Longitude: record.Longitude, Timezone: record.Timezone, ArrivalMarginMinutes: record.ArrivalMarginMinutes}, err
 }
+
 func (fake *settingsFake) SaveHome(ctx context.Context, home domain.Home) error {
 	value, err := json.Marshal(struct {
 		Latitude             *float64 `json:"latitude"`
@@ -56,6 +58,7 @@ func (fake *settingsFake) SaveHome(ctx context.Context, home domain.Home) error 
 	}
 	return fake.Set(ctx, "home_info", string(value))
 }
+
 func TestHomeDefaultsAndValidation(t *testing.T) {
 	store := &settingsFake{values: map[string]string{}}
 	service := app.New(store, store)
@@ -113,6 +116,7 @@ type homeFake struct{ home domain.Home }
 func (fake *homeFake) LoadHome(context.Context, domain.Home) (domain.Home, error) {
 	return fake.home, nil
 }
+
 func (fake *homeFake) SaveHome(_ context.Context, home domain.Home) error {
 	fake.home = home
 	return nil

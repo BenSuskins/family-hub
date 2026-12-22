@@ -29,18 +29,22 @@ type userHandlerFake struct {
 func (fake *userHandlerFake) List(context.Context) ([]app.User, error) {
 	return []app.User{fake.user}, fake.readErr
 }
+
 func (fake *userHandlerFake) Find(context.Context, string) (app.User, error) {
 	fake.reads++
 	return fake.user, fake.readErr
 }
+
 func (fake *userHandlerFake) SetRole(context.Context, string, app.Role) error {
 	fake.writes++
 	return fake.writeErr
 }
+
 func (fake *userHandlerFake) SetAvatar(context.Context, string, string) error {
 	fake.writes++
 	return fake.writeErr
 }
+
 func (fake *userHandlerFake) ClearAvatar(context.Context, string) error {
 	fake.writes++
 	return fake.writeErr

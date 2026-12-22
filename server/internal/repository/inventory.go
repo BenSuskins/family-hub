@@ -23,6 +23,7 @@ type inventoryItemRecord struct {
 func inventoryItemFromRecord(record inventoryItemRecord) inventorydomain.Item {
 	return inventorydomain.Item{ID: record.ID, AreaID: record.AreaID, Name: record.Name, TrackingMode: record.TrackingMode, Quantity: record.Quantity, Level: record.Level, Unit: record.Unit, LowAt: record.LowAt, CreatedByUserID: record.CreatedByUserID, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt}
 }
+
 func inventoryItemToRecord(item inventorydomain.Item) inventoryItemRecord {
 	return inventoryItemRecord{ID: item.ID, AreaID: item.AreaID, Name: item.Name, TrackingMode: item.TrackingMode, Quantity: item.Quantity, Level: item.Level, Unit: item.Unit, LowAt: item.LowAt, CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 }
@@ -35,9 +36,11 @@ type inventoryAreaRecord struct {
 func inventoryAreaFromRecord(record inventoryAreaRecord) inventorydomain.Area {
 	return inventorydomain.Area{ID: record.ID, Name: record.Name, Icon: record.Icon, Tint: record.Tint, CreatedByUserID: record.CreatedByUserID, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt}
 }
+
 func inventoryAreaToRecord(area inventorydomain.Area) inventoryAreaRecord {
 	return inventoryAreaRecord{ID: area.ID, Name: area.Name, Icon: area.Icon, Tint: area.Tint, CreatedByUserID: area.CreatedByUserID, CreatedAt: area.CreatedAt, UpdatedAt: area.UpdatedAt}
 }
+
 func scanInventoryArea(row interface{ Scan(...any) error }) (inventorydomain.Area, error) {
 	var record inventoryAreaRecord
 	err := row.Scan(&record.ID, &record.Name, &record.Icon, &record.Tint, &record.CreatedByUserID, &record.CreatedAt, &record.UpdatedAt)
@@ -257,6 +260,7 @@ func readInventoryItem(row interface{ Scan(...any) error }) (inventorydomain.Ite
 	err := row.Scan(&record.ID, &record.AreaID, &record.Name, &record.TrackingMode, &record.Quantity, &record.Level, &record.Unit, &record.LowAt, &record.CreatedByUserID, &record.CreatedAt, &record.UpdatedAt)
 	return inventoryItemFromRecord(record), err
 }
+
 func scanItem(rows interface{ Scan(...any) error }, item *inventorydomain.Item) error {
 	record, err := readInventoryItem(rows)
 	if err != nil {

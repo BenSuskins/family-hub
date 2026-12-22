@@ -20,15 +20,18 @@ func (f *displaySettingsFake) List(context.Context) ([]app.Display, error) {
 	}
 	return []app.Display{*f.item}, nil
 }
+
 func (f *displaySettingsFake) FindByID(_ context.Context, id string) (app.Display, error) {
 	if f.item == nil || f.item.ID != id {
 		return app.Display{}, app.ErrDisplayNotFound
 	}
 	return *f.item, nil
 }
+
 func (f *displaySettingsFake) FindByTokenID(ctx context.Context, _ string) (app.Display, error) {
 	return f.FindByID(ctx, "display")
 }
+
 func (f *displaySettingsFake) UpdateSections(_ context.Context, id string, sections []string) error {
 	if f.item == nil || f.item.ID != id {
 		return app.ErrDisplayNotFound
@@ -36,6 +39,7 @@ func (f *displaySettingsFake) UpdateSections(_ context.Context, id string, secti
 	f.item.EnabledSections = sections
 	return nil
 }
+
 func (f *displaySettingsFake) UpdateDetails(_ context.Context, id, name string) error {
 	if f.item == nil || f.item.ID != id {
 		return app.ErrDisplayNotFound
@@ -43,6 +47,7 @@ func (f *displaySettingsFake) UpdateDetails(_ context.Context, id, name string) 
 	f.item.Name = name
 	return nil
 }
+
 func (f *displaySettingsFake) UpdateCommutePreferences(_ context.Context, id string, p app.CommutePreferences) error {
 	if f.item == nil || f.item.ID != id {
 		return app.ErrDisplayNotFound
@@ -50,6 +55,7 @@ func (f *displaySettingsFake) UpdateCommutePreferences(_ context.Context, id str
 	f.item.CommutePreferences = p
 	return nil
 }
+
 func (f *displaySettingsFake) Revoke(_ context.Context, id string) error {
 	if f.item == nil || f.item.ID != id {
 		return app.ErrDisplayNotFound
@@ -57,6 +63,7 @@ func (f *displaySettingsFake) Revoke(_ context.Context, id string) error {
 	f.item = nil
 	return nil
 }
+
 func TestDisplaySettingsStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) app.SettingsStore{
 		"fake": func(*testing.T) app.SettingsStore {

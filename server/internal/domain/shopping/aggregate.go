@@ -29,14 +29,17 @@ func (aggregate Aggregate) Change(change Change, purchaseID string) (Aggregate, 
 	item, created, err := ApplyChange(aggregate.item, change, purchaseID)
 	return Aggregate{item: cloneItem(item)}, created, err
 }
+
 func (aggregate Aggregate) CheckRestock(request Restock) (bool, error) {
 	return CheckRestock(aggregate.item, request)
 }
+
 func (aggregate Aggregate) Saved() Aggregate {
 	item := aggregate.Snapshot()
 	item.Version++
 	return Aggregate{item: item}
 }
+
 func (aggregate Aggregate) Restocked(request Restock) (Aggregate, error) {
 	already, err := aggregate.CheckRestock(request)
 	if err != nil {

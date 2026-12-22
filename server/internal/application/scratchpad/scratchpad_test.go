@@ -15,6 +15,7 @@ func (fake *scratchpadFake) Save(_ context.Context, strokes []domain.Stroke, _ s
 	fake.value.Strokes = strokes
 	return fake.value, nil
 }
+
 func TestScratchpadSnapshotsDoNotShareMutablePoints(t *testing.T) {
 	store := &scratchpadFake{}
 	service := app.New(store)

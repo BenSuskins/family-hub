@@ -21,6 +21,7 @@ func (fake *binScheduleFake) Load(ctx context.Context) (bins.Schedule, error) {
 	result.Collections = append([]bins.Collection{}, fake.schedule.Collections...)
 	return result, nil
 }
+
 func (fake *binScheduleFake) Save(ctx context.Context, schedule bins.Schedule) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -29,6 +30,7 @@ func (fake *binScheduleFake) Save(ctx context.Context, schedule bins.Schedule) e
 	fake.schedule.Collections = append([]bins.Collection(nil), schedule.Collections...)
 	return nil
 }
+
 func TestBinScheduleStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) bins.Store{"fake": func(*testing.T) bins.Store { return &binScheduleFake{} }, "sqlite": func(t *testing.T) bins.Store {
 		return services.NewBinScheduleAdapter(repository.NewSettingsRepository(testutil.NewTestDatabase(t)))

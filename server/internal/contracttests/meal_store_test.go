@@ -3,14 +3,15 @@ package contracttests
 import (
 	"context"
 	"errors"
+	"sort"
+	"testing"
+	"time"
+
 	app "github.com/bensuskins/family-hub/internal/application/meals"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
-	"sort"
-	"testing"
-	"time"
 )
 
 type mealStoreFake struct{ meals map[string]app.Meal }
@@ -23,6 +24,7 @@ func cloneMeal(meal app.Meal) app.Meal {
 	}
 	return meal
 }
+
 func (fake *mealStoreFake) FindByDateAndType(ctx context.Context, date string, typ app.Type) (app.Meal, error) {
 	if err := ctx.Err(); err != nil {
 		return app.Meal{}, err
@@ -33,6 +35,7 @@ func (fake *mealStoreFake) FindByDateAndType(ctx context.Context, date string, t
 	}
 	return cloneMeal(meal), nil
 }
+
 func (fake *mealStoreFake) FindAll(ctx context.Context, filter app.Filter) ([]app.Meal, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -62,6 +65,7 @@ func (fake *mealStoreFake) FindAll(ctx context.Context, filter app.Filter) ([]ap
 	})
 	return result, nil
 }
+
 func (fake *mealStoreFake) Upsert(ctx context.Context, meal app.Meal) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -81,6 +85,7 @@ func (fake *mealStoreFake) Upsert(ctx context.Context, meal app.Meal) error {
 	fake.meals[key] = cloneMeal(meal)
 	return nil
 }
+
 func (fake *mealStoreFake) Delete(ctx context.Context, date string, typ app.Type) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -88,6 +93,7 @@ func (fake *mealStoreFake) Delete(ctx context.Context, date string, typ app.Type
 	delete(fake.meals, mealKey(date, typ))
 	return nil
 }
+
 func (fake *mealStoreFake) ClearRecipeID(ctx context.Context, id string) error {
 	if err := ctx.Err(); err != nil {
 		return err

@@ -3,9 +3,10 @@ package repository_test
 import (
 	"context"
 	"fmt"
-	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 	"testing"
 	"time"
+
+	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
 	shoppingapp "github.com/bensuskins/family-hub/internal/application/shopping"

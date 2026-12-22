@@ -29,6 +29,7 @@ func (fake *categoryStoreFake) FindByID(ctx context.Context, id string) (app.Cat
 	}
 	return item, nil
 }
+
 func (fake *categoryStoreFake) FindAll(ctx context.Context) ([]app.Category, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -40,6 +41,7 @@ func (fake *categoryStoreFake) FindAll(ctx context.Context) ([]app.Category, err
 	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
 	return items, nil
 }
+
 func (fake *categoryStoreFake) Create(ctx context.Context, item app.Category) (app.Category, error) {
 	if err := ctx.Err(); err != nil {
 		return app.Category{}, err
@@ -55,6 +57,7 @@ func (fake *categoryStoreFake) Create(ctx context.Context, item app.Category) (a
 	fake.items[item.ID] = item
 	return item, nil
 }
+
 func (fake *categoryStoreFake) Update(ctx context.Context, id, name string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -65,6 +68,7 @@ func (fake *categoryStoreFake) Update(ctx context.Context, id, name string) erro
 	}
 	return nil
 }
+
 func (fake *categoryStoreFake) Delete(ctx context.Context, id string) error {
 	if err := ctx.Err(); err != nil {
 		return err

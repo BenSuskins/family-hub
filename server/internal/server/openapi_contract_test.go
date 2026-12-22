@@ -461,7 +461,6 @@ func TestOpenAPIRecipeCatalogueContract(t *testing.T) {
 	if meals.Code != http.StatusOK || len(plans) != 1 || plans[0].RecipeID != nil {
 		t.Fatalf("meal after deletion: %d %s", meals.Code, meals.Body.String())
 	}
-
 }
 
 func TestOpenAPIGoalLifecycleContract(t *testing.T) {

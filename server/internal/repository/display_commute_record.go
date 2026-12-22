@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+
 	displayapp "github.com/bensuskins/family-hub/internal/application/displays"
 )
 
@@ -22,12 +23,14 @@ type displayCommuteRecord struct {
 func defaultDisplayCommuteRecord() displayCommuteRecord {
 	return displayCommuteRecord{ToWork: displayScheduleRecord{Weekdays: []int{2, 3, 4, 5, 6}, Start: "06:30", End: "09:30"}, ToHome: displayScheduleRecord{Weekdays: []int{2, 3, 4, 5, 6}, Start: "16:00", End: "19:30"}, TrainCount: 3}
 }
+
 func commuteRecordFor(value displayapp.CommutePreferences) displayCommuteRecord {
 	schedule := func(value displayapp.CommuteSchedule) displayScheduleRecord {
 		return displayScheduleRecord{value.Enabled, value.Weekdays, value.Start, value.End}
 	}
 	return displayCommuteRecord{schedule(value.ToWork), schedule(value.ToHome), value.HomeStationCode, value.WorkStationCode, value.TrainCount}
 }
+
 func decodeDisplayCommute(value string) (displayapp.CommutePreferences, error) {
 	var record displayCommuteRecord
 	if err := json.Unmarshal([]byte(value), &record); err != nil {

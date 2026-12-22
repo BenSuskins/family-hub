@@ -15,6 +15,7 @@ type DisplayCommutePreferences struct{ settings *displayapp.Settings }
 func NewDisplayCommutePreferences(settings *displayapp.Settings) *DisplayCommutePreferences {
 	return &DisplayCommutePreferences{settings}
 }
+
 func (adapter *DisplayCommutePreferences) Preferences(ctx context.Context, token string) (commuteapp.DisplayPreferences, error) {
 	display, err := adapter.settings.FindByTokenID(ctx, token)
 	if err != nil {
@@ -32,6 +33,7 @@ type DisplayCommuteTimezone struct{ settings repository.SettingsRepository }
 func NewDisplayCommuteTimezone(settings repository.SettingsRepository) *DisplayCommuteTimezone {
 	return &DisplayCommuteTimezone{settings}
 }
+
 func (adapter *DisplayCommuteTimezone) Timezone(ctx context.Context) commuteapp.DisplayTimezone {
 	value, err := adapter.settings.Get(ctx, "home_info")
 	if err != nil {
@@ -47,6 +49,7 @@ type DisplayCommuteRail struct{ service *commuteapp.CommuteService }
 func NewDisplayCommuteRail(service *commuteapp.CommuteService) *DisplayCommuteRail {
 	return &DisplayCommuteRail{service}
 }
+
 func (adapter *DisplayCommuteRail) Fetch(ctx context.Context, origin, destination string, count int) (commuteapp.DisplayBoard, error) {
 	board, err := adapter.service.FetchTrains(ctx, origin, destination, count)
 	if err != nil {

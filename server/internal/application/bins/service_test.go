@@ -16,6 +16,7 @@ type storeFake struct {
 func (fake *storeFake) Load(context.Context) (Schedule, error) {
 	return fake.schedule, fake.loadErr
 }
+
 func (fake *storeFake) Save(_ context.Context, schedule Schedule) error {
 	fake.saves++
 	if fake.saveErr != nil {
@@ -39,6 +40,7 @@ func (fake *parserFake) Parse(_ string, now time.Time) ([]Collection, error) {
 	}
 	return fake.collections, fake.err
 }
+
 func TestUploadDoesNotSaveInvalidCalendar(t *testing.T) {
 	store := &storeFake{}
 	parser := &parserFake{err: errors.New("invalid")}
@@ -99,6 +101,7 @@ func TestSetEnabledPreconditionsAndWrites(t *testing.T) {
 		})
 	}
 }
+
 func TestUploadDistinguishesSaveAndReloadFailures(t *testing.T) {
 	failure := errors.New("store failure")
 	parser := &parserFake{collections: []Collection{{Name: "Food"}}}

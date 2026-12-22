@@ -26,6 +26,7 @@ func (fake *shoppingFake) Transact(_ context.Context, operation func(app.Transac
 	_, err := operation(fake)
 	return err
 }
+
 func (fake *shoppingFake) Find(context.Context, string) (domain.Aggregate, error) {
 	aggregate, err := domain.Restore(fake.item)
 	if err != nil {
@@ -33,18 +34,22 @@ func (fake *shoppingFake) Find(context.Context, string) (domain.Aggregate, error
 	}
 	return aggregate, nil
 }
+
 func (fake *shoppingFake) FindActive(context.Context, string) (domain.Item, bool, error) {
 	return domain.Item{}, false, nil
 }
+
 func (fake *shoppingFake) Insert(_ context.Context, item domain.Item) (domain.Item, error) {
 	fake.calls++
 	fake.item = item
 	return item, nil
 }
+
 func (fake *shoppingFake) InsertPurchase(context.Context, string, string) error {
 	fake.insertedPurchase = true
 	return nil
 }
+
 func (fake *shoppingFake) Save(_ context.Context, item domain.Item) error {
 	if item.PurchaseID != nil && !fake.insertedPurchase {
 		return errors.New("purchase was not inserted before item save")
@@ -53,13 +58,16 @@ func (fake *shoppingFake) Save(_ context.Context, item domain.Item) error {
 	fake.item = item
 	return nil
 }
+
 func (fake *shoppingFake) Claim(context.Context, string, time.Time) (bool, error) { return true, nil }
 func (fake *shoppingFake) MarkRestocked(context.Context, string) error            { return nil }
 func (fake *shoppingFake) Inventory() app.Inventory                               { return fake }
 func (fake *shoppingFake) TrackingMode(context.Context, string) (string, error)   { return "count", nil }
+
 func (fake *shoppingFake) ApplyRestock(context.Context, string, string, *int, *int, time.Time) error {
 	return nil
 }
+
 func TestCreateNormalizesBeforeStorage(t *testing.T) {
 	fake := &shoppingFake{}
 	service := app.New(fake, func() string { return "id" }, time.Now)
@@ -74,6 +82,7 @@ func TestCreateNormalizesBeforeStorage(t *testing.T) {
 		t.Fatalf("got %+v: %v", item, err)
 	}
 }
+
 func TestPurchaseInsertsPurchaseBeforeSaving(t *testing.T) {
 	fake := &shoppingFake{item: domain.Item{ID: "item", Name: "Milk", Version: 4}}
 	service := app.New(fake, func() string { return "purchase" }, time.Now)

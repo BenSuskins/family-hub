@@ -54,6 +54,7 @@ func serve(ctx context.Context, server lifecycleServer, workers []worker, shutdo
 	}
 	return errors.Join(serveError, shutdownError)
 }
+
 func runWorker(ctx context.Context, job worker) {
 	ticker := time.NewTicker(job.interval)
 	defer ticker.Stop()

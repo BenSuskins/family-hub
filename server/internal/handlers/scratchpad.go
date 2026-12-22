@@ -78,6 +78,7 @@ func scratchpadDomainStrokes(values []scratchpadStrokeBody) []scratchdomain.Stro
 	}
 	return strokes
 }
+
 func scratchpadResponseFor(snapshot scratchdomain.Snapshot) scratchpadResponse {
 	var strokes []scratchpadStrokeBody
 	if snapshot.Strokes != nil {

@@ -193,7 +193,7 @@ func copyRestoreDatabase(destination io.Writer, source io.Reader, maximumBytes i
 }
 
 func replaceFile(source, destination string) error {
-	if err := os.MkdirAll(filepath.Dir(destination), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 		return fmt.Errorf("creating destination directory: %w", err)
 	}
 

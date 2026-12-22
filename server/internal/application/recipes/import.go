@@ -14,12 +14,15 @@ type Recipe struct {
 	Servings    *int
 	ImageURL    string
 }
-type Metadata struct{ Title, ImageURL, Description string }
-type Page interface {
-	Structured() (Recipe, bool)
-	Video() (Recipe, bool)
-	Metadata() Metadata
-}
+type (
+	Metadata struct{ Title, ImageURL, Description string }
+	Page     interface {
+		Structured() (Recipe, bool)
+		Video() (Recipe, bool)
+		Metadata() Metadata
+	}
+)
+
 type Source interface {
 	Validate(string) error
 	Resolve(context.Context, string) string
@@ -82,6 +85,7 @@ func (service *Service) Import(ctx context.Context, rawURL string) (Recipe, erro
 	recipe.ImageURL = service.parser.ResolveURL(finalURL, recipe.ImageURL)
 	return copyRecipe(recipe), nil
 }
+
 func merge(recipe *Recipe, addition Recipe) {
 	if recipe.Title == "" {
 		recipe.Title = addition.Title
@@ -105,6 +109,7 @@ func merge(recipe *Recipe, addition Recipe) {
 		recipe.Servings = addition.Servings
 	}
 }
+
 func copyRecipe(recipe Recipe) Recipe {
 	if recipe.Ingredients != nil {
 		recipe.Ingredients = append([]string{}, recipe.Ingredients...)

@@ -21,6 +21,7 @@ func (s *settingsWriterFake) Set(_ context.Context, _, value string) error {
 	s.value = value
 	return nil
 }
+
 func TestRegisterDeviceStoresHashedCredential(t *testing.T) {
 	store := &managementStoreFake{}
 	service := app.NewReminderManagement(reminderConfigFake{}, &settingsWriterFake{}, store, func(string) string { return "hashed" })

@@ -35,6 +35,7 @@ func (service *ChoreService) Definitions(ctx context.Context, includeInactive bo
 	}
 	return result, nil
 }
+
 func (service *ChoreService) Definition(ctx context.Context, identifier string) (ChoreDefinition, error) {
 	definition, err := service.seriesRepo.FindByID(ctx, identifier)
 	if err != nil {

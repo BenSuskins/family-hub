@@ -18,6 +18,7 @@ func (fake *householdSettingsFake) Load(ctx context.Context, key string) (string
 	value, found := fake.values[key]
 	return value, found, nil
 }
+
 func (fake *householdSettingsFake) Set(ctx context.Context, key, value string) error {
 	if err := ctx.Err(); err != nil {
 		return err

@@ -18,8 +18,10 @@ import (
 
 type contextKey string
 
-const UserContextKey contextKey = "user"
-const DisplayTokenIDContextKey contextKey = "display_token_id"
+const (
+	UserContextKey           contextKey = "user"
+	DisplayTokenIDContextKey contextKey = "display_token_id"
+)
 
 var errInvalidBearerToken = errors.New("invalid bearer token")
 

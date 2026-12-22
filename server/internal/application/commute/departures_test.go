@@ -20,6 +20,7 @@ func (driving *drivingFake) DrivingSeconds(_ context.Context, _ commute.Home, _ 
 	driving.calls++
 	return 600, nil
 }
+
 func TestDeparturesSkipsOnlineEventsAndAppliesArrivalMargin(t *testing.T) {
 	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
 	calendar := calendarFake{events: []commute.Event{{ID: "office", Location: "Office", StartTime: now.Add(2 * time.Hour)}, {ID: "online", Location: "https://example.com", StartTime: now.Add(time.Hour)}}}

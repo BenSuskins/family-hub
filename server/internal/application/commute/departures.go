@@ -26,6 +26,7 @@ type DepartureService struct {
 func NewDepartureService(calendar DepartureCalendar, driving DrivingProvider, now func() time.Time) *DepartureService {
 	return &DepartureService{calendar: calendar, driving: driving, now: now}
 }
+
 func (service *DepartureService) Departures(ctx context.Context, home Home) (Departures, error) {
 	result := Departures{Status: "ok", Items: []Departure{}}
 	location, err := time.LoadLocation(home.Timezone)

@@ -20,11 +20,13 @@ func (s *refreshStore) FindAll(context.Context) ([]calendar.Subscription, error)
 	defer s.mu.Unlock()
 	return []calendar.Subscription{s.sub}, nil
 }
+
 func (s *refreshStore) FindByID(context.Context, string) (calendar.Subscription, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.sub, nil
 }
+
 func (s *refreshStore) UpdateCache(_ context.Context, _ string, data string, at time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -56,6 +58,7 @@ func (f *refreshFeed) Fetch(ctx context.Context, _ string) (string, error) {
 		return "", ctx.Err()
 	}
 }
+
 func (f *refreshFeed) Parse(data, _, _ string) ([]calendar.Event, error) {
 	return []calendar.Event{{ID: data, StartTime: f.now}}, nil
 }

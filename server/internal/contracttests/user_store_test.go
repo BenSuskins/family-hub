@@ -22,6 +22,7 @@ func cloneContractUser(item app.User) app.User {
 	}
 	return item
 }
+
 func (fake *userStoreFake) List(ctx context.Context) ([]app.User, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -38,6 +39,7 @@ func (fake *userStoreFake) List(ctx context.Context) ([]app.User, error) {
 	})
 	return items, nil
 }
+
 func (fake *userStoreFake) Find(ctx context.Context, id string) (app.User, error) {
 	if err := ctx.Err(); err != nil {
 		return app.User{}, err
@@ -48,6 +50,7 @@ func (fake *userStoreFake) Find(ctx context.Context, id string) (app.User, error
 	}
 	return cloneContractUser(item), nil
 }
+
 func (fake *userStoreFake) SetRole(ctx context.Context, id string, role app.Role) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -59,6 +62,7 @@ func (fake *userStoreFake) SetRole(ctx context.Context, id string, role app.Role
 	}
 	return nil
 }
+
 func (fake *userStoreFake) SetAvatar(ctx context.Context, id, data string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -70,6 +74,7 @@ func (fake *userStoreFake) SetAvatar(ctx context.Context, id, data string) error
 	}
 	return nil
 }
+
 func (fake *userStoreFake) ClearAvatar(ctx context.Context, id string) error {
 	if err := ctx.Err(); err != nil {
 		return err

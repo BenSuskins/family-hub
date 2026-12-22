@@ -18,27 +18,30 @@ var (
 	ErrWeeklyMeals = errors.New("load weekly meals")
 )
 
-type BinCollection struct{ Date, Type, Name string }
-type Chore struct {
-	IsForecast                             bool
-	ID, Name, Description, CreatedByUserID string
-	CategoryID, AssignedToUserID           *string
-	LastAssignedIndex                      int
-	EligibleAssignees                      []string
-	DueDate                                *time.Time
-	DueTime                                *string
-	RecurrenceType, RecurrenceValue        string
-	RecurOnComplete                        bool
-	SeriesID                               *string
-	RecurrenceUntil                        *time.Time
-	RecurrenceCount                        *int
-	Status                                 string
-	ResolvedAt                             *time.Time
-	ResolvedByUserID                       *string
-	CompletedAt                            *time.Time
-	CompletedByUserID                      *string
-	CreatedAt, UpdatedAt                   time.Time
-}
+type (
+	BinCollection struct{ Date, Type, Name string }
+	Chore         struct {
+		IsForecast                             bool
+		ID, Name, Description, CreatedByUserID string
+		CategoryID, AssignedToUserID           *string
+		LastAssignedIndex                      int
+		EligibleAssignees                      []string
+		DueDate                                *time.Time
+		DueTime                                *string
+		RecurrenceType, RecurrenceValue        string
+		RecurOnComplete                        bool
+		SeriesID                               *string
+		RecurrenceUntil                        *time.Time
+		RecurrenceCount                        *int
+		Status                                 string
+		ResolvedAt                             *time.Time
+		ResolvedByUserID                       *string
+		CompletedAt                            *time.Time
+		CompletedByUserID                      *string
+		CreatedAt, UpdatedAt                   time.Time
+	}
+)
+
 type Meal struct {
 	Date, MealType               string
 	RecipeID                     *string
@@ -131,9 +134,11 @@ func (service *Service) Stats(ctx context.Context, includeDepartures bool) (Stat
 	tomorrow := midnight.AddDate(0, 0, 1)
 	end := tomorrow.AddDate(0, 0, 1)
 	first := now.Format(time.DateOnly)
-	result := Stats{HouseholdDate: first, Timezone: now.Location().String(),
+	result := Stats{
+		HouseholdDate: first, Timezone: now.Location().String(),
 		ChoresToday: []Chore{}, ChoresOverdue: []Chore{}, TodayMeals: []Meal{}, BinCollectionsTomorrow: []BinCollection{},
-		Events: []Event{}, TomorrowEvents: []Event{}}
+		Events: []Event{}, TomorrowEvents: []Event{},
+	}
 	type due struct{ today, overdue []Chore }
 	chores := start(ctx, service.timeout, func(ctx context.Context) (due, error) {
 		today, overdue, err := src.Chores.Due(ctx, now)
@@ -250,6 +255,7 @@ func (service *Service) Stats(ctx context.Context, includeDepartures bool) (Stat
 	}
 	return result, errors.Join(failures...)
 }
+
 func copyPointer[T any](value *T) *T {
 	if value == nil {
 		return nil
@@ -257,6 +263,7 @@ func copyPointer[T any](value *T) *T {
 	result := *value
 	return &result
 }
+
 func copyChore(chore Chore) Chore {
 	chore.CategoryID = copyPointer(chore.CategoryID)
 	chore.AssignedToUserID = copyPointer(chore.AssignedToUserID)

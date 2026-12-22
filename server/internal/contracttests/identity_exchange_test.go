@@ -43,6 +43,7 @@ func (s *identityTokensFake) FindClientTokens(_ context.Context, user, name stri
 	}
 	return result, nil
 }
+
 func (s *identityTokensFake) Delete(_ context.Context, id string) error {
 	for i, token := range s.tokens {
 		if token.ID == id {
@@ -52,12 +53,14 @@ func (s *identityTokensFake) Delete(_ context.Context, id string) error {
 	}
 	return nil
 }
+
 func (s *identityTokensFake) CreateManagedToken(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
 	s.next++
 	token.ID = fmt.Sprint(s.next)
 	s.tokens = append(s.tokens, token)
 	return token, nil
 }
+
 func TestIdentityExchangeContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.Users, app.Tokens){
 		"fake": func(*testing.T) (app.Users, app.Tokens) {

@@ -30,6 +30,7 @@ type DashboardBins struct{ service *binsapp.Service }
 func NewDashboardBins(service *binsapp.Service) *DashboardBins {
 	return &DashboardBins{service: service}
 }
+
 func (adapter *DashboardBins) Collections(ctx context.Context) ([]dashboardapp.BinCollection, error) {
 	schedule, err := adapter.service.Get(ctx)
 	if err != nil {
@@ -47,6 +48,7 @@ type DashboardChores struct{ service *choreapp.ChoreService }
 func NewDashboardChores(service *choreapp.ChoreService) *DashboardChores {
 	return &DashboardChores{service: service}
 }
+
 func (adapter *DashboardChores) Due(ctx context.Context, now time.Time) ([]dashboardapp.Chore, []dashboardapp.Chore, error) {
 	today, overdue, err := adapter.service.DueTasks(ctx, now)
 	if err != nil {
@@ -54,6 +56,7 @@ func (adapter *DashboardChores) Due(ctx context.Context, now time.Time) ([]dashb
 	}
 	return dashboardChores(today), dashboardChores(overdue), nil
 }
+
 func dashboardChores(chores []choreapp.Chore) []dashboardapp.Chore {
 	if chores == nil {
 		return nil
@@ -70,10 +73,12 @@ type DashboardMeals struct{ service *mealapp.Service }
 func NewDashboardMeals(service *mealapp.Service) *DashboardMeals {
 	return &DashboardMeals{service: service}
 }
+
 func (adapter *DashboardMeals) Between(ctx context.Context, from, to string) ([]dashboardapp.Meal, error) {
 	meals, err := adapter.service.FindAll(ctx, mealapp.Filter{DateFrom: from, DateTo: to})
 	return dashboardMeals(meals), err
 }
+
 func dashboardMeals(meals []mealapp.Meal) []dashboardapp.Meal {
 	if meals == nil {
 		return nil

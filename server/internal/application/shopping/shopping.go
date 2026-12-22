@@ -36,6 +36,7 @@ type Service struct {
 func New(store Store, newID func() string, now func() time.Time) *Service {
 	return &Service{store: store, newID: newID, now: now}
 }
+
 func (service *Service) List(ctx context.Context) ([]domain.Item, error) {
 	items, err := service.store.FindAll(ctx)
 	if err != nil || items == nil {
@@ -47,6 +48,7 @@ func (service *Service) List(ctx context.Context) ([]domain.Item, error) {
 	}
 	return result, nil
 }
+
 func (service *Service) Create(ctx context.Context, name string, inventoryID *string) (domain.Item, error) {
 	inventoryID = copyString(inventoryID)
 	normalized, err := domain.NormalizeName(name)
@@ -77,6 +79,7 @@ func (service *Service) Create(ctx context.Context, name string, inventoryID *st
 	})
 	return copyItem(item), err
 }
+
 func (service *Service) Update(ctx context.Context, id string, change domain.Change) (domain.Item, error) {
 	var item domain.Item
 	err := service.store.Transact(ctx, func(tx Transaction) (bool, error) {
@@ -105,12 +108,15 @@ func (service *Service) Update(ctx context.Context, id string, change domain.Cha
 	})
 	return copyItem(item), err
 }
+
 func (service *Service) Delete(ctx context.Context, id string) error {
 	return service.store.Delete(ctx, id)
 }
+
 func (service *Service) ClearPurchased(ctx context.Context) error {
 	return service.store.ClearPurchased(ctx)
 }
+
 func (service *Service) Restock(ctx context.Context, id string, request domain.Restock) (domain.Item, error) {
 	request.Quantity = copyInt(request.Quantity)
 	request.Level = copyInt(request.Level)
@@ -155,6 +161,7 @@ func (service *Service) Restock(ctx context.Context, id string, request domain.R
 	})
 	return copyItem(item), err
 }
+
 func copyString(value *string) *string {
 	if value == nil {
 		return nil
@@ -162,6 +169,7 @@ func copyString(value *string) *string {
 	result := *value
 	return &result
 }
+
 func copyItem(item domain.Item) domain.Item {
 	item.InventoryItemID = copyString(item.InventoryItemID)
 	item.PurchaseID = copyString(item.PurchaseID)

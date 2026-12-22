@@ -86,5 +86,4 @@ func TestCalendarIncludesTheLastDayAndOverlappingEvents(t *testing.T) {
 	if len(calendar.Events) != 1 || len(calendar.Chores) != 1 || len(calendar.Meals) != 1 {
 		t.Fatalf("last day: events = %d, chores = %d, meals = %d; want 1 each", len(calendar.Events), len(calendar.Chores), len(calendar.Meals))
 	}
-
 }

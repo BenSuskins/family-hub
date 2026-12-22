@@ -64,9 +64,11 @@ func startOfDay(day string, offset int, location *time.Location) time.Time {
 func (period Period) LastDay() string {
 	return FormatDay(startOfDay(period.End, -1, time.UTC))
 }
+
 func (period Period) StartsAt(location *time.Location) time.Time {
 	return startOfDay(period.Start, 0, location)
 }
+
 func (period Period) EndsAt(location *time.Location) time.Time {
 	return startOfDay(period.End, 0, location)
 }
@@ -75,9 +77,11 @@ func (period Period) EndsAt(location *time.Location) time.Time {
 func (period Period) ClosesAt(location *time.Location) time.Time {
 	return startOfDay(period.End, GraceDays, location)
 }
+
 func (period Period) Open(now time.Time, location *time.Location) bool {
 	return !now.Before(period.StartsAt(location)) && now.Before(period.ClosesAt(location))
 }
+
 func (period Period) Current(now time.Time, location *time.Location) bool {
 	return !now.Before(period.StartsAt(location)) && now.Before(period.EndsAt(location))
 }
@@ -248,6 +252,7 @@ type Preferences struct {
 func DefaultPreferences() Preferences {
 	return Preferences{CheckInEnabled: true, CheckInWeekday: 1, CheckInTime: "18:00", NotifyWhenAssigned: true}
 }
+
 func (preferences Preferences) Validate() error {
 	parsed, err := time.Parse("15:04", preferences.CheckInTime)
 	if err != nil || parsed.Format("15:04") != preferences.CheckInTime {

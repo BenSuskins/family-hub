@@ -44,6 +44,7 @@ func TestOIDCProviderClassifiesResponsesAndLimitsBody(t *testing.T) {
 		})
 	}
 }
+
 func TestOIDCProviderHonorsTimeout(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	defer server.Close()

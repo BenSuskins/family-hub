@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/bensuskins/family-hub/internal/observability"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bensuskins/family-hub/internal/observability"
 
 	app "github.com/bensuskins/family-hub/internal/application/commute"
 )
@@ -34,6 +35,7 @@ type displayTestRail struct{}
 func (displayTestRail) Fetch(context.Context, string, string, int) (app.DisplayBoard, error) {
 	return app.DisplayBoard{}, errors.New("rail down")
 }
+
 func TestDisplayCommuteOperationResponses(t *testing.T) {
 	cases := []struct {
 		name   string

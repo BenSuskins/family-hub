@@ -30,12 +30,14 @@ func (contractRecipeSource) Load(_ context.Context, url string) (recipeapp.Page,
 	}
 	return contractPage{recipe: recipeapp.Recipe{Title: "Cake", Ingredients: []string{"flour"}, Steps: []string{"Mix"}}, complete: true}, url, nil
 }
+
 func (contractRecipeSource) OEmbed(_ context.Context, url string) (recipeapp.Recipe, bool) {
 	if strings.HasSuffix(url, "/blocked") {
 		return recipeapp.Recipe{Title: "Fallback"}, true
 	}
 	return recipeapp.Recipe{}, false
 }
+
 func (contractRecipeSource) CaptionEmbed(context.Context, string) (recipeapp.Recipe, bool) {
 	return recipeapp.Recipe{}, false
 }

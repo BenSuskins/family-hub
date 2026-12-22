@@ -17,12 +17,15 @@ type inventoryFake struct {
 func (fake *inventoryFake) FindAllAreas(context.Context) ([]domain.Area, error) {
 	return []domain.Area{fake.area}, nil
 }
+
 func (fake *inventoryFake) FindAreaByID(context.Context, string) (domain.Area, error) {
 	return fake.area, fake.readError
 }
+
 func (fake *inventoryFake) CreateArea(context.Context, domain.Area) (domain.Area, error) {
 	return domain.Area{}, nil
 }
+
 func (fake *inventoryFake) UpdateArea(_ context.Context, area domain.Area) error {
 	fake.area = area
 	return fake.writeError
@@ -31,6 +34,7 @@ func (fake *inventoryFake) DeleteArea(context.Context, string) error { return ni
 func (fake *inventoryFake) FindItemByID(context.Context, string) (domain.Item, error) {
 	return domain.Item{}, nil
 }
+
 func (fake *inventoryFake) CreateItem(context.Context, domain.Item) (domain.Item, error) {
 	return domain.Item{}, nil
 }

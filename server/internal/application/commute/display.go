@@ -61,6 +61,7 @@ type DisplayCommute struct {
 func NewDisplayCommute(preferences DisplayPreferencesSource, timezone DisplayTimezoneSource, rail DisplayRail, now func() time.Time) *DisplayCommute {
 	return &DisplayCommute{preferences, timezone, rail, now}
 }
+
 func (service *DisplayCommute) Trains(ctx context.Context, token string, observer DisplayObserver) (DisplayResult, error) {
 	result := DisplayResult{Boards: []DisplayBoard{}}
 	preferences, err := service.preferences.Preferences(ctx, token)
@@ -123,6 +124,7 @@ func (service *DisplayCommute) Trains(ctx context.Context, token string, observe
 	}
 	return result, nil
 }
+
 func validDisplayStation(value string) bool {
 	if len(value) != 3 {
 		return false
@@ -134,6 +136,7 @@ func validDisplayStation(value string) bool {
 	}
 	return true
 }
+
 func activeDisplayWindow(schedule DisplaySchedule, now time.Time) bool {
 	if !schedule.Enabled {
 		return false
@@ -166,6 +169,7 @@ func activeDisplayWindow(schedule DisplaySchedule, now time.Time) bool {
 	}
 	return minute < last && selected(previous)
 }
+
 func copyDisplayBoard(board DisplayBoard) DisplayBoard {
 	if board.Trains != nil {
 		board.Trains = append([]DisplayTrain{}, board.Trains...)
@@ -182,6 +186,7 @@ func copyDisplayBoard(board DisplayBoard) DisplayBoard {
 	}
 	return board
 }
+
 func copyDisplayString(value *string) *string {
 	if value == nil {
 		return nil

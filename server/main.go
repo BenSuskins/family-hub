@@ -52,7 +52,6 @@ func main() {
 }
 
 func compose(ctx context.Context, db *sql.DB, cfg config.Config, now func() time.Time) (*server.Server, []worker, error) {
-
 	var reminderSender notifications.ReminderSender
 	var messageSender notifications.MessageSender
 	if cfg.PushConfigured() {

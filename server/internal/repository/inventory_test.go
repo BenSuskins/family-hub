@@ -2,9 +2,10 @@ package repository_test
 
 import (
 	"context"
+	"testing"
+
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-	"testing"
 
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"

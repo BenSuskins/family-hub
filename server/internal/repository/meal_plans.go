@@ -129,9 +129,11 @@ type mealRecord struct {
 func mealFromRecord(record mealRecord) mealapp.Meal {
 	return mealapp.Meal{Date: record.Date, MealType: mealapp.Type(record.MealType), RecipeID: copyMealID(record.RecipeID), Name: record.Name, Notes: record.Notes, CreatedByUserID: record.CreatedByUserID, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt}
 }
+
 func mealToRecord(meal mealapp.Meal) mealRecord {
 	return mealRecord{Date: meal.Date, MealType: string(meal.MealType), RecipeID: copyMealID(meal.RecipeID), Name: meal.Name, Notes: meal.Notes, CreatedByUserID: meal.CreatedByUserID, CreatedAt: meal.CreatedAt, UpdatedAt: meal.UpdatedAt}
 }
+
 func copyMealID(value *string) *string {
 	if value == nil {
 		return nil

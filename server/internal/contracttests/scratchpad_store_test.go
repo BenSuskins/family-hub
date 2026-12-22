@@ -33,6 +33,7 @@ func (fake *scratchpadContractFake) Get(ctx context.Context) (domain.Snapshot, e
 	}
 	return result, nil
 }
+
 func (fake *scratchpadContractFake) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -47,6 +48,7 @@ func (fake *scratchpadContractFake) Save(ctx context.Context, strokes []domain.S
 	result.Strokes = domain.CopyStrokes(result.Strokes)
 	return result, nil
 }
+
 func TestScratchpadStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.Store, string){
 		"fake": func(t *testing.T) (app.Store, string) {

@@ -30,6 +30,7 @@ func copyCatalogueArea(area inventorydomain.Area) inventorydomain.Area {
 	}
 	return area
 }
+
 func (fake *inventoryCatalogueFake) FindAllAreas(ctx context.Context) ([]inventorydomain.Area, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -50,6 +51,7 @@ func (fake *inventoryCatalogueFake) FindAllAreas(ctx context.Context) ([]invento
 	sort.Slice(areas, func(i, j int) bool { return areas[i].Name < areas[j].Name })
 	return areas, nil
 }
+
 func (fake *inventoryCatalogueFake) FindAreaByID(ctx context.Context, id string) (inventorydomain.Area, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -69,6 +71,7 @@ func (fake *inventoryCatalogueFake) FindAreaByID(ctx context.Context, id string)
 	sort.Slice(area.Items, func(i, j int) bool { return area.Items[i].Name < area.Items[j].Name })
 	return area, nil
 }
+
 func (fake *inventoryCatalogueFake) CreateArea(ctx context.Context, area inventorydomain.Area) (inventorydomain.Area, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -99,6 +102,7 @@ func (fake *inventoryCatalogueFake) CreateArea(ctx context.Context, area invento
 	fake.areas[area.ID] = copyCatalogueArea(area)
 	return copyCatalogueArea(area), nil
 }
+
 func (fake *inventoryCatalogueFake) UpdateArea(ctx context.Context, area inventorydomain.Area) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -115,6 +119,7 @@ func (fake *inventoryCatalogueFake) UpdateArea(ctx context.Context, area invento
 	}
 	return nil
 }
+
 func (fake *inventoryCatalogueFake) DeleteArea(ctx context.Context, id string) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -129,6 +134,7 @@ func (fake *inventoryCatalogueFake) DeleteArea(ctx context.Context, id string) e
 	}
 	return nil
 }
+
 func (fake *inventoryCatalogueFake) FindItemByID(ctx context.Context, id string) (inventorydomain.Item, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -141,6 +147,7 @@ func (fake *inventoryCatalogueFake) FindItemByID(ctx context.Context, id string)
 	}
 	return item, nil
 }
+
 func (fake *inventoryCatalogueFake) CreateItem(ctx context.Context, item inventorydomain.Item) (inventorydomain.Item, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -166,6 +173,7 @@ func (fake *inventoryCatalogueFake) CreateItem(ctx context.Context, item invento
 	fake.items[item.ID] = item
 	return item, nil
 }
+
 func (fake *inventoryCatalogueFake) UpdateItem(ctx context.Context, item inventorydomain.Item) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -186,6 +194,7 @@ func (fake *inventoryCatalogueFake) UpdateItem(ctx context.Context, item invento
 	}
 	return nil
 }
+
 func (fake *inventoryCatalogueFake) DeleteItem(ctx context.Context, id string) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()

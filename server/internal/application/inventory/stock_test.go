@@ -27,6 +27,7 @@ func (fake *stockFake) ModifyStock(_ context.Context, _ string, change func(doma
 	}
 	return updated.Snapshot(), err
 }
+
 func TestUpdateStockValidatesBeforeStorage(t *testing.T) {
 	store := &stockFake{item: domain.Item{TrackingMode: domain.TrackingModeCount, Quantity: 4}}
 	service := app.NewStockService(store)

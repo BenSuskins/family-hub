@@ -22,6 +22,7 @@ type GoogleDriving struct {
 func NewGoogleDriving(client *http.Client, key, geocodingURL, routesURL string) *GoogleDriving {
 	return &GoogleDriving{client: client, key: key, geocodingURL: geocodingURL, routesURL: routesURL}
 }
+
 func (provider *GoogleDriving) DrivingSeconds(ctx context.Context, home commuteapp.Home, destination string) (int, error) {
 	if provider.key == "" {
 		return 0, errors.New("route provider is not configured")

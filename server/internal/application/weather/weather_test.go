@@ -18,6 +18,7 @@ func (provider *providerFake) Forecast(context.Context, weather.Location) (weath
 	provider.calls++
 	return weather.Forecast{FetchedAt: *provider.now, Advice: []string{"rain"}, Hours: []weather.Hour{{Code: 1}}, Days: []weather.Day{{RainProbability: &provider.rain}}}, nil
 }
+
 func TestForecastCachesAndCopiesResults(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	latitude, longitude := 1.0, 2.0

@@ -34,11 +34,13 @@ func (f *broadcastStoreFake) Prepare(_ context.Context, _, owner, message string
 	}
 	return f.created.Add(5 * time.Minute), nil
 }
+
 func (f *broadcastStoreFake) Deliveries(context.Context, string) ([]app.BroadcastDelivery, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	return []app.BroadcastDelivery{f.delivery}, nil
 }
+
 func (f *broadcastStoreFake) Claim(_ context.Context, _ string, _ time.Time) (bool, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -48,12 +50,14 @@ func (f *broadcastStoreFake) Claim(_ context.Context, _ string, _ time.Time) (bo
 	f.delivery.State = app.DeliverySending
 	return true, nil
 }
+
 func (f *broadcastStoreFake) Finish(_ context.Context, _ string, state app.DeliveryState) error {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	f.delivery.State = state
 	return nil
 }
+
 func TestBroadcastStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.BroadcastStore, string){
 		"fake": func(*testing.T) (app.BroadcastStore, string) { return &broadcastStoreFake{}, "user" },

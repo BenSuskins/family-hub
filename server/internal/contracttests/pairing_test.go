@@ -28,6 +28,7 @@ func (fake *pairingFake) CreateChallenge(_ context.Context, _ string, hash strin
 	fake.expires = expires
 	return nil
 }
+
 func (fake *pairingFake) ApproveChallenge(_ context.Context, _ string, hash, _, _ string) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -37,6 +38,7 @@ func (fake *pairingFake) ApproveChallenge(_ context.Context, _ string, hash, _, 
 	fake.status = "approved"
 	return nil
 }
+
 func (fake *pairingFake) ClaimChallenge(_ context.Context, _ string, hash string, _ string) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -46,6 +48,7 @@ func (fake *pairingFake) ClaimChallenge(_ context.Context, _ string, hash string
 	fake.status = "claimed"
 	return nil
 }
+
 func TestPairingClaimContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.PairingStore, string){
 		"fake": func(*testing.T) (app.PairingStore, string) { return &pairingFake{}, "user" },

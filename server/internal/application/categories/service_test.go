@@ -17,10 +17,12 @@ func (fake *categoryFake) FindAll(context.Context) ([]Category, error) { return 
 func (fake *categoryFake) FindByID(context.Context, string) (Category, error) {
 	return fake.item, fake.reloadError
 }
+
 func (fake *categoryFake) Create(_ context.Context, item Category) (Category, error) {
 	fake.item = item
 	return item, nil
 }
+
 func (fake *categoryFake) Update(_ context.Context, id, name string) error {
 	if fake.updateError != nil {
 		return fake.updateError
@@ -49,6 +51,7 @@ func TestUpdateDistinguishesWriteAndReloadFailures(t *testing.T) {
 		t.Fatalf("update = %+v, %v", item, err)
 	}
 }
+
 func TestCreateKeepsCreator(t *testing.T) {
 	service := New(&categoryFake{})
 	item, err := service.Create(context.Background(), "Kitchen", "creator")

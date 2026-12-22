@@ -18,14 +18,17 @@ type catalogueFake struct {
 func (f *catalogueFake) FindByID(context.Context, string) (app.SavedRecipe, error) {
 	return f.recipe, f.findErr
 }
+
 func (f *catalogueFake) FindAll(context.Context) ([]app.SavedRecipe, error) {
 	return []app.SavedRecipe{f.recipe}, nil
 }
+
 func (f *catalogueFake) Create(_ context.Context, recipe app.SavedRecipe) (app.SavedRecipe, error) {
 	recipe.ID = "recipe"
 	f.recipe = recipe
 	return recipe, nil
 }
+
 func (f *catalogueFake) Update(_ context.Context, recipe app.SavedRecipe) error {
 	f.recipe = recipe
 	return f.updateErr
@@ -48,6 +51,7 @@ func TestCreateRecipeKeepsSuccessWhenImageFails(t *testing.T) {
 		t.Fatalf("result=%+v warning=%v err=%v", result, result.ImageError, err)
 	}
 }
+
 func TestDeleteRecipeAttemptsDeleteWhenMealUnlinkFails(t *testing.T) {
 	store := &catalogueFake{}
 	service := app.NewCatalogue(store, imageFake{}, mealLinksFake{err: errors.New("unlink failed")})
@@ -74,6 +78,7 @@ func TestCatalogueCopiesNestedValues(t *testing.T) {
 		t.Fatalf("store=%+v", store.recipe)
 	}
 }
+
 func TestRecipeDetailRestoresLegacyStepsAndTimers(t *testing.T) {
 	store := &catalogueFake{recipe: app.SavedRecipe{Instructions: "Mix\nBake 10 minutes"}}
 	service := app.NewCatalogue(store, imageFake{}, mealLinksFake{})

@@ -136,6 +136,7 @@ type homeResponse struct {
 func homeResponseFor(home householddomain.Home) homeResponse {
 	return homeResponse{home.Latitude, home.Longitude, home.Timezone, home.ArrivalMarginMinutes}
 }
+
 func (response homeResponse) home() householddomain.Home {
 	return householddomain.Home{Latitude: response.Latitude, Longitude: response.Longitude, Timezone: response.Timezone, ArrivalMarginMinutes: response.ArrivalMarginMinutes}
 }

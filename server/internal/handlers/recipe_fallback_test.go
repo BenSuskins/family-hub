@@ -22,7 +22,9 @@ func (s *recipeReloadFailureStore) FindByID(context.Context, string) (app.SavedR
 	}
 	return app.SavedRecipe{ID: "recipe", Title: "Before"}, nil
 }
+
 func (*recipeReloadFailureStore) FindAll(context.Context) ([]app.SavedRecipe, error) { return nil, nil }
+
 func (*recipeReloadFailureStore) Create(context.Context, app.SavedRecipe) (app.SavedRecipe, error) {
 	return app.SavedRecipe{}, nil
 }

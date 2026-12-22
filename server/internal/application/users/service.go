@@ -28,8 +28,10 @@ type Store interface {
 	ClearAvatar(context.Context, string) error
 }
 
-var ErrReload = errors.New("reload user")
-var ErrNotFound = errors.New("user not found")
+var (
+	ErrReload   = errors.New("reload user")
+	ErrNotFound = errors.New("user not found")
+)
 
 type Service struct{ store Store }
 
@@ -45,25 +47,30 @@ func (service *Service) List(ctx context.Context) ([]User, error) {
 	}
 	return result, nil
 }
+
 func (service *Service) Find(ctx context.Context, id string) (User, error) {
 	user, err := service.store.Find(ctx, id)
 	return copyUser(user), err
 }
+
 func (service *Service) ChangeRole(ctx context.Context, id string, role Role) (User, error) {
 	if err := service.store.SetRole(ctx, id, role); err != nil {
 		return User{}, err
 	}
 	return service.reload(ctx, id)
 }
+
 func (service *Service) SaveAvatar(ctx context.Context, id, data string) (User, error) {
 	if err := service.store.SetAvatar(ctx, id, data); err != nil {
 		return User{}, err
 	}
 	return service.reload(ctx, id)
 }
+
 func (service *Service) RemoveAvatar(ctx context.Context, id string) error {
 	return service.store.ClearAvatar(ctx, id)
 }
+
 func (service *Service) reload(ctx context.Context, id string) (User, error) {
 	user, err := service.store.Find(ctx, id)
 	if err != nil {

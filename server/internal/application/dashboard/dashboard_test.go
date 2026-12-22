@@ -3,12 +3,13 @@ package dashboard
 import (
 	"context"
 	"errors"
-	"github.com/bensuskins/family-hub/internal/domain/household"
 	"reflect"
 	"slices"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/bensuskins/family-hub/internal/domain/household"
 )
 
 type fakeSources struct {
@@ -32,20 +33,25 @@ func (fake *fakeSources) fail(name string) error {
 	}
 	return nil
 }
+
 func (fake *fakeSources) Home(context.Context) (household.Home, error) {
 	return household.Home{Timezone: fake.location.String()}, fake.fail("location")
 }
+
 func (fake *fakeSources) Collections(context.Context) ([]BinCollection, error) {
 	return fake.collections, fake.fail("bins")
 }
+
 func (fake *fakeSources) Due(_ context.Context, now time.Time) ([]Chore, []Chore, error) {
 	fake.dueAt = now
 	return fake.today, fake.overdue, fake.fail("chores")
 }
+
 func (fake *fakeSources) Between(_ context.Context, from, to string) ([]Meal, error) {
 	fake.from, fake.to = from, to
 	return fake.week, fake.fail("week")
 }
+
 func TestDashboardUsesOneHouseholdDate(t *testing.T) {
 	location, err := time.LoadLocation("Europe/London")
 	if err != nil {

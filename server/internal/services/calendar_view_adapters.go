@@ -41,10 +41,12 @@ func (adapter calendarChores) Chores(ctx context.Context, start, end time.Time) 
 	items, err := adapter.service.FindChores(ctx, choreapp.ChoreFilter{DueAfter: &start, DueBefore: &end})
 	return calendarChoreValues(items), err
 }
+
 func (adapter calendarChores) Forecast(ctx context.Context, start, end time.Time) ([]calendarapp.ViewChore, error) {
 	items, err := adapter.service.Forecast(ctx, start, end)
 	return calendarChoreValues(items), err
 }
+
 func calendarChoreValues(items []choreapp.Chore) []calendarapp.ViewChore {
 	mapped := dashboardChores(items)
 	if mapped == nil {
@@ -63,6 +65,7 @@ func (adapter calendarMeals) Meals(ctx context.Context, from, to string) ([]cale
 	items, err := adapter.service.FindAll(ctx, mealapp.Filter{DateFrom: from, DateTo: to})
 	return calendarMealValues(items), err
 }
+
 func calendarMealValues(items []mealapp.Meal) []calendarapp.ViewMeal {
 	mapped := dashboardMeals(items)
 	if mapped == nil {

@@ -86,6 +86,7 @@ type emptyManagedTokenStore struct{}
 func (emptyManagedTokenStore) CreateManagedToken(context.Context, identityapp.TokenRecord) (identityapp.TokenRecord, error) {
 	return identityapp.TokenRecord{}, nil
 }
+
 func (emptyManagedTokenStore) ListManagedTokens(context.Context) ([]identityapp.TokenRecord, error) {
 	return nil, nil
 }

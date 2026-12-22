@@ -343,6 +343,7 @@ func (server *Server) Start() error {
 	slog.Info("starting server", "address", server.httpServer.Addr)
 	return server.httpServer.ListenAndServe()
 }
+
 func (server *Server) Shutdown(ctx context.Context) error {
 	httpError := server.httpServer.Shutdown(ctx)
 	calendarError := server.calendar.Shutdown(ctx)

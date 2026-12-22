@@ -18,6 +18,7 @@ func (service *Service) Get(ctx context.Context) (domain.Snapshot, error) {
 	result.Strokes = copyStrokes(result.Strokes)
 	return result, err
 }
+
 func (service *Service) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
 	drawing, err := domain.NewDrawing(strokes)
 	if err != nil {

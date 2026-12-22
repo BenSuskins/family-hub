@@ -51,6 +51,7 @@ func TestAggregateTransitionsAreImmutable(t *testing.T) {
 		t.Fatalf("stale version: %v", err)
 	}
 }
+
 func TestLegacyAggregateKeepsRestockSemantics(t *testing.T) {
 	purchase := "purchase"
 	legacy := shopping.RestoreLegacy(shopping.Item{ID: "old", Name: "", Purchased: true, PurchaseID: &purchase, Restocked: true})

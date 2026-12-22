@@ -20,6 +20,7 @@ type binHandlerStore struct {
 func (store *binHandlerStore) Load(context.Context) (bins.Schedule, error) {
 	return store.schedule, store.loadErr
 }
+
 func (store *binHandlerStore) Save(_ context.Context, schedule bins.Schedule) error {
 	if store.saveErr != nil {
 		return store.saveErr
@@ -33,6 +34,7 @@ type binHandlerParser struct{ err error }
 func (parser binHandlerParser) Parse(string, time.Time) ([]bins.Collection, error) {
 	return []bins.Collection{{Date: "2099-01-01", Type: "food_caddy", Name: "Food caddy"}}, parser.err
 }
+
 func TestBinUploadFailureResponses(t *testing.T) {
 	failure := errors.New("failed")
 	tests := []struct {
@@ -58,6 +60,7 @@ func TestBinUploadFailureResponses(t *testing.T) {
 		})
 	}
 }
+
 func TestBinUpdateFailureResponses(t *testing.T) {
 	failure := errors.New("failed")
 	tests := []struct {

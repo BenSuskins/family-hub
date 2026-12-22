@@ -2,11 +2,12 @@ package handlers
 
 import (
 	"encoding/json"
-	householdapp "github.com/bensuskins/family-hub/internal/application/household"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	householdapp "github.com/bensuskins/family-hub/internal/application/household"
 
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"

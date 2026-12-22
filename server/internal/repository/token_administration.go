@@ -14,6 +14,7 @@ func (repository *SQLiteAPITokenRepository) CreateManagedToken(ctx context.Conte
 	}
 	return managedTokenRecord(record), nil
 }
+
 func (repository *SQLiteAPITokenRepository) ListManagedTokens(ctx context.Context) ([]app.TokenRecord, error) {
 	records, err := repository.FindAll(ctx)
 	if err != nil {
@@ -25,11 +26,13 @@ func (repository *SQLiteAPITokenRepository) ListManagedTokens(ctx context.Contex
 	}
 	return result, nil
 }
+
 func (repository *SQLiteAPITokenRepository) DeleteManagedToken(ctx context.Context, id string) error {
 	return repository.Delete(ctx, id)
 }
+
 func managedTokenRecord(record models.APIToken) app.TokenRecord {
-	var expiresAt = record.ExpiresAt
+	expiresAt := record.ExpiresAt
 	if expiresAt != nil {
 		copy := *expiresAt
 		expiresAt = &copy

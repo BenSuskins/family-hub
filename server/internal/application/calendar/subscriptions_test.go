@@ -17,13 +17,16 @@ type subscriptionStoreFake struct {
 func (s *subscriptionStoreFake) FindAll(context.Context) ([]calendar.Subscription, error) {
 	return []calendar.Subscription{s.item}, nil
 }
+
 func (s *subscriptionStoreFake) FindByID(context.Context, string) (calendar.Subscription, error) {
 	return s.item, s.findErr
 }
+
 func (s *subscriptionStoreFake) Create(_ context.Context, item calendar.Subscription) error {
 	s.item = item
 	return s.createErr
 }
+
 func (s *subscriptionStoreFake) UpdateColor(_ context.Context, _ string, color string) error {
 	s.updates++
 	s.item.Color = color
@@ -38,6 +41,7 @@ func TestSubscriptionUpdateRequiresExistingCalendar(t *testing.T) {
 		t.Fatalf("error=%v updates=%d", err, store.updates)
 	}
 }
+
 func TestSubscriptionCreateReportsReadFailure(t *testing.T) {
 	store := &subscriptionStoreFake{findErr: errors.New("read failed")}
 	service := calendar.NewSubscriptions(store, nil, func() string { return "new-id" })

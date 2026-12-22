@@ -12,7 +12,7 @@ import (
 func Open(databasePath string) (*sql.DB, error) {
 	if databasePath != ":memory:" {
 		directory := filepath.Dir(databasePath)
-		if err := os.MkdirAll(directory, 0755); err != nil {
+		if err := os.MkdirAll(directory, 0o755); err != nil {
 			return nil, fmt.Errorf("creating database directory: %w", err)
 		}
 	}

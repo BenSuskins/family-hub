@@ -26,9 +26,11 @@ func (recipeImportFake) Resolve(_ context.Context, url string) string { return u
 func (recipeImportFake) Load(_ context.Context, url string) (recipeapp.Page, string, error) {
 	return recipePageFake{}, url, nil
 }
+
 func (recipeImportFake) OEmbed(context.Context, string) (recipeapp.Recipe, bool) {
 	return recipeapp.Recipe{}, false
 }
+
 func (recipeImportFake) CaptionEmbed(context.Context, string) (recipeapp.Recipe, bool) {
 	return recipeapp.Recipe{}, false
 }

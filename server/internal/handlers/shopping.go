@@ -2,9 +2,10 @@ package handlers
 
 import (
 	"errors"
+	"net/http"
+
 	shoppingdomain "github.com/bensuskins/family-hub/internal/domain/shopping"
 	"github.com/go-chi/chi/v5"
-	"net/http"
 )
 
 func (handler *HouseholdHandler) RegisterShopping(router chi.Router) {
@@ -15,6 +16,7 @@ func (handler *HouseholdHandler) RegisterShopping(router chi.Router) {
 	router.Delete("/api/shopping/purchased", handler.ClearShopping)
 	router.Post("/api/shopping/items/{id}/restock", handler.RestockShopping)
 }
+
 func (handler *HouseholdHandler) ListShopping(w http.ResponseWriter, r *http.Request) {
 	items, err := handler.shopping.List(r.Context())
 	if err != nil {
@@ -23,6 +25,7 @@ func (handler *HouseholdHandler) ListShopping(w http.ResponseWriter, r *http.Req
 	}
 	writeJSON(w, http.StatusOK, shoppingResponses(items))
 }
+
 func (handler *HouseholdHandler) CreateShopping(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name            string  `json:"name"`
@@ -38,6 +41,7 @@ func (handler *HouseholdHandler) CreateShopping(w http.ResponseWriter, r *http.R
 	}
 	writeJSON(w, http.StatusCreated, shoppingResponseFor(item))
 }
+
 func (handler *HouseholdHandler) UpdateShopping(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name      *string `json:"name"`
@@ -54,6 +58,7 @@ func (handler *HouseholdHandler) UpdateShopping(w http.ResponseWriter, r *http.R
 	}
 	writeJSON(w, http.StatusOK, shoppingResponseFor(item))
 }
+
 func (handler *HouseholdHandler) DeleteShopping(w http.ResponseWriter, r *http.Request) {
 	if err := handler.shopping.Delete(r.Context(), chi.URLParam(r, "id")); err != nil {
 		shoppingFailure(w, r, err)
@@ -61,6 +66,7 @@ func (handler *HouseholdHandler) DeleteShopping(w http.ResponseWriter, r *http.R
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
 func (handler *HouseholdHandler) ClearShopping(w http.ResponseWriter, r *http.Request) {
 	if err := handler.shopping.ClearPurchased(r.Context()); err != nil {
 		shoppingFailure(w, r, err)
@@ -68,6 +74,7 @@ func (handler *HouseholdHandler) ClearShopping(w http.ResponseWriter, r *http.Re
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
 func (handler *HouseholdHandler) RestockShopping(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		PurchaseID string `json:"purchaseID"`
@@ -84,6 +91,7 @@ func (handler *HouseholdHandler) RestockShopping(w http.ResponseWriter, r *http.
 	}
 	writeJSON(w, http.StatusOK, shoppingResponseFor(item))
 }
+
 func shoppingFailure(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, shoppingdomain.ErrNotFound):
@@ -110,6 +118,7 @@ type shoppingResponse struct {
 func shoppingResponseFor(item shoppingdomain.Item) shoppingResponse {
 	return shoppingResponse{ID: item.ID, Name: item.Name, InventoryItemID: item.InventoryItemID, Purchased: item.Purchased, PurchaseID: item.PurchaseID, Restocked: item.Restocked, Version: item.Version}
 }
+
 func shoppingResponses(items []shoppingdomain.Item) []shoppingResponse {
 	if items == nil {
 		return nil

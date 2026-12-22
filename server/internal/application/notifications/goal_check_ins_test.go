@@ -20,9 +20,11 @@ type checkInsFake struct {
 func (fake checkInsFake) CheckInSchedule(_ context.Context, id string) (app.GoalCheckInSchedule, error) {
 	return fake.schedules[id], nil
 }
+
 func (fake checkInsFake) CheckInGoals(_ context.Context, id string) ([]app.CheckInGoal, error) {
 	return fake.goals[id], nil
 }
+
 func (fake checkInsFake) HouseholdLocation(context.Context) (*time.Location, error) {
 	return fake.location, nil
 }
@@ -36,6 +38,7 @@ type checkInDevicesFake struct {
 func (fake *checkInDevicesFake) Devices(context.Context) ([]app.Device, error) {
 	return fake.devices, nil
 }
+
 func (fake *checkInDevicesFake) Claim(_ context.Context, device, date string, slot int, _ time.Time) (string, error) {
 	key := device + "|" + date
 	if slot != 3 || fake.states[key] == "finished" {
@@ -44,10 +47,12 @@ func (fake *checkInDevicesFake) Claim(_ context.Context, device, date string, sl
 	fake.states[key] = "sending"
 	return key, nil
 }
+
 func (fake *checkInDevicesFake) Finish(_ context.Context, id string, retry bool) error {
 	fake.states[id] = map[bool]string{true: "retry", false: "finished"}[retry]
 	return nil
 }
+
 func (fake *checkInDevicesFake) Invalidate(_ context.Context, device app.Device) error {
 	fake.invalidated = append(fake.invalidated, device.ID)
 	return nil
@@ -75,7 +80,8 @@ func TestGoalCheckInsReachOnlyTheRightPerson(t *testing.T) {
 	off := sunday
 	off.Enabled = false
 	goals := []app.CheckInGoal{{Title: "Run", Progress: "2 of 3"}}
-	fake := checkInsFake{location: location,
+	fake := checkInsFake{
+		location:  location,
 		schedules: map[string]app.GoalCheckInSchedule{"ben": sunday, "alex": {Enabled: true, Weekday: 7, Time: "09:00"}, "off": off, "idle": sunday},
 		goals:     map[string][]app.CheckInGoal{"ben": goals, "alex": {{Title: "Read", Progress: "4 of 12"}}, "off": goals},
 	}

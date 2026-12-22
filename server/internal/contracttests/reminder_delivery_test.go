@@ -21,6 +21,7 @@ type reminderDeliveryFake struct {
 func (f *reminderDeliveryFake) Devices(context.Context) ([]app.Device, error) {
 	return []app.Device{{ID: "device"}}, nil
 }
+
 func (f *reminderDeliveryFake) Claim(_ context.Context, _, date string, _ int, now time.Time) (string, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -35,6 +36,7 @@ func (f *reminderDeliveryFake) Claim(_ context.Context, _, date string, _ int, n
 	f.lease = now.Add(time.Minute)
 	return f.id, nil
 }
+
 func (f *reminderDeliveryFake) Finish(_ context.Context, _ string, retry bool) error {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -44,9 +46,11 @@ func (f *reminderDeliveryFake) Finish(_ context.Context, _ string, retry bool) e
 	}
 	return nil
 }
+
 func (f *reminderDeliveryFake) Invalidate(context.Context, app.Device) error {
 	return nil
 }
+
 func (f *reminderDeliveryFake) Prune(_ context.Context, before string) error {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -56,6 +60,7 @@ func (f *reminderDeliveryFake) Prune(_ context.Context, before string) error {
 	}
 	return nil
 }
+
 func TestReminderDeliveryStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) app.ReminderDevices{
 		"fake": func(*testing.T) app.ReminderDevices { return &reminderDeliveryFake{} },

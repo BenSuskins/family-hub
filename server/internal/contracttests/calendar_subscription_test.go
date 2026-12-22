@@ -22,6 +22,7 @@ func (fake *subscriptionFake) FindAll(context.Context) ([]calendarapp.Subscripti
 	}
 	return result, nil
 }
+
 func (fake *subscriptionFake) FindByID(_ context.Context, id string) (calendarapp.Subscription, error) {
 	item, ok := fake.items[id]
 	if !ok {
@@ -29,10 +30,12 @@ func (fake *subscriptionFake) FindByID(_ context.Context, id string) (calendarap
 	}
 	return item, nil
 }
+
 func (fake *subscriptionFake) Create(_ context.Context, item calendarapp.Subscription) error {
 	fake.items[item.ID] = item
 	return nil
 }
+
 func (fake *subscriptionFake) UpdateColor(_ context.Context, id, color string) error {
 	item, ok := fake.items[id]
 	if ok {
@@ -41,10 +44,12 @@ func (fake *subscriptionFake) UpdateColor(_ context.Context, id, color string) e
 	}
 	return nil
 }
+
 func (fake *subscriptionFake) Delete(_ context.Context, id string) error {
 	delete(fake.items, id)
 	return nil
 }
+
 func (fake *subscriptionFake) UpdateCache(_ context.Context, id, data string, at time.Time) error {
 	item, ok := fake.items[id]
 	if ok {

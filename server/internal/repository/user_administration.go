@@ -21,6 +21,7 @@ func (repository *SQLiteUserRepository) List(ctx context.Context) ([]users.User,
 	}
 	return result, nil
 }
+
 func (repository *SQLiteUserRepository) Find(ctx context.Context, id string) (users.User, error) {
 	record, err := repository.FindByID(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -28,12 +29,15 @@ func (repository *SQLiteUserRepository) Find(ctx context.Context, id string) (us
 	}
 	return applicationUser(record), err
 }
+
 func (repository *SQLiteUserRepository) SetRole(ctx context.Context, id string, role users.Role) error {
 	return repository.UpdateRole(ctx, id, models.Role(role))
 }
+
 func (repository *SQLiteUserRepository) SetAvatar(ctx context.Context, id, data string) error {
 	return repository.UpdateAvatar(ctx, id, data)
 }
+
 func applicationUser(record models.User) users.User {
 	var onboarded *time.Time
 	if record.OnboardedAt != nil {

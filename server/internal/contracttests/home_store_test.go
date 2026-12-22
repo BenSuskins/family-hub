@@ -33,6 +33,7 @@ func (fake *homeContractFake) LoadHome(ctx context.Context, defaults domain.Home
 	err := json.Unmarshal([]byte(fake.value), &record)
 	return domain.Home{Latitude: record.Latitude, Longitude: record.Longitude, Timezone: record.Timezone, ArrivalMarginMinutes: record.ArrivalMarginMinutes}, err
 }
+
 func (fake *homeContractFake) SaveHome(ctx context.Context, home domain.Home) error {
 	if err := ctx.Err(); err != nil {
 		return err

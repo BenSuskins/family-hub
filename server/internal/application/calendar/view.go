@@ -90,6 +90,7 @@ type ViewService struct {
 func NewView(location ViewLocation, chores ViewChores, events ViewEvents, meals ViewMeals, now func() time.Time) *ViewService {
 	return &ViewService{location, chores, events, meals, now}
 }
+
 func (service *ViewService) List(ctx context.Context, query ViewQuery) (ViewResult, error) {
 	result := ViewResult{Chores: []ViewChore{}, Events: []Event{}, Meals: []ViewMeal{}}
 	location := time.UTC
@@ -184,6 +185,7 @@ func copyViewPointer[T any](value *T) *T {
 	copied := *value
 	return &copied
 }
+
 func copyViewChore(chore ViewChore) ViewChore {
 	chore.CategoryID = copyViewPointer(chore.CategoryID)
 	chore.AssignedToUserID = copyViewPointer(chore.AssignedToUserID)

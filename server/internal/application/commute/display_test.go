@@ -31,6 +31,7 @@ func (fake *displayRailFake) Fetch(context.Context, string, string, int) (app.Di
 	fake.calls++
 	return app.DisplayBoard{}, fake.err
 }
+
 func TestDisplayCommuteStatusAndSchedule(t *testing.T) {
 	now := time.Date(2026, 11, 16, 8, 0, 0, 0, time.UTC)
 	preferences := app.DisplayPreferences{Home: "KEL", Work: "LST", Count: 3, ToWork: app.DisplaySchedule{Enabled: true, Weekdays: []int{2}, Start: "07:00", End: "09:00"}, ToHome: app.DisplaySchedule{Enabled: true, Weekdays: []int{2}, Start: "07:00", End: "09:00"}}
@@ -48,6 +49,7 @@ func TestDisplayCommuteSetupSkipsDependencies(t *testing.T) {
 		t.Fatalf("result %+v, calls %d, err %v", result, rail.calls, err)
 	}
 }
+
 func TestDisplayCommuteOvernightAndInvalidTimezoneFallback(t *testing.T) {
 	schedule := app.DisplaySchedule{Enabled: true, Weekdays: []int{2}, Start: "23:00", End: "02:00"}
 	rail := &displayRailFake{}
@@ -57,6 +59,7 @@ func TestDisplayCommuteOvernightAndInvalidTimezoneFallback(t *testing.T) {
 		t.Fatalf("result %+v, calls %d, err %v", result, rail.calls, err)
 	}
 }
+
 func TestDisplayCommuteMissingTimezoneDefaultsLondon(t *testing.T) {
 	sourceErr := errors.New("read failed")
 	rail := &displayRailFake{}
@@ -79,6 +82,7 @@ func (fake *displayPartialRail) Fetch(context.Context, string, string, int) (app
 	}
 	return fake.board, nil
 }
+
 func TestDisplayCommutePartialAndDefensiveCopies(t *testing.T) {
 	platform := "1"
 	rail := &displayPartialRail{board: app.DisplayBoard{Trains: []app.DisplayTrain{{Platform: &platform}}}}
@@ -113,6 +117,7 @@ func (fake *blockingDisplayRail) Fetch(ctx context.Context, _, _ string, _ int) 
 		return app.DisplayBoard{}, ctx.Err()
 	}
 }
+
 func TestDisplayCommuteReportsFailureBeforeNextFetchCompletes(t *testing.T) {
 	schedule := app.DisplaySchedule{Enabled: true, Weekdays: []int{2}, Start: "07:00", End: "09:00"}
 	rail := &blockingDisplayRail{entered: make(chan struct{}), release: make(chan struct{})}
@@ -168,6 +173,7 @@ func (fake blockingFirstRail) Fetch(ctx context.Context, _, _ string, _ int) (ap
 		return app.DisplayBoard{}, ctx.Err()
 	}
 }
+
 func TestDisplayCommuteReportsTimezoneBeforeRailCompletes(t *testing.T) {
 	schedule := app.DisplaySchedule{Enabled: true, Weekdays: []int{2}, Start: "07:00", End: "09:00"}
 	failure := errors.New("settings unavailable")

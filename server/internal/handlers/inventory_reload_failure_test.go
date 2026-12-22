@@ -23,12 +23,15 @@ type inventoryReloadStore struct {
 func (store *inventoryReloadStore) FindAllAreas(context.Context) ([]inventorydomain.Area, error) {
 	return nil, nil
 }
+
 func (store *inventoryReloadStore) FindAreaByID(context.Context, string) (inventorydomain.Area, error) {
 	return inventorydomain.Area{}, nil
 }
+
 func (store *inventoryReloadStore) CreateArea(context.Context, inventorydomain.Area) (inventorydomain.Area, error) {
 	return inventorydomain.Area{}, nil
 }
+
 func (store *inventoryReloadStore) UpdateArea(context.Context, inventorydomain.Area) error {
 	return nil
 }
@@ -40,9 +43,11 @@ func (store *inventoryReloadStore) FindItemByID(context.Context, string) (invent
 	}
 	return store.item, nil
 }
+
 func (store *inventoryReloadStore) CreateItem(context.Context, inventorydomain.Item) (inventorydomain.Item, error) {
 	return inventorydomain.Item{}, nil
 }
+
 func (store *inventoryReloadStore) UpdateItem(_ context.Context, item inventorydomain.Item) error {
 	store.saved = item
 	return nil

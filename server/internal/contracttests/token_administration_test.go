@@ -36,6 +36,7 @@ func (store *managedTokenFake) CreateManagedToken(_ context.Context, record app.
 	store.records = append([]app.TokenRecord{record}, store.records...)
 	return record, nil
 }
+
 func (store *managedTokenFake) ListManagedTokens(context.Context) ([]app.TokenRecord, error) {
 	result := make([]app.TokenRecord, len(store.records))
 	copy(result, store.records)
@@ -47,6 +48,7 @@ func (store *managedTokenFake) ListManagedTokens(context.Context) ([]app.TokenRe
 	}
 	return result, nil
 }
+
 func (store *managedTokenFake) DeleteManagedToken(_ context.Context, id string) error {
 	for index, record := range store.records {
 		if record.ID == id {
@@ -56,6 +58,7 @@ func (store *managedTokenFake) DeleteManagedToken(_ context.Context, id string) 
 	}
 	return nil
 }
+
 func TestTokenAdministrationStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.TokenStore, string){
 		"fake": func(*testing.T) (app.TokenStore, string) { return &managedTokenFake{}, "user" },

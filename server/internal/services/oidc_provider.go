@@ -25,6 +25,7 @@ func NewOIDCProvider(url string, client *http.Client) *OIDCProvider {
 	}
 	return &OIDCProvider{url: url, client: client}
 }
+
 func (provider *OIDCProvider) UserInfo(ctx context.Context, token string) (app.UserInfo, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, provider.url, nil)
 	if err != nil {

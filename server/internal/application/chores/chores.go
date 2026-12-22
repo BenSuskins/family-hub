@@ -12,9 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-var (
-	ErrChoreAlreadyComplete = choredomain.ErrAlreadyResolved
-)
+var ErrChoreAlreadyComplete = choredomain.ErrAlreadyResolved
 
 type ChoreService struct {
 	choreRepo      ChoreRepository
@@ -110,6 +108,7 @@ type ChoreOption func(*ChoreService)
 func WithChoreClock(clock func() time.Time) ChoreOption {
 	return func(service *ChoreService) { service.now = clock }
 }
+
 func WithChoreTimezone(timezone func(context.Context) (string, error)) ChoreOption {
 	return func(service *ChoreService) { service.timezone = timezone }
 }
@@ -117,9 +116,11 @@ func WithChoreTimezone(timezone func(context.Context) (string, error)) ChoreOpti
 func (service *ChoreService) CompleteChore(ctx context.Context, choreID, userID string) error {
 	return service.resolve(ctx, choreID, userID, choredomain.StatusCompleted)
 }
+
 func (service *ChoreService) SkipChore(ctx context.Context, choreID, userID string) error {
 	return service.resolve(ctx, choreID, userID, choredomain.StatusSkipped)
 }
+
 func (service *ChoreService) householdNow(ctx context.Context) (time.Time, error) {
 	timezone := "Europe/London"
 	if service.timezone != nil {
@@ -135,6 +136,7 @@ func (service *ChoreService) householdNow(ctx context.Context) (time.Time, error
 	}
 	return service.now().In(location), nil
 }
+
 func (service *ChoreService) resolve(ctx context.Context, choreID, userID string, status choredomain.Status) error {
 	now, err := service.householdNow(ctx)
 	if err != nil {

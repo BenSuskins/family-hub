@@ -1,8 +1,9 @@
 package handlers
 
 import (
-	householdapp "github.com/bensuskins/family-hub/internal/application/household"
 	"time"
+
+	householdapp "github.com/bensuskins/family-hub/internal/application/household"
 
 	binsapp "github.com/bensuskins/family-hub/internal/application/bins"
 	dashboardapp "github.com/bensuskins/family-hub/internal/application/dashboard"

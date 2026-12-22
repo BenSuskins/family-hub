@@ -19,10 +19,13 @@ var (
 	ErrCreateToken         = errors.New("failed to create token")
 )
 
-type UserInfo struct{ Subject, Email, Name, PreferredUsername, Picture string }
-type Provider interface {
-	UserInfo(context.Context, string) (UserInfo, error)
-}
+type (
+	UserInfo struct{ Subject, Email, Name, PreferredUsername, Picture string }
+	Provider interface {
+		UserInfo(context.Context, string) (UserInfo, error)
+	}
+)
+
 type Users interface {
 	LookupIdentityUser(context.Context, string) (User, bool, error)
 	Count(context.Context) (int, error)
@@ -48,6 +51,7 @@ type Service struct {
 func New(provider Provider, users Users, tokens Tokens, secret func() (string, error), hash func(string) string) *Service {
 	return &Service{provider: provider, users: users, tokens: tokens, secret: secret, hash: hash}
 }
+
 func (service *Service) Exchange(ctx context.Context, oidcToken, client string) (Result, error) {
 	info, err := service.provider.UserInfo(ctx, oidcToken)
 	if err != nil {

@@ -90,9 +90,11 @@ func (handler *GoalHandler) Archive(w http.ResponseWriter, r *http.Request) {
 func (handler *GoalHandler) Pause(w http.ResponseWriter, r *http.Request) {
 	handler.setPaused(w, r, true)
 }
+
 func (handler *GoalHandler) Resume(w http.ResponseWriter, r *http.Request) {
 	handler.setPaused(w, r, false)
 }
+
 func (handler *GoalHandler) setPaused(w http.ResponseWriter, r *http.Request, paused bool) {
 	goal, clock, err := handler.service.SetPaused(r.Context(), chi.URLParam(r, "id"), paused)
 	writeGoal(w, r, goal, clock, err)

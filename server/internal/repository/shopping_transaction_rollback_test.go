@@ -3,10 +3,11 @@ package repository_test
 import (
 	"context"
 	"database/sql"
-	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 	"strings"
 	"testing"
 	"time"
+
+	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
 	app "github.com/bensuskins/family-hub/internal/application/shopping"
 	domain "github.com/bensuskins/family-hub/internal/domain/shopping"

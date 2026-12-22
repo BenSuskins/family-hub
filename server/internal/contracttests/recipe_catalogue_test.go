@@ -25,6 +25,7 @@ func fakeRecipePointer[T any](value *T) *T {
 	copy := *value
 	return &copy
 }
+
 func fakeRecipeCopy(item app.SavedRecipe) app.SavedRecipe {
 	item.MealType = fakeRecipePointer(item.MealType)
 	item.Servings = fakeRecipePointer(item.Servings)
@@ -54,6 +55,7 @@ func fakeRecipeCopy(item app.SavedRecipe) app.SavedRecipe {
 	}
 	return item
 }
+
 func fakeRecipeNormalized(item app.SavedRecipe) app.SavedRecipe {
 	item = fakeRecipeCopy(item)
 	if item.Steps == nil {
@@ -69,6 +71,7 @@ func fakeRecipeNormalized(item app.SavedRecipe) app.SavedRecipe {
 	}
 	return item
 }
+
 func (fake *recipeStoreFake) FindByID(_ context.Context, id string) (app.SavedRecipe, error) {
 	item, ok := fake.items[id]
 	if !ok {
@@ -76,6 +79,7 @@ func (fake *recipeStoreFake) FindByID(_ context.Context, id string) (app.SavedRe
 	}
 	return fakeRecipeCopy(item), nil
 }
+
 func (fake *recipeStoreFake) FindAll(context.Context) ([]app.SavedRecipe, error) {
 	var items []app.SavedRecipe
 	for _, item := range fake.items {
@@ -88,6 +92,7 @@ func (fake *recipeStoreFake) FindAll(context.Context) ([]app.SavedRecipe, error)
 	sort.Slice(items, func(i, j int) bool { return items[i].Title < items[j].Title })
 	return items, nil
 }
+
 func (fake *recipeStoreFake) Create(_ context.Context, item app.SavedRecipe) (app.SavedRecipe, error) {
 	fake.next++
 	item = fakeRecipeCopy(item)
@@ -106,6 +111,7 @@ func (fake *recipeStoreFake) Create(_ context.Context, item app.SavedRecipe) (ap
 	}
 	return item, nil
 }
+
 func (fake *recipeStoreFake) Update(_ context.Context, item app.SavedRecipe) error {
 	old, exists := fake.items[item.ID]
 	if !exists {
@@ -124,10 +130,12 @@ func (fake *recipeStoreFake) Update(_ context.Context, item app.SavedRecipe) err
 	fake.items[item.ID] = old
 	return nil
 }
+
 func (fake *recipeStoreFake) Delete(_ context.Context, id string) error {
 	delete(fake.items, id)
 	return nil
 }
+
 func TestRecipeCatalogueStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.CatalogueStore, string){
 		"fake": func(*testing.T) (app.CatalogueStore, string) {

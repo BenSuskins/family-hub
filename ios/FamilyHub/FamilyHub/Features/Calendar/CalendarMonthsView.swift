@@ -3,16 +3,14 @@ import FamilyHubKit
 
 struct CalendarMonthsView: View {
     let viewModel: CalendarViewModel
-    let transition: Namespace.ID
     @State private var months: [Date] = []
     @State private var visibleMonth: Date?
     @State private var scrollPhase: ScrollPhase = .idle
     @GestureState private var magnification = 1.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(viewModel: CalendarViewModel, transition: Namespace.ID) {
+    init(viewModel: CalendarViewModel) {
         self.viewModel = viewModel
-        self.transition = transition
         _months = State(initialValue: (-12...12).map {
             viewModel.schedule.adding(.month, value: $0, to: viewModel.currentMonth)
         })
@@ -40,8 +38,7 @@ struct CalendarMonthsView: View {
             ScrollView {
                 LazyVStack(spacing: 12) {
                     ForEach(months, id: \.self) { month in
-                        CalendarMonthGrid(viewModel: viewModel, month: month,
-                                          rowHeight: max(44, rowHeight), transition: transition)
+                        CalendarMonthGrid(viewModel: viewModel, month: month, rowHeight: max(44, rowHeight))
                             .id(month)
                     }
                 }.scrollTargetLayout()
@@ -108,7 +105,6 @@ private struct CalendarMonthGrid: View {
     let viewModel: CalendarViewModel
     let month: Date
     let rowHeight: Double
-    let transition: Namespace.ID
     @ScaledMetric(relativeTo: .title2) private var titleHeight: CGFloat = 44
 
     var body: some View {
@@ -121,7 +117,7 @@ private struct CalendarMonthGrid: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(0..<weeks, id: \.self) { week in
                 CalendarMonthWeek(viewModel: viewModel, days: Array(days[(week * 7)..<(week * 7 + 7)]),
-                                  height: rowHeight, transition: transition)
+                                  height: rowHeight)
             }
         }
         .frame(height: titleHeight + CGFloat(weeks) * CGFloat(rowHeight), alignment: .top)
@@ -133,7 +129,6 @@ private struct CalendarMonthWeek: View {
     let viewModel: CalendarViewModel
     let days: [Date?]
     let height: Double
-    let transition: Namespace.ID
     @ScaledMetric(relativeTo: .body) private var dayNumberSize: CGFloat = 30
     @ScaledMetric(relativeTo: .caption2) private var lineHeight: CGFloat = 18
 
@@ -207,7 +202,6 @@ private struct CalendarMonthWeek: View {
             }
         }
         .buttonStyle(.plain)
-        .matchedTransitionSource(id: date, in: transition)
         .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
         .accessibilityValue("\(count) items" + (isToday ? ", Today" : ""))
         .accessibilityHint("Open day timeline")
@@ -267,16 +261,14 @@ private struct CalendarMonthItem: View {
 
 struct CalendarYearView: View {
     let viewModel: CalendarViewModel
-    let transition: Namespace.ID
     @State private var years: [Int] = []
     @State private var visibleYear: Int?
     @State private var scrollPhase: ScrollPhase = .idle
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(viewModel: CalendarViewModel, transition: Namespace.ID) {
+    init(viewModel: CalendarViewModel) {
         self.viewModel = viewModel
-        self.transition = transition
         let year = viewModel.schedule.calendar.component(.year, from: viewModel.selectedDate)
         _years = State(initialValue: Array((year - 3)...(year + 3)))
         _visibleYear = State(initialValue: year)
@@ -294,7 +286,7 @@ struct CalendarYearView: View {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 24) {
                                 ForEach(1...12, id: \.self) { month in
                                     if let date = viewModel.schedule.calendar.date(from: DateComponents(year: year, month: month, day: 1)) {
-                                        CalendarMiniMonth(viewModel: viewModel, month: date, transition: transition)
+                                        CalendarMiniMonth(viewModel: viewModel, month: date)
                                     }
                                 }
                             }
@@ -337,7 +329,6 @@ struct CalendarYearView: View {
 private struct CalendarMiniMonth: View {
     let viewModel: CalendarViewModel
     let month: Date
-    let transition: Namespace.ID
     @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 132
     @ScaledMetric(relativeTo: .caption2) private var rowHeight: CGFloat = 17
 
@@ -365,7 +356,6 @@ private struct CalendarMiniMonth: View {
             }.frame(height: height, alignment: .top).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .matchedTransitionSource(id: month, in: transition)
         .accessibilityLabel(month.formatted(.dateTime.month(.wide).year()))
         .accessibilityHint("Open month")
     }

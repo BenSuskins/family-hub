@@ -8,9 +8,11 @@ extension GoalPlantVariety {
         case .tulip: return AppTheme.petalPink
         case .sunflower: return AppTheme.petalGold
         case .bluebell: return AppTheme.petalBlue
-        case .lupin: return AppTheme.petalMint
+        case .lupin: return AppTheme.petalPurple
         }
     }
+
+    var name: String { rawValue.capitalized }
 }
 
 /// A flower that grows with a goal and blooms when it is hit.
@@ -150,7 +152,7 @@ struct GoalPlantView: View {
 
 extension GoalPlantView {
     init(goal: Goal, period: GoalPeriod?, size: CGFloat = 60, showsTick: Bool = true) {
-        self.init(variety: GoalPlantVariety(goalID: goal.id), fraction: period?.fraction ?? 0, isComplete: period?.isComplete ?? false,
+        self.init(variety: goal.variety, fraction: period?.fraction ?? 0, isComplete: period?.isComplete ?? false,
                   isPaused: goal.status == .paused, size: size, showsTick: showsTick)
     }
 }
@@ -223,6 +225,24 @@ struct GoalFlower: View {
             .fill(variety.petal)
             .overlay { BellShape().stroke(AppTheme.petalEdge, lineWidth: size * 0.015) }
             .frame(width: size * 0.42, height: size * 0.5)
+    }
+}
+
+/// Two leaves for a goal that is still growing, drawn on its own.
+struct GoalSprout: View {
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            Capsule().fill(AppTheme.leaf).frame(width: size * 0.09, height: size * 0.5).offset(y: size * 0.2)
+            HStack(spacing: 0) {
+                LeafShape().fill(AppTheme.leaf).scaleEffect(x: -1).rotationEffect(.degrees(22), anchor: .trailing)
+                LeafShape().fill(AppTheme.leaf).rotationEffect(.degrees(-22), anchor: .leading)
+            }
+            .frame(width: size * 0.9, height: size * 0.38)
+            .offset(y: -size * 0.02)
+        }
+        .frame(width: size, height: size)
     }
 }
 

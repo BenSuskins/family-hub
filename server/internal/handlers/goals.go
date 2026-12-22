@@ -57,6 +57,9 @@ func (handler *GoalHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Title: body.Title, Notes: body.Notes, Unit: body.Unit, Cadence: goaldomain.Cadence(body.Period), Measure: goaldomain.Measure(body.Measure),
 		Repeating: body.Repeating, Target: body.Target, StartValue: body.StartValue, AssigneeIDs: body.AssigneeIDs, Milestones: body.milestones(),
 	}}
+	if body.Flower != nil {
+		draft.Goal.Flower = *body.Flower
+	}
 	goals, clock, err := handler.service.Create(r.Context(), draft, middleware.GetUser(r.Context()).ID)
 	if err != nil {
 		goalFailure(w, r, err)
@@ -71,7 +74,7 @@ func (handler *GoalHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	goal, clock, err := handler.service.Update(r.Context(), chi.URLParam(r, "id"), goalapp.Edit{
-		Title: body.Title, Notes: body.Notes, Unit: body.Unit, Target: body.Target, StartValue: body.StartValue, AssigneeIDs: body.AssigneeIDs, Milestones: body.milestones(),
+		Title: body.Title, Notes: body.Notes, Unit: body.Unit, Target: body.Target, StartValue: body.StartValue, AssigneeIDs: body.AssigneeIDs, Milestones: body.milestones(), Flower: body.Flower,
 	}, middleware.GetUser(r.Context()).ID)
 	writeGoal(w, r, goal, clock, err)
 }
@@ -210,6 +213,8 @@ type goalBody struct {
 	Unit        string              `json:"unit"`
 	AssigneeIDs []string            `json:"assigneeIDs"`
 	Milestones  []goalMilestoneBody `json:"milestones"`
+	// Flower keeps its saved value when an edit leaves it out.
+	Flower *string `json:"flower"`
 }
 
 func (body goalBody) milestones() []goaldomain.Milestone {
@@ -230,6 +235,7 @@ type goalResponse struct {
 	Target          float64              `json:"target"`
 	StartValue      float64              `json:"startValue"`
 	Unit            string               `json:"unit"`
+	Flower          string               `json:"flower"`
 	Status          string               `json:"status"`
 	Archived        bool                 `json:"archived"`
 	CreatedByUserID string               `json:"createdByUserID"`
@@ -293,7 +299,7 @@ func goalResponses(goals []goaldomain.Goal, clock goalapp.Clock) []goalResponse 
 func goalResponseFor(goal goaldomain.Goal, clock goalapp.Clock) goalResponse {
 	response := goalResponse{
 		ID: goal.ID, Title: goal.Title, Notes: goal.Notes, Period: string(goal.Cadence), Measure: string(goal.Measure), Repeating: goal.Repeating,
-		Target: goal.Target, StartValue: goal.StartValue, Unit: goal.Unit, Status: string(goal.Status(clock.Now, clock.Location)), Archived: goal.Archived,
+		Target: goal.Target, StartValue: goal.StartValue, Unit: goal.Unit, Flower: goal.Flower, Status: string(goal.Status(clock.Now, clock.Location)), Archived: goal.Archived,
 		CreatedByUserID: goal.CreatedByUserID, AssigneeIDs: goal.AssigneeIDs, Milestones: []goalMilestoneBody{}, Recent: []goalRecentResponse{}, OpenPeriods: []goalPeriodResponse{},
 	}
 	if response.AssigneeIDs == nil {

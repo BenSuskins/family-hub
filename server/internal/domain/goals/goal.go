@@ -41,6 +41,9 @@ const (
 	maximumMilestones = 50
 )
 
+// Flowers are the plants the app can draw.
+var Flowers = []string{"daisy", "tulip", "sunflower", "bluebell", "lupin"}
+
 type Milestone struct{ ID, Title string }
 
 type Goal struct {
@@ -50,11 +53,13 @@ type Goal struct {
 	Repeating          bool
 	Target, StartValue float64
 	Unit               string
-	Paused, Archived   bool
-	CreatedByUserID    string
-	CreatedAt          time.Time
-	AssigneeIDs        []string
-	Milestones         []Milestone
+	// Flower is the plant people chose, or empty to let the app pick one.
+	Flower           string
+	Paused, Archived bool
+	CreatedByUserID  string
+	CreatedAt        time.Time
+	AssigneeIDs      []string
+	Milestones       []Milestone
 	// Periods are ordered from oldest to newest.
 	Periods []Period
 }
@@ -75,6 +80,8 @@ func (goal Goal) Normalize() (Goal, error) {
 		return goal, invalid("unit must be 20 characters or fewer")
 	case goal.Cadence != Weekly && goal.Cadence != Monthly && goal.Cadence != Annual:
 		return goal, invalid("period must be weekly, monthly or annual")
+	case goal.Flower != "" && !slices.Contains(Flowers, goal.Flower):
+		return goal, invalid("flower must be daisy, tulip, sunflower, bluebell or lupin")
 	}
 
 	assignees := make([]string, 0, len(goal.AssigneeIDs))

@@ -10772,6 +10772,18 @@
           "unit": {
             "type": "string"
           },
+          "flower": {
+            "type": "string",
+            "description": "The flower that stands for the goal. Empty lets the app pick one.",
+            "enum": [
+              "",
+              "daisy",
+              "tulip",
+              "sunflower",
+              "bluebell",
+              "lupin"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -10870,6 +10882,7 @@
           "target",
           "startValue",
           "unit",
+          "flower",
           "status",
           "archived",
           "createdByUserID",
@@ -11032,6 +11045,18 @@
           "unit": {
             "type": "string"
           },
+          "flower": {
+            "type": "string",
+            "description": "The flower that stands for the goal. Empty lets the app pick one.",
+            "enum": [
+              "",
+              "daisy",
+              "tulip",
+              "sunflower",
+              "bluebell",
+              "lupin"
+            ]
+          },
           "assigneeIDs": {
             "type": "array",
             "items": {
@@ -11116,6 +11141,18 @@
           },
           "unit": {
             "type": "string"
+          },
+          "flower": {
+            "type": "string",
+            "description": "The flower that stands for the goal. Empty lets the app pick one. An edit without this field keeps the saved flower.",
+            "enum": [
+              "",
+              "daisy",
+              "tulip",
+              "sunflower",
+              "bluebell",
+              "lupin"
+            ]
           },
           "assigneeIDs": {
             "type": "array",

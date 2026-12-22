@@ -7,7 +7,7 @@ import FoundationNetworking
 
 private final class GoalURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var requests: [String] = []
-    static let goal = #"{"id":"goal","title":"Run","notes":"","period":"weekly","measure":"count","repeating":true,"target":3,"startValue":0,"unit":"runs","status":"active","archived":false,"createdByUserID":"ben","assigneeIDs":["ben"],"milestones":[],"streak":1,"bestStreak":4,"wins":5,"lastCompletedAt":null,"recent":[{"start":"2026-12-14","state":"completed"},{"start":"2026-12-21","state":"active"}],"openPeriods":[{"id":"period","start":"2026-12-21","lastDay":"2026-12-27","closesAt":"2026-12-30T00:00:00Z","current":true,"target":3,"startValue":0,"progress":1,"fraction":0.333,"state":"active","completedAt":null,"pace":{"status":"on_track","delta":0.1,"remaining":2,"daysLeft":5},"entries":[{"id":"entry","userID":"ben","amount":1,"milestoneID":"","createdAt":"2026-12-21T09:00:00Z"}]}]}"#
+    static let goal = #"{"id":"goal","title":"Run","notes":"","period":"weekly","measure":"count","repeating":true,"target":3,"startValue":0,"unit":"runs","flower":"tulip","status":"active","archived":false,"createdByUserID":"ben","assigneeIDs":["ben"],"milestones":[],"streak":1,"bestStreak":4,"wins":5,"lastCompletedAt":null,"recent":[{"start":"2026-12-14","state":"completed"},{"start":"2026-12-21","state":"active"}],"openPeriods":[{"id":"period","start":"2026-12-21","lastDay":"2026-12-27","closesAt":"2026-12-30T00:00:00Z","current":true,"target":3,"startValue":0,"progress":1,"fraction":0.333,"state":"active","completedAt":null,"pace":{"status":"on_track","delta":0.1,"remaining":2,"daysLeft":5},"entries":[{"id":"entry","userID":"ben","amount":1,"milestoneID":"","createdAt":"2026-12-21T09:00:00Z"}]}]}"#
     static let preferences = #"{"checkInEnabled":true,"checkInWeekday":1,"checkInTime":"18:00","pushAvailable":true}"#
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "goals.example" }
@@ -44,6 +44,7 @@ final class GoalTests: XCTestCase {
         let goals = try await client.fetchGoals()
         XCTAssertEqual(goals.first?.openPeriods.first?.pace.status, .onTrack)
         XCTAssertEqual(goals.first?.openPeriods.first?.entries.first?.id, "entry")
+        XCTAssertEqual(goals.first?.flower, "tulip")
         let request = await GoalRequest(title: "Run", assigneeIDs: ["ben"], period: .weekly)
         _ = try await client.createGoals(request)
         _ = try await client.updateGoal(id: "goal", request)

@@ -15,18 +15,21 @@ struct DemoGoals {
     init(userID: String, otherID: String) {
         self.userID = userID
         let results: [GoalPeriodState] = [.completed, .completed, .missed, .completed, .completed, .completed, .completed, .active]
-        let recent = results.enumerated().map { GoalResult(start: "demo-\($0.offset)", state: $0.element) }
-        var run = Self.make(id: "demo-goal-run", GoalRequest(title: "Go for a run", target: 3, unit: "runs", assigneeIDs: [userID], period: .weekly, measure: .count, repeating: true), creator: userID)
+        let week = Self.calendar.dateInterval(of: .weekOfYear, for: Date())!.start
+        let recent = results.enumerated().map { index, state in
+            GoalResult(start: APIDate.dayString(Self.calendar.date(byAdding: .weekOfYear, value: index - results.count + 1, to: week)!), state: state)
+        }
+        var run = Self.make(id: "demo-goal-run", GoalRequest(title: "Go for a run", notes: "Clears my head before the school run.", target: 3, unit: "runs", flower: "daisy", assigneeIDs: [userID], period: .weekly, measure: .count, repeating: true), creator: userID)
         run.recent = recent
         run.streak = 4
         run.bestStreak = 4
         run.wins = 6
         run.lastCompletedAt = APIDate.iso.string(from: Date().addingTimeInterval(-7 * 86_400))
         run.openPeriods[0].entries = [GoalEntry(id: "demo-run-1", userID: userID, amount: 1, createdAt: APIDate.iso.string(from: Date()))]
-        let room = Self.make(id: "demo-goal-room", GoalRequest(title: "Redecorate the spare room", assigneeIDs: [userID, otherID],
+        let room = Self.make(id: "demo-goal-room", GoalRequest(title: "Redecorate the spare room", flower: "lupin", assigneeIDs: [userID, otherID],
                                                                 milestones: ["Choose the paint", "Clear the room", "Paint the walls"].enumerated().map { GoalMilestone(id: "demo-step-\($0.offset)", title: $0.element) },
                                                                 period: .monthly, measure: .milestones), creator: userID)
-        let read = Self.make(id: "demo-goal-read", GoalRequest(title: "Read more books", target: 12, unit: "books", assigneeIDs: [otherID], period: .annual, measure: .count, repeating: true), creator: otherID)
+        let read = Self.make(id: "demo-goal-read", GoalRequest(title: "Read more books", target: 12, unit: "books", flower: "sunflower", assigneeIDs: [otherID], period: .annual, measure: .count, repeating: true), creator: otherID)
         goals = [run, room, read].map(Self.recalculated)
     }
 
@@ -47,6 +50,7 @@ struct DemoGoals {
             goal.title = request.title
             goal.notes = request.notes
             goal.unit = request.unit
+            goal.flower = request.flower ?? goal.flower
             goal.assigneeIDs = request.assigneeIDs
             goal.target = request.target
             goal.startValue = request.startValue
@@ -55,6 +59,17 @@ struct DemoGoals {
             goal.openPeriods[0].target = goal.target
             goal.openPeriods[0].startValue = goal.startValue
         }
+    }
+
+    /// Rebuilds past periods from the recent results, newest first.
+    func history(id: String) -> [GoalPeriod] {
+        guard let goal = goals.first(where: { $0.id == id }) else { return [] }
+        let past = goal.recent.dropLast().reversed().compactMap { result -> GoalPeriod? in
+            guard let start = APIDate.day.date(from: result.start), let lastDay = Self.calendar.date(byAdding: .day, value: 6, to: start) else { return nil }
+            return GoalPeriod(id: "\(id)-\(result.start)", start: result.start, lastDay: APIDate.dayString(lastDay), current: false, target: goal.target,
+                              progress: result.state == .completed ? goal.target : goal.target - 1, state: result.state)
+        }
+        return goal.openPeriods + past
     }
 
     mutating func delete(id: String) throws { _ = try change(id) { $0.archived = true } }
@@ -101,7 +116,7 @@ struct DemoGoals {
         let period = GoalPeriod(id: "\(id)-period", start: start, lastDay: APIDate.dayString(lastDay), closesAt: APIDate.iso.string(from: closes),
                                 current: !startsNext, target: target, startValue: request.startValue)
         return Goal(id: id, title: request.title, notes: request.notes, period: cadence, measure: measure, repeating: request.repeating ?? false,
-                    target: target, startValue: request.startValue, unit: request.unit, status: startsNext ? .upcoming : .active,
+                    target: target, startValue: request.startValue, unit: request.unit, flower: request.flower, status: startsNext ? .upcoming : .active,
                     createdByUserID: creator, assigneeIDs: request.assigneeIDs, milestones: request.milestones,
                     recent: [GoalResult(start: start, state: .active)], openPeriods: [period])
     }
@@ -151,7 +166,7 @@ extension DemoAPIClient {
     func updateGoal(id: String, _ request: GoalRequest) async throws -> Goal { try demoGoals.update(id: id, request) }
     func deleteGoal(id: String) async throws { try demoGoals.delete(id: id) }
     func setGoalPaused(id: String, paused: Bool) async throws -> Goal { try demoGoals.setPaused(id: id, paused: paused) }
-    func fetchGoalHistory(id: String) async throws -> [GoalPeriod] { demoGoals.goals.first { $0.id == id }?.openPeriods ?? [] }
+    func fetchGoalHistory(id: String) async throws -> [GoalPeriod] { demoGoals.history(id: id) }
     func logGoalProgress(goalID: String, _ request: GoalProgressRequest) async throws -> Goal { try demoGoals.log(id: goalID, request) }
     func undoGoalProgress(goalID: String, entryID: String) async throws -> Goal { try demoGoals.undo(id: goalID, entryID: entryID) }
     func fetchGoalPreferences() async throws -> GoalPreferences { goalPreferences }

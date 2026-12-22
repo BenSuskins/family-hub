@@ -50,6 +50,17 @@ final class GoalsViewModelTests: XCTestCase {
         XCTAssertNil(model.celebration)
     }
 
+    func testCelebrationShowsTheChosenFlower() async throws {
+        let (model, client) = try await loaded([goal()])
+        for flower in ["tulip", "lupin"] {
+            var won = goal(progress: 3, state: .completed)
+            won.flower = flower
+            client.goalChangeResult = .success(won)
+            await model.log(goal(), period: goal().openPeriods[0], amount: 3)
+            XCTAssertEqual(model.celebration?.variety.rawValue, flower)
+        }
+    }
+
     func testDeletedGoalsKeepTheirWins() async throws {
         let won = goal(progress: 3, state: .completed)
         let (model, client) = try await loaded([won])

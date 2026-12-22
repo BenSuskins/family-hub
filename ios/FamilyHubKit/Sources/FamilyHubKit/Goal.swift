@@ -138,6 +138,8 @@ public struct Goal: Codable, Equatable, Identifiable {
     public var target: Double
     public var startValue: Double
     public var unit: String
+    /// The chosen `GoalPlantVariety`. Empty when nobody chose one, and nil from older servers.
+    public var flower: String?
     public var status: GoalStatus
     public var archived: Bool
     public var createdByUserID: String
@@ -153,7 +155,7 @@ public struct Goal: Codable, Equatable, Identifiable {
     public var openPeriods: [GoalPeriod]
 
     public init(id: String, title: String, notes: String = "", period: GoalCadence = .weekly, measure: GoalMeasure = .count, repeating: Bool = false,
-                target: Double = 1, startValue: Double = 0, unit: String = "", status: GoalStatus = .active, archived: Bool = false,
+                target: Double = 1, startValue: Double = 0, unit: String = "", flower: String? = nil, status: GoalStatus = .active, archived: Bool = false,
                 createdByUserID: String = "", assigneeIDs: [String] = [], milestones: [GoalMilestone] = [], streak: Int = 0, bestStreak: Int = 0,
                 wins: Int = 0, lastCompletedAt: String? = nil, recent: [GoalResult] = [], openPeriods: [GoalPeriod] = []) {
         self.id = id
@@ -165,6 +167,7 @@ public struct Goal: Codable, Equatable, Identifiable {
         self.target = target
         self.startValue = startValue
         self.unit = unit
+        self.flower = flower
         self.status = status
         self.archived = archived
         self.createdByUserID = createdByUserID
@@ -352,6 +355,8 @@ public struct GoalRequest: Encodable, Equatable {
     public var target: Double
     public var startValue: Double
     public var unit: String
+    /// Nil keeps the saved flower.
+    public var flower: String?
     public var assigneeIDs: [String]
     public var milestones: [GoalMilestone]
     public var period: GoalCadence?
@@ -360,7 +365,7 @@ public struct GoalRequest: Encodable, Equatable {
     public var sharing: Sharing?
     public var starts: Starts?
 
-    public init(title: String, notes: String = "", target: Double = 1, startValue: Double = 0, unit: String = "", assigneeIDs: [String],
+    public init(title: String, notes: String = "", target: Double = 1, startValue: Double = 0, unit: String = "", flower: String? = nil, assigneeIDs: [String],
                 milestones: [GoalMilestone] = [], period: GoalCadence? = nil, measure: GoalMeasure? = nil, repeating: Bool? = nil,
                 sharing: Sharing? = nil, starts: Starts? = nil) {
         self.title = title
@@ -368,6 +373,7 @@ public struct GoalRequest: Encodable, Equatable {
         self.target = target
         self.startValue = startValue
         self.unit = unit
+        self.flower = flower
         self.assigneeIDs = assigneeIDs
         self.milestones = milestones
         self.period = period

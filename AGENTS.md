@@ -93,7 +93,8 @@ pace and streak rules in `internal/domain/goals/`. Each goal has one
 `goal_periods` row per week, month or year, and streaks are calculated from
 those rows. A period accepts progress for 48 hours after it ends. A worker and
 every goal request open new periods and close old ones. Progress uses a
-client-supplied ID so a retry cannot count twice. Deleting archives a goal.
+client-supplied ID so a retry cannot count twice. Deleting archives a goal. People can choose a goal's flower; an empty `flower` lets
+the app pick one, and an edit that leaves it out keeps the saved one.
 Weekly check-ins go only to the person's own devices. Giving someone else a goal
 queues a notification in the same transaction, and a worker sends it. The Goals
 widget saves its entry ID before sending, so a repeated tap cannot count twice.

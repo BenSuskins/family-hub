@@ -477,6 +477,7 @@ func TestOpenAPIGoalLifecycleContract(t *testing.T) {
 	type goal struct {
 		ID          string `json:"id"`
 		Status      string `json:"status"`
+		Flower      string `json:"flower"`
 		OpenPeriods []struct {
 			ID       string  `json:"id"`
 			Progress float64 `json:"progress"`
@@ -496,7 +497,7 @@ func TestOpenAPIGoalLifecycleContract(t *testing.T) {
 		}
 	}
 	var created []goal
-	send(http.MethodPost, "/api/goals", "admin", fmt.Sprintf(`{"title":"Run","period":"weekly","measure":"count","repeating":true,"target":2,"unit":"runs","sharing":"each","starts":"current","assigneeIDs":[%q,%q]}`, users["member"], users["admin"]), http.StatusCreated, &created)
+	send(http.MethodPost, "/api/goals", "admin", fmt.Sprintf(`{"title":"Run","period":"weekly","measure":"count","repeating":true,"target":2,"unit":"runs","flower":"tulip","sharing":"each","starts":"current","assigneeIDs":[%q,%q]}`, users["member"], users["admin"]), http.StatusCreated, &created)
 	if len(created) != 2 {
 		t.Fatalf("created %+v", created)
 	}
@@ -512,7 +513,10 @@ func TestOpenAPIGoalLifecycleContract(t *testing.T) {
 	if logged.OpenPeriods[0].Progress != 0 {
 		t.Fatalf("undone %+v", logged)
 	}
-	send(http.MethodPut, path, "admin", fmt.Sprintf(`{"title":"Run more","target":4,"assigneeIDs":[%q]}`, users["member"]), http.StatusOK, nil)
+	send(http.MethodPut, path, "admin", fmt.Sprintf(`{"title":"Run more","target":4,"assigneeIDs":[%q]}`, users["member"]), http.StatusOK, &logged)
+	if logged.Flower != "tulip" {
+		t.Fatalf("flower after an edit without one: %+v", logged)
+	}
 	send(http.MethodPost, path+"/pause", "member", "", http.StatusOK, &logged)
 	if logged.Status != "paused" {
 		t.Fatalf("paused %+v", logged)

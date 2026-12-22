@@ -295,3 +295,31 @@ func TestGoalPreferencesDefaultAndSave(t *testing.T) {
 		t.Fatalf("other person %+v %v", got, err)
 	}
 }
+
+func TestGoalFlowerIsKeptUntilSomeoneChangesIt(t *testing.T) {
+	fixture := newGoalFixture(t)
+	goal := fixture.create(t, func(draft *app.Draft) { draft.Goal.Flower = "tulip" })[0]
+	flower := func(value string) *string { return &value }
+	for _, test := range []struct {
+		name  string
+		edit  *string
+		want  string
+		valid bool
+	}{
+		{"left out", nil, "tulip", true},
+		{"unknown", flower("rose"), "tulip", false},
+		{"changed", flower("lupin"), "lupin", true},
+		{"cleared", flower(""), "", true},
+	} {
+		_, _, err := fixture.service.Update(context.Background(), goal.ID, app.Edit{Title: "Run", Target: 3, AssigneeIDs: []string{fixture.ben}, Flower: test.edit}, fixture.ben)
+		if test.valid && err != nil || !test.valid && !errors.Is(err, domain.ErrInvalid) {
+			t.Fatalf("%s: %v", test.name, err)
+		}
+		if saved, _, err := fixture.service.Get(context.Background(), goal.ID); err != nil || saved.Flower != test.want {
+			t.Fatalf("%s: got %q, want %q (%v)", test.name, saved.Flower, test.want, err)
+		}
+	}
+	if _, _, err := fixture.service.Create(context.Background(), app.Draft{Sharing: app.Together, Goal: domain.Goal{Title: "Run", Cadence: domain.Weekly, Measure: domain.Done, Flower: "rose", AssigneeIDs: []string{fixture.ben}}}, fixture.ben); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("create with an unknown flower: %v", err)
+	}
+}

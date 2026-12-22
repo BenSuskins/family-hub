@@ -149,7 +149,7 @@ final class GoalsViewModel: MutableListViewModel {
         } else {
             detail = goal.streakText.map { $0 + ". Nicely done." } ?? "You did it. Nicely done."
         }
-        celebration = GoalCelebration(title: goal.title, detail: detail, variety: GoalPlantVariety(goalID: goal.id))
+        celebration = GoalCelebration(title: goal.title, detail: detail, variety: goal.variety)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         UIAccessibility.post(notification: .announcement, argument: "\(goal.title). \(detail)")
     }

@@ -114,9 +114,12 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Log the next step in one tap from the list or Today, and offer Undo.
 - Say what to do next. Do not use guilt or list missed periods as failures.
 - Show every goal in the Goals tab as a small card, whatever its period. The card
-  fills with its flower’s colour as progress is logged.
+  is a plain surface that fills with sage as progress is logged. Only the flower brings
+  its own colour, so Goals sits comfortably beside the other tabs.
+- Add goals from the plus button at the top. Do not repeat it among the cards.
 - Grow a flower for each goal: seed, sprout, leaves, bud, then a bloom when the
-  goal is hit. A goal keeps the same variety everywhere in the app. Plants
+  goal is hit. People choose the flower, and the form previews the card. A goal keeps
+  the same variety everywhere in the app. Plants
   never wilt, and a completed one also shows a tick.
 - Keep petals and the banner for hitting a goal. Every other log gets a light
   haptic, a small bounce and, for one-tap logs, a “+1” that floats away.
@@ -125,6 +128,7 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Keep goal notification settings under Settings > Notifications.
 - Show recent results beside the current run, so one miss does not hide steady
   effort. Give each result its own shape as well as a color.
+- Keep one flower in Wins for each goal hit, then list the goals that grew them.
 - Do not rank family members against each other.
 
 ### Widgets

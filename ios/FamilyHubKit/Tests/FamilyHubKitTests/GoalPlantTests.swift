@@ -14,6 +14,24 @@ final class GoalPlantTests: XCTestCase {
         XCTAssertEqual(used.count, GoalPlantVariety.allCases.count)
     }
 
+    func testChosenFlowerReplacesTheAutomaticOne() async {
+        await MainActor.run {
+            XCTAssertEqual(Goal(id: "run", title: "Run", flower: "lupin").variety, .lupin)
+            for flower in [nil, "", "rose"] {
+                XCTAssertEqual(Goal(id: "run", title: "Run", flower: flower).variety, .daisy, "\(flower ?? "nil")")
+            }
+        }
+    }
+
+    func testBunchTakesFromEachGoalInTurn() async {
+        await MainActor.run {
+            let wins: [(variety: GoalPlantVariety, count: Int)] = [(.daisy, 3), (.tulip, 1), (.lupin, 2)]
+            XCTAssertEqual(GoalPlantVariety.bunch(wins, limit: 10), [.daisy, .tulip, .lupin, .daisy, .lupin, .daisy])
+            XCTAssertEqual(GoalPlantVariety.bunch(wins, limit: 4), [.daisy, .tulip, .lupin, .daisy])
+            XCTAssertEqual(GoalPlantVariety.bunch([], limit: 4), [])
+        }
+    }
+
     func testStageFollowsProgress() {
         let tests: [(fraction: Double, isComplete: Bool, stage: GoalPlantStage)] = [
             (0, false, .seed),

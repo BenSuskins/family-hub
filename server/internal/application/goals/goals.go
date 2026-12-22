@@ -77,6 +77,8 @@ type Edit struct {
 	Target, StartValue float64
 	AssigneeIDs        []string
 	Milestones         []domain.Milestone
+	// Flower keeps its saved value when nil, because older apps leave it out.
+	Flower *string
 }
 
 type Progress struct {
@@ -245,6 +247,9 @@ func (service *Service) Update(ctx context.Context, id string, edit Edit, userID
 		goal.Title, goal.Notes, goal.Unit = edit.Title, edit.Notes, edit.Unit
 		goal.Target, goal.StartValue = edit.Target, edit.StartValue
 		goal.AssigneeIDs = edit.AssigneeIDs
+		if edit.Flower != nil {
+			goal.Flower = *edit.Flower
+		}
 		goal.Milestones = slices.Clone(edit.Milestones)
 		goal, err := goal.Normalize()
 		if err != nil {

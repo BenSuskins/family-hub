@@ -1066,7 +1066,7 @@ paused, or the progress was already logged.
 
 ### `GET /api/goals` / `POST /api/goals`
 
-- **Usecase:** List goals, or create them. `include_archived=true` also returns deleted goals, which keep their history. `sharing` is `together` (one shared total) or `each` (one goal per person), so creation returns an array. `starts` is `current` or `next`.
+- **Usecase:** List goals, or create them. `include_archived=true` also returns deleted goals, which keep their history. `sharing` is `together` (one shared total) or `each` (one goal per person), so creation returns an array. `starts` is `current` or `next`. `flower` is optional: `daisy`, `tulip`, `sunflower`, `bluebell` or `lupin`. Empty lets the app pick one.
 - **Used by:** iOS Goals tab, Today card and check-in.
 - **Security:** Bearer API token.
 
@@ -1078,7 +1078,7 @@ curl -s -X POST "$BASE_URL/api/goals" -H "Authorization: Bearer $API_TOKEN" -H "
 
 ### `GET /api/goals/{id}` / `PUT /api/goals/{id}` / `DELETE /api/goals/{id}`
 
-- **Usecase:** Read, edit or delete a goal. Editing cannot change the period, measure or repeat setting. A new target applies to the latest period. Milestones keep their progress when sent with their `id`; omitted milestones are removed. Deleting archives the goal and keeps its history.
+- **Usecase:** Read, edit or delete a goal. Editing cannot change the period, measure or repeat setting. A new target applies to the latest period. Milestones keep their progress when sent with their `id`; omitted milestones are removed. Leaving out `flower` keeps the saved one. Deleting archives the goal and keeps its history.
 - **Used by:** iOS goal detail and form.
 - **Security:** Bearer API token.
 

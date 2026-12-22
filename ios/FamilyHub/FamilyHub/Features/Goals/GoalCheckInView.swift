@@ -52,30 +52,42 @@ struct GoalCheckInView: View {
     }
 
     private func step(_ step: GoalCheckInStep, count: Int) -> some View {
-        Form {
-            if let goal = model.goal(id: step.id) {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Goal \(index + 1) of \(count)").font(.subheadline).foregroundStyle(AppTheme.secondary)
-                        Text(goal.title).font(.system(.title, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
-                        if let streak = goal.streakText {
-                            Label(streak, systemImage: "flame.fill").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.clay)
-                        }
-                    }
-                }
-                .listRowBackground(Color.clear)
-                GoalLogControls(goal: goal, model: model).id(goal.id)
+        let goal = model.goal(id: step.id)
+        return Form {
+            if let goal {
+                progress(count: count)
+                GoalHeading(goal: goal, caption: "This \(goal.period.noun)")
+                GoalLogSections(goal: goal, model: model).id(goal.id)
             }
         }
         .appListStyle()
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
                 if index > 0 { Button("Back") { index -= 1 }.buttonStyle(AppSecondaryButtonStyle()) }
-                Button(index + 1 == count ? "Finish" : "Next") { index += 1 }.buttonStyle(AppPrimaryButtonStyle())
+                Button(nextTitle(step, goal: goal, count: count)) { index += 1 }.buttonStyle(AppPrimaryButtonStyle())
             }
             .padding(16)
             .background(AppTheme.background)
         }
+    }
+
+    private func nextTitle(_ step: GoalCheckInStep, goal: Goal?, count: Int) -> String {
+        if index + 1 == count { return "Finish" }
+        return goal.map { step.outcome($0) == .next } == true ? "Skip for now" : "Next"
+    }
+
+    private func progress(count: Int) -> some View {
+        HStack(spacing: 6) {
+            ForEach(0..<count, id: \.self) { item in
+                Capsule().fill(item <= index ? AppTheme.accent : AppTheme.border).frame(maxWidth: 44).frame(height: 6)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+        .accessibilityElement()
+        .accessibilityLabel("Goal \(index + 1) of \(count)")
     }
 
     private func recap(_ steps: [GoalCheckInStep]) -> some View {
@@ -85,18 +97,24 @@ struct GoalCheckInView: View {
         let next = results.filter { $0.outcome == .next }.map { $0.goal }
         return List {
             Section {
-                VStack(spacing: 10) {
-                    Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(AppTheme.clay).accessibilityHidden(true)
-                    Text("All checked in").font(.system(.title, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
-                    Text(hit.isEmpty ? "A minute well spent. Here’s where things stand." : "Look what you’ve done.")
+                VStack(spacing: 6) {
+                    HStack(spacing: 0) {
+                        ForEach(results.prefix(6).map { $0.goal }) { goal in
+                            GoalPlantView(goal: goal, period: goal.focusPeriod, size: 64, showsTick: false)
+                                .frame(width: 46, height: 64)
+                        }
+                    }
+                    Text("All checked in").font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
+                    Text(hit.isEmpty ? "A minute well spent. Here’s where things stand." : "Look what you’ve grown.")
                         .foregroundStyle(AppTheme.secondary)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
             }
-            .listRowBackground(Color.clear)
-            recapSection("Hit", goals: hit)
-            recapSection("Moved forward", goals: moved)
+            .listRowBackground(AppTheme.surface)
+            recapSection("In bloom", goals: hit)
+            recapSection("Growing", goals: moved)
             recapSection("Up next", goals: next)
         }
         .appListStyle()
@@ -108,11 +126,18 @@ struct GoalCheckInView: View {
         }
     }
 
+    private func recapText(_ goal: Goal) -> String {
+        guard let period = goal.focusPeriod else { return goal.summaryText }
+        return period.isComplete || goal.measure == .done ? goal.paceText(period) : goal.progressText(period)
+    }
+
     @ViewBuilder
     private func recapSection(_ title: String, goals: [Goal]) -> some View {
         if !goals.isEmpty {
             Section(title) {
-                ForEach(goals) { GoalRow(goal: $0, names: nil).padding(.vertical, 4) }
+                ForEach(goals) { goal in
+                    GoalFlowerRow(variety: goal.variety, isBloom: goal.focusPeriod?.isComplete == true, title: goal.title, subtitle: recapText(goal))
+                }
             }
             .listRowBackground(AppTheme.surface)
         }

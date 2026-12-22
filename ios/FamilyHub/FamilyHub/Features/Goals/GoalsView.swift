@@ -43,7 +43,7 @@ struct GoalsView: View {
                     goalSections
                     Section {
                         NavigationLink(value: GoalsDestination.past) {
-                            FeatureEntryLabel(title: "Wins", subtitle: winsSubtitle, systemImage: "star")
+                            GoalFlowerRow(variety: .daisy, title: "Wins", subtitle: winsSubtitle)
                         }
                         .accessibilityIdentifier("Goal wins")
                     }
@@ -144,8 +144,7 @@ struct GoalsView: View {
             }
             .listRowBackground(Color.clear)
         }
-        let groups = groups(goals)
-        ForEach(groups, id: \.title) { group in
+        ForEach(groups(goals), id: \.title) { group in
             Section(group.title) {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(group.goals) { goal in
@@ -155,7 +154,6 @@ struct GoalsView: View {
                             activeSheet = .log(goal.id)
                         }
                     }
-                    if group.title == groups.last?.title { plantAnother }
                 }
             }
             .listRowBackground(Color.clear)
@@ -165,66 +163,106 @@ struct GoalsView: View {
     }
 
     private var columns: [GridItem] {
-        dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150), spacing: 12)]
-    }
-
-    private var plantAnother: some View {
-        Button { activeSheet = .create } label: {
-            VStack(spacing: 6) {
-                Image(systemName: "leaf").font(.title3)
-                Text("Plant another").font(.subheadline.weight(.medium))
-            }
-            .foregroundStyle(AppTheme.secondary)
-            .frame(maxWidth: .infinity, minHeight: 156, maxHeight: .infinity)
-            .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(AppTheme.border, style: StrokeStyle(lineWidth: 2, dash: [6, 5])) }
-            .contentShape(RoundedRectangle(cornerRadius: 24))
-        }
-        .buttonStyle(.plain)
-        .disabled(model.users.isEmpty)
-        .accessibilityLabel("Plant another goal")
+        dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)]
     }
 }
 
-/// Wins first, then one-off goals that ended without being hit.
+/// A flower for every win, then one-off goals that ended without being hit.
 struct PastGoalsView: View {
     let model: GoalsViewModel
     @Binding var scope: GoalScope
+    private static let bunchLimit = 27
 
     var body: some View {
         let wins = model.wins(scope)
-        let ended = model.goals.filter { !$0.archived && $0.status == .missed && (scope == .everyone || model.isMine($0)) }
+        let growing = wins.filter { !$0.archived && $0.status != .completed && $0.status != .missed }
+        let done = wins.filter { win in !growing.contains { $0.id == win.id } }
+        let ended = model.goals.filter { !$0.archived && $0.status == .missed && $0.wins == 0 && (scope == .everyone || model.isMine($0)) }
         List {
             Section { SegmentedControl(options: GoalScope.allCases, selection: $scope, label: \.title) }
                 .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             if wins.isEmpty {
                 ContentUnavailableView("Your wins will show here", systemImage: "star", description: Text("Each goal you hit is kept, even after you delete it."))
                     .listRowBackground(Color.clear)
             } else {
-                Section("Wins") { ForEach(wins) { row($0, detail: winText($0)) } }.listRowBackground(AppTheme.surface)
+                Section { summary(wins) }.listRowBackground(AppTheme.surface)
             }
-            if !ended.isEmpty {
-                Section("Ended") { ForEach(ended) { row($0, detail: $0.summaryText) } }.listRowBackground(AppTheme.surface)
-            }
+            section("Still growing", goals: growing)
+            section("All done", goals: done)
+            section("Ended", goals: ended)
         }
         .appListStyle()
         .navigationTitle("Wins")
     }
 
-    private func row(_ goal: Goal, detail: String) -> some View {
-        NavigationLink(value: GoalsDestination.detail(goal.id)) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(goal.title).font(.headline).foregroundStyle(AppTheme.ink)
-                Text(detail).font(.subheadline).foregroundStyle(AppTheme.secondary)
-                if scope == .everyone { Text(model.names(goal)).font(.caption).foregroundStyle(AppTheme.secondary) }
-            }
-            .padding(.vertical, 4)
+    private func summary(_ wins: [Goal]) -> some View {
+        let total = wins.reduce(0) { $0 + $1.wins }
+        let flowers = GoalPlantVariety.bunch(wins.map { (variety: $0.variety, count: $0.wins) }, limit: Self.bunchLimit)
+        return VStack(spacing: 4) {
+            GoalBunch(flowers: flowers).id(scope).padding(.bottom, 6)
+            Text(total == 1 ? "1 goal hit" : "\(total) goals hit")
+                .font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
+            Text(total > Self.bunchLimit ? "More than fit in one bunch" : "One flower for each")
+                .font(.subheadline).foregroundStyle(AppTheme.secondary)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
     }
 
-    private func winText(_ goal: Goal) -> String {
-        let day = APIDate.parse(goal.lastCompletedAt)?.formatted(date: .abbreviated, time: .omitted) ?? ""
-        guard goal.repeating else { return "Hit on \(day)" }
-        let times = goal.wins == 1 ? "Hit once" : "Hit \(goal.wins) times"
-        return goal.bestStreak > 1 ? "\(times) · best run \(goal.bestStreak) \(goal.period.noun)s" : times
+    @ViewBuilder
+    private func section(_ title: String, goals: [Goal]) -> some View {
+        if !goals.isEmpty {
+            Section(title) {
+                ForEach(goals) { goal in
+                    NavigationLink(value: GoalsDestination.detail(goal.id)) {
+                        GoalFlowerRow(variety: goal.variety, isBloom: goal.wins > 0, title: goal.title,
+                                      subtitle: goal.wins > 0 ? goal.winText : goal.summaryText,
+                                      names: scope == .everyone ? model.names(goal) : nil)
+                    }
+                }
+            }
+            .listRowBackground(AppTheme.surface)
+        }
+    }
+}
+
+/// A bunch of flowers in three staggered rows that pop up one after another.
+private struct GoalBunch: View {
+    let flowers: [GoalPlantVariety]
+    @State private var isShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let size = CGSize(width: 290, height: 120)
+
+    var body: some View {
+        ZStack {
+            ForEach(flowers.indices, id: \.self) { index in
+                let point = position(index)
+                Capsule()
+                    .fill(AppTheme.leaf.opacity(0.5))
+                    .frame(width: 2, height: Self.size.height - point.y)
+                    .position(x: point.x, y: (Self.size.height + point.y) / 2)
+            }
+            ForEach(flowers.indices, id: \.self) { index in
+                GoalFlower(variety: flowers[index], size: 28)
+                    .scaleEffect(isShown || reduceMotion ? 1 : 0.01)
+                    .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.45).delay(Double(index) * 0.03), value: isShown)
+                    .position(position(index))
+            }
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .onAppear { isShown = true }
+        .accessibilityHidden(true)
+    }
+
+    private func position(_ index: Int) -> CGPoint {
+        let row = index % 3
+        let column = index / 3
+        let columns = (flowers.count + 2) / 3
+        let across = (CGFloat(column) - CGFloat(columns - 1) / 2) * 29
+        let x = Self.size.width / 2 + across + (row == 1 ? 13 : 0)
+        let y = 96 - CGFloat(row) * 30 - (column % 2 == 1 ? 6 : 0)
+        return CGPoint(x: x, y: y)
     }
 }

@@ -5,6 +5,7 @@ struct ChoresListView: View {
     @State private var viewModel: ChoresViewModel
     var refreshID: UUID? = nil
     @State private var creating = false
+    @State private var isAdmin = false
     private let apiClient: any APIClientProtocol
 
     init(apiClient: any APIClientProtocol, refreshID: UUID? = nil) {
@@ -86,6 +87,10 @@ struct ChoresListView: View {
                     }
                 }.listRowBackground(AppTheme.surface)
                 Section {
+                    if isAdmin {
+                        NavigationLink("Categories") { CategoriesView(apiClient: apiClient) }
+                            .accessibilityIdentifier("Categories")
+                    }
                     Toggle("Show inactive chores", isOn: $viewModel.showInactive)
                 }.listRowBackground(AppTheme.surface)
             }
@@ -100,6 +105,7 @@ struct ChoresListView: View {
             ChoreFormView(mode: .create, viewModel: viewModel)
         }
         .errorAlert($viewModel.actionError)
+        .task { if let user = try? await apiClient.fetchMe() { isAdmin = user.isAdmin } }
         .task(id: "\(viewModel.showInactive)-\(refreshID?.uuidString ?? "")") { await viewModel.load() }
         .onReceive(NotificationCenter.default.publisher(for: .familyHubIntentChanged)) { _ in
             Task { await viewModel.load(refresh: true) }

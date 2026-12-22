@@ -67,6 +67,7 @@ final class CompleteMockupsUITests: XCTestCase {
         continueAfterFailure = false
         let app = demo()
         app.buttons["Open profile"].tap()
+        openServerSettings(in: app)
         reveal(app.buttons["API Tokens"], in: app)
         app.buttons["API Tokens"].tap()
         app.buttons["New Token"].tap()
@@ -121,7 +122,7 @@ final class CompleteMockupsUITests: XCTestCase {
     func testCategoryRowSupportsRenameAndConfirmedDelete() {
         continueAfterFailure = false
         let app = demo()
-        app.buttons["Open profile"].tap()
+        openChores(in: app)
         reveal(app.buttons["Categories"], in: app)
         app.buttons["Categories"].tap()
         app.buttons["Cleaning"].tap()

@@ -27,6 +27,24 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    name: SwiftLint
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'screenshots'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install SwiftLint
+        run: |
+          curl -fsSL https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip -o "$RUNNER_TEMP/swiftlint.zip"
+          echo "caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d  $RUNNER_TEMP/swiftlint.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/swiftlint.zip" swiftlint-static -d "$RUNNER_TEMP"
+      # No --config: it would make SwiftLint ignore the nested configs that relax rules in tests.
+      - name: Lint
+        working-directory: ios
+        run: '"$RUNNER_TEMP/swiftlint-static" lint --strict'
+
   package:
     name: FamilyHubKit (Linux)
     if: github.event_name != 'workflow_dispatch' || inputs.suite != 'screenshots'

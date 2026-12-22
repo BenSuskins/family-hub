@@ -30,6 +30,12 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
+      - name: Lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: server
+
       - name: Test
         run: go test -v ./...
 

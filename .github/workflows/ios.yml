@@ -3,9 +3,9 @@ name: iOS CI
 on:
   push:
     branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml', '.github/scripts/ios-*']
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml', '.github/scripts/ios-*']
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:
@@ -135,6 +135,7 @@ jobs:
           fi
           if [ -d "$result_bundle" ]; then
             xcrun xcresulttool get test-results summary --path "$result_bundle"
+            python3 .github/scripts/ios-test-failures.py "$result_bundle" || echo "Could not list the failed steps."
           else
             echo "No Xcode result bundle was produced."
           fi

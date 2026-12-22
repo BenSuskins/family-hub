@@ -29,6 +29,7 @@ final class AdminToolsUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "Refresh calendar")).firstMatch.exists)
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        openServerSettings(in: app)
         let backupSettings = app.buttons["Database backup settings"]
         if !backupSettings.isHittable { app.swipeUp() }
         XCTAssertTrue(backupSettings.waitForExistence(timeout: 5))
@@ -48,9 +49,11 @@ final class AdminToolsUITests: XCTestCase {
         app.buttons["Try Demo"].tap()
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 10))
         app.buttons["Open profile"].tap()
-        app.swipeUp()
-
+        XCTAssertTrue(app.buttons["Server and data"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Calendar feeds settings"].exists)
+        openServerSettings(in: app)
+        XCTAssertTrue(app.buttons["Server configuration"].exists)
+        XCTAssertFalse(app.buttons["API Tokens"].exists)
         XCTAssertFalse(app.buttons["Database backup settings"].exists)
     }
 }

@@ -95,6 +95,13 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Open Settings from the user's profile photo on Home.
 - Keep departure cards focused on leave time and travel duration.
 
+### Settings
+
+- Group rows as your account, You, Family and App. Show Family only to admins.
+- Keep photo changes and sign-out in Your account, and server address, API tokens
+  and backup in Server and data.
+- Keep chore categories in Chores, the only feature that uses them.
+
 ### Calendar
 
 - Keep Year, Month, Day, and Week views. Year opens Month and Month opens Day with

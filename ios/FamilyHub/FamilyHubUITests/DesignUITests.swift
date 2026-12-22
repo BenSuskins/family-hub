@@ -49,9 +49,7 @@ final class DesignUITests: XCTestCase {
         tap(app.buttons["Family Members"], in: app)
         capture(app, "members")
         back(app)
-        tap(app.buttons["Categories"], in: app)
-        capture(app, "categories")
-        back(app)
+        openServerSettings(in: app)
         tap(app.buttons["API Tokens"], in: app)
         capture(app, "tokens")
         tap(app.buttons["New Token"], in: app)
@@ -64,6 +62,7 @@ final class DesignUITests: XCTestCase {
         capture(app, "token-created")
         tap(app.buttons["Done"], in: app)
         back(app)
+        back(app)
         tap(app.buttons["Done"], in: app)
     }
 
@@ -73,6 +72,9 @@ final class DesignUITests: XCTestCase {
         capture(app, "calendar")
         openChores(in: app)
         capture(app, "chores")
+        tap(app.buttons["Categories"], in: app)
+        capture(app, "categories")
+        back(app)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vacuum living room")).firstMatch, in: app)
         capture(app, "chore-detail")
         back(app)

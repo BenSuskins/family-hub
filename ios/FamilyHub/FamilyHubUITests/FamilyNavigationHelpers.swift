@@ -27,6 +27,17 @@ func openShoppingListIfNeeded(in app: XCUIApplication) {
     }
 }
 
+/// Opens Server and data from the Settings screen.
+@MainActor
+func openServerSettings(in app: XCUIApplication) {
+    let entry = app.buttons["Server and data"]
+    _ = entry.waitForExistence(timeout: 5)
+    for _ in 0..<12 where !entry.exists || !entry.isHittable { app.swipeUp() }
+    XCTAssertTrue(entry.exists)
+    entry.tap()
+    XCTAssertTrue(app.navigationBars["Server and data"].waitForExistence(timeout: 5))
+}
+
 @MainActor
 func openChores(in app: XCUIApplication) {
     selectFamilyTab("More", in: app)

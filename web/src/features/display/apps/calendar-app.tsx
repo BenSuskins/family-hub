@@ -1,11 +1,13 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 import { Typography } from "@/components/typography";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
-import { dayKeyAt } from "@/lib/display-logic";
+import { ResourceStatus } from "@/features/display/components/resource-status";
+import { eventDateKey } from "@/features/display/model/dashboard-view";
 import { calendarEventColor } from "@/lib/calendar-color";
 import {
+  clockTime,
   hourAt,
   weekStartAt,
 } from "@/features/display/model/display-formatters";
@@ -15,6 +17,15 @@ import type { DisplayEvent } from "@/lib/display-logic";
 type CalendarData = { events: DisplayEvent[]; chores: DisplayChore[] };
 const dayMilliseconds = 86_400_000;
 const timeSlots = [8, 10, 12, 14, 16, 18];
+const dayAndMonth = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+const weekday = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  timeZone: "UTC",
+});
 
 export function CalendarApp({
   token,
@@ -30,52 +41,15 @@ export function CalendarApp({
     `/api/display/calendar?view=week&date=${week}`,
     token,
   );
-  if (error && !calendar)
-    return (
-      <Typography as="p" variant="body" role="alert">
-        {error}
-      </Typography>
-    );
-  if (!calendar)
-    return (
-      <Typography as="p" variant="body" role="status">
-        Loading…
-      </Typography>
-    );
+  if (!calendar) return <ResourceStatus error={error} />;
 
-  const dates = Array.from(
-    { length: 7 },
-    (_, index) =>
-      new Date(Date.parse(`${week}T12:00:00Z`) + index * dayMilliseconds),
+  const dates = Array.from({ length: 7 }, (_, index) =>
+    dateInWeek(week, index),
   );
-  const range = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
-  const weekLabel = `${range.format(dates[0])} – ${range.format(dates[6])}`;
-  const dateKey = (date: Date) => date.toISOString().slice(0, 10);
-  const eventsForSlot = (date: Date, hour: number) =>
-    calendar.events.filter((event) => {
-      const eventDate = event.AllDay
-        ? event.StartTime.slice(0, 10)
-        : dayKeyAt(new Date(event.StartTime), timezone);
-      if (eventDate !== dateKey(date)) return false;
-      return event.AllDay
-        ? hour === 8
-        : hourAt(event.StartTime, timezone) >= hour &&
-            hourAt(event.StartTime, timezone) < hour + 2;
-    });
+  const weekLabel = `${dayAndMonth.format(dates[0])} – ${dayAndMonth.format(dates[6])}`;
   const moveWeek = (offset: number) =>
-    setWeek(
-      weekStartAt(
-        new Date(
-          Date.parse(`${week}T12:00:00Z`) + offset * 7 * dayMilliseconds,
-        ),
-        "UTC",
-      ),
-    );
-  const today = weekStartAt(clock, timezone);
+    setWeek(weekStartAt(dateInWeek(week, offset * 7), "UTC"));
+  const currentWeek = weekStartAt(clock, timezone);
 
   return (
     <div>
@@ -99,8 +73,8 @@ export function CalendarApp({
         </button>
         <button
           className="calendar-today"
-          onClick={() => setWeek(today)}
-          disabled={week === today}
+          onClick={() => setWeek(currentWeek)}
+          disabled={week === currentWeek}
         >
           <Typography as="span" variant="caption">
             Today
@@ -114,60 +88,97 @@ export function CalendarApp({
       )}
       <div className="week-scroll">
         <div className="week-grid" aria-label={`Family calendar, ${weekLabel}`}>
-          <div className="week-corner" />
-          {dates.map((date) => (
-            <div className="week-day" key={dateKey(date)}>
-              <Typography as="strong" variant="calendarWeekday">
-                {new Intl.DateTimeFormat("en-GB", {
-                  weekday: "short",
-                  timeZone: "UTC",
-                }).format(date)}
-              </Typography>
-              <Typography as="span" variant="calendarDate">
-                {date.getUTCDate()}
-              </Typography>
-            </div>
-          ))}
-          {timeSlots.map((hour) => (
-            <Fragment key={hour}>
-              <Typography as="div" variant="calendarHour" className="week-hour">
-                {String(hour).padStart(2, "0")}:00
-              </Typography>
-              {dates.map((date) => (
-                <div className="week-cell" key={`${dateKey(date)}-${hour}`}>
-                  {eventsForSlot(date, hour).map((event) => (
-                    <div
-                      className="week-event"
-                      key={event.ID}
-                      style={
-                        {
-                          "--event-color": calendarEventColor(event.Color),
-                        } as React.CSSProperties
-                      }
-                    >
-                      <Typography as="small" variant="calendarEventTime">
-                        {event.AllDay
-                          ? "All day"
-                          : new Date(event.StartTime).toLocaleTimeString(
-                              "en-GB",
-                              {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                                timeZone: timezone,
-                              },
-                            )}
-                      </Typography>
-                      <Typography as="span" variant="calendarEvent">
-                        {event.Title}
-                      </Typography>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </Fragment>
-          ))}
+          <WeekGrid
+            dates={dates}
+            events={calendar.events}
+            timezone={timezone}
+          />
         </div>
       </div>
     </div>
   );
+}
+
+type WeekGridProps = {
+  dates: Date[];
+  events: DisplayEvent[];
+  timezone: string;
+};
+
+function WeekGrid({ dates, events, timezone }: WeekGridProps) {
+  return (
+    <>
+      <div className="week-corner" />
+      {dates.map((date) => (
+        <div className="week-day" key={dateKey(date)}>
+          <Typography as="strong" variant="calendarWeekday">
+            {weekday.format(date)}
+          </Typography>
+          <Typography as="span" variant="calendarDate">
+            {date.getUTCDate()}
+          </Typography>
+        </div>
+      ))}
+      {timeSlots.map((hour) => (
+        <Fragment key={hour}>
+          <Typography as="div" variant="calendarHour" className="week-hour">
+            {String(hour).padStart(2, "0")}:00
+          </Typography>
+          {dates.map((date) => (
+            <div className="week-cell" key={`${dateKey(date)}-${hour}`}>
+              {events
+                .filter((event) => isInSlot(event, date, hour, timezone))
+                .map((event) => (
+                  <WeekEvent key={event.ID} event={event} timezone={timezone} />
+                ))}
+            </div>
+          ))}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+function WeekEvent({
+  event,
+  timezone,
+}: {
+  event: DisplayEvent;
+  timezone: string;
+}) {
+  const color = {
+    "--event-color": calendarEventColor(event.Color),
+  } as CSSProperties;
+  return (
+    <div className="week-event" style={color}>
+      <Typography as="small" variant="calendarEventTime">
+        {event.AllDay ? "All day" : clockTime(event.StartTime, timezone)}
+      </Typography>
+      <Typography as="span" variant="calendarEvent">
+        {event.Title}
+      </Typography>
+    </div>
+  );
+}
+
+function isInSlot(
+  event: DisplayEvent,
+  date: Date,
+  slotHour: number,
+  timezone: string,
+) {
+  if (eventDateKey(event, timezone) !== dateKey(date)) return false;
+  if (event.AllDay) return slotHour === timeSlots[0];
+  const eventHour = hourAt(event.StartTime, timezone);
+  return eventHour >= slotHour && eventHour < slotHour + 2;
+}
+
+function dateInWeek(week: string, dayOffset: number) {
+  return new Date(
+    Date.parse(`${week}T12:00:00Z`) + dayOffset * dayMilliseconds,
+  );
+}
+
+function dateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
 }

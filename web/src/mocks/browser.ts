@@ -9,6 +9,12 @@ export function startLocalMocks() {
   const search = new URLSearchParams(window.location.search);
   setMockAutoApproval(search.get("mock") === "paired");
   setMockClock(search.get("mockTime"));
-  startPromise ??= worker.start({ serviceWorker: { url: "/mockServiceWorker.js" }, onUnhandledFrame: "bypass", quiet: true }).then(() => undefined);
+  startPromise ??= worker
+    .start({
+      serviceWorker: { url: "/mockServiceWorker.js" },
+      onUnhandledFrame: "bypass",
+      quiet: true,
+    })
+    .then(() => undefined);
   return startPromise;
 }

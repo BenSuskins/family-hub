@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Typography } from "@/components/typography";
-import { apiBase } from "@/features/display/api/display-api";
+import { sendDisplayChange } from "@/features/display/api/display-api";
+import { ResourceStatus } from "@/features/display/components/resource-status";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
 
 type InventoryItem = {
@@ -30,7 +31,7 @@ export function InventoryApp({
   } = useKioskResource<InventoryArea[]>("/api/display/inventory", token);
   const [busy, setBusy] = useState("");
 
-  async function changeStock(item: InventoryItem, direction: number) {
+  async function changeStock(item: InventoryItem, direction: 1 | -1) {
     setBusy(item.ID);
     setError("");
     const change =
@@ -38,16 +39,11 @@ export function InventoryApp({
         ? { level: Math.max(0, Math.min(100, item.Level + direction * 25)) }
         : { quantityDelta: direction };
     try {
-      const response = await fetch(
-        `${apiBase}/api/display/inventory/items/${encodeURIComponent(item.ID)}/stock`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(change),
-        },
+      const response = await sendDisplayChange(
+        "PUT",
+        `/api/display/inventory/items/${encodeURIComponent(item.ID)}/stock`,
+        token,
+        change,
       );
       if (!response.ok) throw new Error();
       await reload();
@@ -59,18 +55,7 @@ export function InventoryApp({
     }
   }
 
-  if (error && !areas)
-    return (
-      <Typography as="p" variant="body" role="alert">
-        {error}
-      </Typography>
-    );
-  if (!areas)
-    return (
-      <Typography as="p" variant="body" role="status">
-        Loading…
-      </Typography>
-    );
+  if (!areas) return <ResourceStatus error={error} />;
   return (
     <div className="kiosk-list inventory-list">
       <Typography as="p" variant="dialogLabel" className="dialog-label">
@@ -86,65 +71,64 @@ export function InventoryApp({
           <Typography as="h3" variant="areaHeading" className="area-heading">
             {area.Name}
           </Typography>
-          {area.Items.map((item) => {
-            const isLow =
-              item.TrackingMode === "level"
-                ? item.Level <= 25
-                : item.Quantity <= 1;
-            const quantity =
-              item.TrackingMode === "level" ? `${item.Level}%` : item.Quantity;
-            const unitLabel = item.Unit ? `${item.Unit} of ` : "";
-            return (
-              <div className="inventory-row" key={item.ID}>
-                <span>
-                  <Typography as="span" variant="inventoryItem">
-                    {item.Name}
-                  </Typography>
-                  <Typography as="small" variant="cardHint">
-                    {isLow ? "Getting low" : "In the cupboard"}
-                  </Typography>
-                </span>
-                <span className="inventory-step">
-                  <button
-                    aria-label={`Use one ${unitLabel}${item.Name}`}
-                    disabled={
-                      busy === item.ID ||
-                      (item.TrackingMode === "level"
-                        ? item.Level <= 0
-                        : item.Quantity <= 0)
-                    }
-                    onClick={() => void changeStock(item, -1)}
-                  >
-                    −
-                  </button>
-                  <Typography as="strong" variant="inventoryQuantity">
-                    {quantity}
-                  </Typography>
-                  <button
-                    aria-label={`Add one ${unitLabel}${item.Name}`}
-                    disabled={
-                      busy === item.ID ||
-                      (item.TrackingMode === "level"
-                        ? item.Level >= 100
-                        : false)
-                    }
-                    onClick={() => void changeStock(item, 1)}
-                  >
-                    +
-                  </button>
-                </span>
-                <Typography
-                  as="small"
-                  variant="inventoryUnit"
-                  className="inventory-unit"
-                >
-                  {item.TrackingMode === "level" ? "level" : item.Unit}
-                </Typography>
-              </div>
-            );
-          })}
+          {area.Items.map((item) => (
+            <InventoryRow
+              key={item.ID}
+              item={item}
+              busy={busy === item.ID}
+              onChangeStock={(direction) => void changeStock(item, direction)}
+            />
+          ))}
         </section>
       ))}
+    </div>
+  );
+}
+
+type InventoryRowProps = {
+  item: InventoryItem;
+  busy: boolean;
+  onChangeStock: (direction: 1 | -1) => void;
+};
+
+function InventoryRow({ item, busy, onChangeStock }: InventoryRowProps) {
+  const isLevel = item.TrackingMode === "level";
+  const amount = isLevel ? item.Level : item.Quantity;
+  const isLow = isLevel ? amount <= 25 : amount <= 1;
+  const isFull = isLevel && amount >= 100;
+  const unitLabel = item.Unit ? `${item.Unit} of ` : "";
+  return (
+    <div className="inventory-row">
+      <span>
+        <Typography as="span" variant="inventoryItem">
+          {item.Name}
+        </Typography>
+        <Typography as="small" variant="cardHint">
+          {isLow ? "Getting low" : "In the cupboard"}
+        </Typography>
+      </span>
+      <span className="inventory-step">
+        <button
+          aria-label={`Use one ${unitLabel}${item.Name}`}
+          disabled={busy || amount <= 0}
+          onClick={() => onChangeStock(-1)}
+        >
+          −
+        </button>
+        <Typography as="strong" variant="inventoryQuantity">
+          {isLevel ? `${amount}%` : amount}
+        </Typography>
+        <button
+          aria-label={`Add one ${unitLabel}${item.Name}`}
+          disabled={busy || isFull}
+          onClick={() => onChangeStock(1)}
+        >
+          +
+        </button>
+      </span>
+      <Typography as="small" variant="inventoryUnit" className="inventory-unit">
+        {isLevel ? "level" : item.Unit}
+      </Typography>
     </div>
   );
 }

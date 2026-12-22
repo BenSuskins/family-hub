@@ -132,15 +132,13 @@ export function KioskApp(props: KioskAppProps) {
         onInventoryChanged={props.onInventoryChanged}
       />
     );
-  if (props.app === "Weather")
-    return (
-      <Weather
-        token={props.token}
-        timezone={props.timezone}
-        clock={props.clock}
-      />
-    );
-  return null;
+  return (
+    <Weather
+      token={props.token}
+      timezone={props.timezone}
+      clock={props.clock}
+    />
+  );
 }
 
 function LoadingApp() {

@@ -23,6 +23,18 @@ export type DisplayCardContext = {
   hasLowInventory: boolean;
 };
 
+export type DisplayCardKey =
+  | "calendar"
+  | "meals"
+  | "week-calendar"
+  | "week-meals"
+  | "chores"
+  | "departures"
+  | "bins"
+  | "trains"
+  | "shopping"
+  | "inventory";
+
 export type DisplayEvent = {
   ID: string;
   Title: string;
@@ -183,24 +195,32 @@ export function displayGreeting(hour: number) {
   return "Home for the evening.";
 }
 
+function choreScore({ hasOpenChores, hour }: DisplayCardContext) {
+  if (!hasOpenChores) return 0;
+  return hour >= 16 ? 74 : 48;
+}
+
+function trainScore({ trainsAvailable, hour }: DisplayCardContext) {
+  if (!trainsAvailable) return 0;
+  if (hour >= 7 && hour < 10) return 88;
+  return hour >= 16 && hour < 19 ? 45 : 0;
+}
+
+function departureScore({ departureSoon, hasDeparture }: DisplayCardContext) {
+  if (departureSoon) return 110;
+  return hasDeparture ? 42 : 0;
+}
+
 export function rankDisplayCards(context: DisplayCardContext) {
-  let choreScore = 0;
-  if (context.hasOpenChores) choreScore = context.hour >= 16 ? 74 : 48;
-  let trainScore = 0;
-  if (context.hour >= 7 && context.hour < 10) trainScore = 88;
-  else if (context.hour >= 16 && context.hour < 19) trainScore = 45;
-  let departureScore = 0;
-  if (context.departureSoon) departureScore = 110;
-  else if (context.hasDeparture) departureScore = 42;
-  const candidates = [
+  const candidates: { key: DisplayCardKey; score: number }[] = [
     { key: "calendar", score: context.hasCalendarEvents ? 80 : 0 },
     { key: "meals", score: context.hour >= 16 ? 90 : 65 },
     { key: "week-calendar", score: context.hasWeekCalendarEvents ? 72 : 0 },
     { key: "week-meals", score: context.hasWeekMeals ? 62 : 0 },
-    { key: "chores", score: choreScore },
-    { key: "departures", score: departureScore },
+    { key: "chores", score: choreScore(context) },
+    { key: "departures", score: departureScore(context) },
     { key: "bins", score: context.binsRelevant && context.hour >= 17 ? 85 : 0 },
-    { key: "trains", score: context.trainsAvailable ? trainScore : 0 },
+    { key: "trains", score: trainScore(context) },
     { key: "shopping", score: context.hasShoppingItems ? 70 : 0 },
     { key: "inventory", score: context.hasLowInventory ? 76 : 0 },
   ];
@@ -210,39 +230,30 @@ export function rankDisplayCards(context: DisplayCardContext) {
     .map((candidate) => candidate.key);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** An optional part of a snapshot must hold its list, or saved data is unusable. */
+function isMissingOrHasList(value: unknown, list: string) {
+  return value === undefined || (isRecord(value) && Array.isArray(value[list]));
+}
+
 export function isDisplaySnapshot(
   value: unknown,
 ): value is { schemaVersion: 2; displayId: string; [key: string]: unknown } {
-  if (!value || typeof value !== "object") return false;
-  const snapshot = value as Record<string, unknown>;
-  const object = (candidate: unknown) =>
-    candidate !== null &&
-    typeof candidate === "object" &&
-    !Array.isArray(candidate);
+  if (!isRecord(value)) return false;
+  const lists = ["events", "chores", "meals", "people", "enabledSections"];
   return (
-    snapshot.schemaVersion === 2 &&
-    typeof snapshot.displayId === "string" &&
-    typeof snapshot.timezone === "string" &&
-    Array.isArray(snapshot.events) &&
-    Array.isArray(snapshot.chores) &&
-    Array.isArray(snapshot.meals) &&
-    Array.isArray(snapshot.people) &&
-    Array.isArray(snapshot.enabledSections) &&
-    object(snapshot.resourceUpdatedAt) &&
-    object(snapshot.availability) &&
-    (snapshot.weather === undefined || object(snapshot.weather)) &&
-    (snapshot.departures === undefined ||
-      (object(snapshot.departures) &&
-        Array.isArray(
-          (snapshot.departures as Record<string, unknown>).items,
-        ))) &&
-    (snapshot.bins === undefined ||
-      (object(snapshot.bins) &&
-        Array.isArray(
-          (snapshot.bins as Record<string, unknown>).collections,
-        ))) &&
-    (snapshot.commute === undefined ||
-      (object(snapshot.commute) &&
-        Array.isArray((snapshot.commute as Record<string, unknown>).boards)))
+    value.schemaVersion === 2 &&
+    typeof value.displayId === "string" &&
+    typeof value.timezone === "string" &&
+    lists.every((key) => Array.isArray(value[key])) &&
+    isRecord(value.resourceUpdatedAt) &&
+    isRecord(value.availability) &&
+    (value.weather === undefined || isRecord(value.weather)) &&
+    isMissingOrHasList(value.departures, "items") &&
+    isMissingOrHasList(value.bins, "collections") &&
+    isMissingOrHasList(value.commute, "boards")
   );
 }

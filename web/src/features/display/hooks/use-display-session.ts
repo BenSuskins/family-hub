@@ -1,7 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
-import { displayTokenKey, localMocksEnabled, readStorage, writeStorage } from "@/features/display/api/display-api";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from "react";
+import {
+  displayTokenKey,
+  localMocksEnabled,
+  readStorage,
+  writeStorage,
+} from "@/features/display/api/display-api";
 
 type DisplaySession = {
   mockReady: boolean;
@@ -12,60 +23,88 @@ type DisplaySession = {
   accept: (token: string) => void;
 };
 
-export function useDisplaySession(onTokenStorageFailure: (message: string) => void): DisplaySession {
+const mockClockPath = "/api/local-mocks/clock";
+
+async function readMockClock() {
+  const response = await fetch(mockClockPath);
+  if (!response.ok) return null;
+  return new Date(((await response.json()) as { now: string }).now);
+}
+
+async function startMocks() {
+  const { startLocalMocks } = await import("@/mocks/browser");
+  await startLocalMocks();
+  try {
+    return await readMockClock();
+  } catch {
+    // The system clock stands in when the mock clock is unavailable.
+    return null;
+  }
+}
+
+function followSystemClock(onTick: (clock: Date) => void) {
+  return window.setInterval(() => onTick(new Date()), 30_000);
+}
+
+function followMockClock(initial: Date, onTick: (clock: Date) => void) {
+  let lastClock = initial;
+  let lastReadAt = Date.now();
+  async function tick() {
+    const clock = await readMockClock();
+    if (!clock) return;
+    const expected = lastClock.getTime() + (Date.now() - lastReadAt);
+    const jumped = Math.abs(clock.getTime() - expected) > 30_000;
+    lastClock = clock;
+    lastReadAt = Date.now();
+    onTick(clock);
+    if (jumped)
+      window.dispatchEvent(new Event("family-hub:mock-clock-changed"));
+  }
+  return window.setInterval(() => void tick().catch(() => undefined), 5_000);
+}
+
+export function useDisplaySession(
+  onTokenStorageFailure: (message: string) => void,
+): DisplaySession {
   const [mockReady, setMockReady] = useState(!localMocksEnabled);
   const [token, setToken] = useState("");
   const [clock, setClock] = useState<Date | null>(null);
   const clockRef = useRef<Date | null>(null);
 
-  const accept = useCallback((value: string) => {
-    if (!writeStorage(displayTokenKey, value)) onTokenStorageFailure("This browser cannot save the pairing. Keep this tab open or enable site storage.");
-    setToken(value);
-  }, [onTokenStorageFailure]);
+  const accept = useCallback(
+    (value: string) => {
+      if (!writeStorage(displayTokenKey, value))
+        onTokenStorageFailure(
+          "This browser cannot save the pairing. Keep this tab open or enable site storage.",
+        );
+      setToken(value);
+    },
+    [onTokenStorageFailure],
+  );
 
   useEffect(() => {
     let stopped = false;
     let timer: number | undefined;
+    function updateClock(value: Date) {
+      clockRef.current = value;
+      setClock(value);
+    }
     async function initialise() {
-      if (localMocksEnabled) {
-        const { startLocalMocks } = await import("@/mocks/browser");
-        await startLocalMocks();
-      }
+      const mockClock = localMocksEnabled ? await startMocks() : null;
       if (stopped) return;
-      const storedToken = readStorage(displayTokenKey) ?? "";
-      let initialClock = new Date();
-      if (localMocksEnabled) {
-        try {
-          const response = await fetch("/api/local-mocks/clock");
-          if (response.ok) initialClock = new Date((await response.json() as { now: string }).now);
-        } catch { /* Use the system clock if the local mock clock is unavailable. */ }
-      }
-      clockRef.current = initialClock;
-      setClock(initialClock);
-      setToken(storedToken);
+      const initialClock = mockClock ?? new Date();
+      updateClock(initialClock);
+      setToken(readStorage(displayTokenKey) ?? "");
       setMockReady(true);
-      if (localMocksEnabled) {
-        let lastMockClock = initialClock;
-        let lastReadAt = Date.now();
-        timer = window.setInterval(() => {
-          void fetch("/api/local-mocks/clock").then(async response => {
-            if (!response.ok) return;
-            const nextClock = new Date((await response.json() as { now: string }).now);
-            const expected = lastMockClock.getTime() + (Date.now() - lastReadAt);
-            const jumped = Math.abs(nextClock.getTime() - expected) > 30_000;
-            lastMockClock = nextClock;
-            lastReadAt = Date.now();
-            clockRef.current = nextClock;
-            setClock(nextClock);
-            if (jumped) window.dispatchEvent(new Event("family-hub:mock-clock-changed"));
-          }).catch(() => undefined);
-        }, 5_000);
-      } else {
-        timer = window.setInterval(() => { const nextClock = new Date(); clockRef.current = nextClock; setClock(nextClock); }, 30_000);
-      }
+      timer = localMocksEnabled
+        ? followMockClock(initialClock, updateClock)
+        : followSystemClock(updateClock);
     }
     void initialise();
-    return () => { stopped = true; if (timer) window.clearInterval(timer); };
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
   }, []);
 
   return { mockReady, token, setToken, clock, clockRef, accept };

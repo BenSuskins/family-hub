@@ -50,8 +50,9 @@ export type Weather = {
     rainProbability?: number;
   }[];
 };
+export type BinCollection = { date: string; type: string; name: string };
 export type BinSchedule = {
-  collections?: { date: string; type: string; name: string }[];
+  collections?: BinCollection[];
   enabled?: boolean;
 };
 export type CommuteBoard = {
@@ -96,7 +97,7 @@ export type DisplayInventoryArea = {
 export type DisplaySettings = {
   id: string;
   name: string;
-  enabledSections: string[];
+  enabledSections?: string[];
   commutePreferences?: unknown;
 };
 export type Snapshot = {

@@ -4,6 +4,7 @@ import { CloudRain } from "lucide-react";
 import { Typography } from "@/components/typography";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
 import type { Weather } from "@/features/display/model/display-types";
+import { ResourceStatus } from "@/features/display/components/resource-status";
 import { WeatherIcon } from "@/features/display/components/display-icons";
 import { dayKeyAt } from "@/lib/display-logic";
 
@@ -20,18 +21,8 @@ export function WeatherApp({
     "/api/display/weather",
     token,
   );
-  if (error && !data)
-    return (
-      <Typography as="p" variant="body" role="alert">
-        {error}
-      </Typography>
-    );
-  if (!data)
-    return (
-      <Typography as="p" variant="body" role="status">
-        Loading…
-      </Typography>
-    );
+  if (!data) return <ResourceStatus error={error} />;
+  const today = dayKeyAt(clock, timezone);
   return (
     <div className="weather-forecast">
       <Typography as="p" variant="dialogLabel" className="dialog-label">
@@ -39,22 +30,11 @@ export function WeatherApp({
       </Typography>
       <div className="hourly-forecast">
         {data.hours?.slice(0, 6).map((hour, index) => (
-          <div className="hour-card" key={hour.time}>
-            <Typography as="span" variant="weatherHour">
-              {index === 0
-                ? "Now"
-                : `${new Date(hour.time).toLocaleTimeString("en-GB", { hour: "2-digit", timeZone: timezone })}:00`}
-            </Typography>
-            <WeatherIcon code={hour.code} />
-            <Typography as="strong" variant="weatherTemperature">
-              {Math.round(hour.temperature)}°
-            </Typography>
-            <Typography as="small" variant="weatherHour">
-              {hour.rainProbability === 0
-                ? "Dry"
-                : `${Math.round(hour.rainProbability)}%`}
-            </Typography>
-          </div>
+          <HourCard
+            key={hour.time}
+            hour={hour}
+            label={index === 0 ? "Now" : hourLabel(hour.time, timezone)}
+          />
         ))}
       </div>
       <Typography
@@ -66,38 +46,11 @@ export function WeatherApp({
       </Typography>
       <div className="weather-days">
         {data.days?.map((day) => (
-          <div className="forecast-row" key={day.date}>
-            <Typography as="span" variant="forecastLabel">
-              {day.date.slice(0, 10) === dayKeyAt(clock, timezone)
-                ? "Today"
-                : new Date(
-                    `${day.date.slice(0, 10)}T12:00:00Z`,
-                  ).toLocaleDateString("en-GB", {
-                    weekday: "short",
-                    day: "numeric",
-                    timeZone: "UTC",
-                  })}
-            </Typography>
-            <WeatherIcon code={day.code} />
-            <Typography as="strong" variant="forecastTemperature">
-              {Math.round(day.high)}°{" "}
-              <Typography
-                as="span"
-                variant="forecastTemperature"
-                className="muted"
-              >
-                {Math.round(day.low)}°
-              </Typography>
-            </Typography>
-            <Typography
-              as="span"
-              variant="forecastRain"
-              className="forecast-rain"
-            >
-              <CloudRain size={15} strokeWidth={1.7} aria-hidden="true" />{" "}
-              {Math.round(day.rainProbability ?? 0)}%
-            </Typography>
-          </div>
+          <DayRow
+            key={day.date}
+            day={day}
+            isToday={day.date.slice(0, 10) === today}
+          />
         ))}
       </div>
       {data.advice && (
@@ -113,5 +66,63 @@ export function WeatherApp({
         High and low · Rain chance
       </Typography>
     </div>
+  );
+}
+
+type HourForecast = NonNullable<Weather["hours"]>[number];
+type DayForecast = NonNullable<Weather["days"]>[number];
+
+function HourCard({ hour, label }: { hour: HourForecast; label: string }) {
+  return (
+    <div className="hour-card">
+      <Typography as="span" variant="weatherHour">
+        {label}
+      </Typography>
+      <WeatherIcon code={hour.code} />
+      <Typography as="strong" variant="weatherTemperature">
+        {Math.round(hour.temperature)}°
+      </Typography>
+      <Typography as="small" variant="weatherHour">
+        {hour.rainProbability === 0
+          ? "Dry"
+          : `${Math.round(hour.rainProbability)}%`}
+      </Typography>
+    </div>
+  );
+}
+
+function DayRow({ day, isToday }: { day: DayForecast; isToday: boolean }) {
+  return (
+    <div className="forecast-row">
+      <Typography as="span" variant="forecastLabel">
+        {isToday ? "Today" : weekdayLabel(day.date)}
+      </Typography>
+      <WeatherIcon code={day.code} />
+      <Typography as="strong" variant="forecastTemperature">
+        {Math.round(day.high)}°{" "}
+        <Typography as="span" variant="forecastTemperature" className="muted">
+          {Math.round(day.low)}°
+        </Typography>
+      </Typography>
+      <Typography as="span" variant="forecastRain" className="forecast-rain">
+        <CloudRain size={15} strokeWidth={1.7} aria-hidden="true" />{" "}
+        {Math.round(day.rainProbability ?? 0)}%
+      </Typography>
+    </div>
+  );
+}
+
+function hourLabel(time: string, timezone: string) {
+  const hour = new Date(time).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    timeZone: timezone,
+  });
+  return `${hour}:00`;
+}
+
+function weekdayLabel(date: string) {
+  return new Date(`${date.slice(0, 10)}T12:00:00Z`).toLocaleDateString(
+    "en-GB",
+    { weekday: "short", day: "numeric", timeZone: "UTC" },
   );
 }

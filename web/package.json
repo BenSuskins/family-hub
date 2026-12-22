@@ -8,8 +8,8 @@
     "start": "next start",
     "test": "bun test --isolate",
     "lint": "eslint .",
-    "format": "prettier --write 'src/**/*.tsx'",
-    "format:check": "prettier --check 'src/**/*.tsx'"
+    "format": "prettier --write \"**/*.{ts,tsx,mjs}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mjs}\""
   },
   "dependencies": {
     "lucide-react": "^1.94.0",
@@ -19,13 +19,16 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@tailwindcss/turbopack": "^4",
     "@testing-library/react": "^16.3.3",
+    "@types/bun": "^1.5.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "eslint-plugin-sonarjs": "^4.2.3",
     "happy-dom": "^21.0.4",
     "msw": "^3.0.12",
     "prettier": "^3.10.3",

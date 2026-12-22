@@ -4,6 +4,7 @@ import { CookingPot, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Typography } from "@/components/typography";
 import { displayRequest } from "@/features/display/api/display-api";
+import { ResourceStatus } from "@/features/display/components/resource-status";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
 import type { DisplayRecipe } from "@/features/display/model/display-types";
 
@@ -20,13 +21,14 @@ export function RecipesApp({ token }: { token: string }) {
     "/api/display/recipes",
     token,
   );
-  const [details, setDetails] = useState<Record<string, DisplayRecipe>>({});
+  const [details, setDetails] = useState<
+    Partial<Record<string, DisplayRecipe>>
+  >({});
   const [recipeErrors, setRecipeErrors] = useState<Record<string, string>>({});
   const [selectedRecipeID, setSelectedRecipeID] = useState("");
   const selectedRecipe = recipes?.find(
     (recipe) => recipe.ID === selectedRecipeID,
   );
-  const detail = selectedRecipeID ? details[selectedRecipeID] : null;
 
   async function loadRecipe(id: string) {
     try {
@@ -49,18 +51,7 @@ export function RecipesApp({ token }: { token: string }) {
     if (!details[id] && !recipeErrors[id]) void loadRecipe(id);
   }
 
-  if (error && !recipes)
-    return (
-      <Typography as="p" variant="body" role="alert">
-        {error}
-      </Typography>
-    );
-  if (!recipes)
-    return (
-      <Typography as="p" variant="body" role="status">
-        Loading…
-      </Typography>
-    );
+  if (!recipes) return <ResourceStatus error={error} />;
 
   if (selectedRecipe) {
     return (
@@ -87,7 +78,7 @@ export function RecipesApp({ token }: { token: string }) {
           {selectedRecipe.Title}
         </Typography>
         <RecipeDetails
-          recipe={detail}
+          recipe={details[selectedRecipe.ID]}
           error={recipeErrors[selectedRecipe.ID]}
           onRetry={() => void loadRecipe(selectedRecipe.ID)}
         />
@@ -95,6 +86,16 @@ export function RecipesApp({ token }: { token: string }) {
     );
   }
 
+  return <RecipeList recipes={recipes} onOpen={openRecipe} />;
+}
+
+function RecipeList({
+  recipes,
+  onOpen,
+}: {
+  recipes: RecipeSummary[];
+  onOpen: (id: string) => void;
+}) {
   return (
     <div className="kiosk-list recipe-list">
       <Typography as="p" variant="dialogLabel" className="dialog-label">
@@ -104,7 +105,7 @@ export function RecipesApp({ token }: { token: string }) {
         <button
           className="recipe-row"
           key={recipe.ID}
-          onClick={() => openRecipe(recipe.ID)}
+          onClick={() => onOpen(recipe.ID)}
         >
           <span className="recipe-row-icon">
             <CookingPot size={20} strokeWidth={1.7} aria-hidden="true" />
@@ -133,7 +134,7 @@ function RecipeDetails({
   error,
   onRetry,
 }: {
-  recipe: DisplayRecipe | null;
+  recipe?: DisplayRecipe;
   error?: string;
   onRetry: () => void;
 }) {

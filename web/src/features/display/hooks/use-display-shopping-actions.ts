@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiBase } from "@/features/display/api/display-api";
+import { updateShoppingItem } from "@/features/display/api/display-api";
 import type { DisplayShoppingItem } from "@/features/display/model/display-types";
 
 export type DisplayShoppingFeedback = {
@@ -9,23 +9,23 @@ export type DisplayShoppingFeedback = {
   undoItem?: DisplayShoppingItem;
 };
 
-export function useDisplayShoppingActions(
-  token: string,
-  reloadShopping: () => Promise<void>,
-) {
-  const [pendingShoppingId, setPendingShoppingId] = useState("");
+function useShoppingFeedback() {
   const [feedback, setFeedback] = useState<DisplayShoppingFeedback | null>(
     null,
   );
-  const feedbackTimer = useRef<number | undefined>(undefined);
+  const timer = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => window.clearTimeout(feedbackTimer.current), []);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  const clearFeedback = useCallback(() => {
+    window.clearTimeout(timer.current);
+    setFeedback(null);
+  }, []);
   const showFeedback = useCallback(
     (message: string, undoItem?: DisplayShoppingItem) => {
-      window.clearTimeout(feedbackTimer.current);
+      window.clearTimeout(timer.current);
       setFeedback({ message, undoItem });
-      feedbackTimer.current = window.setTimeout(
+      timer.current = window.setTimeout(
         () => setFeedback(null),
         undoItem ? 5_000 : 4_500,
       );
@@ -33,26 +33,23 @@ export function useDisplayShoppingActions(
     [],
   );
 
+  return { feedback, showFeedback, clearFeedback };
+}
+
+export function useDisplayShoppingActions(
+  token: string,
+  reloadShopping: () => Promise<void>,
+) {
+  const [pendingShoppingId, setPendingShoppingId] = useState("");
+  const { feedback, showFeedback, clearFeedback } = useShoppingFeedback();
+
   const setPurchased = useCallback(
     async (item: DisplayShoppingItem, purchased: boolean) => {
       if (pendingShoppingId) return;
       setPendingShoppingId(item.id);
-      setFeedback(null);
-      window.clearTimeout(feedbackTimer.current);
+      clearFeedback();
       try {
-        const response = await fetch(
-          `${apiBase}/api/display/shopping/items/${encodeURIComponent(item.id)}`,
-          {
-            method: "PATCH",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ purchased, version: item.version }),
-          },
-        );
-        if (!response.ok) throw new Error();
-        const updated = (await response.json()) as DisplayShoppingItem;
+        const updated = await updateShoppingItem(item, purchased, token);
         await reloadShopping();
         showFeedback(
           purchased
@@ -70,7 +67,7 @@ export function useDisplayShoppingActions(
         setPendingShoppingId("");
       }
     },
-    [pendingShoppingId, reloadShopping, showFeedback, token],
+    [clearFeedback, pendingShoppingId, reloadShopping, showFeedback, token],
   );
 
   const toggleShopping = useCallback(

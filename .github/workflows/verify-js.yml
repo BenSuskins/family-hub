@@ -1,0 +1,98 @@
+# Canonical copy: BenSuskins/repo-templates. Edit it there, then run scripts/copy-workflows.sh.
+name: Verify JS project (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      bun-version:
+        description: Bun version (passed to `oven-sh/setup-bun`). Empty to use `packageManager` in `package.json`.
+        required: false
+        type: string
+        default: ''
+      node-version:
+        description: Node version to install as well as Bun. Empty to use the runner's own Node.
+        required: false
+        type: string
+        default: ''
+      working-directory:
+        description: Working directory for bun commands.
+        required: false
+        type: string
+        default: '.'
+      install-command:
+        description: Command used to install dependencies.
+        required: false
+        type: string
+        default: 'bun install --frozen-lockfile'
+      scripts:
+        description: |
+          Newline-separated list of bun scripts to run after install.
+          Each line runs as its own log group. Example:
+            bun run lint
+            bun run test
+            bun run build
+        required: true
+        type: string
+      failure-artifact-path:
+        description: Path from the repository root to upload when the job fails, such as browser test results. Empty to skip.
+        required: false
+        type: string
+        default: ''
+      timeout-minutes:
+        description: Job timeout.
+        required: false
+        type: number
+        default: 20
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ inputs.bun-version }}
+          bun-version-file: ${{ inputs.working-directory }}/package.json
+
+      - name: Set up Node
+        if: inputs.node-version != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install dependencies
+        env:
+          INSTALL_COMMAND: ${{ inputs.install-command }}
+        run: |
+          # shellcheck disable=SC2086
+          eval "$INSTALL_COMMAND"
+
+      - name: Run scripts
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          while IFS= read -r script; do
+            [ -z "$script" ] && continue
+            echo "::group::$script"
+            # shellcheck disable=SC2086
+            eval "$script"
+            echo "::endgroup::"
+          done <<< "$SCRIPTS"
+
+      - name: Upload failure artifacts
+        if: failure() && inputs.failure-artifact-path != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ github.job }}
+          path: ${{ inputs.failure-artifact-path }}
+          retention-days: 7
+          if-no-files-found: ignore

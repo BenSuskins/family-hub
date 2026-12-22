@@ -63,101 +63,132 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 		return err
 	}
 	var failures []error
-	for slot, clock := range settings.Times {
-		parsed, err := time.Parse("15:04", clock)
+	for index, clock := range settings.Times {
+		scheduled, due, err := reminderDue(clock, now, local)
 		if err != nil {
 			return err
 		}
-		scheduled := time.Date(local.Year(), local.Month(), local.Day(), parsed.Hour(), parsed.Minute(), 0, 0, location)
-		// Skip wall-clock times that do not exist on the daylight saving change date.
-		if scheduled.Format("15:04") != clock {
-			continue
-		}
-		expires := scheduled.Add(5 * time.Minute)
-		if now.Before(scheduled) || !now.Before(expires) {
+		if !due {
 			continue
 		}
 		devices, err := service.devices.Devices(ctx)
 		if err != nil {
 			return err
 		}
+		slot := reminderSlot{index: index, now: now, local: local}
 		for _, device := range devices {
 			// Read again for each delivery so a retry sees completions from other devices.
-			chores, err := service.chores.ReminderChores(ctx)
+			summary, err := service.summary(ctx, local.Format("2006-01-02"))
 			if err != nil {
 				return err
 			}
-			names := map[string]string{}
-			if service.users != nil {
-				people, err := service.users.ReminderPeople(ctx)
-				if err != nil {
-					return err
-				}
-				for _, person := range people {
-					names[person.ID] = person.Name
-				}
-			}
-			sort.SliceStable(chores, func(first, second int) bool {
-				left, right := chores[first], chores[second]
-				overdue := func(task ReminderChore) bool {
-					return task.Overdue || task.DueDate != nil && task.DueDate.Format("2006-01-02") < local.Format("2006-01-02")
-				}
-				if overdue(left) != overdue(right) {
-					return overdue(left)
-				}
-				if left.DueDate != nil && right.DueDate != nil && !left.DueDate.Equal(*right.DueDate) {
-					return left.DueDate.Before(*right.DueDate)
-				}
-				if left.Name != right.Name {
-					return left.Name < right.Name
-				}
-				return left.ID < right.ID
-			})
-			summary := ChoreReminderSummary{}
-			for _, chore := range chores {
-				if chore.Completed {
-					continue
-				}
-				// Chore due dates store calendar dates, rather than instants in the household timezone.
-				if chore.Overdue || chore.DueDate == nil || chore.DueDate.Format("2006-01-02") <= local.Format("2006-01-02") {
-					summary.Count++
-					name := "Unassigned"
-					if chore.AssignedToUserID != nil && names[*chore.AssignedToUserID] != "" {
-						name = names[*chore.AssignedToUserID]
-					}
-					summary.Tasks = append(summary.Tasks, ChoreReminderTask{Assignee: name, Name: chore.Name})
-				}
-			}
-			identifier, err := service.devices.Claim(ctx, device.ID, local.Format("2006-01-02"), slot, now)
+			failure, err := service.deliver(ctx, device, summary, slot, scheduled.Add(reminderWindow))
 			if err != nil {
 				return err
 			}
-			if identifier == "" {
-				continue
-			}
-			retry := false
-			if summary.Count > 0 {
-				err = service.sender.Send(ctx, device, summary, identifier, expires)
-				if err != nil {
-					var pushError *PushError
-					retry = true
-					if errors.As(err, &pushError) {
-						retry = pushError.Retry
-						if pushError.InvalidDevice {
-							if removeError := service.devices.Invalidate(ctx, device); removeError != nil {
-								failures = append(failures, removeError)
-							}
-						}
-					}
-					failures = append(failures, fmt.Errorf("reminder delivery %s: %w", identifier, err))
-				}
-			}
-			if err := service.devices.Finish(ctx, identifier, retry); err != nil {
-				return err
-			}
+			failures = append(failures, failure)
 		}
 	}
 	return errors.Join(failures...)
+}
+
+const reminderWindow = 5 * time.Minute
+
+// reminderDue reports whether now falls in the window that opens at the clock time.
+func reminderDue(clock string, now, local time.Time) (scheduled time.Time, due bool, err error) {
+	parsed, err := time.Parse("15:04", clock)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	scheduled = time.Date(local.Year(), local.Month(), local.Day(), parsed.Hour(), parsed.Minute(), 0, 0, local.Location())
+	// Skip wall-clock times that do not exist on the daylight saving change date.
+	exists := scheduled.Format("15:04") == clock
+	return scheduled, exists && !now.Before(scheduled) && now.Before(scheduled.Add(reminderWindow)), nil
+}
+
+// deliver returns a failed send separately from an error that must stop the run.
+func (service *ChoreReminderService) deliver(ctx context.Context, device Device, summary ChoreReminderSummary, slot reminderSlot, expires time.Time) (failure, err error) {
+	identifier, err := service.devices.Claim(ctx, device.ID, slot.local.Format("2006-01-02"), slot.index, slot.now)
+	if err != nil || identifier == "" {
+		return nil, err
+	}
+	var sendError error
+	if summary.Count > 0 {
+		sendError = service.sender.Send(ctx, device, summary, identifier, expires)
+	}
+	retry, invalidDevice := pushOutcome(sendError)
+	if invalidDevice {
+		failure = service.devices.Invalidate(ctx, device)
+	}
+	if sendError != nil {
+		failure = errors.Join(failure, fmt.Errorf("reminder delivery %s: %w", identifier, sendError))
+	}
+	return failure, service.devices.Finish(ctx, identifier, retry)
+}
+
+func (service *ChoreReminderService) summary(ctx context.Context, today string) (ChoreReminderSummary, error) {
+	chores, err := service.chores.ReminderChores(ctx)
+	if err != nil {
+		return ChoreReminderSummary{}, err
+	}
+	names, err := service.names(ctx)
+	if err != nil {
+		return ChoreReminderSummary{}, err
+	}
+	sort.SliceStable(chores, func(first, second int) bool {
+		return chores[first].remindBefore(chores[second], today)
+	})
+	summary := ChoreReminderSummary{}
+	for _, chore := range chores {
+		if chore.Completed || !chore.dueBy(today) {
+			continue
+		}
+		summary.Count++
+		name := "Unassigned"
+		if chore.AssignedToUserID != nil && names[*chore.AssignedToUserID] != "" {
+			name = names[*chore.AssignedToUserID]
+		}
+		summary.Tasks = append(summary.Tasks, ChoreReminderTask{Assignee: name, Name: chore.Name})
+	}
+	return summary, nil
+}
+
+func (service *ChoreReminderService) names(ctx context.Context) (map[string]string, error) {
+	names := map[string]string{}
+	if service.users == nil {
+		return names, nil
+	}
+	people, err := service.users.ReminderPeople(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, person := range people {
+		names[person.ID] = person.Name
+	}
+	return names, nil
+}
+
+// Chore due dates store calendar dates, rather than instants in the household timezone.
+func (chore ReminderChore) dueBy(today string) bool {
+	return chore.Overdue || chore.DueDate == nil || chore.DueDate.Format("2006-01-02") <= today
+}
+
+func (chore ReminderChore) overdueOn(today string) bool {
+	return chore.Overdue || chore.DueDate != nil && chore.DueDate.Format("2006-01-02") < today
+}
+
+// remindBefore orders overdue chores first, then by due date, name and ID.
+func (chore ReminderChore) remindBefore(other ReminderChore, today string) bool {
+	if chore.overdueOn(today) != other.overdueOn(today) {
+		return chore.overdueOn(today)
+	}
+	if chore.DueDate != nil && other.DueDate != nil && !chore.DueDate.Equal(*other.DueDate) {
+		return chore.DueDate.Before(*other.DueDate)
+	}
+	if chore.Name != other.Name {
+		return chore.Name < other.Name
+	}
+	return chore.ID < other.ID
 }
 
 type ChoreReminderTask struct {

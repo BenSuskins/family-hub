@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	displayapp "github.com/bensuskins/family-hub/internal/application/displays"
 
 	"github.com/bensuskins/family-hub/internal/models"
@@ -48,7 +50,7 @@ func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Con
 	if err != nil {
 		return fmt.Errorf("beginning display claim: %w", err)
 	}
-	defer transaction.Rollback()
+	defer cleanup.Rollback(transaction)
 	var name, userID string
 	err = transaction.QueryRowContext(ctx, `SELECT display_name,approved_by_user_id FROM display_pairing_challenges WHERE id=? AND secret_hash=? AND status='approved' AND expires_at>CURRENT_TIMESTAMP`, identifier, secretHash).Scan(&name, &userID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -62,8 +64,14 @@ func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Con
 	if _, err = transaction.ExecContext(ctx, `INSERT INTO api_tokens (id,name,token_hash,scope,created_by_user_id,expires_at,created_at) VALUES (?,?,?,?,NULL,NULL,?)`, tokenID, "Wall display: "+name, tokenHash, models.TokenScopeDisplay, now); err != nil {
 		return fmt.Errorf("creating display token: %w", err)
 	}
-	sections, _ := json.Marshal(models.DisplayDefaultSections)
-	commute, _ := json.Marshal(defaultDisplayCommuteRecord())
+	sections, err := json.Marshal(models.DisplayDefaultSections)
+	if err != nil {
+		return fmt.Errorf("encoding display sections: %w", err)
+	}
+	commute, err := json.Marshal(defaultDisplayCommuteRecord())
+	if err != nil {
+		return fmt.Errorf("encoding display commute settings: %w", err)
+	}
 	if _, err = transaction.ExecContext(ctx, `INSERT INTO paired_displays (id,name,api_token_id,paired_by_user_id,created_at,enabled_sections,commute_preferences) VALUES (?,?,?,?,?,?,?)`, identifier, name, tokenID, userID, now, string(sections), string(commute)); err != nil {
 		return fmt.Errorf("saving paired display: %w", err)
 	}
@@ -81,7 +89,7 @@ func (repository *SQLiteDisplayPairingRepository) List(ctx context.Context) ([]d
 	if err != nil {
 		return nil, fmt.Errorf("listing paired displays: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 	var displays []displayapp.Display
 	for rows.Next() {
 		var display displayapp.Display
@@ -196,7 +204,7 @@ func (repository *SQLiteDisplayPairingRepository) Revoke(ctx context.Context, id
 	if err != nil {
 		return fmt.Errorf("beginning display revocation: %w", err)
 	}
-	defer transaction.Rollback()
+	defer cleanup.Rollback(transaction)
 	var tokenID string
 	if err := transaction.QueryRowContext(ctx, `SELECT api_token_id FROM paired_displays WHERE id=?`, identifier).Scan(&tokenID); errors.Is(err, sql.ErrNoRows) {
 		return displayapp.ErrDisplayNotFound

@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/bensuskins/family-hub/internal/cleanup"
 )
 
 var allowedImageContentTypes = map[string]struct{}{
@@ -50,7 +52,7 @@ func readUploadedImage(writer http.ResponseWriter, request *http.Request, field 
 		writeJSONError(writer, http.StatusBadRequest, "missing "+field+" file")
 		return nil, "", false
 	}
-	defer file.Close()
+	defer cleanup.Close(file)
 
 	imageBytes, err = io.ReadAll(io.LimitReader(file, int64(maxBytes)+1))
 	if err != nil {

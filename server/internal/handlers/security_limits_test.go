@@ -76,7 +76,7 @@ func TestCopyRestoreDatabaseEnforcesExpandedSizeLimit(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var destination bytes.Buffer
-			_, err := copyRestoreDatabase(&destination, strings.NewReader(test.input), 8)
+			err := copyRestoreDatabase(&destination, strings.NewReader(test.input), 8)
 			if (err != nil) != test.wantError {
 				t.Fatalf("expected error %t, got %v", test.wantError, err)
 			}
@@ -91,7 +91,7 @@ func TestCopyRestoreDatabasePropagatesReaderErrors(t *testing.T) {
 	expectedError := io.ErrUnexpectedEOF
 	reader := errorReader{err: expectedError}
 	var destination bytes.Buffer
-	if _, err := copyRestoreDatabase(&destination, reader, 8); err != expectedError {
+	if err := copyRestoreDatabase(&destination, reader, 8); err != expectedError {
 		t.Fatalf("expected %v, got %v", expectedError, err)
 	}
 }

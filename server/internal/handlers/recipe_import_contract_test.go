@@ -21,7 +21,7 @@ func (recipePageFake) Metadata() recipeapp.Metadata    { return recipeapp.Metada
 
 type recipeImportFake struct{}
 
-func (recipeImportFake) Validate(string) error                        { return nil }
+func (recipeImportFake) Validate(context.Context, string) error                        { return nil }
 func (recipeImportFake) Resolve(_ context.Context, url string) string { return url }
 func (recipeImportFake) Load(_ context.Context, url string) (recipeapp.Page, string, error) {
 	return recipePageFake{}, url, nil

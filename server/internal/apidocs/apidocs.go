@@ -3,24 +3,34 @@ package apidocs
 import (
 	"embed"
 	"net/http"
+
+	"github.com/bensuskins/family-hub/internal/httpresponse"
 )
 
 //go:embed openapi.json assets/swagger-ui-bundle.js assets/swagger-ui.css
 var files embed.FS
 
 func Specification() []byte {
-	data, _ := files.ReadFile("openapi.json")
+	return readEmbedded("openapi.json")
+}
+
+// readEmbedded reads a file that the go:embed directive guarantees is present.
+func readEmbedded(path string) []byte {
+	data, err := files.ReadFile(path)
+	if err != nil {
+		panic(err)
+	}
 	return data
 }
 
 func SpecificationHandler(writer http.ResponseWriter, _ *http.Request) {
 	writer.Header().Set("Content-Type", "application/json")
-	writer.Write(Specification())
+	httpresponse.Write(writer, Specification())
 }
 
 func ExplorerHandler(writer http.ResponseWriter, _ *http.Request) {
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-	writer.Write([]byte(`<!doctype html>
+	httpresponse.Write(writer, []byte(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Family Hub API</title><link rel="stylesheet" href="/api/docs/swagger-ui.css"></head>
 <body><div id="swagger-ui"></div><script src="/api/docs/swagger-ui-bundle.js"></script>
@@ -36,7 +46,7 @@ func StylesheetHandler(writer http.ResponseWriter, _ *http.Request) {
 }
 
 func serveAsset(writer http.ResponseWriter, path, contentType string) {
-	data, _ := files.ReadFile(path)
+	data := readEmbedded(path)
 	writer.Header().Set("Content-Type", contentType)
-	writer.Write(data)
+	httpresponse.Write(writer, data)
 }

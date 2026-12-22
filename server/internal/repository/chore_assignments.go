@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	"github.com/google/uuid"
 )
@@ -57,7 +59,7 @@ func (repository *SQLiteChoreAssignmentRepository) FindByChoreID(ctx context.Con
 	if err != nil {
 		return nil, fmt.Errorf("finding assignments by chore: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	return scanChoreAssignments(rows)
 }
@@ -118,7 +120,7 @@ func (repository *SQLiteChoreAssignmentRepository) RecentCompleted(ctx context.C
 	if err != nil {
 		return nil, fmt.Errorf("finding recent completed: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	return scanChoreAssignments(rows)
 }

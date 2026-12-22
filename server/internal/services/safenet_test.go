@@ -82,7 +82,7 @@ func TestValidateExternalURL(t *testing.T) {
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			err := services.ValidateExternalURL(testCase.url)
+			err := services.ValidateExternalURL(t.Context(), testCase.url)
 			if testCase.wantErr && err == nil {
 				t.Errorf("expected error for URL %q, got nil", testCase.url)
 			}

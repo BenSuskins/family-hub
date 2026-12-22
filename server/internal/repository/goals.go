@@ -6,6 +6,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	goalapp "github.com/bensuskins/family-hub/internal/application/goals"
 	goaldomain "github.com/bensuskins/family-hub/internal/domain/goals"
 )
@@ -126,7 +128,7 @@ func (transaction *goalTransaction) each(ctx context.Context, query string, argu
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 	for rows.Next() {
 		if err := scan(rows); err != nil {
 			return err

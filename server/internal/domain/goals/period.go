@@ -47,6 +47,8 @@ func Bounds(cadence Cadence, day time.Time) (start, end time.Time) {
 	case Monthly:
 		start = time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
 		return start, start.AddDate(0, 1, 0)
+	case Annual:
+		fallthrough
 	default:
 		start = time.Date(day.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
 		return start, start.AddDate(1, 0, 0)
@@ -55,8 +57,17 @@ func Bounds(cadence Cadence, day time.Time) (start, end time.Time) {
 
 func FormatDay(day time.Time) string { return day.Format(dayLayout) }
 
+// parseDay reads a day written by FormatDay. An unreadable day becomes the zero time.
+func parseDay(day string) time.Time {
+	parsed, err := time.Parse(dayLayout, day)
+	if err != nil {
+		return time.Time{}
+	}
+	return parsed
+}
+
 func startOfDay(day string, offset int, location *time.Location) time.Time {
-	parsed, _ := time.Parse(dayLayout, day)
+	parsed := parseDay(day)
 	return time.Date(parsed.Year(), parsed.Month(), parsed.Day()+offset, 0, 0, 0, 0, location)
 }
 
@@ -104,6 +115,8 @@ func (period Period) Recalculate(measure Measure, now time.Time) Period {
 		if count := len(period.Entries); count > 0 {
 			progress = period.Entries[count-1].Amount
 		}
+	case Count, Milestones, Done:
+		fallthrough
 	default:
 		progress = 0
 		for _, entry := range period.Entries {
@@ -153,7 +166,7 @@ func (goal Goal) Advance(now time.Time, location *time.Location, newID func() st
 	changed := map[int]bool{}
 	if goal.Repeating {
 		for !now.Before(periods[len(periods)-1].EndsAt(location)) {
-			next, _ := time.Parse(dayLayout, periods[len(periods)-1].End)
+			next := parseDay(periods[len(periods)-1].End)
 			periods = append(periods, goal.NewPeriod(newID(), next))
 			changed[len(periods)-1] = true
 		}
@@ -185,6 +198,7 @@ func (goal Goal) Streak() (current, best int) {
 			best = max(best, run)
 		case Missed:
 			run = 0
+		case Active, Paused:
 		}
 	}
 	return run, best

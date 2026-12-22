@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"log/slog"
 
 	domain "github.com/bensuskins/family-hub/internal/domain/inventory"
 )
@@ -55,6 +56,7 @@ func (service *Service) SaveArea(ctx context.Context, area domain.Area) (domain.
 	}
 	updated, err := service.store.FindAreaByID(ctx, area.ID)
 	if err != nil {
+		slog.WarnContext(ctx, "reloading saved inventory area", "error", err)
 		return copyArea(area), nil
 	}
 	return copyArea(updated), nil
@@ -78,6 +80,7 @@ func (service *Service) SaveItem(ctx context.Context, item domain.Item) (domain.
 	}
 	updated, err := service.store.FindItemByID(ctx, item.ID)
 	if err != nil {
+		slog.WarnContext(ctx, "reloading saved inventory item", "error", err)
 		return item, nil
 	}
 	return updated, nil

@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 )
 
@@ -64,8 +66,14 @@ func (sender *APNsSender) authorization(now time.Time) (string, error) {
 	if sender.providerToken != "" && now.Sub(sender.tokenCreated) < 50*time.Minute {
 		return sender.providerToken, nil
 	}
-	header, _ := json.Marshal(map[string]string{"alg": "ES256", "kid": sender.keyID})
-	claims, _ := json.Marshal(map[string]any{"iss": sender.teamID, "iat": now.Unix()})
+	header, err := json.Marshal(map[string]string{"alg": "ES256", "kid": sender.keyID})
+	if err != nil {
+		return "", errors.New("failed to encode APNs token header")
+	}
+	claims, err := json.Marshal(map[string]any{"iss": sender.teamID, "iat": now.Unix()})
+	if err != nil {
+		return "", errors.New("failed to encode APNs token claims")
+	}
 	unsigned := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(claims)
 	digest := sha256.Sum256([]byte(unsigned))
 	first, second, err := ecdsa.Sign(rand.Reader, sender.key, digest[:])
@@ -92,10 +100,13 @@ func (sender *APNsSender) SendMessage(ctx context.Context, device notifications.
 	if err != nil {
 		return err
 	}
-	payload, _ := json.Marshal(map[string]any{
+	payload, err := json.Marshal(map[string]any{
 		"aps": map[string]any{"alert": map[string]string{"title": message.Title, "body": message.Body}, "sound": "default", "thread-id": message.ThreadID},
 		"url": message.URL,
 	})
+	if err != nil {
+		return errors.New("failed to encode APNs payload")
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, sender.endpoint(device.Environment)+"/3/device/"+device.Token, bytes.NewReader(payload))
 	if err != nil {
 		return errors.New("failed to create APNs request")
@@ -112,9 +123,9 @@ func (sender *APNsSender) SendMessage(ctx context.Context, device notifications.
 	if err != nil {
 		return &notifications.PushError{Reason: "transport failure", Retry: true}
 	}
-	defer response.Body.Close()
+	defer cleanup.Close(response.Body)
 	if response.StatusCode == http.StatusOK {
-		io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+		drainBody(response.Body)
 		return nil
 	}
 	var failure struct {

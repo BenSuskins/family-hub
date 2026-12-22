@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	app "github.com/bensuskins/family-hub/internal/application/identity"
 )
 
@@ -36,7 +38,7 @@ func (provider *OIDCProvider) UserInfo(ctx context.Context, token string) (app.U
 	if err != nil {
 		return app.UserInfo{}, fmt.Errorf("%w: %w", app.ErrProviderUnavailable, err)
 	}
-	defer response.Body.Close()
+	defer cleanup.Close(response.Body)
 	if response.StatusCode != http.StatusOK {
 		if response.StatusCode >= 500 || response.StatusCode == 429 {
 			return app.UserInfo{}, fmt.Errorf("%w: HTTP %d", app.ErrProviderUnavailable, response.StatusCode)

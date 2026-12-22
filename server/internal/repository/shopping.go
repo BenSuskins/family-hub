@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	shoppingapp "github.com/bensuskins/family-hub/internal/application/shopping"
 	shoppingdomain "github.com/bensuskins/family-hub/internal/domain/shopping"
 )
@@ -33,7 +35,7 @@ func (repository *SQLiteShoppingRepository) FindAll(ctx context.Context) ([]shop
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 	items := []shoppingdomain.Item{}
 	for rows.Next() {
 		item, err := scanShopping(rows)
@@ -50,7 +52,10 @@ func (repository *SQLiteShoppingRepository) Delete(ctx context.Context, id strin
 	if err != nil {
 		return err
 	}
-	count, _ := result.RowsAffected()
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
 	if count == 0 {
 		return shoppingdomain.ErrNotFound
 	}
@@ -67,7 +72,7 @@ func (repository *SQLiteShoppingRepository) Transact(ctx context.Context, operat
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer cleanup.Rollback(transaction)
 	commit, err := operation(&shoppingTransaction{transaction: transaction, inventory: repository.inventory(transaction)})
 	if err != nil {
 		return err
@@ -125,7 +130,10 @@ func (transaction *shoppingTransaction) Save(ctx context.Context, item shoppingd
 	if err != nil {
 		return shoppingError(err)
 	}
-	changed, _ := result.RowsAffected()
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
 	if changed != 1 {
 		return shoppingdomain.ErrConflict
 	}
@@ -137,8 +145,8 @@ func (transaction *shoppingTransaction) Claim(ctx context.Context, purchaseID st
 	if err != nil {
 		return false, err
 	}
-	count, _ := result.RowsAffected()
-	return count == 1, nil
+	count, err := result.RowsAffected()
+	return count == 1, err
 }
 
 func (transaction *shoppingTransaction) MarkRestocked(ctx context.Context, id string) error {

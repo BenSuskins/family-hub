@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
@@ -70,7 +72,7 @@ func (repository *SQLiteRecipeRepository) findAll(ctx context.Context) ([]models
 	if err != nil {
 		return nil, fmt.Errorf("finding recipes: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	var recipes []models.Recipe
 	for rows.Next() {
@@ -225,12 +227,4 @@ func marshalRecipeFields(recipe models.Recipe) (ingredientsJSON string, stepsJSO
 	}
 
 	return string(ingredientsBytes), string(stepsBytes), mealTypeStr, nil
-}
-
-func unmarshalRecipeMealType(raw *string) *models.RecipeMealType {
-	if raw == nil {
-		return nil
-	}
-	mealType := models.RecipeMealType(*raw)
-	return &mealType
 }

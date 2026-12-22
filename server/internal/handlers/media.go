@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/bensuskins/family-hub/internal/httpresponse"
+
 	"github.com/go-chi/chi/v5"
 )
 
@@ -54,5 +56,5 @@ func (handler *ImageHandler) ServeRecipeImage(writer http.ResponseWriter, reques
 	}
 
 	writer.Header().Set("Content-Type", mimeType)
-	_, _ = writer.Write(imageBytes)
+	httpresponse.Write(writer, imageBytes)
 }

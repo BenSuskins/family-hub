@@ -54,7 +54,7 @@ func (handler *CalendarSubscriptionsAPIHandler) Create(writer http.ResponseWrite
 		writeJSONError(writer, http.StatusBadRequest, "name and url are required")
 		return
 	}
-	if err := services.ValidateExternalURL(body.URL); err != nil {
+	if err := services.ValidateExternalURL(request.Context(), body.URL); err != nil {
 		writeJSONError(writer, http.StatusBadRequest, "invalid calendar URL")
 		return
 	}

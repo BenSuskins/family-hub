@@ -70,11 +70,14 @@ func (provider *GoogleDriving) DrivingSeconds(ctx context.Context, home commutea
 	if !complete {
 		return 0, commuteapp.ErrUnresolvedDestination
 	}
-	body, _ := json.Marshal(map[string]any{
+	body, err := json.Marshal(map[string]any{
 		"origin":      map[string]any{"location": map[string]any{"latLng": map[string]float64{"latitude": *home.Latitude, "longitude": *home.Longitude}}},
 		"destination": map[string]string{"placeId": place.PlaceID},
 		"travelMode":  "DRIVE", "routingPreference": "TRAFFIC_AWARE", "computeAlternativeRoutes": false,
 	})
+	if err != nil {
+		return 0, errors.New("invalid routes request")
+	}
 	request, err = http.NewRequestWithContext(ctx, http.MethodPost, provider.routesURL, bytes.NewReader(body))
 	if err != nil {
 		return 0, errors.New("invalid routes endpoint")

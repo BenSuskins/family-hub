@@ -39,6 +39,8 @@ func (goal Goal) TargetText() string {
 			return "1 step" + every
 		}
 		return AmountText(goal.Target, "steps") + every
+	case Done:
+		fallthrough
 	default:
 		if goal.Repeating {
 			return "every " + noun

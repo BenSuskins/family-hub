@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	"github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/google/uuid"
 )
@@ -31,7 +33,7 @@ func (repository *SQLiteNotificationRepository) Register(ctx context.Context, de
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer cleanup.Rollback(transaction)
 	var conflictingOwners int
 	err = transaction.QueryRowContext(ctx, `SELECT COUNT(*) FROM notification_devices WHERE (id = ? OR (token = ? AND environment = ?)) AND user_id != ?`, device.ID, device.Token, device.Environment, device.UserID).Scan(&conflictingOwners)
 	if err != nil {
@@ -60,7 +62,7 @@ func (repository *SQLiteNotificationRepository) Devices(ctx context.Context) ([]
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 	devices := []notifications.Device{}
 	for rows.Next() {
 		var device notifications.Device

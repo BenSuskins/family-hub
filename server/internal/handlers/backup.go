@@ -13,6 +13,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/bensuskins/family-hub/internal/httpresponse"
+
 	"github.com/bensuskins/family-hub/internal/database"
 	"github.com/bensuskins/family-hub/internal/observability"
 )
@@ -45,9 +48,9 @@ func (handler *BackupHandler) Backup(writer http.ResponseWriter, request *http.R
 		return
 	}
 	tempPath := tempFile.Name()
-	tempFile.Close()
-	os.Remove(tempPath) // VACUUM INTO requires destination to not exist
-	defer os.Remove(tempPath)
+	cleanup.Close(tempFile)
+	cleanup.Remove(tempPath) // VACUUM INTO requires destination to not exist
+	defer cleanup.Remove(tempPath)
 
 	if _, err := handler.db.ExecContext(ctx, "VACUUM INTO ?", tempPath); err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "backup failed", err)
@@ -59,7 +62,7 @@ func (handler *BackupHandler) Backup(writer http.ResponseWriter, request *http.R
 		writeAPIError(writer, request, http.StatusInternalServerError, "backup failed", err)
 		return
 	}
-	defer source.Close()
+	defer cleanup.Close(source)
 
 	filename := fmt.Sprintf("family-hub-backup-%s.db.gz", time.Now().Format(DateFormat))
 	writer.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
@@ -89,7 +92,7 @@ func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.
 		return
 	}
 	if request.MultipartForm != nil {
-		defer request.MultipartForm.RemoveAll()
+		defer cleanup.Run("removing upload files", request.MultipartForm.RemoveAll)
 	}
 
 	file, fileHeader, err := request.FormFile("backup")
@@ -97,7 +100,7 @@ func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.
 		writeJSONError(writer, http.StatusBadRequest, "backup file required")
 		return
 	}
-	defer file.Close()
+	defer cleanup.Close(file)
 
 	if !strings.HasSuffix(fileHeader.Filename, ".db.gz") {
 		writeJSONError(writer, http.StatusBadRequest, "file must be a .db.gz archive")
@@ -109,45 +112,15 @@ func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.
 		writeJSONError(writer, http.StatusBadRequest, "invalid gzip archive")
 		return
 	}
-	defer gzReader.Close()
+	defer cleanup.Close(gzReader)
 
-	tempFile, err := os.CreateTemp("", "family-hub-restore-*.db")
-	if err != nil {
-		writeAPIError(writer, request, http.StatusInternalServerError, "restore failed", err)
-		return
-	}
-	tempPath := tempFile.Name()
-
-	_, err = copyRestoreDatabase(tempFile, gzReader, maxRestoredDatabaseBytes)
-	if err != nil {
-		tempFile.Close()
-		os.Remove(tempPath)
-		var maxBytesError *restoreSizeLimitError
-		if errors.As(err, &maxBytesError) {
-			writeJSONError(writer, http.StatusRequestEntityTooLarge, "restored database exceeds size limit")
-		} else {
-			writeJSONError(writer, http.StatusBadRequest, "invalid backup file")
-		}
-		return
-	}
-	tempFile.Close()
-
-	validationDB, err := database.Open(tempPath)
-	if err != nil {
-		os.Remove(tempPath)
-		writeJSONError(writer, http.StatusBadRequest, "uploaded file is not a valid SQLite database")
-		return
-	}
-	validationDB.Close()
-
-	if err := replaceFile(tempPath, handler.databasePath); err != nil {
-		os.Remove(tempPath)
-		writeAPIError(writer, request, http.StatusInternalServerError, "restore failed", err)
+	if err := handler.replaceDatabase(gzReader); err != nil {
+		writeRestoreError(writer, request, err)
 		return
 	}
 
 	writer.WriteHeader(http.StatusOK)
-	writer.Write([]byte("Database restored successfully. Server is restarting..."))
+	httpresponse.Write(writer, []byte("Database restored successfully. Server is restarting..."))
 
 	// Flush response before exiting so the client sees the message.
 	if flusher, ok := writer.(http.Flusher); ok {
@@ -158,10 +131,55 @@ func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.
 		// Remove stale WAL/SHM files after the response is sent so that the
 		// restarted process doesn't try to apply the old write-ahead log
 		// against the freshly restored database.
-		os.Remove(handler.databasePath + "-wal")
-		os.Remove(handler.databasePath + "-shm")
+		cleanup.Remove(handler.databasePath + "-wal")
+		cleanup.Remove(handler.databasePath + "-shm")
 		handler.exitFunc(0)
 	}()
+}
+
+var (
+	errInvalidBackup   = errors.New("invalid backup file")
+	errInvalidDatabase = errors.New("uploaded file is not a valid SQLite database")
+)
+
+func (handler *BackupHandler) replaceDatabase(source io.Reader) error {
+	tempFile, err := os.CreateTemp("", "family-hub-restore-*.db")
+	if err != nil {
+		return err
+	}
+	tempPath := tempFile.Name()
+	defer cleanup.Remove(tempPath)
+
+	if err := copyRestoreDatabase(tempFile, source, maxRestoredDatabaseBytes); err != nil {
+		cleanup.Close(tempFile)
+		return errors.Join(errInvalidBackup, err)
+	}
+	if err := tempFile.Close(); err != nil {
+		return fmt.Errorf("closing restored database: %w", err)
+	}
+
+	validationDB, err := database.Open(tempPath)
+	if err != nil {
+		return errors.Join(errInvalidDatabase, err)
+	}
+	if err := validationDB.Close(); err != nil {
+		return fmt.Errorf("closing validated database: %w", err)
+	}
+	return replaceFile(tempPath, handler.databasePath)
+}
+
+func writeRestoreError(writer http.ResponseWriter, request *http.Request, err error) {
+	var sizeLimit restoreSizeLimitError
+	switch {
+	case errors.As(err, &sizeLimit):
+		writeJSONError(writer, http.StatusRequestEntityTooLarge, "restored database exceeds size limit")
+	case errors.Is(err, errInvalidBackup):
+		writeJSONError(writer, http.StatusBadRequest, errInvalidBackup.Error())
+	case errors.Is(err, errInvalidDatabase):
+		writeJSONError(writer, http.StatusBadRequest, errInvalidDatabase.Error())
+	default:
+		writeAPIError(writer, request, http.StatusInternalServerError, "restore failed", err)
+	}
 }
 
 func parseRestoreMultipartForm(writer http.ResponseWriter, request *http.Request, maximumBytes int64) error {
@@ -173,23 +191,23 @@ type restoreSizeLimitError struct{}
 
 func (restoreSizeLimitError) Error() string { return "restored database exceeds size limit" }
 
-func copyRestoreDatabase(destination io.Writer, source io.Reader, maximumBytes int64) (int64, error) {
+func copyRestoreDatabase(destination io.Writer, source io.Reader, maximumBytes int64) error {
 	bytesWritten, err := io.Copy(destination, io.LimitReader(source, maximumBytes))
 	if err != nil {
-		return bytesWritten, err
+		return err
 	}
 	if bytesWritten < maximumBytes {
-		return bytesWritten, nil
+		return nil
 	}
 	var extraByte [1]byte
 	count, err := io.ReadFull(source, extraByte[:])
 	if count > 0 {
-		return bytesWritten, restoreSizeLimitError{}
+		return restoreSizeLimitError{}
 	}
-	if err != nil && err != io.EOF {
-		return bytesWritten, err
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
 	}
-	return bytesWritten, nil
+	return nil
 }
 
 func replaceFile(source, destination string) error {
@@ -205,7 +223,7 @@ func replaceFile(source, destination string) error {
 	if err != nil {
 		return fmt.Errorf("opening source: %w", err)
 	}
-	defer sourceFile.Close()
+	defer cleanup.Close(sourceFile)
 
 	destinationFile, err := os.Create(destination)
 	if err != nil {
@@ -213,11 +231,13 @@ func replaceFile(source, destination string) error {
 	}
 
 	if _, err := io.Copy(destinationFile, sourceFile); err != nil {
-		destinationFile.Close()
-		os.Remove(destination)
+		cleanup.Close(destinationFile)
+		cleanup.Remove(destination)
 		return fmt.Errorf("copying file: %w", err)
 	}
-	destinationFile.Close()
+	if err := destinationFile.Close(); err != nil {
+		return fmt.Errorf("closing destination: %w", err)
+	}
 
 	return os.Remove(source)
 }

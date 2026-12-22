@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/google/uuid"
@@ -160,7 +162,7 @@ func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter cho
 	if err != nil {
 		return nil, fmt.Errorf("finding chores: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	return scanChores(rows)
 }
@@ -242,7 +244,7 @@ func (repository *SQLiteChoreRepository) FindOverdueChores(ctx context.Context, 
 	if err != nil {
 		return nil, fmt.Errorf("finding overdue chores: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	candidates, err := scanChores(rows)
 	if err != nil {
@@ -285,7 +287,7 @@ func (repository *SQLiteChoreRepository) FindDueToday(ctx context.Context) ([]ch
 	if err != nil {
 		return nil, fmt.Errorf("finding chores due today: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	return scanChores(rows)
 }
@@ -324,7 +326,7 @@ func (repository *SQLiteChoreRepository) GetEligibleAssignees(ctx context.Contex
 	if err != nil {
 		return nil, fmt.Errorf("finding eligible assignees: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	var userIDs []string
 	for rows.Next() {

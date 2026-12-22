@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 
 	"github.com/bensuskins/family-hub/internal/config"
@@ -20,35 +22,35 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		slog.Error("server stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	cfg, err := config.Load()
 	if err != nil {
-		slog.Error("loading config", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("loading config: %w", err)
 	}
 
 	connection, err := database.Open(cfg.DatabasePath)
 	if err != nil {
-		slog.Error("opening database", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("opening database: %w", err)
 	}
-	defer connection.Close()
+	defer cleanup.Close(connection)
 
 	if err := database.Migrate(connection); err != nil {
-		slog.Error("running migrations", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("running migrations: %w", err)
 	}
 
 	rootContext, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	srv, workers, err := compose(rootContext, connection, cfg, time.Now)
 	if err != nil {
-		slog.Error("configuring server", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("configuring server: %w", err)
 	}
-	if err := serve(rootContext, srv, workers, 30*time.Second); err != nil {
-		slog.Error("server error", "error", err)
-		os.Exit(1)
-	}
+	return serve(rootContext, srv, workers, 30*time.Second)
 }
 
 func compose(ctx context.Context, database *sql.DB, cfg config.Config, now func() time.Time) (*server.Server, []worker, error) {

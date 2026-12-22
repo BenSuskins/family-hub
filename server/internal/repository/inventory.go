@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 	"github.com/google/uuid"
 )
@@ -64,7 +66,7 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 	if err != nil {
 		return nil, fmt.Errorf("finding inventory areas: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	var areas []inventorydomain.Area
 	index := map[string]int{}
@@ -92,7 +94,7 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 	if err != nil {
 		return nil, fmt.Errorf("finding inventory items: %w", err)
 	}
-	defer itemRows.Close()
+	defer cleanup.Close(itemRows)
 
 	for itemRows.Next() {
 		var item inventorydomain.Item
@@ -242,7 +244,7 @@ func (repository *SQLiteInventoryRepository) findItemsByArea(ctx context.Context
 	if err != nil {
 		return nil, fmt.Errorf("finding inventory items: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	items := []inventorydomain.Item{}
 	for rows.Next() {

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
 	"github.com/google/uuid"
 )
@@ -39,7 +41,7 @@ func (repository *SQLiteCategoryRepository) FindAll(ctx context.Context) ([]cate
 	if err != nil {
 		return nil, fmt.Errorf("finding all categories: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	var categories []categoryapp.Category
 	for rows.Next() {

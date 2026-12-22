@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 	_ "time/tzdata"
@@ -164,7 +165,7 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	router.Use(middleware.BrowserCORS(cfg.WebOrigin))
 	router.Use(chimiddleware.Compress(5))
 	router.Use(middleware.SecurityHeaders)
-	router.Use(httprate.LimitByIP(100, time.Minute))
+	router.Use(limitByAddress(100))
 	router.NotFound(func(writer http.ResponseWriter, _ *http.Request) {
 		httpresponse.Error(writer, http.StatusNotFound, "route not found")
 	})
@@ -174,7 +175,7 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 
 	router.Get("/health", func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
-		_, _ = writer.Write([]byte("ok"))
+		httpresponse.Write(writer, []byte("ok"))
 	})
 	router.Get("/metrics", httpMetrics.ServeHTTP)
 	if cfg.APIDocsEnabled {
@@ -184,7 +185,7 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 		router.Get("/api/docs/swagger-ui.css", apidocs.StylesheetHandler)
 	}
 	router.Get("/api/client-config", apiHandler.ClientConfig)
-	router.With(httprate.LimitByIP(10, time.Minute)).Post("/api/auth/exchange", apiHandler.ExchangeToken)
+	router.With(limitByAddress(10)).Post("/api/auth/exchange", apiHandler.ExchangeToken)
 
 	router.Group(func(routes chi.Router) {
 		routes.Use(middleware.RequireUser(tokenRepo, userRepo))
@@ -263,7 +264,7 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 			routes.Patch("/api/chore-reminders", reminderHandler.Update)
 			routes.Post("/api/bin-collections", binCollectionsHandler.Upload)
 			routes.Patch("/api/bin-collections", binCollectionsHandler.Update)
-			routes.With(httprate.LimitByIP(5, time.Minute)).Post("/api/notifications/broadcast", broadcastHandler.Send)
+			routes.With(limitByAddress(5)).Post("/api/notifications/broadcast", broadcastHandler.Send)
 			routes.Patch("/api/home-info", householdHandler.UpdateHomeInfo)
 			routes.Post("/api/categories", apiHandler.CreateCategory)
 			routes.Put("/api/categories/{id}", apiHandler.UpdateCategory)
@@ -281,8 +282,8 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 		})
 	})
 
-	router.With(httprate.LimitByIP(5, time.Minute)).Post("/api/display-pairing/challenges", displayPairingHandler.CreateChallenge)
-	router.With(httprate.LimitByIP(10, time.Minute)).Post("/api/display-pairing/challenges/{id}/claim", displayPairingHandler.Claim)
+	router.With(limitByAddress(5)).Post("/api/display-pairing/challenges", displayPairingHandler.CreateChallenge)
+	router.With(limitByAddress(10)).Post("/api/display-pairing/challenges/{id}/claim", displayPairingHandler.Claim)
 	router.Group(func(r chi.Router) {
 		r.Use(middleware.RequireUser(tokenRepo, userRepo))
 		r.Group(func(routes chi.Router) {
@@ -353,4 +354,15 @@ func (server *Server) Close() error { return server.httpServer.Close() }
 
 func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	server.router.ServeHTTP(writer, request)
+}
+
+// limitByAddress counts requests per minute from the connecting address.
+func limitByAddress(requests int) func(http.Handler) http.Handler {
+	return httprate.Limit(requests, time.Minute, httprate.WithKeyFuncs(func(request *http.Request) (string, error) {
+		host, _, err := net.SplitHostPort(request.RemoteAddr)
+		if err != nil {
+			host = request.RemoteAddr
+		}
+		return httprate.CanonicalizeIP(host), nil
+	}))
 }

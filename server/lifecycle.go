@@ -43,7 +43,7 @@ func serve(ctx context.Context, server lifecycleServer, workers []worker, shutdo
 	defer cancelShutdown()
 	shutdownError := server.Shutdown(shutdownContext)
 	if shutdownError != nil {
-		_ = server.Close()
+		shutdownError = errors.Join(shutdownError, server.Close())
 	}
 	workersDone := make(chan struct{})
 	go func() { group.Wait(); close(workersDone) }()

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	ical "github.com/arran4/golang-ical"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 )
@@ -25,7 +27,7 @@ func NewICalAdapter(client *http.Client) *ICalAdapter {
 const maxICalBodyBytes = 10 * 1024 * 1024
 
 func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, error) {
-	if err := ValidateExternalURL(rawURL); err != nil {
+	if err := ValidateExternalURL(ctx, rawURL); err != nil {
 		return "", fmt.Errorf("blocked URL: %w", err)
 	}
 
@@ -37,7 +39,7 @@ func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, e
 	if err != nil {
 		return "", fmt.Errorf("http get: %w", err)
 	}
-	defer resp.Body.Close()
+	defer cleanup.Close(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("unexpected status %d", resp.StatusCode)

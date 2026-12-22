@@ -24,7 +24,7 @@ type (
 )
 
 type Source interface {
-	Validate(string) error
+	Validate(context.Context, string) error
 	Resolve(context.Context, string) string
 	Load(context.Context, string) (Page, string, error)
 	OEmbed(context.Context, string) (Recipe, bool)
@@ -42,7 +42,7 @@ type Service struct {
 
 func New(source Source, parser Parser) *Service { return &Service{source: source, parser: parser} }
 func (service *Service) Import(ctx context.Context, rawURL string) (Recipe, error) {
-	if err := service.source.Validate(rawURL); err != nil {
+	if err := service.source.Validate(ctx, rawURL); err != nil {
 		return Recipe{}, err
 	}
 	target := service.source.Resolve(ctx, rawURL)

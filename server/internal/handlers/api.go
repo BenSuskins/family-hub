@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/httpresponse"
+
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
@@ -685,13 +687,7 @@ func (handler *APIHandler) DeleteRecipe(writer http.ResponseWriter, request *htt
 		slog.Error("clearing recipe from meal plans via API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusNoContent, "error", result.MealUnlinkError)
 	}
 	if err != nil {
-		if errors.Is(err, recipeapp.ErrNotFound) {
-			writeJSONError(writer, http.StatusNotFound, "recipe not found")
-		} else if errors.Is(err, recipeapp.ErrLookup) {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load recipe", err)
-		} else {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete recipe", err)
-		}
+		writeRecipeDeleteError(writer, request, err)
 		return
 	}
 	writer.WriteHeader(http.StatusNoContent)
@@ -887,9 +883,7 @@ func (handler *APIHandler) ListTokens(writer http.ResponseWriter, request *http.
 }
 
 func writeJSON(writer http.ResponseWriter, status int, data interface{}) {
-	writer.Header().Set("Content-Type", "application/json")
-	writer.WriteHeader(status)
-	json.NewEncoder(writer).Encode(data)
+	httpresponse.JSON(writer, status, data)
 }
 
 func writeJSONError(writer http.ResponseWriter, status int, message string) {
@@ -927,4 +921,15 @@ func decodeJSONBodyWithLimit(writer http.ResponseWriter, request *http.Request, 
 		return false
 	}
 	return true
+}
+
+func writeRecipeDeleteError(writer http.ResponseWriter, request *http.Request, err error) {
+	switch {
+	case errors.Is(err, recipeapp.ErrNotFound):
+		writeJSONError(writer, http.StatusNotFound, "recipe not found")
+	case errors.Is(err, recipeapp.ErrLookup):
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load recipe", err)
+	default:
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete recipe", err)
+	}
 }

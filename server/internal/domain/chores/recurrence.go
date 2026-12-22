@@ -83,6 +83,9 @@ func AdvanceToNextOccurrence(from time.Time, recurrenceType RecurrenceType, conf
 		// TODO: drive `calendar` occurrences from a linked iCal feed.
 		return from.AddDate(0, 0, 1)
 
+	case RecurrenceNone:
+		return from
+
 	default:
 		return from
 	}

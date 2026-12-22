@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
 )
 
@@ -57,7 +59,7 @@ func (repository *SQLiteMealPlanRepository) FindAll(ctx context.Context, filter 
 	if err != nil {
 		return nil, fmt.Errorf("finding meal plans: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	return scanMealPlans(rows)
 }

@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"fmt"
+	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -10,7 +12,7 @@ import (
 	"time"
 )
 
-func ValidateExternalURL(rawURL string) error {
+func ValidateExternalURL(ctx context.Context, rawURL string) error {
 	parsed, err := url.ParseRequestURI(rawURL)
 	if err != nil {
 		return fmt.Errorf("invalid URL: %w", err)
@@ -29,14 +31,14 @@ func ValidateExternalURL(rawURL string) error {
 		return fmt.Errorf("disallowed host: %s", hostname)
 	}
 
-	ips, err := net.LookupIP(hostname)
+	addresses, err := net.DefaultResolver.LookupIPAddr(ctx, hostname)
 	if err != nil {
 		return fmt.Errorf("resolving host: %w", err)
 	}
 
-	for _, ip := range ips {
-		if isPrivateIP(ip) {
-			return fmt.Errorf("disallowed IP address: %s resolves to %s", hostname, ip)
+	for _, address := range addresses {
+		if isPrivateIP(address.IP) {
+			return fmt.Errorf("disallowed IP address: %s resolves to %s", hostname, address.IP)
 		}
 	}
 
@@ -81,8 +83,18 @@ func isPrivateIP(address net.IP) bool {
 }
 
 func parseCIDR(cidr string) *net.IPNet {
-	_, network, _ := net.ParseCIDR(cidr)
+	_, network, err := net.ParseCIDR(cidr)
+	if err != nil {
+		panic(err)
+	}
 	return network
+}
+
+// drainBody lets the connection be reused. A failure only costs that reuse.
+func drainBody(body io.Reader) {
+	if _, err := io.Copy(io.Discard, io.LimitReader(body, 4096)); err != nil {
+		slog.Debug("draining response body", "error", err)
+	}
 }
 
 func NewSafeHTTPClient(timeout time.Duration) *http.Client {
@@ -121,7 +133,7 @@ func NewSafeHTTPClient(timeout time.Duration) *http.Client {
 			if len(via) >= 10 {
 				return fmt.Errorf("too many redirects")
 			}
-			if err := ValidateExternalURL(req.URL.String()); err != nil {
+			if err := ValidateExternalURL(req.Context(), req.URL.String()); err != nil {
 				return fmt.Errorf("redirect blocked: %w", err)
 			}
 			return nil

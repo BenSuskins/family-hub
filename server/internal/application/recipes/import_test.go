@@ -26,7 +26,7 @@ type fakeImporter struct {
 	caption    string
 }
 
-func (f *fakeImporter) Validate(string) error                        { return nil }
+func (f *fakeImporter) Validate(context.Context, string) error       { return nil }
 func (f *fakeImporter) Resolve(_ context.Context, url string) string { return url }
 func (f *fakeImporter) Load(_ context.Context, url string) (recipes.Page, string, error) {
 	return f.page, url, f.loadErr

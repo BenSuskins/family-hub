@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	weatherapp "github.com/bensuskins/family-hub/internal/application/weather"
 )
 
@@ -137,7 +139,7 @@ func readProviderJSON(client *http.Client, request *http.Request, target any) er
 	if err != nil {
 		return errors.New("provider request failed")
 	}
-	defer response.Body.Close()
+	defer cleanup.Close(response.Body)
 	if response.StatusCode != http.StatusOK {
 		return errors.New("provider unavailable")
 	}

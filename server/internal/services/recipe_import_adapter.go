@@ -20,7 +20,9 @@ func (page recipePage) Metadata() recipeapp.Metadata {
 	return recipeapp.Metadata{Title: metadata.Title, ImageURL: metadata.ImageURL, Description: metadata.Description}
 }
 
-func (extractor *RecipeExtractor) Validate(rawURL string) error { return extractor.validateURL(rawURL) }
+func (extractor *RecipeExtractor) Validate(ctx context.Context, rawURL string) error {
+	return extractor.validateURL(ctx, rawURL)
+}
 
 func (extractor *RecipeExtractor) Resolve(ctx context.Context, rawURL string) string {
 	return extractor.resolveShortLink(ctx, rawURL)

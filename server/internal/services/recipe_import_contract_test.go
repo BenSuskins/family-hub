@@ -22,7 +22,7 @@ func (contractPage) Metadata() recipeapp.Metadata              { return recipeap
 
 type contractRecipeSource struct{}
 
-func (contractRecipeSource) Validate(string) error                        { return nil }
+func (contractRecipeSource) Validate(context.Context, string) error                        { return nil }
 func (contractRecipeSource) Resolve(_ context.Context, url string) string { return url }
 func (contractRecipeSource) Load(_ context.Context, url string) (recipeapp.Page, string, error) {
 	if strings.HasSuffix(url, "/blocked") {

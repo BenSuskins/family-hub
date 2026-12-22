@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	"github.com/bensuskins/family-hub/internal/application/bins"
 )
 
@@ -42,7 +44,7 @@ func (handler *BinCollectionsHandler) Upload(writer http.ResponseWriter, request
 	}
 	defer func() {
 		if request.MultipartForm != nil {
-			_ = request.MultipartForm.RemoveAll()
+			cleanup.Run("removing upload files", request.MultipartForm.RemoveAll)
 		}
 	}()
 	file, _, err := request.FormFile("schedule")
@@ -50,7 +52,7 @@ func (handler *BinCollectionsHandler) Upload(writer http.ResponseWriter, request
 		writeJSONError(writer, http.StatusBadRequest, "schedule ICS file is required")
 		return
 	}
-	defer file.Close()
+	defer cleanup.Close(file)
 	data, err := io.ReadAll(io.LimitReader(file, maxBinScheduleBytes+1))
 	if err != nil || len(data) > maxBinScheduleBytes {
 		writeJSONError(writer, http.StatusBadRequest, "ICS calendar file must be under 1 MB")

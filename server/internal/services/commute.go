@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	commute "github.com/bensuskins/family-hub/internal/application/commute"
 )
 
@@ -92,7 +94,7 @@ func (client *HuxleyClient) FetchTrains(ctx context.Context, originCode, destina
 	if err != nil {
 		return commute.Board{}, commuteRequestError(err)
 	}
-	defer response.Body.Close()
+	defer cleanup.Close(response.Body)
 	if response.StatusCode != http.StatusOK {
 		return commute.Board{}, commute.ErrCommuteProvider
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	domain "github.com/bensuskins/family-hub/internal/domain/recipes"
@@ -141,6 +142,7 @@ func (catalogue *Catalogue) Update(ctx context.Context, prepared PreparedUpdate,
 	}
 	updated, err := catalogue.store.FindByID(ctx, existing.ID)
 	if err != nil {
+		slog.WarnContext(ctx, "reloading saved recipe", "error", err)
 		return SaveResult{Recipe: copySavedRecipe(existing), ImageError: warning, ReloadFallback: true}, nil
 	}
 	return SaveResult{Recipe: copySavedRecipe(updated), ImageError: warning}, nil

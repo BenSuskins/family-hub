@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
@@ -63,7 +65,7 @@ func (repository *SQLiteUserRepository) FindAll(ctx context.Context) ([]models.U
 	if err != nil {
 		return nil, fmt.Errorf("finding all users: %w", err)
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 
 	var users []models.User
 	for rows.Next() {

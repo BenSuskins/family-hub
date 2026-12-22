@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/cleanup"
+
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 
 	"github.com/google/uuid"
@@ -21,7 +23,7 @@ func (repository *SQLiteBroadcastRepository) Prepare(ctx context.Context, identi
 	if err != nil {
 		return time.Time{}, err
 	}
-	defer transaction.Rollback()
+	defer cleanup.Rollback(transaction)
 	if _, err := transaction.ExecContext(ctx, `DELETE FROM notification_broadcasts WHERE created_at < ?`, now.AddDate(0, 0, -30).Unix()); err != nil {
 		return time.Time{}, err
 	}
@@ -50,13 +52,13 @@ func (repository *SQLiteBroadcastRepository) Prepare(ctx context.Context, identi
 		for rows.Next() {
 			var deviceID string
 			if err := rows.Scan(&deviceID); err != nil {
-				rows.Close()
+				cleanup.Close(rows)
 				return time.Time{}, err
 			}
 			identifiers = append(identifiers, deviceID)
 		}
 		err = rows.Err()
-		rows.Close()
+		cleanup.Close(rows)
 		if err != nil {
 			return time.Time{}, err
 		}
@@ -77,7 +79,7 @@ func (repository *SQLiteBroadcastRepository) Deliveries(ctx context.Context, ide
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer cleanup.Close(rows)
 	result := []notifications.BroadcastDelivery{}
 	for rows.Next() {
 		var delivery notifications.BroadcastDelivery

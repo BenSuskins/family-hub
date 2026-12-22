@@ -36,6 +36,12 @@ struct ChoreRemindersView: View {
                 Text(apiClient.serverIdentifier == nil ? "Demo mode cannot register this iPhone for notifications." : "Receive family messages, chore and bin reminders, and your goals check-in.")
             }.listRowBackground(AppTheme.surface)
             Section {
+                NavigationLink("Goal notifications") { GoalCheckInSettingsView(apiClient: apiClient) }
+                    .accessibilityIdentifier("Goal notifications")
+            } footer: {
+                Text("Your weekly check-in, and goals other people give you.")
+            }.listRowBackground(AppTheme.surface)
+            Section {
                 Button("Open iPhone Settings") {
                     guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
                     UIApplication.shared.open(url)
@@ -43,11 +49,6 @@ struct ChoreRemindersView: View {
                 .buttonStyle(AppSecondaryButtonStyle())
                 .accessibilityIdentifier("Open iPhone Notification Settings")
             }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-            Section {
-                NavigationLink("Goal notifications") { GoalCheckInSettingsView(apiClient: apiClient) }
-            } footer: {
-                Text("Your weekly check-in, and goals other people give you.")
-            }.listRowBackground(AppTheme.surface)
             Section {
                 Toggle("Send chore reminders", isOn: $settings.enabled)
                     .accessibilityIdentifier("Family Reminders")

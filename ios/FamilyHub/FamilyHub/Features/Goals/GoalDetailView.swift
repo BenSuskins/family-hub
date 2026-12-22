@@ -7,25 +7,26 @@ struct GoalDetailView: View {
     let navigation: AppNavigation
     @State private var history: [GoalPeriod] = []
     @State private var historyFailed = false
-    @State private var activeSheet: ActiveSheet?
+    @State private var periodID: String?
+    @State private var isEditing = false
     @State private var confirmDelete = false
     /// False until a missing goal has been looked for on the server.
     @State private var hasChecked = false
     @Environment(\.dismiss) private var dismiss
 
-    private enum ActiveSheet: String, Identifiable {
-        case log, edit
-        var id: String { rawValue }
-    }
-
     var body: some View {
         List {
             if let goal = model.goal(id: goalID) {
-                summary(goal)
-                if goal.measure == .milestones, let period = goal.focusPeriod { milestones(goal, period: period) }
-                if goal.repeating { consistency(goal) }
+                GoalHeading(goal: goal)
+                progress(goal)
+                if goal.repeating && goal.recent.count > 1 { recent(goal) }
                 historySection(goal)
-                if !goal.archived { actions(goal) }
+                if !goal.notes.isEmpty {
+                    Section("Why it matters") { Text(goal.notes).italic().foregroundStyle(AppTheme.ink) }
+                        .listRowBackground(AppTheme.surface)
+                }
+                if canLog(goal) { GoalLogEntries(goal: goal, model: model, periodID: selectedPeriod(goal)) }
+                details(goal)
             } else {
                 Group {
                     if hasChecked {
@@ -44,20 +45,16 @@ struct GoalDetailView: View {
             }
         }
         .appListStyle()
-        .navigationTitle(model.goal(id: goalID)?.title ?? "Goal")
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Goal")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if model.goal(id: goalID)?.archived == false {
-                Button("Edit") { activeSheet = .edit }
+                Button("Edit") { isEditing = true }
             }
         }
-        .sheet(item: $activeSheet) { sheet in
-            switch sheet {
-            case .log: GoalLogSheet(goalID: goalID, model: model)
-            case .edit: GoalFormView(model: model, goal: model.goal(id: goalID))
-            }
-        }
-        .errorAlert(activeSheet == nil && navigation.selectedTab == .goals ? $model.actionError : .constant(nil))
+        .sheet(isPresented: $isEditing) { GoalFormView(model: model, goal: model.goal(id: goalID)) }
+        .errorAlert(!isEditing && navigation.selectedTab == .goals ? $model.actionError : .constant(nil))
         .confirmationDialog("Delete this goal?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 Task {
@@ -85,27 +82,21 @@ struct GoalDetailView: View {
         }
     }
 
-    private func summary(_ goal: Goal) -> some View {
-        Section {
-            if let period = goal.focusPeriod {
-                VStack(spacing: 10) {
-                    GoalRing(fraction: period.fraction, isComplete: period.isComplete, symbol: goal.measure.symbol, size: 132)
-                    Text(goal.progressText(period)).font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
-                    Text(goal.paceText(period)).foregroundStyle(AppTheme.secondary)
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .accessibilityElement(children: .combine)
-            }
-            if model.isMine(goal), !goal.loggablePeriods.isEmpty {
-                Button("Log progress") { activeSheet = .log }.buttonStyle(AppPrimaryButtonStyle())
-            }
-            LabeledContent("Who", value: model.names(goal))
-            LabeledContent("When", value: goal.summaryText)
-            if !goal.notes.isEmpty { Text(goal.notes).foregroundStyle(AppTheme.ink) }
+    private func canLog(_ goal: Goal) -> Bool { model.isMine(goal) && !goal.loggablePeriods.isEmpty }
+
+    /// This screen opens on the current period. A check-in starts on one that is about to close.
+    private func selectedPeriod(_ goal: Goal) -> String? { periodID ?? goal.focusPeriod?.id }
+
+    @ViewBuilder
+    private func progress(_ goal: Goal) -> some View {
+        if canLog(goal) {
+            GoalLogControls(goal: goal, model: model, periodID: Binding(get: { selectedPeriod(goal) }, set: { periodID = $0 }))
+        } else {
+            Section { GoalHero(goal: goal, period: goal.focusPeriod) }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            if goal.measure == .milestones, let period = goal.focusPeriod { milestones(goal, period: period) }
         }
-        .listRowBackground(AppTheme.surface)
     }
 
     private func milestones(_ goal: Goal, period: GoalPeriod) -> some View {
@@ -120,15 +111,19 @@ struct GoalDetailView: View {
         .listRowBackground(AppTheme.surface)
     }
 
-    private func consistency(_ goal: Goal) -> some View {
-        Section("Consistency") {
-            if goal.recent.count > 1 {
-                HStack {
-                    GoalDots(results: goal.recent)
-                    Spacer()
-                    if let text = goal.recentText { Text(text).font(.subheadline).foregroundStyle(AppTheme.secondary) }
+    private func recent(_ goal: Goal) -> some View {
+        Section("Your last \(goal.recent.count) \(goal.period.noun)s") {
+            HStack(spacing: 0) {
+                ForEach(goal.recent, id: \.start) { result in
+                    GoalResultPlant(result: result, variety: goal.variety, fraction: goal.focusPeriod?.fraction ?? 0,
+                                    isLatest: result.start == goal.recent.last?.start)
+                        .frame(maxWidth: .infinity)
                 }
             }
+            .padding(.vertical, 6)
+            .accessibilityElement()
+            .accessibilityLabel(goal.recentText ?? "Just getting started")
+            if let text = goal.recentText { LabeledContent("In bloom", value: text) }
             LabeledContent("Current run", value: length(goal.streak, goal))
             LabeledContent("Best run", value: length(goal.bestStreak, goal))
         }
@@ -152,12 +147,8 @@ struct GoalDetailView: View {
                     }
                 }
                 ForEach(past) { period in
-                    LabeledContent {
-                        Label(outcome(period.state), systemImage: symbol(period.state)).foregroundStyle(AppTheme.secondary)
-                    } label: {
-                        Text(goal.periodLabel(period)).foregroundStyle(AppTheme.ink)
-                        if goal.measure != .done { Text(goal.progressText(period)) }
-                    }
+                    GoalFlowerRow(variety: goal.variety, isBloom: period.isComplete, title: goal.periodLabel(period),
+                                  subtitle: goal.measure == .done ? outcome(period.state) : "\(outcome(period.state)) · \(goal.progressText(period))")
                 }
             }
             .listRowBackground(AppTheme.surface)
@@ -172,25 +163,23 @@ struct GoalDetailView: View {
         }
     }
 
-    private func symbol(_ state: GoalPeriodState) -> String {
-        switch state {
-        case .completed: return "checkmark.circle.fill"
-        case .paused: return "pause.circle"
-        case .missed, .active: return "circle"
-        }
-    }
-
-    private func actions(_ goal: Goal) -> some View {
+    private func details(_ goal: Goal) -> some View {
         Section {
-            if goal.repeating {
+            LabeledContent("Who", value: model.names(goal))
+            LabeledContent("When", value: goal.summaryText)
+            if goal.repeating && !goal.archived {
                 Button(goal.status == .paused ? "Resume goal" : "Pause goal", systemImage: goal.status == .paused ? "play" : "pause") {
                     Task { await model.setPaused(goal, paused: goal.status != .paused) }
                 }
             }
-            Button("Delete goal", systemImage: "trash", role: .destructive) { confirmDelete = true }
-                .foregroundStyle(AppTheme.destructive)
+            if !goal.archived {
+                Button("Delete goal", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    .foregroundStyle(AppTheme.destructive)
+            }
+        } header: {
+            Text("Details")
         } footer: {
-            if goal.repeating { Text("Pausing keeps your run safe while you’re away or unwell.") }
+            if goal.repeating && !goal.archived { Text("Pausing keeps your run safe while you’re away or unwell.") }
         }
         .listRowBackground(AppTheme.surface)
     }

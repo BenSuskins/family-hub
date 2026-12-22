@@ -24,6 +24,7 @@ change.
 |--------|-----------|-------|
 | `FamilyHub` | `ios/FamilyHub/FamilyHub/` | The app |
 | `FamilyHubWidgets` | `ios/FamilyHub/FamilyHubWidgets/` | WidgetKit extension |
+| `GoalPlants` | `ios/FamilyHub/GoalPlants/` | Goal flower drawing, compiled into the app and the widgets |
 | `ShareExtension` | `ios/FamilyHub/ShareExtension/` | Recipe share sheet |
 | `FamilyHubWatch Watch App` | `ios/FamilyHub/FamilyHubWatch Watch App/` | Cook mode on the wrist |
 | `FamilyHubKit` | `ios/FamilyHubKit/` | Shared models and networking, Foundation-only for Linux CI |
@@ -93,7 +94,9 @@ pace and streak rules in `internal/domain/goals/`. Each goal has one
 `goal_periods` row per week, month or year, and streaks are calculated from
 those rows. A period accepts progress for 48 hours after it ends. A worker and
 every goal request open new periods and close old ones. Progress uses a
-client-supplied ID so a retry cannot count twice. Deleting archives a goal.
+client-supplied ID so a retry cannot count twice. Deleting archives a goal. People can choose
+a goal's flower; an empty `flower` lets the app pick one, and an edit that
+leaves it out keeps the saved one.
 Weekly check-ins go only to the person's own devices. Giving someone else a goal
 queues a notification in the same transaction, and a worker sends it. The Goals
 widget saves its entry ID before sending, so a repeated tap cannot count twice.

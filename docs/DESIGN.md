@@ -8,8 +8,8 @@ guide together when the visual system changes.
 
 ## Product structure
 
-- Keep the iOS app's five top-level areas: Today, Calendar, Goals, Food, and
-  Household. Five is the most an iPhone tab bar shows, so put new features
+- Keep the iOS app's five top-level areas, in this order: Today, Calendar, Food,
+  Household, and Goals. Five is the most an iPhone tab bar shows, so put new features
   inside an existing area. Keep a separate navigation stack for each tab.
 - Keep Food and Household as overviews with direct links to their features.
 - Let admins pair, configure, and disconnect wall displays from the iOS app.
@@ -113,9 +113,24 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 
 - Log the next step in one tap from the list or Today, and offer Undo.
 - Say what to do next. Do not use guilt or list missed periods as failures.
-- Keep the celebration for hitting a goal. Every other log gets a light haptic.
+- Show every goal in the Goals tab as a small card, whatever its period. The card
+  is a plain surface that fills with sage as progress is logged. Only the flower brings
+  its own colour, so Goals sits comfortably beside the other tabs.
+- Add goals from the plus button at the top. Do not repeat it among the cards.
+- Grow a flower for each goal: seed, sprout, leaves, bud, then a bloom when the
+  goal is hit. People choose the flower, and the form previews the card. A goal keeps
+  the same variety everywhere in the app. Plants
+  never wilt, and a completed one also shows a tick.
+- Keep petals and the banner for hitting a goal. Every other log gets a light
+  haptic, a small bounce and, for one-tap logs, a “+1” that floats away.
+- Let only the empty state move without stopping. With Reduce Motion on, plants
+  change stage with no bounce, sway or petals.
+- Keep goal notification settings under Settings > Notifications.
 - Show recent results beside the current run, so one miss does not hide steady
   effort. Give each result its own shape as well as a color.
+- On Today, show each goal as an icon row: its flower on a warm tile, what is next, and
+  a progress bar, so the flower is never the only sign of progress.
+- Keep one flower in Wins for each goal hit, then list the goals that grew them.
 - Do not rank family members against each other.
 
 ### Widgets
@@ -125,6 +140,8 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Keep widget actions direct. Report pending and failed saves.
 - Show unfinished goals in the Goals widget and log one step per tap. Hide the
   button when the week, month or year ends, so progress cannot count late.
+- Draw the goal’s flower in the Goals widget. Tinted Home Screens flatten color, so
+  progress must also read from text or a bar.
 - Use absolute event dates for ordering and skip all-day events when selecting
   “Up next.” Apply WidgetKit privacy redaction to event and meal titles.
 

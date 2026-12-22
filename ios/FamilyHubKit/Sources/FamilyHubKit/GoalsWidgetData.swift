@@ -19,8 +19,10 @@ public nonisolated struct GoalsWidgetData: Codable, Equatable, Sendable {
         /// The server accepts late progress after this, so an old button would
         /// count towards the period that ended.
         public let periodEnd: Date
+        /// Missing from snapshots saved by older versions of the app.
+        public let flower: String?
 
-        public init(id: String, periodID: String, title: String, progress: String, fraction: Double, action: Action, periodEnd: Date) {
+        public init(id: String, periodID: String, title: String, progress: String, fraction: Double, action: Action, periodEnd: Date, flower: String? = nil) {
             self.id = id
             self.periodID = periodID
             self.title = title
@@ -28,7 +30,11 @@ public nonisolated struct GoalsWidgetData: Codable, Equatable, Sendable {
             self.fraction = fraction
             self.action = action
             self.periodEnd = periodEnd
+            self.flower = flower
         }
+
+        @MainActor
+        public var variety: GoalPlantVariety { GoalPlantVariety(flower: flower, goalID: id) }
     }
 
     public private(set) var items: [Item]
@@ -84,7 +90,7 @@ public nonisolated struct GoalsWidgetData: Codable, Equatable, Sendable {
         case .milestones, .value: action = .open
         }
         return Item(id: goal.id, periodID: period.id, title: goal.title, progress: goal.measure == .done ? goal.paceText(period) : goal.progressText(period),
-                    fraction: period.fraction, action: action, periodEnd: end)
+                    fraction: period.fraction, action: action, periodEnd: end, flower: goal.variety.rawValue)
     }
 
     @MainActor

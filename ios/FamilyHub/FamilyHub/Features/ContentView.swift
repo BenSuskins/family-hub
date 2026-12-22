@@ -2,10 +2,10 @@ import SwiftUI
 import FamilyHubKit
 
 enum AppTab: CaseIterable {
-    case today, calendar, goals, food, household
+    case today, calendar, food, household, goals
 }
 enum FoodDestination: Hashable { case mealPlan, recipes }
-enum GoalsDestination: Hashable { case detail(String), past, checkInSettings }
+enum GoalsDestination: Hashable { case detail(String), past }
 enum HouseholdDestination: Hashable { case shopping, inventory }
 
 @Observable
@@ -91,9 +91,6 @@ struct ContentView: View {
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
                 CalendarView(apiClient: apiClient)
             }
-            Tab("Goals", systemImage: "target", value: AppTab.goals) {
-                GoalsView(model: goalsModel, navigation: navigation)
-            }
             Tab("Food", systemImage: "fork.knife", value: AppTab.food) {
                 NavigationStack(path: $navigation.foodPath) {
                     MealsView(apiClient: apiClient, isFoodHome: true)
@@ -116,7 +113,9 @@ struct ContentView: View {
                     }
                 }
             }
-
+            Tab("Goals", systemImage: "target", value: AppTab.goals) {
+                GoalsView(model: goalsModel, navigation: navigation)
+            }
         }
         .modifier(AdaptiveTabStyle())
         .goalCelebration(goalsModel)

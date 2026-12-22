@@ -48,11 +48,11 @@ func (transaction *goalTransaction) Find(ctx context.Context, query goalapp.Quer
 	filter := []any{query.ID, query.ID, query.IncludeArchived}
 	goals := []goaldomain.Goal{}
 	positions := map[string]int{}
-	err := transaction.each(ctx, `SELECT g.id,g.title,g.notes,g.period,g.measure,g.repeating,g.target,g.start_value,g.unit,g.paused,g.archived,COALESCE(g.created_by_user_id,''),g.created_at
+	err := transaction.each(ctx, `SELECT g.id,g.title,g.notes,g.period,g.measure,g.repeating,g.target,g.start_value,g.unit,g.flower,g.paused,g.archived,COALESCE(g.created_by_user_id,''),g.created_at
 		FROM goals g WHERE`+goalFilter+`ORDER BY g.created_at,g.rowid`, filter, func(rows *sql.Rows) error {
 		var goal goaldomain.Goal
 		var created int64
-		if err := rows.Scan(&goal.ID, &goal.Title, &goal.Notes, &goal.Cadence, &goal.Measure, &goal.Repeating, &goal.Target, &goal.StartValue, &goal.Unit, &goal.Paused, &goal.Archived, &goal.CreatedByUserID, &created); err != nil {
+		if err := rows.Scan(&goal.ID, &goal.Title, &goal.Notes, &goal.Cadence, &goal.Measure, &goal.Repeating, &goal.Target, &goal.StartValue, &goal.Unit, &goal.Flower, &goal.Paused, &goal.Archived, &goal.CreatedByUserID, &created); err != nil {
 			return err
 		}
 		goal.CreatedAt = time.Unix(created, 0).UTC()
@@ -144,8 +144,8 @@ func scanGoalEntry(row interface{ Scan(...any) error }) (goaldomain.Entry, error
 }
 
 func (transaction *goalTransaction) Insert(ctx context.Context, goal goaldomain.Goal) error {
-	_, err := transaction.connection.ExecContext(ctx, `INSERT INTO goals (id,title,notes,period,measure,repeating,target,start_value,unit,paused,archived,created_by_user_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?)`,
-		goal.ID, goal.Title, goal.Notes, goal.Cadence, goal.Measure, goal.Repeating, goal.Target, goal.StartValue, goal.Unit, goal.Paused, goal.Archived, goal.CreatedByUserID, goal.CreatedAt.Unix())
+	_, err := transaction.connection.ExecContext(ctx, `INSERT INTO goals (id,title,notes,period,measure,repeating,target,start_value,unit,flower,paused,archived,created_by_user_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?)`,
+		goal.ID, goal.Title, goal.Notes, goal.Cadence, goal.Measure, goal.Repeating, goal.Target, goal.StartValue, goal.Unit, goal.Flower, goal.Paused, goal.Archived, goal.CreatedByUserID, goal.CreatedAt.Unix())
 	if err != nil {
 		return err
 	}
@@ -153,8 +153,8 @@ func (transaction *goalTransaction) Insert(ctx context.Context, goal goaldomain.
 }
 
 func (transaction *goalTransaction) Update(ctx context.Context, goal goaldomain.Goal) error {
-	result, err := transaction.connection.ExecContext(ctx, `UPDATE goals SET title=?,notes=?,target=?,start_value=?,unit=?,paused=?,archived=? WHERE id=?`,
-		goal.Title, goal.Notes, goal.Target, goal.StartValue, goal.Unit, goal.Paused, goal.Archived, goal.ID)
+	result, err := transaction.connection.ExecContext(ctx, `UPDATE goals SET title=?,notes=?,target=?,start_value=?,unit=?,flower=?,paused=?,archived=? WHERE id=?`,
+		goal.Title, goal.Notes, goal.Target, goal.StartValue, goal.Unit, goal.Flower, goal.Paused, goal.Archived, goal.ID)
 	if err != nil {
 		return err
 	}

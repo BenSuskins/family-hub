@@ -51,5 +51,6 @@ enum WidgetPalette {
     static let border = adaptive(light: 0xe6dfd2, dark: 0x494a3e)
     static let sage = adaptive(light: 0xe6eddd, dark: 0x3e4a37)
     static let clay = adaptive(light: 0x8b503c, dark: 0xe0baa0)
+    static let iconBackground = adaptive(light: 0xf3e5d4, dark: 0x473c2d)
     static let departure = adaptive(light: 0xf0e4d2, dark: 0x3c3428)
 }

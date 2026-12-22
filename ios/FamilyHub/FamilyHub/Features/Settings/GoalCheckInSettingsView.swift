@@ -33,7 +33,7 @@ struct GoalCheckInSettingsView: View {
             } footer: {
                 Text(saved?.pushAvailable == false
                      ? "The server needs Apple push credentials before these can be sent."
-                     : "Only you receive these. To get them on this iPhone, turn on Receive notifications in your profile’s notification settings.")
+                     : "Only you receive these. To get them on this iPhone, turn on Receive notifications on the previous screen.")
             }
             .listRowBackground(AppTheme.surface)
             .disabled(isSaving)

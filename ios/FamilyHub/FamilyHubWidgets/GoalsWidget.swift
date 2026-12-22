@@ -7,7 +7,7 @@ struct GoalsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.goals, provider: GoalsProvider()) { entry in
             GoalsWidgetView(entry: entry)
-                .containerBackground(for: .widget) { WidgetPalette.background }
+                .containerBackground(for: .widget) { GoalsWidgetBackground(entry: entry) }
         }
         .configurationDisplayName("Goals")
         .description("See your goals and log progress.")
@@ -18,6 +18,7 @@ struct GoalsWidget: Widget {
 struct GoalsWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let entry: GoalsEntry
 
     /// Shown in place of the goals.
@@ -47,12 +48,12 @@ struct GoalsWidgetView: View {
     private var circular: some View {
         Group {
             if let item = entry.items.first {
-                Gauge(value: min(max(item.fraction, 0), 1)) { Image(systemName: "target") }
+                Gauge(value: min(max(item.fraction, 0), 1)) { Image(systemName: "leaf.fill") }
                     .gaugeStyle(.accessoryCircularCapacity)
                     .accessibilityLabel(item.title)
                     .accessibilityValue(item.progress)
             } else {
-                Image(systemName: entry.status == .ok && entry.data.hasGoals ? "checkmark" : "target")
+                Image(systemName: entry.status == .ok && entry.data.hasGoals ? "checkmark" : "leaf")
                     .font(.title2)
                     .accessibilityLabel(message ?? "Goals")
             }
@@ -67,8 +68,8 @@ struct GoalsWidgetView: View {
                 Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2).privacySensitive()
                 GoalSubtitle(item: item, status: entry.logStatus(item))
                 Spacer(minLength: 0)
-                HStack {
-                    GoalWidgetRing(fraction: item.fraction, size: 40)
+                HStack(alignment: .bottom) {
+                    GoalPlantDrawing(variety: item.variety, fraction: item.fraction, isComplete: false, size: 44)
                     Spacer(minLength: 0)
                     GoalWidgetButton(item: item, isSaving: entry.logStatus(item) == .saving)
                 }
@@ -88,10 +89,12 @@ struct GoalsWidgetView: View {
                     HStack(spacing: 10) {
                         Link(destination: WidgetLink.goal(item.id)) {
                             HStack(spacing: 10) {
-                                GoalWidgetRing(fraction: item.fraction, size: 26)
+                                GoalPlantTile(variety: item.variety, fraction: item.fraction, isComplete: false,
+                                              background: WidgetPalette.iconBackground.opacity(renderingMode == .fullColor ? 1 : 0.15), size: 32)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(item.title).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
                                     GoalSubtitle(item: item, status: entry.logStatus(item))
+                                    GoalProgressBar(fraction: item.fraction, tint: WidgetPalette.accent, height: 3).padding(.top, 1)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -139,27 +142,27 @@ private struct GoalSubtitle: View {
     }
 }
 
-private struct GoalWidgetRing: View {
-    let fraction: Double
-    let size: CGFloat
+/// The small widget fills with sage as its goal grows, like a card in the Goals tab.
+private struct GoalsWidgetBackground: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: GoalsEntry
 
     var body: some View {
         ZStack {
-            Circle().stroke(WidgetPalette.border, lineWidth: size * 0.14)
-            Circle()
-                .trim(from: 0, to: min(max(fraction, 0), 1))
-                .stroke(WidgetPalette.accent, style: StrokeStyle(lineWidth: size * 0.14, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            WidgetPalette.background
+            if family == .systemSmall, let item = entry.items.first {
+                GoalWave(level: 0.72 * min(max(item.fraction, 0), 1)).fill(WidgetPalette.sage)
+            }
         }
-        .padding(size * 0.07)
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
 private struct GoalWidgetButton: View {
     let item: GoalsWidgetData.Item
     let isSaving: Bool
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    /// Tinting makes every solid colour the same, which would hide the label.
+    private var isFullColor: Bool { renderingMode == .fullColor }
 
     var body: some View {
         if item.action != .open {
@@ -170,7 +173,9 @@ private struct GoalWidgetButton: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(WidgetPalette.accent)
                 .frame(width: 48, height: 36)
-                .background(WidgetPalette.sage, in: Capsule())
+                .background(WidgetPalette.sage.opacity(isFullColor ? 1 : 0.2), in: Capsule())
+                // Keeps the button visible when the small widget has filled with sage.
+                .overlay { if isFullColor { Capsule().stroke(WidgetPalette.background, lineWidth: 2) } }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

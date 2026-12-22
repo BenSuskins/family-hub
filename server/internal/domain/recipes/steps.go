@@ -53,12 +53,9 @@ func ParseStepDuration(step string) *int {
 		return nil
 	}
 
-	if len(matches) > 1 {
-		gap := step[matches[0][1]:matches[1][0]]
-		if joinPattern.MatchString(gap) {
-			if next, ok := matchSeconds(step, matches[1]); ok && next < seconds {
-				seconds += next
-			}
+	if len(matches) > 1 && joinPattern.MatchString(step[matches[0][1]:matches[1][0]]) {
+		if next, ok := matchSeconds(step, matches[1]); ok && next < seconds {
+			seconds += next
 		}
 	}
 

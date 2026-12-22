@@ -71,72 +71,80 @@ const choreColumnNames = `id, name, description, created_by_user_id, category_id
 
 const choreJoin = `FROM chores c LEFT JOIN chore_series cs ON cs.id = c.series_id`
 
-func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter choreapp.ChoreFilter) ([]choreapp.Chore, error) {
+func choreConditions(filter choreapp.ChoreFilter) (string, []any) {
 	where := "WHERE 1=1"
-	if !filter.IncludeHistory {
-		where += " AND cs.deleted_at IS NULL"
-		where += " AND c.status IN ('pending','overdue','completed')"
+	var args []any
+	add := func(condition string, values ...any) {
+		where += " AND " + condition
+		args = append(args, values...)
 	}
-	var args []interface{}
+	if !filter.IncludeHistory {
+		add("cs.deleted_at IS NULL")
+		add("c.status IN ('pending','overdue','completed')")
+	}
 	if filter.HistoryOnly {
-		where += " AND (c.status IN ('completed','skipped','superseded') OR cs.deleted_at IS NOT NULL)"
+		add("(c.status IN ('completed','skipped','superseded') OR cs.deleted_at IS NOT NULL)")
 	}
 	if filter.SeriesID != nil {
-		where += " AND c.series_id = ?"
-		args = append(args, *filter.SeriesID)
+		add("c.series_id = ?", *filter.SeriesID)
 	}
 	if filter.AfterID != "" {
-		where += " AND (COALESCE(c.resolved_at,c.created_at),c.id) < (SELECT COALESCE(resolved_at,created_at),id FROM chores WHERE id=?)"
-		args = append(args, filter.AfterID)
+		add("(COALESCE(c.resolved_at,c.created_at),c.id) < (SELECT COALESCE(resolved_at,created_at),id FROM chores WHERE id=?)", filter.AfterID)
 	}
-
 	if filter.Status != nil {
-		where += " AND c.status = ?"
-		args = append(args, *filter.Status)
+		add("c.status = ?", *filter.Status)
 	}
 	if len(filter.Statuses) > 0 {
-		placeholders := make([]string, len(filter.Statuses))
-		for i, s := range filter.Statuses {
-			placeholders[i] = "?"
-			args = append(args, string(s))
-		}
-		where += " AND c.status IN (" + strings.Join(placeholders, ",") + ")"
+		add("c.status IN ("+placeholders(len(filter.Statuses))+")", textArguments(filter.Statuses)...)
 	}
 	if len(filter.RecurrenceTypes) > 0 {
-		placeholders := make([]string, len(filter.RecurrenceTypes))
-		for i, rt := range filter.RecurrenceTypes {
-			placeholders[i] = "?"
-			args = append(args, string(rt))
-		}
-		where += " AND COALESCE(cs.recurrence_type, 'none') IN (" + strings.Join(placeholders, ",") + ")"
+		add("COALESCE(cs.recurrence_type, 'none') IN ("+placeholders(len(filter.RecurrenceTypes))+")", textArguments(filter.RecurrenceTypes)...)
 	}
 	if filter.AssignedToUser != nil {
-		where += " AND c.assigned_to_user_id = ?"
-		args = append(args, *filter.AssignedToUser)
+		add("c.assigned_to_user_id = ?", *filter.AssignedToUser)
 	}
 	if filter.CategoryID != nil {
-		where += " AND c.category_id = ?"
-		args = append(args, *filter.CategoryID)
+		add("c.category_id = ?", *filter.CategoryID)
 	}
 	if filter.DueBefore != nil {
-		where += " AND c.due_date <= ?"
-		args = append(args, *filter.DueBefore)
+		add("c.due_date <= ?", *filter.DueBefore)
 	}
 	if filter.DueAfter != nil {
-		where += " AND c.due_date >= ?"
-		args = append(args, *filter.DueAfter)
+		add("c.due_date >= ?", *filter.DueAfter)
 	}
+	return where, args
+}
 
-	var orderBy string
-	switch filter.OrderBy {
+func placeholders(count int) string {
+	return strings.TrimSuffix(strings.Repeat("?,", count), ",")
+}
+
+func textArguments[T ~string](values []T) []any {
+	arguments := make([]any, len(values))
+	for index, value := range values {
+		arguments[index] = string(value)
+	}
+	return arguments
+}
+
+func choreOrdering(order choreapp.ChoreOrder) (string, error) {
+	switch order {
 	case "", choreapp.OrderDueDate:
-		orderBy = "due_date ASC NULLS LAST, name ASC"
+		return "due_date ASC NULLS LAST, name ASC", nil
 	case choreapp.OrderCompleted:
-		orderBy = "completed_at DESC NULLS LAST, name ASC"
+		return "completed_at DESC NULLS LAST, name ASC", nil
 	case choreapp.OrderHistory:
-		orderBy = "COALESCE(c.resolved_at,c.created_at) DESC,c.id DESC"
+		return "COALESCE(c.resolved_at,c.created_at) DESC,c.id DESC", nil
 	default:
-		return nil, fmt.Errorf("unknown chore ordering: %q", filter.OrderBy)
+		return "", fmt.Errorf("unknown chore ordering: %q", order)
+	}
+}
+
+func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter choreapp.ChoreFilter) ([]choreapp.Chore, error) {
+	where, args := choreConditions(filter)
+	orderBy, err := choreOrdering(filter.OrderBy)
+	if err != nil {
+		return nil, err
 	}
 
 	var query string

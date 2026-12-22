@@ -38,20 +38,11 @@ func ApplyStock(item Item, change StockChange) (Item, error) {
 		if item.TrackingMode != TrackingModeCount {
 			return Item{}, ErrInvalidStockChange
 		}
-		delta := *change.QuantityDelta
-		quantity := int64(item.Quantity)
-		if delta > 0 && quantity > math.MaxInt64-delta {
-			return Item{}, ErrInvalidStockChange
+		quantity, err := addQuantity(int64(item.Quantity), *change.QuantityDelta)
+		if err != nil {
+			return Item{}, err
 		}
-		if delta < 0 && (quantity <= 0 || delta < -quantity) {
-			item.Quantity = 0
-		} else {
-			result := quantity + delta
-			if result < 0 {
-				result = 0
-			}
-			item.Quantity = int(result)
-		}
+		item.Quantity = quantity
 	case change.Level != nil:
 		if item.TrackingMode != TrackingModeLevel {
 			return Item{}, ErrInvalidStockChange
@@ -59,6 +50,17 @@ func ApplyStock(item Item, change StockChange) (Item, error) {
 		item.Level = int(*change.Level)
 	}
 	return item, nil
+}
+
+// addQuantity stops at zero, and rejects a change that would overflow.
+func addQuantity(quantity, delta int64) (int, error) {
+	if delta > 0 && quantity > math.MaxInt64-delta {
+		return 0, ErrInvalidStockChange
+	}
+	if delta < 0 && (quantity <= 0 || delta < -quantity) {
+		return 0, nil
+	}
+	return int(max(quantity+delta, 0)), nil
 }
 
 func NormalizeItem(item Item) Item {

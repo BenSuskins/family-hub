@@ -162,35 +162,15 @@ func (service *Service) Create(ctx context.Context, draft Draft, userID string) 
 		return nil, Clock{}, domain.ErrInvalid
 	}
 	goal.CreatedByUserID, goal.Paused, goal.Archived = userID, false, false
-	owners := [][]string{goal.AssigneeIDs}
-	if draft.Sharing == Each {
-		owners = owners[:0]
-		for _, id := range goal.AssigneeIDs {
-			owners = append(owners, []string{id})
-		}
-	}
 	created := []domain.Goal{}
 	clock, err := service.transact(ctx, func(transaction Transaction, clock Clock) error {
 		day := clock.Now.In(clock.Location)
 		if draft.StartsNext {
 			_, day = domain.Bounds(goal.Cadence, day)
 		}
-		for _, assignees := range owners {
-			item := goal
-			item.ID, item.AssigneeIDs, item.CreatedAt = service.newID(), assignees, clock.Now
-			item.Milestones = slices.Clone(goal.Milestones)
-			for index := range item.Milestones {
-				item.Milestones[index].ID = service.newID()
-			}
-			period := item.NewPeriod(service.newID(), day)
-			item.Periods = []domain.Period{period}
-			if err := transaction.Insert(ctx, item); err != nil {
-				return err
-			}
-			if err := transaction.SavePeriod(ctx, period); err != nil {
-				return err
-			}
-			if err := service.queueAssignments(ctx, transaction, clock, item, nil, userID); err != nil {
+		for _, assignees := range draft.Sharing.owners(goal.AssigneeIDs) {
+			item := service.newGoal(goal, assignees, clock.Now, day)
+			if err := service.insert(ctx, transaction, clock, item, userID); err != nil {
 				return err
 			}
 			created = append(created, item)
@@ -201,6 +181,39 @@ func (service *Service) Create(ctx context.Context, draft Draft, userID string) 
 		return nil, clock, err
 	}
 	return created, clock, nil
+}
+
+// owners lists the people on each goal to create.
+func (sharing Sharing) owners(assignees []string) [][]string {
+	if sharing != Each {
+		return [][]string{assignees}
+	}
+	owners := make([][]string, 0, len(assignees))
+	for _, id := range assignees {
+		owners = append(owners, []string{id})
+	}
+	return owners
+}
+
+func (service *Service) newGoal(template domain.Goal, assignees []string, now, day time.Time) domain.Goal {
+	goal := template
+	goal.ID, goal.AssigneeIDs, goal.CreatedAt = service.newID(), assignees, now
+	goal.Milestones = slices.Clone(template.Milestones)
+	for index := range goal.Milestones {
+		goal.Milestones[index].ID = service.newID()
+	}
+	goal.Periods = []domain.Period{goal.NewPeriod(service.newID(), day)}
+	return goal
+}
+
+func (service *Service) insert(ctx context.Context, transaction Transaction, clock Clock, goal domain.Goal, userID string) error {
+	if err := transaction.Insert(ctx, goal); err != nil {
+		return err
+	}
+	if err := transaction.SavePeriod(ctx, goal.Periods[0]); err != nil {
+		return err
+	}
+	return service.queueAssignments(ctx, transaction, clock, goal, nil, userID)
 }
 
 // queueAssignments skips people who already had the goal or gave it to themselves.
@@ -240,27 +253,9 @@ func (service *Service) change(ctx context.Context, identifier string, operation
 func (service *Service) Update(ctx context.Context, id string, edit Edit, userID string) (domain.Goal, Clock, error) {
 	return service.change(ctx, id, func(transaction Transaction, clock Clock, goal domain.Goal) error {
 		previous := goal.AssigneeIDs
-		known := map[string]bool{}
-		for _, milestone := range goal.Milestones {
-			known[milestone.ID] = true
-		}
-		goal.Title, goal.Notes, goal.Unit = edit.Title, edit.Notes, edit.Unit
-		goal.Target, goal.StartValue = edit.Target, edit.StartValue
-		goal.AssigneeIDs = edit.AssigneeIDs
-		if edit.Flower != nil {
-			goal.Flower = *edit.Flower
-		}
-		goal.Milestones = slices.Clone(edit.Milestones)
-		goal, err := goal.Normalize()
+		goal, err := service.applyEdit(goal, edit)
 		if err != nil {
 			return err
-		}
-		for index, milestone := range goal.Milestones {
-			if known[milestone.ID] {
-				delete(known, milestone.ID)
-			} else {
-				goal.Milestones[index].ID = service.newID()
-			}
 		}
 		if err := transaction.Update(ctx, goal); err != nil {
 			return err
@@ -276,23 +271,54 @@ func (service *Service) Update(ctx context.Context, id string, edit Edit, userID
 		if len(goals) == 0 {
 			return domain.ErrNotFound
 		}
-		periods := goals[0].Periods
-		for _, period := range periods[:len(periods)-1] {
-			if goal.Measure != domain.Milestones || period.State != domain.Active || period.Target <= goal.Target || !clock.Now.Before(period.ClosesAt(clock.Location)) {
-				continue
-			}
-			period.Target = goal.Target
-			if err := transaction.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now)); err != nil {
-				return err
-			}
-		}
-		latest := periods[len(periods)-1]
-		if !clock.Now.Before(latest.ClosesAt(clock.Location)) {
-			return nil
-		}
-		latest.Target, latest.StartValue = goal.Target, goal.StartValue
-		return transaction.SavePeriod(ctx, latest.Recalculate(goal.Measure, clock.Now))
+		return retarget(ctx, transaction, clock, goal, goals[0].Periods)
 	})
+}
+
+// applyEdit keeps the identifiers of milestones the goal already had.
+func (service *Service) applyEdit(goal domain.Goal, edit Edit) (domain.Goal, error) {
+	known := map[string]bool{}
+	for _, milestone := range goal.Milestones {
+		known[milestone.ID] = true
+	}
+	goal.Title, goal.Notes, goal.Unit = edit.Title, edit.Notes, edit.Unit
+	goal.Target, goal.StartValue = edit.Target, edit.StartValue
+	goal.AssigneeIDs = edit.AssigneeIDs
+	if edit.Flower != nil {
+		goal.Flower = *edit.Flower
+	}
+	goal.Milestones = slices.Clone(edit.Milestones)
+	goal, err := goal.Normalize()
+	if err != nil {
+		return goal, err
+	}
+	for index, milestone := range goal.Milestones {
+		if known[milestone.ID] {
+			delete(known, milestone.ID)
+		} else {
+			goal.Milestones[index].ID = service.newID()
+		}
+	}
+	return goal, nil
+}
+
+func retarget(ctx context.Context, transaction Transaction, clock Clock, goal domain.Goal, periods []domain.Period) error {
+	last := len(periods) - 1
+	for _, period := range periods[:last] {
+		if goal.Measure != domain.Milestones || period.State != domain.Active || period.Target <= goal.Target || !clock.Now.Before(period.ClosesAt(clock.Location)) {
+			continue
+		}
+		period.Target = goal.Target
+		if err := transaction.SavePeriod(ctx, period.Recalculate(goal.Measure, clock.Now)); err != nil {
+			return err
+		}
+	}
+	latest := periods[last]
+	if !clock.Now.Before(latest.ClosesAt(clock.Location)) {
+		return nil
+	}
+	latest.Target, latest.StartValue = goal.Target, goal.StartValue
+	return transaction.SavePeriod(ctx, latest.Recalculate(goal.Measure, clock.Now))
 }
 
 func (service *Service) Archive(ctx context.Context, id string) error {

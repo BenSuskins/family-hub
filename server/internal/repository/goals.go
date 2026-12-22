@@ -173,18 +173,38 @@ func (transaction *goalTransaction) saveChildren(ctx context.Context, goal goald
 		return err
 	}
 	for _, userID := range goal.AssigneeIDs {
-		result, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_assignees (goal_id,user_id) SELECT ?,id FROM users WHERE id=?`, goal.ID, userID)
-		if err != nil {
+		if err := transaction.assign(ctx, goal.ID, userID); err != nil {
 			return err
-		}
-		if inserted, err := result.RowsAffected(); err != nil {
-			return err
-		} else if inserted == 0 {
-			return goaldomain.ErrUnknownPerson
 		}
 	}
+	if err := transaction.removeMilestones(ctx, goal); err != nil {
+		return err
+	}
+	for position, milestone := range goal.Milestones {
+		if _, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_milestones (id,goal_id,title,position) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, position=excluded.position`, milestone.ID, goal.ID, milestone.Title, position); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
-	// Keep the rows that remain: deleting a milestone deletes its progress.
+func (transaction *goalTransaction) assign(ctx context.Context, goalID, userID string) error {
+	result, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_assignees (goal_id,user_id) SELECT ?,id FROM users WHERE id=?`, goalID, userID)
+	if err != nil {
+		return err
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if inserted == 0 {
+		return goaldomain.ErrUnknownPerson
+	}
+	return nil
+}
+
+// removeMilestones keeps the rows that remain: deleting a milestone deletes its progress.
+func (transaction *goalTransaction) removeMilestones(ctx context.Context, goal goaldomain.Goal) error {
 	kept := map[string]bool{}
 	for _, milestone := range goal.Milestones {
 		kept[milestone.ID] = true
@@ -205,11 +225,6 @@ func (transaction *goalTransaction) saveChildren(ctx context.Context, goal goald
 	}
 	for _, id := range removed {
 		if _, err := transaction.connection.ExecContext(ctx, `DELETE FROM goal_milestones WHERE id=?`, id); err != nil {
-			return err
-		}
-	}
-	for position, milestone := range goal.Milestones {
-		if _, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_milestones (id,goal_id,title,position) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, position=excluded.position`, milestone.ID, goal.ID, milestone.Title, position); err != nil {
 			return err
 		}
 	}

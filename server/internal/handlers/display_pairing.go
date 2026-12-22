@@ -19,20 +19,8 @@ func validateDisplayCommutePreferences(preferences displayCommuteResponse) strin
 		return "train count must be from 1 to 10"
 	}
 	for _, schedule := range []displayScheduleResponse{preferences.ToWork, preferences.ToHome} {
-		if len(schedule.Weekdays) == 0 || len(schedule.Weekdays) > 7 {
-			return "choose at least one commute day"
-		}
-		seen := map[int]bool{}
-		for _, weekday := range schedule.Weekdays {
-			if weekday < 1 || weekday > 7 || seen[weekday] {
-				return "commute days are invalid"
-			}
-			seen[weekday] = true
-		}
-		_, startErr := time.Parse("15:04", schedule.Start)
-		_, endErr := time.Parse("15:04", schedule.End)
-		if startErr != nil || endErr != nil || schedule.Start == schedule.End {
-			return "commute start and end times are invalid"
+		if problem := validateDisplaySchedule(schedule); problem != "" {
+			return problem
 		}
 	}
 	for _, station := range []string{preferences.HomeStationCode, preferences.WorkStationCode} {
@@ -42,6 +30,25 @@ func validateDisplayCommutePreferences(preferences displayCommuteResponse) strin
 	}
 	if (preferences.ToWork.Enabled || preferences.ToHome.Enabled) && (!models.IsDisplayStationCode(preferences.HomeStationCode) || !models.IsDisplayStationCode(preferences.WorkStationCode)) {
 		return "valid home and work station codes are required to enable commute trains"
+	}
+	return ""
+}
+
+func validateDisplaySchedule(schedule displayScheduleResponse) string {
+	if len(schedule.Weekdays) == 0 || len(schedule.Weekdays) > 7 {
+		return "choose at least one commute day"
+	}
+	seen := map[int]bool{}
+	for _, weekday := range schedule.Weekdays {
+		if weekday < 1 || weekday > 7 || seen[weekday] {
+			return "commute days are invalid"
+		}
+		seen[weekday] = true
+	}
+	_, startErr := time.Parse("15:04", schedule.Start)
+	_, endErr := time.Parse("15:04", schedule.End)
+	if startErr != nil || endErr != nil || schedule.Start == schedule.End {
+		return "commute start and end times are invalid"
 	}
 	return ""
 }

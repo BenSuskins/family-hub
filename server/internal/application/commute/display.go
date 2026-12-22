@@ -72,26 +72,7 @@ func (service *DisplayCommute) Trains(ctx context.Context, token string, observe
 		result.Status = "setup_required"
 		return result, nil
 	}
-	timezone := service.timezone.Timezone(ctx)
-	result.TimezoneReadError = timezone.ReadError
-	result.TimezoneDecodeError = timezone.DecodeError
-	if timezone.ReadError != nil && observer.TimezoneReadError != nil {
-		observer.TimezoneReadError(timezone.ReadError)
-	}
-	if timezone.DecodeError != nil && observer.TimezoneDecodeError != nil {
-		observer.TimezoneDecodeError(timezone.DecodeError)
-	}
-	if timezone.Value == "" {
-		timezone.Value = "Europe/London"
-	}
-	location, err := time.LoadLocation(timezone.Value)
-	if err != nil {
-		result.TimezoneLocationError = err
-		if observer.TimezoneLocationError != nil {
-			observer.TimezoneLocationError(err)
-		}
-		location = time.UTC
-	}
+	location := service.location(ctx, observer, &result)
 	result.Timezone = location.String()
 	now := service.now().In(location)
 	routes := []struct {
@@ -105,24 +86,52 @@ func (service *DisplayCommute) Trains(ctx context.Context, token string, observe
 		board, err := service.rail.Fetch(ctx, route.origin, route.destination, preferences.Count)
 		if err != nil {
 			result.Failures = append(result.Failures, err)
-			if observer.RailFailure != nil {
-				observer.RailFailure(err)
-			}
+			notify(observer.RailFailure, err)
 			continue
 		}
 		result.Boards = append(result.Boards, copyDisplayBoard(board))
 	}
-	switch {
-	case len(result.Boards) == 0 && len(result.Failures) > 0:
-		result.Status = "unavailable"
-	case len(result.Boards) > 0 && len(result.Failures) > 0:
-		result.Status = "partial"
-	case len(result.Boards) == 0:
-		result.Status = "outside_schedule"
-	default:
-		result.Status = "available"
-	}
+	result.Status = displayStatus(len(result.Boards), len(result.Failures))
 	return result, nil
+}
+
+// location falls back to London when no timezone is set, and to UTC when the
+// one that is set does not exist.
+func (service *DisplayCommute) location(ctx context.Context, observer DisplayObserver, result *DisplayResult) *time.Location {
+	timezone := service.timezone.Timezone(ctx)
+	result.TimezoneReadError = timezone.ReadError
+	result.TimezoneDecodeError = timezone.DecodeError
+	notify(observer.TimezoneReadError, timezone.ReadError)
+	notify(observer.TimezoneDecodeError, timezone.DecodeError)
+	if timezone.Value == "" {
+		timezone.Value = "Europe/London"
+	}
+	location, err := time.LoadLocation(timezone.Value)
+	if err != nil {
+		result.TimezoneLocationError = err
+		notify(observer.TimezoneLocationError, err)
+		return time.UTC
+	}
+	return location
+}
+
+func notify(observe func(error), err error) {
+	if err != nil && observe != nil {
+		observe(err)
+	}
+}
+
+func displayStatus(boards, failures int) string {
+	switch {
+	case boards == 0 && failures > 0:
+		return "unavailable"
+	case failures > 0:
+		return "partial"
+	case boards == 0:
+		return "outside_schedule"
+	default:
+		return "available"
+	}
 }
 
 func validDisplayStation(value string) bool {

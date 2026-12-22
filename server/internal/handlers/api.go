@@ -462,39 +462,33 @@ func (b choreAPIBody) applyTo(chore *choreapp.Chore) {
 	)
 	chore.RecurOnComplete = b.RecurOnComplete
 
-	if b.CategoryID != nil && *b.CategoryID != "" {
-		chore.CategoryID = b.CategoryID
-	} else {
-		chore.CategoryID = nil
-	}
-
-	if b.DueTime != nil && *b.DueTime != "" {
-		chore.DueTime = b.DueTime
-	} else {
-		chore.DueTime = nil
-	}
-
-	if b.DueDate != nil && *b.DueDate != "" {
-		if dueDate, err := time.Parse(DateFormat, *b.DueDate); err == nil {
-			chore.DueDate = &dueDate
-		}
-	} else {
-		chore.DueDate = nil
-	}
-
-	if b.RecurrenceUntil != nil && *b.RecurrenceUntil != "" {
-		if until, err := time.Parse(DateFormat, *b.RecurrenceUntil); err == nil {
-			chore.RecurrenceUntil = &until
-		}
-	} else {
-		chore.RecurrenceUntil = nil
-	}
-
+	chore.CategoryID = nonEmpty(b.CategoryID)
+	chore.DueTime = nonEmpty(b.DueTime)
+	chore.DueDate = editedDate(b.DueDate, chore.DueDate)
+	chore.RecurrenceUntil = editedDate(b.RecurrenceUntil, chore.RecurrenceUntil)
+	chore.RecurrenceCount = nil
 	if b.RecurrenceCount != nil && *b.RecurrenceCount > 0 {
 		chore.RecurrenceCount = b.RecurrenceCount
-	} else {
-		chore.RecurrenceCount = nil
 	}
+}
+
+func nonEmpty(value *string) *string {
+	if value == nil || *value == "" {
+		return nil
+	}
+	return value
+}
+
+// editedDate keeps the current date when the new one cannot be read.
+func editedDate(value *string, current *time.Time) *time.Time {
+	if nonEmpty(value) == nil {
+		return nil
+	}
+	date, err := time.Parse(DateFormat, *value)
+	if err != nil {
+		return current
+	}
+	return &date
 }
 
 func (handler *APIHandler) CreateChore(writer http.ResponseWriter, request *http.Request) {

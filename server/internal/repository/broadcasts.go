@@ -44,34 +44,44 @@ func (repository *SQLiteBroadcastRepository) Prepare(ctx context.Context, identi
 		return time.Time{}, notifications.ErrBroadcastConflict
 	}
 	if changed > 0 {
-		rows, err := transaction.QueryContext(ctx, `SELECT d.id FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))`)
-		if err != nil {
+		if err := queueDeliveries(ctx, transaction, identifier); err != nil {
 			return time.Time{}, err
-		}
-		var identifiers []string
-		for rows.Next() {
-			var deviceID string
-			if err := rows.Scan(&deviceID); err != nil {
-				cleanup.Close(rows)
-				return time.Time{}, err
-			}
-			identifiers = append(identifiers, deviceID)
-		}
-		err = rows.Err()
-		cleanup.Close(rows)
-		if err != nil {
-			return time.Time{}, err
-		}
-		for _, deviceID := range identifiers {
-			if _, err := transaction.ExecContext(ctx, `INSERT INTO broadcast_deliveries (id,broadcast_id,device_id) VALUES (?,?,?)`, uuid.NewString(), identifier, deviceID); err != nil {
-				return time.Time{}, err
-			}
 		}
 	}
 	if err := transaction.Commit(); err != nil {
 		return time.Time{}, err
 	}
 	return time.Unix(createdAt, 0).Add(5 * time.Minute), nil
+}
+
+func queueDeliveries(ctx context.Context, transaction *sql.Tx, broadcastID string) error {
+	devices, err := reachableDevices(ctx, transaction)
+	if err != nil {
+		return err
+	}
+	for _, deviceID := range devices {
+		if _, err := transaction.ExecContext(ctx, `INSERT INTO broadcast_deliveries (id,broadcast_id,device_id) VALUES (?,?,?)`, uuid.NewString(), broadcastID, deviceID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func reachableDevices(ctx context.Context, transaction *sql.Tx) ([]string, error) {
+	rows, err := transaction.QueryContext(ctx, `SELECT d.id FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))`)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup.Close(rows)
+	var devices []string
+	for rows.Next() {
+		var deviceID string
+		if err := rows.Scan(&deviceID); err != nil {
+			return nil, err
+		}
+		devices = append(devices, deviceID)
+	}
+	return devices, rows.Err()
 }
 
 func (repository *SQLiteBroadcastRepository) Deliveries(ctx context.Context, identifier string) ([]notifications.BroadcastDelivery, error) {

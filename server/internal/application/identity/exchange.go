@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -62,38 +63,17 @@ func (service *Service) Exchange(ctx context.Context, oidcToken, client string) 
 		return Result{}, fmt.Errorf("%w: %w", ErrLookup, err)
 	}
 	if !exists {
-		name := info.Name
-		if name == "" {
-			name = info.PreferredUsername
-		}
-		if name == "" {
-			name = info.Email
-		}
-		count, err := service.users.Count(ctx)
+		user, err = service.register(ctx, info)
 		if err != nil {
-			return Result{}, fmt.Errorf("%w: %w", ErrCount, err)
-		}
-		role := RoleMember
-		if count == 0 {
-			role = RoleAdmin
-		}
-		user, err = service.users.CreateIdentityUser(ctx, User{OIDCSubject: info.Subject, Email: info.Email, Name: name, AvatarURL: info.Picture, Role: role})
-		if err != nil {
-			return Result{}, fmt.Errorf("%w: %w", ErrCreateUser, err)
+			return Result{}, err
 		}
 	}
 	name := "iOS App"
 	if client == "web" {
 		name = "Web App"
 	}
-	existing, err := service.tokens.FindClientTokens(ctx, user.ID, name)
-	if err != nil {
+	if err := service.revokeTokens(ctx, user.ID, name); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrReplaceToken, err)
-	}
-	for _, token := range existing {
-		if err := service.tokens.Delete(ctx, token.ID); err != nil {
-			return Result{}, fmt.Errorf("%w: %w", ErrReplaceToken, err)
-		}
 	}
 	secret, err := service.secret()
 	if err != nil {
@@ -103,4 +83,35 @@ func (service *Service) Exchange(ctx context.Context, oidcToken, client string) 
 		return Result{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}
 	return Result{Token: secret, User: user}, nil
+}
+
+// register creates an account. The first person becomes the admin.
+func (service *Service) register(ctx context.Context, info UserInfo) (User, error) {
+	count, err := service.users.Count(ctx)
+	if err != nil {
+		return User{}, fmt.Errorf("%w: %w", ErrCount, err)
+	}
+	role := RoleMember
+	if count == 0 {
+		role = RoleAdmin
+	}
+	name := cmp.Or(info.Name, info.PreferredUsername, info.Email)
+	user, err := service.users.CreateIdentityUser(ctx, User{OIDCSubject: info.Subject, Email: info.Email, Name: name, AvatarURL: info.Picture, Role: role})
+	if err != nil {
+		return User{}, fmt.Errorf("%w: %w", ErrCreateUser, err)
+	}
+	return user, nil
+}
+
+func (service *Service) revokeTokens(ctx context.Context, userID, name string) error {
+	existing, err := service.tokens.FindClientTokens(ctx, userID, name)
+	if err != nil {
+		return err
+	}
+	for _, token := range existing {
+		if err := service.tokens.Delete(ctx, token.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }

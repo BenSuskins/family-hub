@@ -128,6 +128,8 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Keep goal notification settings under Settings > Notifications.
 - Show recent results beside the current run, so one miss does not hide steady
   effort. Give each result its own shape as well as a color.
+- On Today, show each goal as an icon row: its flower on a warm tile, what is next, and
+  a progress bar, so the flower is never the only sign of progress.
 - Keep one flower in Wins for each goal hit, then list the goals that grew them.
 - Do not rank family members against each other.
 
@@ -138,6 +140,8 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Keep widget actions direct. Report pending and failed saves.
 - Show unfinished goals in the Goals widget and log one step per tap. Hide the
   button when the week, month or year ends, so progress cannot count late.
+- Draw the goal’s flower in the Goals widget. Tinted Home Screens flatten color, so
+  progress must also read from text or a bar.
 - Use absolute event dates for ordering and skip all-day events when selecting
   “Up next.” Apply WidgetKit privacy redaction to event and meal titles.
 

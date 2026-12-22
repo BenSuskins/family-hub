@@ -34,16 +34,6 @@ enum AppTheme {
     static let iconBackground = adaptive(0xf3e5d4, 0x473c2d)
     static let departure = adaptive(0xf0e4d2, 0x3c3428)
     static let destructive = adaptive(0x9d3c34, 0xf0b6a5)
-
-    // Goal flowers. Muted to sit beside the sage and clay above.
-    static let leaf = adaptive(0x5c9468, 0x6fa57c)
-    static let flowerCentre = adaptive(0x5c4436, 0x5c4436)
-    static let petalCoral = adaptive(0xd88560, 0xe3a081)
-    static let petalPink = adaptive(0xc97a8d, 0xdda0ae)
-    static let petalGold = adaptive(0xdfae4c, 0xe6bf6c)
-    static let petalBlue = adaptive(0x8089bd, 0xa3abd6)
-    static let petalPurple = adaptive(0x9a78a8, 0xbd9fc9)
-    static let petalEdge = Color.black.opacity(0.15)
 }
 
 struct AppAppearance: ViewModifier {

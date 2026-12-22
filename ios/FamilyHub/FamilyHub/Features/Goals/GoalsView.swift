@@ -240,7 +240,7 @@ private struct GoalBunch: View {
             ForEach(flowers.indices, id: \.self) { index in
                 let point = position(index)
                 Capsule()
-                    .fill(AppTheme.leaf.opacity(0.5))
+                    .fill(GoalPalette.leaf.opacity(0.5))
                     .frame(width: 2, height: Self.size.height - point.y)
                     .position(x: point.x, y: (Self.size.height + point.y) / 2)
             }

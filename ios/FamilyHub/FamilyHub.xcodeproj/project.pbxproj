@@ -114,6 +114,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A4000001000000000000001A /* GoalPlants */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = GoalPlants;
+			sourceTree = "<group>";
+		};
 		B40000010000000000000003 /* FamilyHubUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = FamilyHubUITests;
@@ -210,6 +215,7 @@
 			children = (
 				B40000010000000000000003 /* FamilyHubUITests */,
 				545AC8CB2F6361A9009E96B7 /* FamilyHub */,
+				A4000001000000000000001A /* GoalPlants */,
 				545AC8D92F6361A9009E96B7 /* FamilyHubTests */,
 				A1000002000000000000001A /* ShareExtension */,
 				A3000002000000000000001A /* FamilyHubWidgets */,
@@ -276,6 +282,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				545AC8CB2F6361A9009E96B7 /* FamilyHub */,
+				A4000001000000000000001A /* GoalPlants */,
 			);
 			name = FamilyHub;
 			packageProductDependencies = (
@@ -368,6 +375,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A3000002000000000000001A /* FamilyHubWidgets */,
+				A4000001000000000000001A /* GoalPlants */,
 			);
 			name = FamilyHubWidgets;
 			packageProductDependencies = (

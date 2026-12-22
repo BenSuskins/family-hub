@@ -10,6 +10,11 @@ public enum GoalPlantVariety: String, CaseIterable, Sendable {
         self = Self.allCases[Int(hash % UInt64(Self.allCases.count))]
     }
 
+    /// The chosen flower, or one picked from the goal's ID.
+    public init(flower: String?, goalID: String) {
+        self = flower.flatMap { GoalPlantVariety(rawValue: $0) } ?? GoalPlantVariety(goalID: goalID)
+    }
+
     /// One flower for each win, up to `limit`. Takes one from each goal in turn, so a long-running goal does not crowd out the rest.
     public static func bunch(_ wins: [(variety: GoalPlantVariety, count: Int)], limit: Int) -> [GoalPlantVariety] {
         var flowers: [GoalPlantVariety] = []
@@ -26,9 +31,7 @@ public enum GoalPlantVariety: String, CaseIterable, Sendable {
 
 extension Goal {
     /// The chosen flower, or one picked from the goal's ID.
-    public var variety: GoalPlantVariety {
-        flower.flatMap { GoalPlantVariety(rawValue: $0) } ?? GoalPlantVariety(goalID: id)
-    }
+    public var variety: GoalPlantVariety { GoalPlantVariety(flower: flower, goalID: id) }
 }
 
 /// How far a goal's plant has grown. It never wilts, so being behind pace looks the same as being on track.

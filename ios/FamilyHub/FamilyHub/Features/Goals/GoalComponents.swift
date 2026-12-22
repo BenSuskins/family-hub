@@ -1,28 +1,6 @@
 import SwiftUI
 import FamilyHubKit
 
-/// Recent results, oldest first. Each state has its own shape, so colour is not the only cue.
-struct GoalDots: View {
-    let results: [GoalResult]
-
-    var body: some View {
-        HStack(spacing: 5) {
-            ForEach(results, id: \.start) { result in
-                Group {
-                    switch result.state {
-                    case .completed: Circle().fill(AppTheme.accent)
-                    case .missed: Circle().strokeBorder(AppTheme.secondary, lineWidth: 1.5)
-                    case .paused: Capsule().fill(AppTheme.secondary).frame(height: 2)
-                    case .active: Circle().strokeBorder(AppTheme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [2, 2]))
-                    }
-                }
-                .frame(width: 10, height: 10)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// One result as a small plant.
 struct GoalResultPlant: View {
     let result: GoalResult
@@ -71,36 +49,51 @@ struct GoalHeading: View {
     }
 }
 
+/// A goal on Today, laid out like the app's other icon rows.
 struct GoalRow: View {
     let goal: Goal
-    let names: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var fraction: Double { goal.focusPeriod?.fraction ?? 0 }
 
     var body: some View {
-        HStack(spacing: 14) {
-            GoalPlantView(goal: goal, period: goal.focusPeriod)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(goal.title).font(.headline).foregroundStyle(AppTheme.ink)
-                if let period = goal.focusPeriod {
-                    if goal.measure != .done {
-                        Text(goal.progressText(period)).font(.subheadline).foregroundStyle(AppTheme.ink)
-                    }
-                    Text(goal.paceText(period)).font(.subheadline).foregroundStyle(AppTheme.secondary)
-                }
-                if let names { Text(names).font(.caption).foregroundStyle(AppTheme.secondary) }
-                if goal.repeating && goal.recent.count > 1 {
-                    HStack(spacing: 8) {
-                        GoalDots(results: goal.recent)
-                        if let streak = goal.streakText {
-                            Label(streak, systemImage: "flame.fill").font(.caption.weight(.semibold)).foregroundStyle(AppTheme.clay)
+        HStack(spacing: 16) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                GoalPlantTile(variety: goal.variety, fraction: fraction, isComplete: goal.focusPeriod?.isComplete ?? false, background: AppTheme.iconBackground)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(goal.title).font(.headline).foregroundStyle(AppTheme.ink)
+                    if let streak = goal.streakText {
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame.fill")
+                            Text("\(goal.streak)")
                         }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AppTheme.clay)
+                        .accessibilityElement()
+                        .accessibilityLabel(streak)
                     }
-                    .padding(.top, 2)
+                }
+                if let period = goal.focusPeriod {
+                    Text(subtitle(period)).font(.subheadline).foregroundStyle(AppTheme.secondary)
+                    GoalProgressBar(fraction: fraction, tint: AppTheme.accent).padding(.top, 2)
                 }
             }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(minHeight: 56)
+        .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.3), value: fraction)
         .accessibilityElement(children: .combine)
         .accessibilityValue(goal.recentText ?? "")
+    }
+
+    private func subtitle(_ period: GoalPeriod) -> String {
+        if period.isComplete || goal.measure == .done { return goal.paceText(period) }
+        return "\(goal.progressText(period)) · \(goal.paceText(period))"
     }
 }
 

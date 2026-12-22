@@ -32,6 +32,17 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Recipes"].waitForExistence(timeout: 5))
         selectFamilyTab("Household", in: app)
         XCTAssertTrue(app.navigationBars["Inventory"].waitForExistence(timeout: 5))
+        openTodayGoal(in: app)
+    }
+
+    @MainActor
+    private func openTodayGoal(in app: XCUIApplication) {
+        selectFamilyTab("Today", in: app)
+        let run = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Go for a run")).firstMatch
+        for _ in 0..<5 where !run.exists || !run.isHittable { app.swipeUp() }
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        run.tap()
+        XCTAssertTrue(app.navigationBars["Go for a run"].waitForExistence(timeout: 5))
     }
 
     @MainActor

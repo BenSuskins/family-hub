@@ -181,26 +181,3 @@ private struct GoalRing: View {
         return GoalNumber.text(period.progress)
     }
 }
-
-/// Fills from the bottom up to `level`, where 1 is the top edge.
-private struct GoalWave: Shape {
-    var level: Double
-    var animatableData: Double {
-        get { level }
-        set { level = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let top = rect.maxY - rect.height * CGFloat(level)
-        return Path { path in
-            guard level > 0 else { return }
-            path.move(to: CGPoint(x: rect.minX, y: top))
-            path.addCurve(to: CGPoint(x: rect.maxX, y: top),
-                          control1: CGPoint(x: rect.minX + rect.width * 0.35, y: top - 10),
-                          control2: CGPoint(x: rect.minX + rect.width * 0.65, y: top + 10))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            path.closeSubpath()
-        }
-    }
-}

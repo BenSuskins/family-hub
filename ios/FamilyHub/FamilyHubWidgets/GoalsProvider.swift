@@ -19,9 +19,9 @@ struct GoalsEntry: TimelineEntry {
         let now = Date()
         let end = now.addingTimeInterval(3 * 86_400)
         return GoalsEntry(date: now, data: GoalsWidgetData(items: [
-            .init(id: "run", periodID: "run", title: "Go for a run", progress: "2 of 3 runs", fraction: 0.67, action: .addOne, periodEnd: end),
-            .init(id: "room", periodID: "room", title: "Redecorate the spare room", progress: "1 of 3 steps", fraction: 0.33, action: .open, periodEnd: end),
-            .init(id: "read", periodID: "read", title: "Read more books", progress: "8 of 12 books", fraction: 0.67, action: .addOne, periodEnd: end),
+            .init(id: "run", periodID: "run", title: "Go for a run", progress: "2 of 3 runs", fraction: 0.67, action: .addOne, periodEnd: end, flower: "daisy"),
+            .init(id: "room", periodID: "room", title: "Redecorate the spare room", progress: "1 of 3 steps", fraction: 0.33, action: .open, periodEnd: end, flower: "lupin"),
+            .init(id: "read", periodID: "read", title: "Read more books", progress: "8 of 12 books", fraction: 0.67, action: .addOne, periodEnd: end, flower: "sunflower"),
         ], hasGoals: true, capturedAt: now), status: .ok)
     }
 }

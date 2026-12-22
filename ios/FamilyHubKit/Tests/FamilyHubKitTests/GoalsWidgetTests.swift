@@ -54,6 +54,25 @@ final class GoalsWidgetTests: XCTestCase {
         }
     }
 
+    func testTheChosenFlowerReachesTheWidget() async {
+        await MainActor.run {
+            var run = goal("run")
+            run.flower = "tulip"
+            let data = GoalsWidgetData.from(goals: [run], userID: "me")
+            XCTAssertEqual(data.items.first?.variety, .tulip)
+            run.openPeriods[0].progress = 2
+            XCTAssertEqual(data.updating(with: run).items.first?.variety, .tulip)
+        }
+    }
+
+    func testASnapshotWithoutAFlowerStillLoads() async throws {
+        try await MainActor.run {
+            let saved = #"{"items":[{"id":"run","periodID":"p","title":"Run","progress":"1 of 3 runs","fraction":0.3,"action":"addOne","periodEnd":0}],"hasGoals":true,"capturedAt":0}"#
+            let data = try JSONDecoder().decode(GoalsWidgetData.self, from: Data(saved.utf8))
+            XCTAssertEqual(data.items.first?.variety, .daisy)
+        }
+    }
+
     func testARetryReusesTheEntryIdentifier() throws {
         try withDefaults { defaults in
             let first = try XCTUnwrap(GoalsWidgetCache.begin(goalID: "run", periodID: "one", now: Self.sunday, in: defaults))

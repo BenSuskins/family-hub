@@ -38,7 +38,7 @@ final class CalendarViewModelTests: XCTestCase {
         viewModel.openDay(today)
         await viewModel.load()
         XCTAssertEqual(viewModel.viewMode, .day)
-        viewModel.goBack()
+        viewModel.path.removeLast()
         XCTAssertEqual(viewModel.viewMode, .month)
         XCTAssertEqual(viewModel.selectedDate, today)
         XCTAssertEqual(fake.calendarRequests.count, requests)
@@ -90,7 +90,7 @@ final class CalendarViewModelTests: XCTestCase {
         let viewModel = CalendarViewModel(apiClient: fake, preferences: nil)
         viewModel.setView(.year)
         await viewModel.load()
-        viewModel.move(1)
+        viewModel.selectDate(viewModel.schedule.adding(.year, value: 1, to: viewModel.selectedDate))
         await viewModel.load()
         XCTAssertTrue(fake.calendarRequests.isEmpty)
     }
@@ -103,7 +103,7 @@ final class CalendarViewModelTests: XCTestCase {
         viewModel.setView(.week)
         viewModel.setMonthScale(1.5)
         viewModel.setHourHeight(90)
-        viewModel.move(1)
+        viewModel.selectDate(viewModel.schedule.adding(.day, value: 7, to: today))
         viewModel.goToToday()
         XCTAssertEqual(viewModel.selectedDate, today)
         let reopened = CalendarViewModel(apiClient: fake, now: { today }, preferences: preferences)
@@ -172,4 +172,51 @@ final class CalendarViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.events(for: today).map(\.title), ["New name"])
     }
 
+    func testThePathFollowsTheViewModeAndSystemBackNavigation() {
+        let viewModel = CalendarViewModel(apiClient: FakeAPIClient(), preferences: nil)
+        let event = CalendarEvent(id: "trip", title: "Trip", description: "", location: "",
+                                  startTime: Date(), endTime: nil, allDay: false, color: "")
+        XCTAssertEqual(viewModel.path, [.month])
+        viewModel.setView(.week)
+        XCTAssertEqual(viewModel.path, [.month, .timeline])
+        viewModel.path.append(.event(event))
+        XCTAssertEqual(viewModel.viewMode, .week)
+        XCTAssertEqual(viewModel.path, [.month, .timeline, .event(event)])
+        viewModel.path.removeLast()
+        XCTAssertEqual(viewModel.path, [.month, .timeline])
+        XCTAssertEqual(viewModel.viewMode, .week)
+        viewModel.path.removeLast()
+        XCTAssertEqual(viewModel.viewMode, .month)
+        XCTAssertEqual(viewModel.timelineDays.count, 7, "A closing week must keep its days")
+        viewModel.path = []
+        XCTAssertEqual(viewModel.viewMode, .year)
+        viewModel.openDay(viewModel.today)
+        XCTAssertEqual(viewModel.path, [.month, .timeline])
+        XCTAssertEqual(viewModel.timelineDays.count, 1)
+    }
+
+    func testBrowsingMonthsKeepsTheSelectedDayAndReturnsToToday() {
+        let today = DateComponents(calendar: .current, year: 2026, month: 3, day: 15).date!
+        let viewModel = CalendarViewModel(apiClient: FakeAPIClient(), now: { today }, preferences: nil)
+        let selected = viewModel.schedule.adding(.day, value: 5, to: today)
+        viewModel.selectDate(selected)
+        viewModel.showMonth(viewModel.currentMonth)
+        XCTAssertEqual(viewModel.selectedDate, selected)
+        viewModel.showMonth(viewModel.schedule.adding(.month, value: 1, to: viewModel.currentMonth))
+        XCTAssertEqual(viewModel.schedule.dayKey(viewModel.selectedDate), "2026-04-01")
+        viewModel.showMonth(viewModel.schedule.monthStart(containing: today))
+        XCTAssertEqual(viewModel.selectedDate, today)
+    }
+
+    func testBackgroundRefreshDoesNotShowProgressOverLoadedItems() async {
+        let fake = FakeAPIClient()
+        let viewModel = CalendarViewModel(apiClient: fake, preferences: nil)
+        await viewModel.load()
+        fake.beforeFetchCalendar = { _ in XCTAssertFalse(viewModel.isLoading) }
+        await viewModel.load(forceRefresh: true, showsProgress: false)
+        var showedProgress = false
+        fake.beforeFetchCalendar = { _ in showedProgress = showedProgress || viewModel.isLoading }
+        await viewModel.load(forceRefresh: true)
+        XCTAssertTrue(showedProgress)
+    }
 }

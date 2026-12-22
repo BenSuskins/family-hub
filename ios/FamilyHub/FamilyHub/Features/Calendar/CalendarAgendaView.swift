@@ -74,16 +74,16 @@ enum CalendarPalette {
 
 extension CalendarViewModel {
     func items(for day: Date, untimedOnly: Bool = false) -> [CalendarDisplayItem] {
-        events(for: day).filter { !untimedOnly || $0.allDay }.map { CalendarDisplayItem(content: .event($0)) }
-        + chores(for: day).map { CalendarDisplayItem(content: .chore($0)) }
-        + meals(for: day).map { CalendarDisplayItem(content: .meal($0)) }
+        let day = self.day(day)
+        return day.events.filter { !untimedOnly || $0.allDay }.map { CalendarDisplayItem(content: .event($0)) }
+            + day.chores.map { CalendarDisplayItem(content: .chore($0)) }
+            + day.meals.map { CalendarDisplayItem(content: .meal($0)) }
     }
 }
 
 struct CalendarAgendaView: View {
     let viewModel: CalendarViewModel
     let day: Date
-    let apiClient: any APIClientProtocol
     var showDate = true
 
     var body: some View {
@@ -100,7 +100,7 @@ struct CalendarAgendaView: View {
                 Text("No items").foregroundStyle(.secondary).padding(.vertical, 16)
             } else {
                 ForEach(viewModel.items(for: day)) { item in
-                    CalendarItemRow(item: item, apiClient: apiClient)
+                    CalendarItemRow(item: item)
                     Divider()
                 }
             }
@@ -110,12 +110,11 @@ struct CalendarAgendaView: View {
 
 struct CalendarItemRow: View {
     let item: CalendarDisplayItem
-    let apiClient: any APIClientProtocol
 
     var body: some View {
         Group {
             if case .event(let event) = item.content {
-                NavigationLink { EventDetailsView(event: event, apiClient: apiClient) } label: { row }
+                NavigationLink(value: CalendarRoute.event(event)) { row }
                     .buttonStyle(.plain)
             } else {
                 row

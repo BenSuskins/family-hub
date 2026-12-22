@@ -3,13 +3,13 @@ import FamilyHubKit
 
 struct CalendarView: View {
     @State private var viewModel: CalendarViewModel
+    @State private var wasInBackground = false
     private let apiClient: any APIClientProtocol
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var monthTransition
+    @Namespace private var dayTransition
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(apiClient: any APIClientProtocol) {
         self.apiClient = apiClient
@@ -21,55 +21,34 @@ struct CalendarView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                status
-                content
-                    .id(viewModel.viewMode)
-                    .transition(.opacity)
+        @Bindable var viewModel = viewModel
+        NavigationStack(path: $viewModel.path) {
+            CalendarScreen(viewModel: viewModel) {
+                CalendarYearView(viewModel: viewModel, transition: monthTransition)
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: viewModel.viewMode)
-            .background(AppTheme.background)
-            .toolbarBackground(AppTheme.background, for: .navigationBar)
-            .overlay(alignment: .top) {
-                if viewModel.isLoading {
-                    ProgressView().controlSize(.small).padding(4)
-                        .accessibilityLabel("Loading calendar")
+            .navigationTitle("Calendar")
+            .navigationDestination(for: CalendarRoute.self) { route in
+                switch route {
+                case .month:
+                    CalendarMonthScreen(viewModel: viewModel, monthTransition: monthTransition, dayTransition: dayTransition)
+                case .timeline:
+                    CalendarTimelineScreen(viewModel: viewModel, apiClient: apiClient, transition: dayTransition)
+                case .event(let event):
+                    EventDetailsView(event: event, apiClient: apiClient)
                 }
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if viewModel.viewMode != .year {
-                        Button { viewModel.goBack() } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chevron.left")
-                                Text(viewModel.viewMode == .month
-                                     ? viewModel.selectedDate.formatted(.dateTime.year())
-                                     : viewModel.selectedDate.formatted(.dateTime.month(.abbreviated)))
-                            }
-                        }
-                        .accessibilityLabel(viewModel.viewMode == .month ? "Show year" : "Show month")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 8) {
-                        Button("Today") { viewModel.goToToday() }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("calendar-today")
-                        viewMenu
-                    }
-                }
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await viewModel.load(forceRefresh: true) } }
-            }
-            .onChange(of: calendar) { _, _ in updateCalendar() }
-            .onChange(of: timeZone) { _, _ in updateCalendar() }
-            .task(id: viewModel.requestKey) { await viewModel.load() }
-            .onDisappear { viewModel.cancelLoads() }
         }
+        .sensoryFeedback(.selection, trigger: viewModel.navigationRevision)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { wasInBackground = true }
+            guard phase == .active, wasInBackground else { return }
+            wasInBackground = false
+            Task { await viewModel.load(forceRefresh: true, showsProgress: false) }
+        }
+        .onChange(of: calendar) { _, _ in updateCalendar() }
+        .onChange(of: timeZone) { _, _ in updateCalendar() }
+        .task(id: viewModel.requestKey) { await viewModel.load() }
+        .onDisappear { viewModel.cancelLoads() }
     }
 
     private func updateCalendar() {
@@ -77,12 +56,104 @@ struct CalendarView: View {
         calendar.timeZone = timeZone
         viewModel.updateCalendar(calendar)
     }
+}
+
+private struct CalendarMonthScreen: View {
+    let viewModel: CalendarViewModel
+    let monthTransition: Namespace.ID
+    let dayTransition: Namespace.ID
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        CalendarScreen(viewModel: viewModel) {
+            if dynamicTypeSize.isAccessibilitySize || voiceOverEnabled {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        CalendarDatePicker(viewModel: viewModel)
+                        CalendarAgendaView(viewModel: viewModel, day: viewModel.selectedDate)
+                        Button("Open day") { viewModel.openDay(viewModel.selectedDate) }
+                    }.padding()
+                }
+                .refreshable { await viewModel.load(forceRefresh: true) }
+                .navigationTitle(viewModel.selectedDate.formatted(.dateTime.month(.wide).year()))
+            } else {
+                CalendarMonthsView(viewModel: viewModel, transition: dayTransition)
+            }
+        }
+        .navigationTransition(.zoom(sourceID: viewModel.currentMonth, in: monthTransition))
+    }
+}
+
+private struct CalendarTimelineScreen: View {
+    let viewModel: CalendarViewModel
+    let apiClient: any APIClientProtocol
+    let transition: Namespace.ID
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var title: String {
-        switch viewModel.viewMode {
-        case .year: "Calendar"
-        case .month: "Calendar"
-        default: viewModel.selectedDate.formatted(.dateTime.month(.wide).day())
+        viewModel.timelineShowsWeek
+            ? viewModel.selectedDate.formatted(.dateTime.month(.wide).year())
+            : viewModel.selectedDate.formatted(.dateTime.month(.wide).day())
+    }
+
+    /// The timeline counts its pages from a fixed day, so it starts again when the mode or calendar changes.
+    private var identity: String {
+        let calendar = viewModel.schedule.calendar
+        return "\(viewModel.timelineShowsWeek)-\(calendar.timeZone.identifier)-\(calendar.firstWeekday)"
+    }
+
+    var body: some View {
+        CalendarScreen(viewModel: viewModel) {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize || voiceOverEnabled {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            CalendarDatePicker(viewModel: viewModel)
+                            ForEach(viewModel.timelineDays, id: \.self) { day in
+                                CalendarAgendaView(viewModel: viewModel, day: day)
+                            }
+                        }.padding()
+                    }.refreshable { await viewModel.load(forceRefresh: true) }
+                } else {
+                    CalendarTimelineView(viewModel: viewModel, apiClient: apiClient)
+                }
+            }
+            .id(identity)
+            .transition(.opacity)
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: viewModel.timelineShowsWeek)
+        .navigationTitle(title)
+        .navigationTransition(.zoom(sourceID: viewModel.selectedDate, in: transition))
+    }
+}
+
+/// The status banner, background and toolbar shared by every calendar screen.
+private struct CalendarScreen<Content: View>: View {
+    let viewModel: CalendarViewModel
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            status
+            content
+        }
+        .background(AppTheme.background)
+        .overlay(alignment: .top) {
+            if viewModel.isLoading {
+                ProgressView().controlSize(.small).padding(4)
+                    .accessibilityLabel("Loading calendar")
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Today") { viewModel.goToToday() }
+                    .accessibilityIdentifier("calendar-today")
+                viewMenu
+            }
         }
     }
 
@@ -93,9 +164,12 @@ struct CalendarView: View {
                     Label(mode.rawValue, systemImage: viewModel.viewMode == mode ? "checkmark" : icon(for: mode))
                 }.accessibilityIdentifier("calendar-mode-\(mode.rawValue)")
             }
+            Divider()
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await viewModel.load(forceRefresh: true) }
+            }.accessibilityIdentifier("calendar-refresh")
         } label: {
-            Image(systemName: "rectangle.topthird.inset.filled")
-                .frame(minWidth: 44, minHeight: 44)
+            Image(systemName: icon(for: viewModel.viewMode))
         }
         .accessibilityLabel("Calendar view")
         .accessibilityValue(viewModel.viewMode.rawValue)
@@ -104,8 +178,9 @@ struct CalendarView: View {
 
     private func icon(for mode: CalendarViewMode) -> String {
         switch mode {
-        case .year, .month: "calendar"
-        case .day: "rectangle"
+        case .year: "square.grid.3x3"
+        case .month: "calendar"
+        case .day: "calendar.day.timeline.left"
         case .week: "rectangle.split.3x1"
         }
     }
@@ -130,39 +205,16 @@ struct CalendarView: View {
             .padding(12).background(AppTheme.surface)
         }
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
-        switch viewModel.viewMode {
-        case .year:
-            CalendarYearView(viewModel: viewModel)
-        case .month:
-            if dynamicTypeSize.isAccessibilitySize || voiceOverEnabled {
-                accessibleMonth
-            } else {
-                CalendarMonthsView(viewModel: viewModel)
-            }
-        case .day, .week:
-            if dynamicTypeSize.isAccessibilitySize || voiceOverEnabled {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        datePicker
-                        ForEach(viewModel.timelineDays, id: \.self) { day in
-                            CalendarAgendaView(viewModel: viewModel, day: day, apiClient: apiClient)
-                        }
-                    }.padding()
-                }.refreshable { await viewModel.load(forceRefresh: true) }
-            } else {
-                CalendarTimelineView(viewModel: viewModel, apiClient: apiClient)
-            }
-        }
-    }
+private struct CalendarDatePicker: View {
+    let viewModel: CalendarViewModel
 
     private var dateSelection: Binding<Date> {
         Binding(get: { viewModel.selectedDate }, set: { viewModel.selectDate($0) })
     }
 
-    private var datePicker: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Date").font(.headline).accessibilityHidden(true)
             DatePicker("Date", selection: dateSelection, displayedComponents: .date)
@@ -170,15 +222,5 @@ struct CalendarView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("calendar-date-picker")
         }
-    }
-
-    private var accessibleMonth: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                datePicker
-                CalendarAgendaView(viewModel: viewModel, day: viewModel.selectedDate, apiClient: apiClient)
-                Button("Open day") { viewModel.openDay(viewModel.selectedDate) }
-            }.padding()
-        }.refreshable { await viewModel.load(forceRefresh: true) }
     }
 }

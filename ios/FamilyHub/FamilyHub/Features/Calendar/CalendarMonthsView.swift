@@ -3,15 +3,16 @@ import FamilyHubKit
 
 struct CalendarMonthsView: View {
     let viewModel: CalendarViewModel
+    let transition: Namespace.ID
     @State private var months: [Date] = []
     @State private var visibleMonth: Date?
     @State private var scrollPhase: ScrollPhase = .idle
-    @State private var isZooming = false
     @GestureState private var magnification = 1.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(viewModel: CalendarViewModel) {
+    init(viewModel: CalendarViewModel, transition: Namespace.ID) {
         self.viewModel = viewModel
+        self.transition = transition
         _months = State(initialValue: (-12...12).map {
             viewModel.schedule.adding(.month, value: $0, to: viewModel.currentMonth)
         })
@@ -20,6 +21,8 @@ struct CalendarMonthsView: View {
 
     @ScaledMetric(relativeTo: .body) private var baseRowHeight = 98.0
 
+    // Gesture state resets itself, so a cancelled pinch cannot leave scrolling off.
+    private var isZooming: Bool { magnification != 1 }
     private var rowHeight: Double { baseRowHeight * viewModel.monthScale * magnification }
 
     var body: some View {
@@ -27,6 +30,7 @@ struct CalendarMonthsView: View {
             CalendarWeekdayHeader(calendar: viewModel.schedule.calendar)
             scrollingMonths
         }
+        .navigationTitle((visibleMonth ?? viewModel.currentMonth).formatted(.dateTime.month(.wide).year()))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar-months")
     }
@@ -34,10 +38,10 @@ struct CalendarMonthsView: View {
     private var scrollingMonths: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 16) {
+                LazyVStack(spacing: 12) {
                     ForEach(months, id: \.self) { month in
                         CalendarMonthGrid(viewModel: viewModel, month: month,
-                                          rowHeight: max(44, rowHeight), showsTitle: true)
+                                          rowHeight: max(44, rowHeight), transition: transition)
                             .id(month)
                     }
                 }.scrollTargetLayout()
@@ -47,8 +51,8 @@ struct CalendarMonthsView: View {
             .onScrollPhaseChange { previousPhase, phase in
                 scrollPhase = phase
                 if phase == .idle, previousPhase == .interacting || previousPhase == .decelerating,
-                   let month = visibleMonth, month != viewModel.currentMonth {
-                    viewModel.selectDate(month)
+                   let month = visibleMonth {
+                    viewModel.showMonth(month)
                 }
             }
             .task(id: viewModel.monthScale) {
@@ -56,7 +60,7 @@ struct CalendarMonthsView: View {
                 proxy.scrollTo(viewModel.currentMonth, anchor: .top)
             }
             .onChange(of: viewModel.navigationRevision) { _, _ in
-                proxy.scrollTo(viewModel.currentMonth, anchor: .top)
+                withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(viewModel.currentMonth, anchor: .top) }
             }
             .onChange(of: viewModel.currentMonth) { _, month in
                 guard visibleMonth != month else { return }
@@ -77,13 +81,9 @@ struct CalendarMonthsView: View {
             }
             .simultaneousGesture(MagnifyGesture().updating($magnification) { value, state, _ in
                 state = value.magnification
-            }.onChanged { _ in
-                isZooming = true
             }.onEnded { value in
-                isZooming = false
                 viewModel.setMonthScale(viewModel.monthScale * value.magnification)
             })
-            .refreshable { await viewModel.load(forceRefresh: true) }
         }
     }
 }
@@ -108,102 +108,175 @@ private struct CalendarMonthGrid: View {
     let viewModel: CalendarViewModel
     let month: Date
     let rowHeight: Double
-    let showsTitle: Bool
-    @ScaledMetric(relativeTo: .largeTitle) private var titleHeight: CGFloat = 60
-
-    private var weeks: [[Date?]] {
-        let days = viewModel.schedule.monthDays(containing: month)
-        return stride(from: 0, to: days.count, by: 7).map { Array(days[$0..<($0 + 7)]) }
-    }
+    let transition: Namespace.ID
+    @ScaledMetric(relativeTo: .title2) private var titleHeight: CGFloat = 44
 
     var body: some View {
+        let days = viewModel.schedule.monthDays(containing: month)
+        let weeks = days.count / 7
         VStack(alignment: .leading, spacing: 0) {
-            if showsTitle {
-                Text(month.formatted(.dateTime.month(.wide)))
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.accent)
-                    .padding(.horizontal, 16).frame(height: titleHeight)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            VStack(spacing: 0) {
-                ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-                    HStack(spacing: 0) {
-                        ForEach(Array(week.enumerated()), id: \.offset) { _, date in
-                            if let date {
-                                CalendarMonthDay(viewModel: viewModel, date: date, height: rowHeight)
-                            } else {
-                                Color.clear.frame(maxWidth: .infinity).frame(height: rowHeight)
-                            }
-                        }
-                    }
-                }
+            Text(month.formatted(.dateTime.month(.wide)))
+                .font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.accent)
+                .padding(.horizontal, 16).frame(height: titleHeight)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(0..<weeks, id: \.self) { week in
+                CalendarMonthWeek(viewModel: viewModel, days: Array(days[(week * 7)..<(week * 7 + 7)]),
+                                  height: rowHeight, transition: transition)
             }
         }
-        .frame(height: (showsTitle ? titleHeight : 0) + CGFloat(viewModel.schedule.monthDays(containing: month).count / 7) * CGFloat(rowHeight))
+        .frame(height: titleHeight + CGFloat(weeks) * CGFloat(rowHeight), alignment: .top)
     }
 }
 
-private struct CalendarMonthDay: View {
+/// One week of the month grid. Multi-day events run across the days as single bars.
+private struct CalendarMonthWeek: View {
     let viewModel: CalendarViewModel
-    let date: Date
+    let days: [Date?]
     let height: Double
-
-    private var items: [CalendarDisplayItem] { viewModel.items(for: date) }
-    private var isToday: Bool { viewModel.schedule.calendar.isDate(date, inSameDayAs: viewModel.today) }
+    let transition: Namespace.ID
     @ScaledMetric(relativeTo: .body) private var dayNumberSize: CGFloat = 30
-    @ScaledMetric(relativeTo: .caption2) private var eventLineHeight: CGFloat = 16
-    private var limit: Int { max(1, Int((height - Double(dayNumberSize) - 6) / Double(eventLineHeight))) }
+    @ScaledMetric(relativeTo: .caption2) private var lineHeight: CGFloat = 18
+
+    private var headerHeight: CGFloat { dayNumberSize + 4 }
+    private var capacity: Int { max(1, Int((height - Double(headerHeight)) / Double(lineHeight))) }
 
     var body: some View {
-        Button {
+        let schedule = viewModel.schedule
+        let items = days.map { day in
+            day.map { viewModel.items(for: $0).filter { !isMultiDay($0) } } ?? []
+        }
+        var seen: Set<String> = []
+        let multiDayEvents = days.compactMap { $0 }.flatMap { viewModel.events(for: $0) }
+            .filter { schedule.isMultiDay($0) && seen.insert($0.id).inserted }
+        let layout = schedule.weekLayout(days: days, multiDayEvents: multiDayEvents,
+                                         itemCounts: items.map(\.count), capacity: capacity)
+        HStack(spacing: 0) {
+            ForEach(Array(days.enumerated()), id: \.offset) { column, date in
+                if let date {
+                    dayButton(date, items: items[column], lines: layout.itemLines[column], hidden: layout.hiddenCounts[column],
+                              multiDayCount: multiDayEvents.filter { schedule.contains($0, on: date) }.count)
+                } else {
+                    Color.clear.frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .frame(height: height)
+        .overlay(alignment: .topLeading) { bars(layout.bars) }
+        .clipped()
+    }
+
+    private func isMultiDay(_ item: CalendarDisplayItem) -> Bool {
+        if case .event(let event) = item.content { return viewModel.schedule.isMultiDay(event) }
+        return false
+    }
+
+    private func lineOffset(_ line: Int) -> CGFloat { headerHeight + CGFloat(line) * lineHeight }
+
+    private func dayButton(_ date: Date, items: [CalendarDisplayItem], lines: [Int], hidden: Int, multiDayCount: Int) -> some View {
+        let calendar = viewModel.schedule.calendar
+        let isToday = calendar.isDate(date, inSameDayAs: viewModel.today)
+        let count = items.count + multiDayCount
+        return Button {
             viewModel.openDay(date)
         } label: {
-            VStack(spacing: 2) {
+            ZStack(alignment: .topLeading) {
                 Text(date.formatted(.dateTime.day()))
-                    .font(.body)
-                    .foregroundStyle(isToday ? AppTheme.onAccent : AppTheme.ink)
+                    .font(.body.weight(isToday ? .semibold : .regular))
+                    .foregroundStyle(isToday ? AppTheme.onAccent
+                                     : calendar.isDateInWeekend(date) ? AppTheme.secondary : AppTheme.ink)
                     .frame(width: dayNumberSize, height: dayNumberSize)
                     .background(isToday ? AppTheme.accent : .clear, in: Circle())
-                ForEach(items.prefix(limit)) { item in
-                    HStack(spacing: 1) {
-                        if let symbol = item.symbol { Image(systemName: symbol).font(.system(size: 8)) }
-                        Text(item.title).font(.caption2.weight(.medium)).lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 2).padding(.vertical, 1)
-                    .foregroundStyle(.primary)
-                    .background(item.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 3))
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 2)
+                ForEach(Array(zip(items, lines)), id: \.0.id) { item, line in
+                    CalendarMonthItem(item: item)
+                        .frame(height: lineHeight - 2)
+                        .offset(y: lineOffset(line))
                 }
-                if items.count > limit {
-                    Text("+\(items.count - limit)").font(.caption2).foregroundStyle(.secondary)
+                if hidden > 0 {
+                    Text("+\(hidden)").font(.caption2).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).frame(height: lineHeight - 2)
+                        .offset(y: lineOffset(capacity - 1))
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 2).padding(.top, 2)
-            .frame(maxWidth: .infinity).frame(height: height)
-            .clipped()
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
                 Rectangle().fill(AppTheme.border).frame(height: 0.5)
             }
         }
         .buttonStyle(.plain)
+        .matchedTransitionSource(id: date, in: transition)
         .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
-        .accessibilityValue("\(items.count) items" + (isToday ? ", Today" : ""))
+        .accessibilityValue("\(count) items" + (isToday ? ", Today" : ""))
         .accessibilityHint("Open day timeline")
         .accessibilityIdentifier("calendar-date-\(viewModel.schedule.dayKey(date))")
+    }
+
+    private func bars(_ bars: [CalendarWeekBar]) -> some View {
+        GeometryReader { geometry in
+            let columnWidth = geometry.size.width / 7
+            ForEach(bars) { bar in
+                let leading: CGFloat = bar.continuesBefore ? 0 : 2
+                let trailing: CGFloat = bar.continuesAfter ? 0 : 2
+                let width = columnWidth * CGFloat(bar.lastColumn - bar.firstColumn + 1) - leading - trailing
+                Text(bar.event.title).font(.caption2.weight(.semibold)).lineLimit(1)
+                    .padding(.horizontal, 4)
+                    .frame(width: max(1, width), height: lineHeight - 2, alignment: .leading)
+                    .background(CalendarPalette.color(bar.event.color).opacity(0.25), in: UnevenRoundedRectangle(
+                        topLeadingRadius: bar.continuesBefore ? 0 : 4, bottomLeadingRadius: bar.continuesBefore ? 0 : 4,
+                        bottomTrailingRadius: bar.continuesAfter ? 0 : 4, topTrailingRadius: bar.continuesAfter ? 0 : 4))
+                    .offset(x: columnWidth * CGFloat(bar.firstColumn) + leading, y: lineOffset(bar.line))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Events are filled. Meals and chores stay quieter, with only a coloured symbol.
+private struct CalendarMonthItem: View {
+    let item: CalendarDisplayItem
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if let symbol = item.symbol {
+                Image(systemName: symbol).font(.system(size: 8)).foregroundStyle(item.color)
+                title.foregroundStyle(AppTheme.secondary)
+            } else {
+                title.fontWeight(.medium).foregroundStyle(.primary)
+            }
+        }
+        .padding(.horizontal, item.symbol == nil ? 4 : 1)
+        .frame(maxHeight: .infinity)
+        .background {
+            if item.symbol == nil {
+                RoundedRectangle(cornerRadius: 4).fill(item.color.opacity(0.2))
+            }
+        }
+    }
+
+    /// Clips long titles at the edge, which shows more letters than an ellipsis in a narrow column.
+    private var title: some View {
+        Text(item.title).font(.caption2).lineLimit(1).fixedSize()
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .clipped()
     }
 }
 
 struct CalendarYearView: View {
     let viewModel: CalendarViewModel
+    let transition: Namespace.ID
     @State private var years: [Int] = []
     @State private var visibleYear: Int?
     @State private var scrollPhase: ScrollPhase = .idle
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .caption2) private var miniMonthHeight: CGFloat = 132
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(viewModel: CalendarViewModel) {
+    init(viewModel: CalendarViewModel, transition: Namespace.ID) {
         self.viewModel = viewModel
+        self.transition = transition
         let year = viewModel.schedule.calendar.component(.year, from: viewModel.selectedDate)
         _years = State(initialValue: Array((year - 3)...(year + 3)))
         _visibleYear = State(initialValue: year)
@@ -221,7 +294,7 @@ struct CalendarYearView: View {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 24) {
                                 ForEach(1...12, id: \.self) { month in
                                     if let date = viewModel.schedule.calendar.date(from: DateComponents(year: year, month: month, day: 1)) {
-                                        miniMonth(date)
+                                        CalendarMiniMonth(viewModel: viewModel, month: date, transition: transition)
                                     }
                                 }
                             }
@@ -243,7 +316,7 @@ struct CalendarYearView: View {
                 proxy.scrollTo(currentYear, anchor: .top)
             }
             .onChange(of: viewModel.navigationRevision) { _, _ in
-                proxy.scrollTo(currentYear, anchor: .top)
+                withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(currentYear, anchor: .top) }
             }
             .onChange(of: currentYear) { _, year in
                 guard visibleYear != year else { return }
@@ -259,24 +332,50 @@ struct CalendarYearView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar-years")
     }
+}
 
-    private func miniMonth(_ date: Date) -> some View {
-        Button { viewModel.openMonth(date) } label: {
+private struct CalendarMiniMonth: View {
+    let viewModel: CalendarViewModel
+    let month: Date
+    let transition: Namespace.ID
+    @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 132
+    @ScaledMetric(relativeTo: .caption2) private var rowHeight: CGFloat = 17
+
+    var body: some View {
+        let calendar = viewModel.schedule.calendar
+        let days = viewModel.schedule.monthDays(containing: month)
+        let isCurrentMonth = calendar.isDate(month, equalTo: viewModel.today, toGranularity: .month)
+        let todayNumber = isCurrentMonth ? calendar.component(.day, from: viewModel.today) : nil
+        let offset = days.firstIndex { $0 != nil } ?? 0
+        Button { viewModel.openMonth(month) } label: {
             VStack(alignment: .leading, spacing: 8) {
-                Text(date.formatted(.dateTime.month(.wide))).font(.subheadline.bold()).foregroundStyle(AppTheme.accent)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 5) {
-                    ForEach(Array(viewModel.schedule.monthDays(containing: date).enumerated()), id: \.offset) { _, day in
-                        if let day {
-                            Text(day.formatted(.dateTime.day())).font(.caption2)
-                                .frame(maxWidth: .infinity)
-                                .foregroundStyle(viewModel.schedule.calendar.isDate(day, inSameDayAs: viewModel.today) ? AppTheme.accent : AppTheme.ink)
-                        } else { Text(" ").font(.caption2) }
+                Text(month.formatted(.dateTime.month(.wide))).font(.subheadline.bold())
+                    .foregroundStyle(isCurrentMonth ? AppTheme.accent : AppTheme.ink)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                VStack(spacing: 0) {
+                    ForEach(0..<(days.count / 7), id: \.self) { week in
+                        HStack(spacing: 0) {
+                            ForEach(0..<7, id: \.self) { column in
+                                let index = week * 7 + column
+                                dayNumber(days[index] == nil ? nil : index - offset + 1, today: todayNumber)
+                            }
+                        }
                     }
                 }
-            }.frame(height: miniMonthHeight, alignment: .top).contentShape(Rectangle())
+            }.frame(height: height, alignment: .top).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(date.formatted(.dateTime.month(.wide).year()))
+        .matchedTransitionSource(id: month, in: transition)
+        .accessibilityLabel(month.formatted(.dateTime.month(.wide).year()))
         .accessibilityHint("Open month")
+    }
+
+    private func dayNumber(_ number: Int?, today: Int?) -> some View {
+        let isToday = number != nil && number == today
+        return Text(number.map { $0.formatted() } ?? " ").font(.caption2.weight(isToday ? .bold : .regular))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .foregroundStyle(isToday ? AppTheme.onAccent : AppTheme.ink)
+            .frame(maxWidth: .infinity).frame(height: rowHeight)
+            .background { if isToday { Circle().fill(AppTheme.accent) } }
     }
 }

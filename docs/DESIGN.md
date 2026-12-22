@@ -93,8 +93,15 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 
 ### Calendar
 
-- Keep Year, Month, Day, and Week views and their current navigation and
-  gestures.
+- Keep Year, Month, Day, and Week views. Year opens Month and Month opens Day with
+  the system zoom transition, back button and back swipe.
+- Page days and weeks sideways with system scrolling, so the next page follows the
+  finger. Keep the hour axis still.
+- In Month, draw multi-day events as one bar and give events filled chips. Show meals
+  and chores below them without a fill, with a coloured symbol.
+- Fill today in green. Fill any other selected day in ink.
+- Refresh from the view menu or by returning to the app. Vertical pulls belong to
+  scrolling and to the zoom transition.
 - Keep Week's seven-day timeline. On iPhone, show all-day items in one compact
   row and open the full list in a sheet.
 - Preserve user calendar colors. Use sage for meals and clay for chores.

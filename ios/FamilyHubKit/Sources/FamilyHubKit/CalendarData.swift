@@ -12,7 +12,7 @@ public struct CalendarResponse: Codable {
     }
 }
 
-public struct CalendarEvent: Codable, Identifiable {
+public struct CalendarEvent: Codable, Hashable, Identifiable {
     public let id: String
     public let title: String
     public let description: String

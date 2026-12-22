@@ -86,4 +86,96 @@ final class CalendarScheduleTests: XCTestCase {
         XCTAssertEqual(placements.map(\.column), [0, 1])
     }
 
+    private func event(_ id: String, _ start: String, _ end: String?, allDay: Bool = true) -> CalendarEvent {
+        CalendarEvent(id: id, title: id, description: "", location: "", startTime: date(start),
+                      endTime: end.map { date($0) }, allDay: allDay, color: "")
+    }
+
+    private func week(_ schedule: CalendarSchedule) -> [Date?] {
+        (0..<7).map { schedule.adding(.day, value: $0, to: schedule.date(forDayKey: "2026-12-14")!) }
+    }
+
+    func testDayKeysRoundTripAndIgnoreTheTime() async {
+        let schedule = CalendarSchedule(calendar: calendar)
+        XCTAssertEqual(schedule.dayKey(schedule.date(forDayKey: "2026-07-05T00:00:00Z")!), "2026-07-05")
+        XCTAssertNil(schedule.date(forDayKey: "tomorrow"))
+    }
+
+    func testOccupiedDaysMatchContainsAcrossDaylightSavingAndTheInterval() async {
+        let schedule = CalendarSchedule(calendar: calendar)
+        let interval = calendar.dateInterval(of: .month, for: date("2026-03-10T12:00:00Z"))!
+        let days = schedule.monthDays(containing: interval.start).compactMap { $0 }
+        for event in [
+            event("clocks", "2026-03-28T00:00:00Z", "2026-03-31T00:00:00Z"),
+            event("from-february", "2026-02-27T00:00:00Z", "2026-03-03T00:00:00Z"),
+            event("into-april", "2026-03-30T00:00:00Z", "2026-04-09T00:00:00Z"),
+            event("late", "2026-03-05T22:00:00Z", "2026-03-06T01:00:00Z", allDay: false),
+            event("no-end", "2026-03-05T22:00:00Z", nil, allDay: false),
+            event("ends-first", "2026-03-05T22:00:00Z", "2026-03-04T22:00:00Z", allDay: false),
+            event("outside", "2026-05-05T00:00:00Z", "2026-05-06T00:00:00Z"),
+        ] {
+            XCTAssertEqual(schedule.days(occupiedBy: event, in: interval),
+                           days.filter { schedule.contains(event, on: $0) }, event.id)
+        }
+    }
+
+    func testOnlyLongEventsBecomeBars() async {
+        let schedule = CalendarSchedule(calendar: calendar)
+        XCTAssertTrue(schedule.isMultiDay(event("trip", "2026-12-14T00:00:00Z", "2026-12-16T00:00:00Z")))
+        XCTAssertFalse(schedule.isMultiDay(event("day", "2026-12-14T00:00:00Z", "2026-12-15T00:00:00Z")))
+        XCTAssertFalse(schedule.isMultiDay(event("party", "2026-12-14T21:00:00Z", "2026-12-15T01:00:00Z", allDay: false)))
+        XCTAssertTrue(schedule.isMultiDay(event("shift", "2026-12-14T09:00:00Z", "2026-12-15T17:00:00Z", allDay: false)))
+    }
+
+    func testWeekLayoutStacksBarsAndFillsTheGapsWithItems() async {
+        let schedule = CalendarSchedule(calendar: calendar)
+        let layout = schedule.weekLayout(
+            days: week(schedule),
+            multiDayEvents: [
+                event("b", "2026-12-15T00:00:00Z", "2026-12-18T00:00:00Z"),
+                event("a", "2026-12-12T00:00:00Z", "2026-12-16T00:00:00Z"),
+                event("c", "2026-12-20T00:00:00Z", "2026-12-23T00:00:00Z"),
+            ],
+            itemCounts: [1, 1, 1, 0, 0, 0, 1], capacity: 4)
+        XCTAssertEqual(layout.bars.map(\.id), ["a", "b", "c"])
+        XCTAssertEqual(layout.bars.map(\.line), [0, 1, 0])
+        XCTAssertEqual(layout.bars.map(\.firstColumn), [0, 1, 6])
+        XCTAssertEqual(layout.bars.map(\.lastColumn), [1, 3, 6])
+        XCTAssertEqual(layout.bars.map(\.continuesBefore), [true, false, false])
+        XCTAssertEqual(layout.bars.map(\.continuesAfter), [false, false, true])
+        XCTAssertEqual(layout.itemLines, [[1], [2], [0], [], [], [], [1]])
+        XCTAssertEqual(layout.hiddenCounts, Array(repeating: 0, count: 7))
+    }
+
+    func testWeekLayoutCountsEveryHiddenItem() async {
+        let schedule = CalendarSchedule(calendar: calendar)
+        let events = [
+            event("a", "2026-12-14T00:00:00Z", "2026-12-17T00:00:00Z"),
+            event("b", "2026-12-14T00:00:00Z", "2026-12-16T00:00:00Z"),
+        ]
+        let counts = [2, 0, 3, 2, 0, 0, 0]
+        for capacity in 1...5 {
+            let layout = schedule.weekLayout(days: week(schedule), multiDayEvents: events, itemCounts: counts, capacity: capacity)
+            for column in 0..<7 {
+                let bars = layout.bars.filter { $0.firstColumn <= column && column <= $0.lastColumn }
+                let all = counts[column] + [2, 2, 1, 0, 0, 0, 0][column]
+                XCTAssertEqual(bars.count + layout.itemLines[column].count + layout.hiddenCounts[column], all)
+                let lines = bars.map(\.line) + layout.itemLines[column]
+                XCTAssertEqual(Set(lines).count, lines.count)
+                let limit = layout.hiddenCounts[column] > 0 ? capacity - 1 : capacity
+                XCTAssertTrue(lines.allSatisfy { $0 < limit })
+            }
+        }
+    }
+
+    func testWeekLayoutKeepsBarsInsideTheMonth() async {
+        let schedule = CalendarSchedule(calendar: calendar)
+        var days = week(schedule)
+        days[0] = nil
+        days[1] = nil
+        let layout = schedule.weekLayout(days: days, multiDayEvents: [event("a", "2026-12-14T00:00:00Z", "2026-12-18T00:00:00Z")],
+                                         itemCounts: Array(repeating: 0, count: 7), capacity: 3)
+        XCTAssertEqual(layout.bars.map(\.firstColumn), [2])
+        XCTAssertEqual(layout.bars.map(\.continuesBefore), [true])
+    }
 }

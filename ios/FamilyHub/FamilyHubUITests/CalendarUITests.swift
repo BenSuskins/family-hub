@@ -128,7 +128,7 @@ final class CalendarUITests: XCTestCase {
         let date = app.buttons["calendar-date-2026-03-15"]
         XCTAssertTrue(date.waitForExistence(timeout: 5))
         XCTAssertTrue(date.isHittable)
-        app.buttons["Show year"].tap()
+        app.buttons["BackButton"].firstMatch.tap()
         let years = app.scrollViews["calendar-years"]
         XCTAssertTrue(years.waitForExistence(timeout: 5))
         years.swipeUp()
@@ -165,9 +165,9 @@ final class CalendarUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["School run"].exists)
         app.buttons["BackButton"].firstMatch.tap()
-        app.buttons["Show month"].tap()
+        app.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(date.waitForExistence(timeout: 5))
-        app.buttons["Show year"].tap()
+        app.buttons["BackButton"].firstMatch.tap()
         capture(app, "calendar-year")
         XCTAssertTrue(app.buttons["March 2026"].waitForExistence(timeout: 5))
         app.buttons["March 2026"].tap()
@@ -207,6 +207,32 @@ final class CalendarUITests: XCTestCase {
     }
 
     @MainActor
+    func testTimelinePagesBothWaysAndPinchingKeepsItOpen() {
+        let app = launchCalendar()
+        let date = app.buttons["calendar-date-2026-03-15"]
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        date.tap()
+        let timeline = app.otherElements["calendar-timeline"]
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.swipeLeft()
+        XCTAssertTrue(app.navigationBars[dayTitle(16)].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["calendar-event-fixture-busy-0"].waitForExistence(timeout: 5))
+        capture(app, "calendar-day-paged")
+        timeline.swipeRight()
+        XCTAssertTrue(app.navigationBars[dayTitle(15)].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["calendar-event-fixture-school"].isHittable)
+        timeline.pinch(withScale: 1.5, velocity: 1)
+        XCTAssertTrue(app.navigationBars[dayTitle(15)].exists)
+        timeline.pinch(withScale: 0.6, velocity: -1)
+        capture(app, "calendar-day-pinched")
+        XCTAssertTrue(app.navigationBars[dayTitle(15)].exists)
+        XCTAssertTrue(timeline.isHittable)
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        XCTAssertTrue(date.isHittable)
+    }
+
+    @MainActor
     func testCalendarWithAccessibilityText() {
         let app = launchCalendar(largeText: true)
         let date = app.descendants(matching: .any).matching(identifier: "calendar-date-picker").firstMatch
@@ -216,8 +242,8 @@ final class CalendarUITests: XCTestCase {
         app.buttons["calendar-view-menu"].tap()
         app.buttons["calendar-mode-Day"].tap()
         XCTAssertTrue(app.staticTexts["School run"].exists)
-        app.buttons["Show month"].tap()
-        app.buttons["Show year"].tap()
+        app.buttons["BackButton"].firstMatch.tap()
+        app.buttons["BackButton"].firstMatch.tap()
         let years = app.scrollViews["calendar-years"]
         XCTAssertTrue(years.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["2026"].exists)

@@ -9,6 +9,20 @@ enum CalendarViewMode: String, CaseIterable {
     case week = "Week"
 }
 
+/// The screens above the year view, which is the root of the calendar's navigation.
+enum CalendarRoute: Hashable {
+    case month
+    case timeline
+    case event(CalendarEvent)
+}
+
+/// Everything on one day, in display order.
+struct CalendarDay {
+    var events: [CalendarEvent] = []
+    var chores: [Chore] = []
+    var meals: [MealPlan] = []
+}
+
 @Observable
 @MainActor
 final class CalendarViewModel {
@@ -17,17 +31,20 @@ final class CalendarViewModel {
     private(set) var loadError: APIError?
     private(set) var selectedDate: Date
     private(set) var viewMode: CalendarViewMode
+    /// Kept while the timeline closes, so a week does not turn into a day on its way out.
+    private(set) var timelineShowsWeek: Bool
     private(set) var monthScale: Double
     private(set) var hourHeight: Double
     private(set) var navigationRevision = 0
     private(set) var users: [String: User] = [:]
     private(set) var snapshotMetadata: [String: SnapshotMetadata] = [:]
     private(set) var schedule: CalendarSchedule
+    private(set) var openEvent: CalendarEvent?
+    private var itemsByDay: [Date: CalendarDay] = [:]
 
     private let apiClient: any APIClientProtocol
     private let now: () -> Date
     private let preferences: UserDefaults?
-    private var combinedResponse = CalendarResponse(chores: [], events: [], meals: [])
     private var responses: [String: CalendarResponse] = [:]
     private var responseVersions: [String: Int] = [:]
     private var responseVersion = 0
@@ -44,6 +61,7 @@ final class CalendarViewModel {
         self.preferences = preferences
         selectedDate = calendar.startOfDay(for: now())
         viewMode = preferences?.string(forKey: "calendar.view").flatMap(CalendarViewMode.init(rawValue:)) ?? .month
+        timelineShowsWeek = viewMode == .week
         monthScale = min(2, max(0.6, preferences?.object(forKey: "calendar.monthScale") as? Double ?? 1))
         hourHeight = min(120, max(44, preferences?.object(forKey: "calendar.hourHeight") as? Double ?? 64))
     }
@@ -58,8 +76,8 @@ final class CalendarViewModel {
     var requestKey: String { "\(viewMode.rawValue)-\(schedule.dayKey(selectedDate))-\(schedule.calendar.timeZone.identifier)-\(schedule.calendar.firstWeekday)" }
 
     var timelineDays: [Date] {
-        let start = viewMode == .week ? currentWeekStart : selectedDate
-        let count = viewMode == .week ? 7 : 1
+        let start = timelineShowsWeek ? currentWeekStart : selectedDate
+        let count = timelineShowsWeek ? 7 : 1
         return (0..<count).map { schedule.adding(.day, value: $0, to: start) }
     }
 
@@ -73,12 +91,15 @@ final class CalendarViewModel {
         failedMonths.removeAll()
         snapshotMetadata = [:]
         responseVersions = [:]
-        combinedResponse = CalendarResponse(chores: [], events: [], meals: [])
+        itemsByDay = [:]
         state = .idle
     }
 
     func setView(_ mode: CalendarViewMode) {
+        openEvent = nil
+        guard mode != viewMode else { return }
         viewMode = mode
+        if mode == .day || mode == .week { timelineShowsWeek = mode == .week }
         preferences?.set(mode.rawValue, forKey: "calendar.view")
     }
 
@@ -93,7 +114,8 @@ final class CalendarViewModel {
     }
 
     func selectDate(_ date: Date) {
-        selectedDate = schedule.calendar.startOfDay(for: date)
+        let day = schedule.calendar.startOfDay(for: date)
+        if day != selectedDate { selectedDate = day }
     }
 
     func openDay(_ date: Date) {
@@ -106,14 +128,32 @@ final class CalendarViewModel {
         setView(.month)
     }
 
-    func goBack() {
-        setView(viewMode == .month ? .year : .month)
+    /// The navigation stack. The view mode decides which screens are open, so the
+    /// saved mode, the view menu and the system back gesture always agree.
+    var path: [CalendarRoute] {
+        get {
+            let screens: [CalendarRoute] = switch viewMode {
+            case .year: []
+            case .month: [.month]
+            case .day, .week: [.month, .timeline]
+            }
+            return screens + (openEvent.map { [.event($0)] } ?? [])
+        }
+        set {
+            if newValue.contains(.timeline) {
+                setView(viewMode == .week ? .week : .day)
+            } else {
+                setView(newValue.contains(.month) ? .month : .year)
+            }
+            if case .event(let event) = newValue.last { openEvent = event }
+        }
     }
 
-    func move(_ direction: Int) {
-        let component: Calendar.Component = viewMode == .year ? .year : viewMode == .month ? .month : .day
-        let step = viewMode == .week ? 7 : 1
-        selectDate(schedule.adding(component, value: direction * step, to: selectedDate))
+    /// Follows the month grid without losing the selected day when it is already in view.
+    func showMonth(_ month: Date) {
+        guard schedule.monthStart(containing: month) != currentMonth else { return }
+        let isThisMonth = schedule.monthStart(containing: today) == schedule.monthStart(containing: month)
+        selectDate(isThisMonth ? today : schedule.monthStart(containing: month))
     }
 
     func goToToday() {
@@ -127,7 +167,7 @@ final class CalendarViewModel {
         failedMonths.contains(schedule.monthKey(day))
     }
 
-    func load(forceRefresh: Bool = false) async {
+    func load(forceRefresh: Bool = false, showsProgress: Bool = true) async {
         let identifier = UUID()
         loadIdentifier = identifier
         loadError = nil
@@ -138,7 +178,7 @@ final class CalendarViewModel {
             isLoading = false
             return
         }
-        let visibleMonths = timelineDays.map { schedule.monthStart(containing: $0) }
+        let visibleMonths = viewMode == .month ? [] : timelineDays.map { schedule.monthStart(containing: $0) }
         let required = Array(Set(visibleMonths + [currentMonth])).sorted()
         let prefetchRadius = viewMode == .month ? 3 : 1
         let adjacent = (1...prefetchRadius).flatMap { distance in
@@ -152,7 +192,7 @@ final class CalendarViewModel {
         for key in Array(requests.keys) where !keys.contains(key) || forceRefresh {
             requests.removeValue(forKey: key)?.cancel()
         }
-        isLoading = required.contains { forceRefresh || !hasLoaded($0) }
+        isLoading = required.contains { forceRefresh && showsProgress || !hasLoaded($0) }
         if responses.isEmpty { state = .loading }
         defer { if loadIdentifier == identifier { isLoading = false } }
 
@@ -211,30 +251,18 @@ final class CalendarViewModel {
         isLoading = false
     }
 
-    func events(for day: Date) -> [CalendarEvent] {
-        merged.events.filter { schedule.contains($0, on: day) }.sorted {
-            if $0.allDay != $1.allDay { return $0.allDay }
-            return $0.startTime == $1.startTime ? $0.id < $1.id : $0.startTime < $1.startTime
-        }
+    func day(_ date: Date) -> CalendarDay {
+        itemsByDay[schedule.calendar.startOfDay(for: date)] ?? CalendarDay()
     }
 
-    func chores(for day: Date) -> [Chore] {
-        let key = schedule.dayKey(day)
-        return merged.chores.filter { $0.dueDate?.hasPrefix(key) == true }.sorted { $0.name < $1.name }
-    }
-
-    func meals(for day: Date) -> [MealPlan] {
-        let order = ["breakfast", "lunch", "dinner"]
-        return merged.meals.filter { $0.date == schedule.dayKey(day) }.sorted {
-            (order.firstIndex(of: $0.mealType) ?? 3) < (order.firstIndex(of: $1.mealType) ?? 3)
-        }
-    }
+    func events(for day: Date) -> [CalendarEvent] { self.day(day).events }
+    func chores(for day: Date) -> [Chore] { self.day(day).chores }
+    func meals(for day: Date) -> [MealPlan] { self.day(day).meals }
 
     func hasItems(for day: Date) -> Bool {
-        !events(for: day).isEmpty || !chores(for: day).isEmpty || !meals(for: day).isEmpty
+        let day = self.day(day)
+        return !day.events.isEmpty || !day.chores.isEmpty || !day.meals.isEmpty
     }
-
-    private var merged: CalendarResponse { combinedResponse }
 
     private func combined() -> CalendarResponse {
         let values = responses.keys.sorted { (responseVersions[$0] ?? 0) > (responseVersions[$1] ?? 0) }
@@ -252,7 +280,38 @@ final class CalendarViewModel {
     }
 
     private func publish() {
-        combinedResponse = combined()
-        state = .loaded(combinedResponse)
+        let response = combined()
+        itemsByDay = index(response)
+        state = .loaded(response)
+    }
+
+    /// Sorts the items into days once per load, so scrolling only looks them up.
+    private func index(_ response: CalendarResponse) -> [Date: CalendarDay] {
+        let months = responses.keys.sorted().compactMap { schedule.date(forDayKey: $0 + "-01") }
+        guard let first = months.first, let last = months.last else { return [:] }
+        let interval = DateInterval(start: first, end: schedule.adding(.month, value: 1, to: last))
+        var result: [Date: CalendarDay] = [:]
+        let events = response.events.sorted {
+            if $0.allDay != $1.allDay { return $0.allDay }
+            return $0.startTime == $1.startTime ? $0.id < $1.id : $0.startTime < $1.startTime
+        }
+        for event in events {
+            for day in schedule.days(occupiedBy: event, in: interval) {
+                result[day, default: CalendarDay()].events.append(event)
+            }
+        }
+        for chore in response.chores.sorted(by: { $0.name < $1.name }) {
+            guard let day = chore.dueDate.flatMap({ schedule.date(forDayKey: $0) }) else { continue }
+            result[day, default: CalendarDay()].chores.append(chore)
+        }
+        let order = ["breakfast", "lunch", "dinner"]
+        let meals = response.meals.sorted {
+            (order.firstIndex(of: $0.mealType) ?? 3) < (order.firstIndex(of: $1.mealType) ?? 3)
+        }
+        for meal in meals {
+            guard let day = schedule.date(forDayKey: meal.date) else { continue }
+            result[day, default: CalendarDay()].meals.append(meal)
+        }
+        return result
     }
 }

@@ -40,14 +40,107 @@ public struct CalendarSchedule {
         String(dayKey(date).prefix(7))
     }
 
+    /// The local start of the day named by a `yyyy-MM-dd` key. Anything after the date is ignored.
+    public func date(forDayKey key: String) -> Date? {
+        let parts = key.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var wireCalendar = Calendar(identifier: .gregorian)
+        wireCalendar.timeZone = calendar.timeZone
+        return wireCalendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+            .map { calendar.startOfDay(for: $0) }
+    }
+
     public func contains(_ event: CalendarEvent, on date: Date) -> Bool {
         let day = calendar.dateInterval(of: .day, for: date)!
-        let startTime = event.allDay ? localAllDayDate(event.startTime) : event.startTime
-        let endTime = event.endTime.map { event.allDay ? localAllDayDate($0) : $0 }
-        if let end = endTime, end > startTime {
+        let (startTime, endTime) = localTimes(event)
+        if let end = endTime {
             return startTime < day.end && end > day.start
         }
         return startTime >= day.start && startTime < day.end
+    }
+
+    /// The start of every day an event occupies, limited to `interval`.
+    public func days(occupiedBy event: CalendarEvent, in interval: DateInterval) -> [Date] {
+        let (startTime, endTime) = localTimes(event)
+        var day = calendar.startOfDay(for: max(startTime, interval.start))
+        guard let end = endTime else {
+            return startTime >= interval.start && startTime < interval.end ? [day] : []
+        }
+        var result: [Date] = []
+        while day < min(end, interval.end) {
+            result.append(day)
+            day = calendar.startOfDay(for: adding(.day, value: 1, to: day))
+        }
+        return result
+    }
+
+    /// Whether the month grid draws an event as one bar across its days. An evening
+    /// event that ends after midnight stays a normal item.
+    public func isMultiDay(_ event: CalendarEvent) -> Bool {
+        let (startTime, endTime) = localTimes(event)
+        guard let end = endTime, event.allDay || end.timeIntervalSince(startTime) >= 86_400 else { return false }
+        return end > calendar.dateInterval(of: .day, for: startTime)!.end
+    }
+
+    /// Start and end on the device's calendar. The end is nil unless it is after the start.
+    private func localTimes(_ event: CalendarEvent) -> (start: Date, end: Date?) {
+        let start = event.allDay ? localAllDayDate(event.startTime) : event.startTime
+        let end = event.endTime.map { event.allDay ? localAllDayDate($0) : $0 }
+        return (start, end.flatMap { $0 > start ? $0 : nil })
+    }
+
+    /// Arranges one week of the month grid. Multi-day events take the highest free
+    /// line across all their days, then single-day items fill the gaps in order.
+    /// A day with more items than `capacity` gives its last line to a hidden count.
+    public func weekLayout(days: [Date?], multiDayEvents: [CalendarEvent], itemCounts: [Int], capacity: Int) -> CalendarWeekLayout {
+        var occupied = Array(repeating: Set<Int>(), count: days.count)
+        var bars: [CalendarWeekBar] = []
+        let spans = multiDayEvents.compactMap { event -> (event: CalendarEvent, first: Int, last: Int)? in
+            let columns = days.indices.filter { index in days[index].map { contains(event, on: $0) } ?? false }
+            guard let first = columns.first, let last = columns.last else { return nil }
+            return (event, first, last)
+        }.sorted {
+            if $0.first != $1.first { return $0.first < $1.first }
+            if $0.last != $1.last { return $0.last > $1.last }
+            return $0.event.id < $1.event.id
+        }
+        for span in spans {
+            var line = 0
+            while (span.first...span.last).contains(where: { occupied[$0].contains(line) }) { line += 1 }
+            for column in span.first...span.last { occupied[column].insert(line) }
+            bars.append(CalendarWeekBar(
+                event: span.event, firstColumn: span.first, lastColumn: span.last, line: line,
+                continuesBefore: contains(span.event, on: adding(.day, value: -1, to: days[span.first]!)),
+                continuesAfter: contains(span.event, on: adding(.day, value: 1, to: days[span.last]!))
+            ))
+        }
+
+        var itemLines: [[Int]] = []
+        for column in days.indices {
+            var lines: [Int] = []
+            var line = 0
+            while lines.count < itemCounts[column] {
+                if !occupied[column].contains(line) { lines.append(line) }
+                line += 1
+            }
+            itemLines.append(lines)
+        }
+
+        let overflows = days.indices.map { column in
+            max(occupied[column].max() ?? -1, itemLines[column].last ?? -1) >= capacity
+        }
+        let visibleBars = bars.filter { bar in
+            bar.line < capacity - 1
+                || bar.line == capacity - 1 && !(bar.firstColumn...bar.lastColumn).contains { overflows[$0] }
+        }
+        let hiddenCounts = days.indices.map { column in
+            let limit = overflows[column] ? capacity - 1 : capacity
+            let hiddenItems = itemLines[column].filter { $0 >= limit }.count
+            let covers = { (bar: CalendarWeekBar) in bar.firstColumn <= column && column <= bar.lastColumn }
+            itemLines[column].removeAll { $0 >= limit }
+            return hiddenItems + bars.filter(covers).count - visibleBars.filter(covers).count
+        }
+        return CalendarWeekLayout(bars: visibleBars, itemLines: itemLines, hiddenCounts: hiddenCounts)
     }
 
     private func localAllDayDate(_ date: Date) -> Date {
@@ -109,4 +202,22 @@ public struct CalendarPlacement: Identifiable {
     public let endMinute: Double
     public let column: Int
     public let columnCount: Int
+}
+
+/// One week's segment of a multi-day event in the month grid.
+public struct CalendarWeekBar: Identifiable {
+    public var id: String { event.id }
+    public let event: CalendarEvent
+    public let firstColumn: Int
+    public let lastColumn: Int
+    public let line: Int
+    public let continuesBefore: Bool
+    public let continuesAfter: Bool
+}
+
+public struct CalendarWeekLayout {
+    public let bars: [CalendarWeekBar]
+    /// The line for each visible single-day item, by column. Later items are hidden.
+    public let itemLines: [[Int]]
+    public let hiddenCounts: [Int]
 }

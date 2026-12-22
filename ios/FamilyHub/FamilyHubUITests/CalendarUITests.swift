@@ -46,7 +46,7 @@ final class CalendarUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["calendar-item-\(identifier)"].exists)
         }
         app.descendants(matching: .any)["calendar-item-meal-2026-03-15-lunch"].swipeUp()
-        XCTAssertTrue(app.descendants(matching: .any)["calendar-item-meal-2026-03-15-dinner"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["calendar-item-meal-2026-03-15-dinner"].waitForExistence(timeout: 5))
 
         app.buttons["calendar-all-day-done"].tap()
         XCTAssertTrue(app.otherElements["calendar-timeline"].waitForExistence(timeout: 5))

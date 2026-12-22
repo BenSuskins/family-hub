@@ -80,6 +80,11 @@ jobs:
           echo "Testing on $name ($udid)"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
+      # The first UI tests time out on launch if the simulator is still booting.
+      - name: Boot the simulator
+        timeout-minutes: 10
+        run: xcrun simctl bootstatus "${{ steps.simulator.outputs.udid }}" -b
+
       - name: Test
         timeout-minutes: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 12 || 55 }}
         run: |
@@ -118,7 +123,7 @@ jobs:
             -project ios/FamilyHub/FamilyHub.xcodeproj \
             -scheme FamilyHub \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
-            -parallel-testing-worker-count 1 \
+            -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance "$allowance" \
             -maximum-test-execution-time-allowance "$allowance" \

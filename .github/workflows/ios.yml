@@ -1,11 +1,8 @@
 name: iOS CI
 
 on:
-  push:
-    branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml', '.github/scripts/ios-*']
-  pull_request:
-    paths: ['ios/**', '.github/workflows/ios.yml', '.github/scripts/ios-*']
+  # ci.yml calls this for pull requests and pushes to main that touch iOS.
+  workflow_call:
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:

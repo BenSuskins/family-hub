@@ -89,7 +89,7 @@ Create or refresh a versioned image set with `./render.sh <version>` after captu
 | `05-inventory.png` | Inventory overview |
 | `06-calendar.png` | Family calendar |
 | `07-chores.png` | Chore list |
-| `08-household.png` | Household overview |
+| `08-household.png` | More tab with shopping, inventory and chores |
 | `09-shopping.png` | Shared shopping list |
 | `10-commute.png` | Sample Southend Central → London Liverpool Street train board |
 

@@ -2,10 +2,8 @@ import SwiftUI
 import FamilyHubKit
 
 struct ShoppingListView: View {
-    let apiClient: any APIClientProtocol
     @State private var model: ShoppingViewModel
     @State private var inventoryModel: InventoryViewModel
-    private let isHouseholdHome: Bool
     @State private var newName = ""
     @State private var renameID: String?
     @State private var renameDraft = ""
@@ -17,94 +15,63 @@ struct ShoppingListView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isVisible = false
 
-    init(apiClient: any APIClientProtocol, isHouseholdHome: Bool = false, model: ShoppingViewModel? = nil) {
-        self.apiClient = apiClient
-        self.isHouseholdHome = isHouseholdHome
+    init(apiClient: any APIClientProtocol, model: ShoppingViewModel? = nil) {
         _model = State(wrappedValue: model ?? ShoppingViewModel(apiClient: apiClient))
         _inventoryModel = State(wrappedValue: InventoryViewModel(apiClient: apiClient))
     }
 
     var body: some View {
         List {
-            if isOverview {
+            if !model.canEdit {
                 Section {
-                    Text("The shopping list and your stock.").foregroundStyle(AppTheme.secondary)
+                    if let date = model.capturedAt {
+                        Label("Read-only copy", systemImage: "wifi.slash")
+                        Text("Last updated \(date.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption).foregroundStyle(AppTheme.secondary)
+                    } else {
+                        if model.isLoading || !model.hasAttemptedLoad {
+                            ProgressView("Loading shopping list")
+                        } else {
+                            Text("Shopping list unavailable.")
+                        }
+                    }
+                    Button("Refresh") { Task { await model.load() } }
+                }.listRowBackground(AppTheme.surface)
+            }
+            if model.canEdit || model.capturedAt != nil {
+                Section {
+                    Text("\(model.remainingCount) \(model.remainingCount == 1 ? "item" : "items") to buy")
+                        .font(.subheadline).foregroundStyle(AppTheme.secondary)
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }.listRowBackground(Color.clear)
                 Section {
-                    NavigationLink(value: HouseholdDestination.shopping) {
-                        FeatureEntryLabel(title: "Shopping list", subtitle: shoppingSummary, systemImage: "cart")
+                    HStack {
+                        Button {
+                            if newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { addFocused = true }
+                            else { add() }
+                        } label: { Image(systemName: "plus").font(.title2) }
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel("Add item")
+                        .buttonStyle(.borderless)
+                        TextField("Item name", text: $newName, prompt: Text("Add an item"))
+                            .focused($addFocused)
+                            .accessibilityLabel("Item name")
+                            .accessibilityIdentifier("Item name")
+                            .submitLabel(.done)
+                            .onSubmit { add() }
                     }
-                    .accessibilityLabel("Shopping list")
-                    .accessibilityHint(shoppingSummary)
-                    NavigationLink(value: HouseholdDestination.inventory) {
-                        FeatureEntryLabel(title: "Inventory", subtitle: inventorySummary, systemImage: "cabinet")
-                    }
-                    .accessibilityLabel("Inventory")
-                    .accessibilityHint(inventorySummary)
+                    .disabled(!model.canEdit || model.changingIDs.contains("new-item"))
                 }.listRowBackground(AppTheme.surface)
-                inventorySection
-            } else {
-                if !model.canEdit {
-                    Section {
-                        if let date = model.capturedAt {
-                            Label("Read-only copy", systemImage: "wifi.slash")
-                            Text("Last updated \(date.formatted(date: .abbreviated, time: .shortened))")
-                                .font(.caption).foregroundStyle(AppTheme.secondary)
-                        } else {
-                            if model.isLoading || !model.hasAttemptedLoad {
-                                ProgressView("Loading shopping list")
-                            } else {
-                                Text("Shopping list unavailable.")
-                            }
-                        }
-                        Button("Refresh") { Task { await model.load() } }
-                    }.listRowBackground(AppTheme.surface)
-                }
-                if model.canEdit || model.capturedAt != nil {
-                    Section {
-                        Text("\(model.remainingCount) \(model.remainingCount == 1 ? "item" : "items") to buy")
-                            .font(.subheadline).foregroundStyle(AppTheme.secondary)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                    }.listRowBackground(Color.clear)
-                    Section {
-                        HStack {
-                            Button {
-                                if newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { addFocused = true }
-                                else { add() }
-                            } label: { Image(systemName: "plus").font(.title2) }
-                            .frame(minWidth: 44, minHeight: 44)
-                            .accessibilityLabel("Add item")
-                            .buttonStyle(.borderless)
-                            TextField("Item name", text: $newName, prompt: Text("Add an item"))
-                                .focused($addFocused)
-                                .accessibilityLabel("Item name")
-                                .accessibilityIdentifier("Item name")
-                                .submitLabel(.done)
-                                .onSubmit { add() }
-                        }
-                        .disabled(!model.canEdit || model.changingIDs.contains("new-item"))
-                    }.listRowBackground(AppTheme.surface)
-                    Section {
-                        if model.visibleItems.isEmpty { Text("The list is empty.").foregroundStyle(AppTheme.secondary) }
-                        ForEach(model.visibleItems) { row($0) }
-                    }.listRowBackground(AppTheme.surface)
-                }
-                if isHouseholdHome {
-                    Section {
-                        NavigationLink(value: HouseholdDestination.inventory) {
-                            FeatureEntryLabel(title: "Inventory", subtitle: inventorySummary, systemImage: "cabinet")
-                        }
-                        .accessibilityLabel("Inventory")
-                        .accessibilityHint(inventorySummary)
-                    }.listRowBackground(AppTheme.surface)
-                }
+                Section {
+                    if model.visibleItems.isEmpty { Text("The list is empty.").foregroundStyle(AppTheme.secondary) }
+                    ForEach(model.visibleItems) { row($0) }
+                }.listRowBackground(AppTheme.surface)
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: model.visibleItems.map(\.id))
         .listStyle(.insetGrouped)
         .appListStyle()
-        .navigationTitle(isHouseholdHome ? "Household" : "Shopping List")
+        .navigationTitle("Shopping List")
         .onReceive(NotificationCenter.default.publisher(for: .familyHubIntentChanged)) { _ in Task { await refresh() } }
         .refreshable { await refresh() }
         .errorAlert(Binding(
@@ -141,88 +108,6 @@ struct ShoppingListView: View {
         }
     }
 
-    private var shoppingSummary: String {
-        if model.capturedAt != nil { return "\(model.remainingCount) to buy" }
-        return model.hasAttemptedLoad ? "Shopping list unavailable" : "Loading shopping list"
-    }
-
-    private var inventorySummary: String {
-        switch inventoryModel.state {
-        case .idle, .loading: return "Checking stock…"
-        case .failed: return "Stock unavailable"
-        case .loaded:
-            let count = inventoryModel.totalRunningLow
-            if inventoryModel.areas.isEmpty { return "Track stock around your home" }
-            return count == 0 ? "All items in stock" : "\(count) \(count == 1 ? "item" : "items") running low"
-        }
-    }
-
-    @ViewBuilder
-    private var inventorySection: some View {
-        switch inventoryModel.state {
-        case .idle, .loading:
-            Section { ProgressView("Checking stock") }.listRowBackground(AppTheme.surface)
-        case .failed:
-            Section("Inventory") {
-                Text("Stock unavailable. Retry to check stock.")
-                    .foregroundStyle(AppTheme.secondary)
-                Button("Retry inventory") { Task { await inventoryModel.load() } }
-            }.listRowBackground(AppTheme.surface)
-        case .loaded:
-            if !inventoryModel.runningLow.isEmpty {
-                Section {
-                    ForEach(inventoryModel.runningLow.prefix(4)) { entry in
-                        lowStockRow(entry)
-                    }
-                } header: {
-                    let layout = dynamicTypeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                        : AnyLayout(HStackLayout())
-                    layout {
-                        Text("Running low").font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
-                        if !dynamicTypeSize.isAccessibilitySize { Spacer() }
-                        if !isHouseholdHome {
-                            NavigationLink("Inventory", value: HouseholdDestination.inventory).frame(minHeight: 44)
-                        }
-                    }.textCase(nil)
-                }.listRowBackground(AppTheme.surface)
-            }
-        }
-    }
-
-    private func lowStockRow(_ entry: RunningLowItem) -> some View {
-        let isOnList = model.items.contains { !$0.purchased && $0.inventoryItemID == entry.item.id }
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            NavigationLink {
-                AreaDetailView(areaID: entry.area.id, viewModel: inventoryModel)
-            } label: {
-                HStack(spacing: 12) {
-                    AreaIconTile(area: entry.area).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.item.name).foregroundStyle(AppTheme.ink)
-                        Text(entry.area.name + " · " + entry.item.statusLabel + " · Low")
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.secondary)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Button {
-                Task { await model.addInventoryItem(entry.item) }
-            } label: {
-                Image(systemName: isOnList ? "checkmark.circle" : "plus.circle.fill")
-                    .font(.title2)
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(isOnList ? "\(entry.item.name) is on the shopping list" : "Add \(entry.item.name) to shopping list")
-            .disabled(isOnList || !model.canEdit || model.isChanging)
-        }
-    }
-
     private func refresh() async {
         await model.load()
         await inventoryModel.load()
@@ -235,8 +120,6 @@ struct ShoppingListView: View {
             if model.error == nil { newName = ""; addFocused = false }
         }
     }
-
-    private var isOverview: Bool { isHouseholdHome && UIDevice.current.userInterfaceIdiom == .phone }
 
     private func row(_ item: ShoppingItem) -> some View {
         VStack(alignment: .leading, spacing: 8) {

@@ -8,10 +8,10 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
         app.buttons["Try Demo"].tap()
 
-        XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.tabBars.buttons["Chores"].exists)
-        openChoresSettings(in: app)
-        closeChoresSettings(in: app)
+        openChores(in: app)
+        closeChores(in: app)
         selectFamilyTab("Goals", in: app)
         XCTAssertTrue(app.navigationBars["Goals"].waitForExistence(timeout: 5))
         let addRun = app.buttons["Add 1 to Go for a run"]
@@ -24,20 +24,23 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Meal plan"].waitForExistence(timeout: 5))
         app.buttons["Recipes"].tap()
         XCTAssertTrue(app.navigationBars["Recipes"].waitForExistence(timeout: 5))
-        selectFamilyTab("Household", in: app)
-        XCTAssertTrue(app.navigationBars["Household"].waitForExistence(timeout: 5))
+        selectFamilyTab("More", in: app)
+        XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
+        openShoppingListIfNeeded(in: app)
+        XCTAssertTrue(app.navigationBars["Shopping List"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["Inventory"].tap()
         XCTAssertTrue(app.navigationBars["Inventory"].waitForExistence(timeout: 5))
         selectFamilyTab("Food", in: app)
         XCTAssertTrue(app.navigationBars["Recipes"].waitForExistence(timeout: 5))
-        selectFamilyTab("Household", in: app)
+        selectFamilyTab("More", in: app)
         XCTAssertTrue(app.navigationBars["Inventory"].waitForExistence(timeout: 5))
         openTodayGoal(in: app)
     }
 
     @MainActor
     private func openTodayGoal(in app: XCUIApplication) {
-        selectFamilyTab("Today", in: app)
+        selectFamilyTab("Home", in: app)
         let run = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Go for a run")).firstMatch
         for _ in 0..<5 where !run.exists || !run.isHittable { app.swipeUp() }
         XCTAssertTrue(run.waitForExistence(timeout: 5))

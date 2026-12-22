@@ -82,10 +82,6 @@ final class ShoppingViewModel {
         _ = await change(id: "new-item") { try await self.apiClient.addShopping(name: name, inventoryItemID: nil) }
     }
 
-    func addInventoryItem(_ item: InventoryItem) async {
-        _ = await change(id: "new-" + item.id) { try await self.apiClient.addShopping(name: item.name, inventoryItemID: item.id) }
-    }
-
     func toggle(_ item: ShoppingItem) async -> ShoppingItem? {
         guard canEdit, !changingIDs.contains(item.id) || purchaseTasks[item.id] != nil,
               let current = items.first(where: { $0.id == item.id }) else { return nil }

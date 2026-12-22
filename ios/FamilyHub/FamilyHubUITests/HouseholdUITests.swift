@@ -26,8 +26,8 @@ final class HouseholdUITests: XCTestCase {
         forecast.lifetime = .keepAlways
         add(forecast)
         app.navigationBars.buttons["BackButton"].tap()
-        selectHousehold(in: app)
-        XCTAssertTrue(app.navigationBars["Household"].waitForExistence(timeout: 5))
+        selectFamilyTab("More", in: app)
+        XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         openShoppingListIfNeeded(in: app)
         let field = app.textFields["Item name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -126,15 +126,4 @@ private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardTop ? 0.75 : 0.45))
         start.press(forDuration: 0.05, thenDragTo: end)
     }
-}
-
-@MainActor
-private func selectHousehold(in app: XCUIApplication) {
-    let tabs = app.tabBars.buttons.matching(NSPredicate(format: "label == %@", "Household")).allElementsBoundByIndex
-    if let tab = tabs.first(where: { $0.isHittable }) { tab.tap(); return }
-    let buttons = app.buttons.matching(NSPredicate(format: "label == %@", "Household")).allElementsBoundByIndex
-    if let button = buttons.first(where: { $0.isHittable }) { button.tap(); return }
-    let sidebar = app.buttons["ToggleSideBar"]
-    if sidebar.exists && sidebar.isHittable { sidebar.tap() }
-    app.collectionViews.staticTexts["Household"].tap()
 }

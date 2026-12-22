@@ -5,13 +5,11 @@ import FamilyHubKit
 
 struct ProfileView: View {
     let apiClient: any APIClientProtocol
-    @Bindable var navigation: AppNavigation
 
     @Environment(AuthManager.self) private var authManager
     @Environment(ConfigStore.self) private var configStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showChores = false
     @State private var currentUser: User?
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var photoToCrop: UIImage?
@@ -29,7 +27,6 @@ struct ProfileView: View {
         NavigationStack {
             List {
                 profileSection
-                choresSection
                 appSection
                 if isAdmin { adminSection }
                 Section("About") {
@@ -60,15 +57,8 @@ struct ProfileView: View {
                     }
                 }
             }
-            .navigationDestination(isPresented: $showChores) {
-                ChoresListView(apiClient: apiClient)
-            }
             .task {
-                showChores = navigation.choreRequestID != nil
                 currentUser = try? await apiClient.fetchMe()
-            }
-            .onChange(of: navigation.choreRequestID) { _, request in
-                if request != nil { showChores = true }
             }
             .onChange(of: photoPickerItem) { _, item in
                 guard let item else { return }
@@ -123,18 +113,6 @@ struct ProfileView: View {
                 }
                 .disabled(isUploadingAvatar)
             }
-        }
-        .listRowBackground(AppTheme.surface)
-    }
-
-    private var choresSection: some View {
-        Section("Family") {
-            NavigationLink {
-                ChoresListView(apiClient: apiClient)
-            } label: {
-                FeatureEntryLabel(title: "Chores", subtitle: "Manage household chores", systemImage: "checklist")
-            }
-            .accessibilityIdentifier("Chores settings")
         }
         .listRowBackground(AppTheme.surface)
     }
@@ -204,12 +182,6 @@ struct ProfileView: View {
             } label: {
                 FeatureEntryLabel(title: "Home location", subtitle: "Weather and departure times", systemImage: "mappin.and.ellipse")
             }.accessibilityLabel("Home location")
-
-            NavigationLink {
-                FamilyBroadcastView(apiClient: apiClient)
-            } label: {
-                FeatureEntryLabel(title: "Send family message", subtitle: "Message all registered iPhones", systemImage: "megaphone")
-            }.accessibilityIdentifier("Family message")
 
             NavigationLink {
                 CategoriesView(apiClient: apiClient)

@@ -28,11 +28,11 @@ final class CommuteUITests: XCTestCase {
         app.navigationBars.buttons["BackButton"].tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["To work"].waitForNonExistence(timeout: 5))
-        for tab in ["Calendar", "Food", "Household"] {
+        for tab in ["Calendar", "Food", "Goals", "More"] {
             selectFamilyTab(tab, in: app)
-            XCTAssertFalse(app.buttons["Open profile"].exists, "Only Today exposes Settings")
+            XCTAssertFalse(app.buttons["Open profile"].exists, "Only Home exposes Settings")
         }
-        selectFamilyTab("Today", in: app)
+        selectFamilyTab("Home", in: app)
         XCTAssertTrue(app.buttons["Open profile"].exists)
     }
 

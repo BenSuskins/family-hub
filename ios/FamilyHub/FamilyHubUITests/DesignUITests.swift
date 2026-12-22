@@ -71,7 +71,7 @@ final class DesignUITests: XCTestCase {
     private func inspectCalendarAndChores(in app: XCUIApplication) {
         select("Calendar", in: app)
         capture(app, "calendar")
-        openChoresSettings(in: app)
+        openChores(in: app)
         capture(app, "chores")
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vacuum living room")).firstMatch, in: app)
         capture(app, "chore-detail")
@@ -79,7 +79,7 @@ final class DesignUITests: XCTestCase {
         tap(app.buttons["New Chore"], in: app)
         capture(app, "chore-form")
         tap(app.buttons["Cancel"], in: app)
-        closeChoresSettings(in: app)
+        closeChores(in: app)
     }
 
     @MainActor
@@ -115,11 +115,11 @@ final class DesignUITests: XCTestCase {
 
     @MainActor
     private func inspectHousehold(in app: XCUIApplication) {
-        select("Household", in: app)
-        capture(app, "household-overview")
+        select("More", in: app)
+        capture(app, "more")
         openShoppingListIfNeeded(in: app)
         capture(app, "shopping")
-        if UIDevice.current.userInterfaceIdiom == .phone { back(app) }
+        back(app)
         tap(app.buttons["Inventory"], in: app)
         capture(app, "inventory")
         tap(app.buttons["New Area"], in: app)

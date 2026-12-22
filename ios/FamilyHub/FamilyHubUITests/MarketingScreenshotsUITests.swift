@@ -58,10 +58,10 @@ final class MarketingScreenshotsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 5))
         capture(app, named: "06-calendar", suffix: suffix)
 
-        openChoresSettings(in: app)
+        openChores(in: app)
         XCTAssertTrue(app.navigationBars["Chores"].waitForExistence(timeout: 5))
         capture(app, named: "07-chores", suffix: suffix)
-        closeChoresSettings(in: app)
+        closeChores(in: app)
     }
 
     @MainActor
@@ -91,14 +91,14 @@ final class MarketingScreenshotsUITests: XCTestCase {
 
     @MainActor
     private func captureHousehold(in app: XCUIApplication, suffix: String?) {
-        selectFamilyTab("Household", in: app)
-        XCTAssertTrue(app.navigationBars["Household"].waitForExistence(timeout: 5))
+        selectFamilyTab("More", in: app)
+        XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         capture(app, named: "08-household", suffix: suffix)
         openShoppingListIfNeeded(in: app)
         XCTAssertTrue(app.textFields["Item name"].waitForExistence(timeout: 5))
         capture(app, named: "09-shopping", suffix: suffix)
 
-        selectFamilyTab("Household", in: app)
+        selectFamilyTab("More", in: app)
         let inventory = app.buttons["Inventory"]
         XCTAssertTrue(inventory.waitForExistence(timeout: 5))
         inventory.tap()

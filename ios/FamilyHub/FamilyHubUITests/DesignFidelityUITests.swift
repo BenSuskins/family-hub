@@ -68,7 +68,7 @@ final class DesignFidelityUITests: XCTestCase {
     func testInventoryFilterKeepsShoppingAndStockActionsAvailable() {
         continueAfterFailure = false
         let app = launchDemo()
-        selectFamilyTab("Household", in: app)
+        selectFamilyTab("More", in: app)
         app.buttons["Inventory"].tap()
         capture(app, "inventory-soft-icons")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Laundry cupboard")).firstMatch.tap()
@@ -137,14 +137,14 @@ final class DesignFidelityUITests: XCTestCase {
         reveal(create, in: app)
         app.swipeUp()
         XCTAssertTrue(create.isHittable)
-        XCTAssertLessThanOrEqual(create.frame.maxY, app.buttons["Today"].frame.minY)
+        XCTAssertLessThanOrEqual(create.frame.maxY, app.buttons["Home"].frame.minY)
         capture(app, "recipes-floating-tabs-last-row")
-        selectFamilyTab("Household", in: app)
+        selectFamilyTab("More", in: app)
         openShoppingListIfNeeded(in: app)
         let field = app.textFields["Item name"]
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Today"].isHittable)
+        XCTAssertFalse(app.buttons["Home"].isHittable)
         capture(app, "shopping-keyboard-no-tabs")
     }
 
@@ -170,7 +170,7 @@ final class DesignFidelityUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.buttons["Previous step"].frame.width, 280)
         capture(app, "large-cooking-progress")
         app.buttons["Close"].tap()
-        selectFamilyTab("Household", in: app)
+        selectFamilyTab("More", in: app)
         reveal(app.buttons["Inventory"], in: app)
         app.buttons["Inventory"].tap()
         let area = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Laundry cupboard")).firstMatch

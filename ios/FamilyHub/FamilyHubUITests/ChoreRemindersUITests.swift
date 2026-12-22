@@ -35,9 +35,8 @@ final class ChoreRemindersUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
         app.buttons["Try Demo"].tap()
-        XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 10))
-        app.buttons["Open profile"].tap()
-        app.swipeUp()
+        selectFamilyTab("More", in: app)
+        XCTAssertTrue(app.buttons["Family message"].waitForExistence(timeout: 5))
         app.buttons["Family message"].tap()
         XCTAssertTrue(app.navigationBars["Family message"].waitForExistence(timeout: 5))
         let send = app.buttons["Send to Family"]

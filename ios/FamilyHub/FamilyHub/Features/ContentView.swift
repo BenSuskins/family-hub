@@ -2,22 +2,21 @@ import SwiftUI
 import FamilyHubKit
 
 enum AppTab: CaseIterable {
-    case today, calendar, food, household, goals
+    case today, calendar, food, goals, more
 }
 enum FoodDestination: Hashable { case mealPlan, recipes }
 enum GoalsDestination: Hashable { case detail(String), past }
-enum HouseholdDestination: Hashable { case shopping, inventory }
+enum MoreDestination: Hashable { case shopping, inventory, chores, familyMessage }
 
 @Observable
 final class AppNavigation {
     var selectedTab: AppTab = .today
-    var choreRequestID: UUID?
     var dismissSettingsID = UUID()
     var foodPath: [FoodDestination] = []
     var goalsPath: [GoalsDestination] = []
     /// Set when a notification asks for the check-in, and cleared once it opens.
     var goalCheckInID: UUID?
-    var householdPath: [HouseholdDestination] = []
+    var morePath: [MoreDestination] = []
     private(set) var rootRefreshIDs: [AppTab: UUID] = [:]
 
     // Avoid the Swift 6 isolated deinit runtime crash in synchronous callers.
@@ -32,7 +31,7 @@ final class AppNavigation {
             switch tab {
             case .food: foodPath = []
             case .goals: goalsPath = []
-            case .household: householdPath = []
+            case .more: morePath = []
             default: break
             }
             return
@@ -49,8 +48,9 @@ final class AppNavigation {
         guard url.scheme == "familyhub" else { return }
         switch url.host {
         case "chores":
-            selectedTab = .today
-            choreRequestID = UUID()
+            dismissSettingsID = UUID()
+            morePath = [.chores]
+            selectedTab = .more
         case "today":
             dismissSettingsID = UUID()
             rootRefreshIDs[.today] = UUID()
@@ -86,7 +86,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: Binding(get: { navigation.selectedTab }, set: { navigation.select($0) })) {
-            Tab("Today", systemImage: "house", value: AppTab.today) {
+            Tab("Home", systemImage: "house", value: AppTab.today) {
                 HomeView(apiClient: apiClient, navigation: navigation, goals: goalsModel)
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
@@ -103,19 +103,21 @@ struct ContentView: View {
                     }
                 }
             }
-            Tab("Household", systemImage: "cabinet", value: AppTab.household) {
-                NavigationStack(path: $navigation.householdPath) {
-                    ShoppingListView(apiClient: apiClient, isHouseholdHome: true, model: shoppingModel)
-                    .navigationDestination(for: HouseholdDestination.self) { destination in
+            Tab("Goals", systemImage: "target", value: AppTab.goals) {
+                GoalsView(model: goalsModel, navigation: navigation)
+            }
+            Tab("More", systemImage: "ellipsis.circle", value: AppTab.more) {
+                NavigationStack(path: $navigation.morePath) {
+                    MoreView(apiClient: apiClient, shopping: shoppingModel)
+                    .navigationDestination(for: MoreDestination.self) { destination in
                         switch destination {
                         case .shopping: ShoppingListView(apiClient: apiClient, model: shoppingModel)
                         case .inventory: InventoryHomeView(apiClient: apiClient)
+                        case .chores: ChoresListView(apiClient: apiClient)
+                        case .familyMessage: FamilyBroadcastView(apiClient: apiClient)
                         }
                     }
                 }
-            }
-            Tab("Goals", systemImage: "target", value: AppTab.goals) {
-                GoalsView(model: goalsModel, navigation: navigation)
             }
         }
         .modifier(AdaptiveTabStyle())

@@ -14,13 +14,13 @@ final class AppNavigationTests: XCTestCase {
     func testTodayAndCalendarLinksPreserveOtherGroups() {
         let navigation = AppNavigation()
         navigation.foodPath = [.recipes]
-        navigation.householdPath = [.shopping]
+        navigation.morePath = [.shopping]
         navigation.open(URL(string: "familyhub://calendar")!)
         XCTAssertEqual(navigation.selectedTab, .calendar)
         navigation.open(URL(string: "familyhub://today")!)
         XCTAssertEqual(navigation.selectedTab, .today)
         XCTAssertEqual(navigation.foodPath, [.recipes])
-        XCTAssertEqual(navigation.householdPath, [.shopping])
+        XCTAssertEqual(navigation.morePath, [.shopping])
     }
 
     func testSelectingFoodAgainReturnsToFoodOverview() {
@@ -45,26 +45,38 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertEqual(navigation.foodPath, [.recipes])
     }
 
-    func testSelectingHouseholdAgainReturnsToHouseholdOverview() {
+    func testSelectingMoreAgainReturnsToTheList() {
         let navigation = AppNavigation()
-        navigation.selectedTab = .household
-        navigation.householdPath = [.inventory]
+        navigation.selectedTab = .more
+        navigation.morePath = [.inventory]
 
-        navigation.select(.household)
+        navigation.select(.more)
 
-        XCTAssertEqual(navigation.selectedTab, .household)
-        XCTAssertEqual(navigation.householdPath, [])
+        XCTAssertEqual(navigation.selectedTab, .more)
+        XCTAssertEqual(navigation.morePath, [])
     }
 
-    func testSwitchingAwayFromHouseholdPreservesItsNavigationPath() {
+    func testSwitchingAwayFromMorePreservesItsNavigationPath() {
         let navigation = AppNavigation()
-        navigation.selectedTab = .household
-        navigation.householdPath = [.inventory]
+        navigation.selectedTab = .more
+        navigation.morePath = [.inventory]
 
         navigation.select(.calendar)
-        navigation.select(.household)
+        navigation.select(.more)
 
-        XCTAssertEqual(navigation.householdPath, [.inventory])
+        XCTAssertEqual(navigation.morePath, [.inventory])
+    }
+
+    func testChoreLinkClosesSettingsAndOpensChoresInMore() throws {
+        let navigation = AppNavigation()
+        navigation.morePath = [.inventory]
+        let settingsID = navigation.dismissSettingsID
+
+        navigation.open(try XCTUnwrap(URL(string: "familyhub://chores")))
+
+        XCTAssertEqual(navigation.selectedTab, .more)
+        XCTAssertEqual(navigation.morePath, [.chores])
+        XCTAssertNotEqual(navigation.dismissSettingsID, settingsID)
     }
 
     func testCheckInNotificationOpensTheGoalsTab() {

@@ -542,6 +542,10 @@ func checkShoppingTransactionRollbackContract(t *testing.T, backend string, stag
 	if err == nil {
 		t.Fatal("expected injected failure")
 	}
+	checkRolledBack(t, stage, fixture, ctx, item)
+}
+
+func checkRolledBack(t *testing.T, stage string, fixture transactionFixture, ctx context.Context, item domain.Item) {
 	list, err := fixture.service.List(ctx)
 	if err != nil || len(list) != 1 || list[0].Purchased != item.Purchased || list[0].Restocked || list[0].Version != item.Version {
 		t.Fatalf("item after rollback = %+v, %v", list, err)
@@ -550,15 +554,11 @@ func checkShoppingTransactionRollbackContract(t *testing.T, backend string, stag
 	if err != nil || stock.Quantity != 5 {
 		t.Fatalf("stock after rollback = %+v, %v", stock, err)
 	}
-	purchaseID := ""
+	purchaseID, wantCount := "", 0
 	if item.PurchaseID != nil {
-		purchaseID = *item.PurchaseID
+		purchaseID, wantCount = *item.PurchaseID, 1
 	}
 	count, claimed, err := fixture.purchases(purchaseID)
-	wantCount := 0
-	if stage != "save" {
-		wantCount = 1
-	}
 	if err != nil || count != wantCount || claimed {
 		t.Fatalf("purchase after rollback count=%d claimed=%v err=%v", count, claimed, err)
 	}

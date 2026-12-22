@@ -60,6 +60,10 @@ func TestChoreDefinitionsSeparateSetupTasksAndHistory(t *testing.T) {
 	if len(tasks) != 1 || definition.CurrentTask == nil {
 		t.Fatalf("expected one task: %+v", tasks)
 	}
+	checkDefinitionEdits(t, call, definition)
+}
+
+func checkDefinitionEdits(t *testing.T, call func(method string, path string, body string, status int) []byte, definition choreapp.ChoreDefinition) {
 	owner := *definition.CurrentTask.AssignedToUserID
 	call("PUT", "/api/chore-definitions/"+definition.ID, `{"name":"Empty bins","dueDate":"2030-01-01","recurrenceType":"daily","recurrenceCount":2}`, 200)
 	assert.NoError(t, json.Unmarshal(call("GET", "/api/chore-definitions/"+definition.ID, "", 200), &definition))
@@ -74,6 +78,10 @@ func TestChoreDefinitionsSeparateSetupTasksAndHistory(t *testing.T) {
 		t.Fatal("skip did not create successor")
 	}
 	call("POST", "/api/chores/"+definition.CurrentTask.ID+"/complete", "", 204)
+	checkFinishedDefinition(t, call, definition)
+}
+
+func checkFinishedDefinition(t *testing.T, call func(method string, path string, body string, status int) []byte, definition choreapp.ChoreDefinition) {
 	var active []choreapp.ChoreDefinition
 	assert.NoError(t, json.Unmarshal(call("GET", "/api/chore-definitions", "", 200), &active))
 	if len(active) != 0 {

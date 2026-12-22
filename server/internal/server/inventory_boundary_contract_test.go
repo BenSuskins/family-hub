@@ -50,6 +50,10 @@ func TestOpenAPIInventoryBoundaryContract(t *testing.T) {
 	}
 	var areaID string
 	assert.NoError(t, json.Unmarshal(area["ID"], &areaID))
+	checkInventoryItemBoundary(t, fixture, request, area, areaID)
+}
+
+func checkInventoryItemBoundary(t *testing.T, fixture *contractFixture, request func(method string, path string, token string, body string) *httptest.ResponseRecorder, area map[string]json.RawMessage, areaID string) {
 	itemResponse := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/inventory/areas/"+areaID+"/items", "member", `{"name":"Milk","trackingMode":"count","quantity":3}`, true)
 	var item map[string]json.RawMessage
 	assert.NoError(t, json.Unmarshal(itemResponse.Body.Bytes(), &item))
@@ -76,6 +80,10 @@ func TestOpenAPIInventoryBoundaryContract(t *testing.T) {
 			t.Fatalf("%s %s: got %d want %d: %s", example.method, example.path, response.Code, example.status, response.Body.String())
 		}
 	}
+	checkDisplayStock(t, fixture, area, areaID, item, itemID)
+}
+
+func checkDisplayStock(t *testing.T, fixture *contractFixture, area map[string]json.RawMessage, areaID string, item map[string]json.RawMessage, itemID string) {
 	displayUpdate := fixture.expect(t, http.StatusOK, http.MethodPut, "/api/display/inventory/items/"+itemID+"/stock", "display", `{"quantityDelta":-2}`, true)
 	assert.NoError(t, json.Unmarshal(displayUpdate.Body.Bytes(), &item))
 	if string(item["Quantity"]) != "1" {

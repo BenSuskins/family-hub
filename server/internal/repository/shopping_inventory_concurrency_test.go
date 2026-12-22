@@ -41,23 +41,13 @@ func TestRestockAndStockChangePreserveBothUpdates(t *testing.T) {
 		}
 		quantity, delta := 2, int64(3)
 		request := shoppingdomain.Restock{PurchaseID: *entry.PurchaseID, Quantity: &quantity}
-		start := make(chan struct{})
-		results := make(chan error, 2)
-		go func() { <-start; _, err := shopping.Restock(ctx, entry.ID, request); results <- err }()
-		go func() {
-			<-start
-			_, err := stock.Update(ctx, item.ID, inventorydomain.StockChange{QuantityDelta: &delta})
-			results <- err
-		}()
-		close(start)
-		for range 2 {
-			select {
-			case err := <-results:
-				assert.NoError(t, err)
-			case <-ctx.Done():
-				t.Fatalf("concurrent operations did not finish: %v", ctx.Err())
-			}
-		}
+		runTogether(ctx, t,
+			func() error { _, err := shopping.Restock(ctx, entry.ID, request); return err },
+			func() error {
+				_, err := stock.Update(ctx, item.ID, inventorydomain.StockChange{QuantityDelta: &delta})
+				return err
+			},
+		)
 		updated, err := inventory.FindItemByID(ctx, item.ID)
 		if err != nil || updated.Quantity != 10 {
 			t.Fatalf("stock %+v: %v", updated, err)
@@ -66,6 +56,24 @@ func TestRestockAndStockChangePreserveBothUpdates(t *testing.T) {
 		updated, err = inventory.FindItemByID(ctx, item.ID)
 		if err != nil || updated.Quantity != 10 {
 			t.Fatalf("repeated restock changed stock %+v: %v", updated, err)
+		}
+	}
+}
+
+func runTogether(ctx context.Context, t *testing.T, operations ...func() error) {
+	t.Helper()
+	start := make(chan struct{})
+	results := make(chan error, len(operations))
+	for _, operation := range operations {
+		go func() { <-start; results <- operation() }()
+	}
+	close(start)
+	for range operations {
+		select {
+		case err := <-results:
+			assert.NoError(t, err)
+		case <-ctx.Done():
+			t.Fatalf("concurrent operations did not finish: %v", ctx.Err())
 		}
 	}
 }

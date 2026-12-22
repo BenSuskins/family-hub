@@ -21,66 +21,18 @@ type validateExternalURLCase struct {
 
 func TestValidateExternalURL(t *testing.T) {
 	tests := []validateExternalURLCase{
-		{
-			name:    "valid HTTPS URL",
-			url:     "https://8.8.8.8/recipe",
-			wantErr: false,
-		},
-		{
-			name:    "valid HTTP URL",
-			url:     "http://8.8.8.8/recipe",
-			wantErr: false,
-		},
-		{
-			name:    "localhost blocked",
-			url:     "http://localhost:8080/secret",
-			wantErr: true,
-		},
-		{
-			name:    "127.0.0.1 blocked",
-			url:     "http://127.0.0.1/secret",
-			wantErr: true,
-		},
-		{
-			name:    "cloud metadata IP blocked",
-			url:     "http://169.254.169.254/latest/meta-data/",
-			wantErr: true,
-		},
-		{
-			name:    "private 10.x blocked",
-			url:     "http://10.0.0.1/internal",
-			wantErr: true,
-		},
-		{
-			name:    "private 192.168.x blocked",
-			url:     "http://192.168.1.1/internal",
-			wantErr: true,
-		},
-		{
-			name:    "private 172.16.x blocked",
-			url:     "http://172.16.0.1/internal",
-			wantErr: true,
-		},
-		{
-			name:    "FTP scheme blocked",
-			url:     "ftp://example.com/file",
-			wantErr: true,
-		},
-		{
-			name:    "file scheme blocked",
-			url:     "file:///etc/passwd",
-			wantErr: true,
-		},
-		{
-			name:    "empty URL blocked",
-			url:     "",
-			wantErr: true,
-		},
-		{
-			name:    "metadata.google.internal blocked",
-			url:     "http://metadata.google.internal/computeMetadata/v1/",
-			wantErr: true,
-		},
+		{"valid HTTPS URL", "https://8.8.8.8/recipe", false},
+		{"valid HTTP URL", "http://8.8.8.8/recipe", false},
+		{"localhost blocked", "http://localhost:8080/secret", true},
+		{"127.0.0.1 blocked", "http://127.0.0.1/secret", true},
+		{"cloud metadata IP blocked", "http://169.254.169.254/latest/meta-data/", true},
+		{"private 10.x blocked", "http://10.0.0.1/internal", true},
+		{"private 192.168.x blocked", "http://192.168.1.1/internal", true},
+		{"private 172.16.x blocked", "http://172.16.0.1/internal", true},
+		{"FTP scheme blocked", "ftp://example.com/file", true},
+		{"file scheme blocked", "file:///etc/passwd", true},
+		{"empty URL blocked", "", true},
+		{"metadata.google.internal blocked", "http://metadata.google.internal/computeMetadata/v1/", true},
 	}
 
 	for _, testCase := range tests {

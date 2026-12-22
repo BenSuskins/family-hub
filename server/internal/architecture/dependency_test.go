@@ -25,20 +25,7 @@ func TestDomainAndApplicationDependencies(t *testing.T) {
 			if walkError != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return walkError
 			}
-			parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
-			if err != nil {
-				return err
-			}
-			for _, imported := range parsed.Imports {
-				name, err := strconv.Unquote(imported.Path.Value)
-				if err != nil {
-					return err
-				}
-				if problem := importProblem(layer, name); problem != "" {
-					t.Errorf("%s imports %s %s", path, problem, name)
-				}
-			}
-			return nil
+			return checkImports(t, layer, path)
 		})
 		assert.NoError(t, err)
 	}
@@ -60,4 +47,22 @@ func importProblem(layer, name string) string {
 		}
 	}
 	return ""
+}
+
+func checkImports(t *testing.T, layer, path string) error {
+	t.Helper()
+	parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+	if err != nil {
+		return err
+	}
+	for _, imported := range parsed.Imports {
+		name, err := strconv.Unquote(imported.Path.Value)
+		if err != nil {
+			return err
+		}
+		if problem := importProblem(layer, name); problem != "" {
+			t.Errorf("%s imports %s %s", path, problem, name)
+		}
+	}
+	return nil
 }

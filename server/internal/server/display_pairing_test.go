@@ -72,74 +72,55 @@ func TestDisplayPairingRoutesEnforceScopeAndRevocation(t *testing.T) {
 		Token string `json:"token"`
 	}
 	assert.NoError(t, json.NewDecoder(response.Body).Decode(&claimed))
-	checkClaimedDisplay(t, application, request, response, challenge, claimed)
+	checkClaimedDisplay(t, application, challenge.ID, claimed.Token)
 }
 
-func checkClaimedDisplay(t *testing.T, application *Server, request *http.Request, response *httptest.ResponseRecorder, challenge struct {
-	ID   string "json:\"challengeId\""
-	Code string "json:\"pairingCode\""
-}, claimed struct {
-	Token string "json:\"token\""
-},
-) {
-	settingsRequest := httptest.NewRequest(http.MethodGet, "/api/display/settings", nil)
-	settingsRequest.Header.Set("Authorization", "Bearer "+claimed.Token)
-	settingsResponse := httptest.NewRecorder()
-	application.router.ServeHTTP(settingsResponse, settingsRequest)
+func checkClaimedDisplay(t *testing.T, application *Server, displayID, displayToken string) {
+	t.Helper()
+	response := send(application, http.MethodGet, "/api/display/settings", displayToken, "")
+	if sections := enabledSections(t, response); response.Code != http.StatusOK || !slices.Contains(sections, "inventory") {
+		t.Fatalf("new display settings = %d %v, expected inventory enabled", response.Code, sections)
+	}
+	for _, sections := range []string{`["calendar","inventory"]`, `["calendar"]`} {
+		response := send(application, http.MethodPatch, "/api/displays/"+displayID, "admin-token", `{"enabledSections":`+sections+`}`)
+		if response.Code != http.StatusOK {
+			t.Fatalf("save sections %s: %d %s", sections, response.Code, response.Body.String())
+		}
+	}
+	response = send(application, http.MethodGet, "/api/display/settings", displayToken, "")
+	if sections := enabledSections(t, response); !slices.Equal(sections, []string{"calendar"}) {
+		t.Fatalf("saved sections changed unexpectedly: %v", sections)
+	}
+	for _, step := range []struct {
+		method, path, token string
+		want                int
+	}{
+		{http.MethodGet, "/api/display/home-info", displayToken, http.StatusOK},
+		{http.MethodGet, "/api/me", displayToken, http.StatusUnauthorized},
+		{http.MethodDelete, "/api/displays/" + displayID, "admin-token", http.StatusNoContent},
+		{http.MethodGet, "/api/display/home-info", displayToken, http.StatusUnauthorized},
+	} {
+		if response := send(application, step.method, step.path, step.token, ""); response.Code != step.want {
+			t.Fatalf("%s %s returned %d, want %d: %s", step.method, step.path, response.Code, step.want, response.Body.String())
+		}
+	}
+}
+
+func send(application *Server, method, path, token, body string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	application.router.ServeHTTP(response, request)
+	return response
+}
+
+func enabledSections(t *testing.T, response *httptest.ResponseRecorder) []string {
+	t.Helper()
 	var settings struct {
 		EnabledSections []string `json:"enabledSections"`
 	}
-	assert.NoError(t, json.NewDecoder(settingsResponse.Body).Decode(&settings))
-	if settingsResponse.Code != http.StatusOK || !slices.Contains(settings.EnabledSections, "inventory") {
-		t.Fatalf("new display settings = %d %v, expected inventory enabled", settingsResponse.Code, settings.EnabledSections)
-	}
-	updateSettings := func(sections string) *httptest.ResponseRecorder {
-		request := httptest.NewRequest(http.MethodPatch, "/api/displays/"+challenge.ID, strings.NewReader(`{"enabledSections":`+sections+`}`))
-		request.Header.Set("Authorization", "Bearer admin-token")
-		response := httptest.NewRecorder()
-		application.router.ServeHTTP(response, request)
-		return response
-	}
-	if response := updateSettings(`["calendar","inventory"]`); response.Code != http.StatusOK {
-		t.Fatalf("save inventory section: %d %s", response.Code, response.Body.String())
-	}
-	if response := updateSettings(`["calendar"]`); response.Code != http.StatusOK {
-		t.Fatalf("save existing section choice: %d %s", response.Code, response.Body.String())
-	}
-	settingsRequest = httptest.NewRequest(http.MethodGet, "/api/display/settings", nil)
-	settingsRequest.Header.Set("Authorization", "Bearer "+claimed.Token)
-	settingsResponse = httptest.NewRecorder()
-	application.router.ServeHTTP(settingsResponse, settingsRequest)
-	assert.NoError(t, json.NewDecoder(settingsResponse.Body).Decode(&settings))
-	if !slices.Equal(settings.EnabledSections, []string{"calendar"}) {
-		t.Fatalf("saved sections changed unexpectedly: %v", settings.EnabledSections)
-	}
-	for _, test := range []struct {
-		path string
-		want int
-	}{{"/api/display/home-info", http.StatusOK}, {"/api/me", http.StatusUnauthorized}} {
-		request = httptest.NewRequest(http.MethodGet, test.path, nil)
-		request.Header.Set("Authorization", "Bearer "+claimed.Token)
-		response = httptest.NewRecorder()
-		application.router.ServeHTTP(response, request)
-		if response.Code != test.want {
-			t.Fatalf("display token %s returned %d, want %d", test.path, response.Code, test.want)
-		}
-	}
-	request = httptest.NewRequest(http.MethodDelete, "/api/displays/"+challenge.ID, nil)
-	request.Header.Set("Authorization", "Bearer admin-token")
-	response = httptest.NewRecorder()
-	application.router.ServeHTTP(response, request)
-	if response.Code != http.StatusNoContent {
-		t.Fatalf("revoke display: %d %s", response.Code, response.Body.String())
-	}
-	request = httptest.NewRequest(http.MethodGet, "/api/display/home-info", nil)
-	request.Header.Set("Authorization", "Bearer "+claimed.Token)
-	response = httptest.NewRecorder()
-	application.router.ServeHTTP(response, request)
-	if response.Code != http.StatusUnauthorized {
-		t.Fatalf("revoked display token returned %d", response.Code)
-	}
+	assert.NoError(t, json.NewDecoder(response.Body).Decode(&settings))
+	return settings.EnabledSections
 }
 
 func TestScratchpadRoutesPersistSharedStrokesAndRejectInvalidColors(t *testing.T) {

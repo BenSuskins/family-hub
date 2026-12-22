@@ -177,7 +177,7 @@ func TestDeparturesRespectLocalDayAcrossClockChanges(t *testing.T) {
 	}
 }
 
-func weatherFixture(t testing.TB, now time.Time, count int) string {
+func weatherFixture(t *testing.T, now time.Time, count int) string {
 	times := []int64{}
 	temperatures := []int{}
 	codes := []int{}

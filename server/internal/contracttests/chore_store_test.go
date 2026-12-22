@@ -186,33 +186,7 @@ func checkSeriesAssignees(t *testing.T, fixture choreFixture, ctx context.Contex
 		if err != nil {
 			return err
 		}
-		savedSeries, err := definitions.FindByID(ctx, created.ID)
-		if err != nil {
-			return err
-		}
-		if len(savedSeries.EligibleAssignees) != 0 {
-			t.Error("creation persisted eligible users without a separate assignment")
-		}
-		if err := definitions.SetEligibleAssignees(ctx, created.ID, initial); err != nil {
-			return err
-		}
-		initial[0] = "mutated"
-		savedSeries, err = definitions.FindByID(ctx, created.ID)
-		if err != nil {
-			return err
-		}
-		if len(savedSeries.EligibleAssignees) != 1 || savedSeries.EligibleAssignees[0] != user.ID {
-			t.Error("series eligible users changed through input")
-		}
-		savedSeries.EligibleAssignees[0] = "mutated"
-		savedSeries, err = definitions.FindByID(ctx, created.ID)
-		if err != nil {
-			return err
-		}
-		if len(savedSeries.EligibleAssignees) != 1 || savedSeries.EligibleAssignees[0] != user.ID {
-			t.Error("series eligible users changed through output")
-		}
-		return nil
+		return checkSeriesCopies(ctx, t, definitions, created.ID, initial)
 	})
 	assert.NoError(t, err)
 	checkChoreAssignees(t, fixture, ctx, user, task)
@@ -470,4 +444,32 @@ func checkChoreFilteringContract(t *testing.T, factory func(*testing.T) choreFix
 	if err != nil || count != 3 {
 		t.Fatalf("series count %d: %v", count, err)
 	}
+}
+
+func checkSeriesCopies(ctx context.Context, t *testing.T, definitions choreapp.ChoreSeriesRepository, seriesID string, members []string) error {
+	t.Helper()
+	user := members[0]
+	saved, err := definitions.FindByID(ctx, seriesID)
+	if err != nil {
+		return err
+	}
+	if len(saved.EligibleAssignees) != 0 {
+		t.Error("creation persisted eligible users without a separate assignment")
+	}
+	if err := definitions.SetEligibleAssignees(ctx, seriesID, members); err != nil {
+		return err
+	}
+	members[0] = "mutated"
+	for _, source := range []string{"input", "output"} {
+		saved, err = definitions.FindByID(ctx, seriesID)
+		if err != nil {
+			return err
+		}
+		if len(saved.EligibleAssignees) != 1 || saved.EligibleAssignees[0] != user {
+			t.Errorf("series eligible users changed through %s", source)
+			return nil
+		}
+		saved.EligibleAssignees[0] = "mutated"
+	}
+	return nil
 }

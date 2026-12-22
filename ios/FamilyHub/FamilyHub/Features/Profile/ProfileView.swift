@@ -50,11 +50,11 @@ struct ProfileView: View {
     private var appSection: some View {
         Section("You") {
             NavigationLink {
-                ChoreRemindersView(apiClient: apiClient, isAdmin: isAdmin)
+                NotificationSettingsView(apiClient: apiClient, isAdmin: isAdmin)
             } label: {
                 FeatureEntryLabel(title: "Notifications", subtitle: "Reminders, goals and permissions", systemImage: "bell")
             }
-            .accessibilityIdentifier("Chore Reminders")
+            .accessibilityIdentifier("Notifications")
 
             NavigationLink {
                 CommuteSettingsView(apiClient: apiClient)
@@ -69,28 +69,16 @@ struct ProfileView: View {
     private var adminSection: some View {
         Section("Family") {
             NavigationLink {
-                FamilyNameView(apiClient: apiClient)
+                FamilyDetailsView(apiClient: apiClient)
             } label: {
-                FeatureEntryLabel(title: "Family name", subtitle: "Name shown to everyone", systemImage: "house")
-            }.accessibilityIdentifier("Family Name")
-
-            NavigationLink {
-                MealPlanningSettingsView(apiClient: apiClient)
-            } label: {
-                FeatureEntryLabel(title: "Meal planning", subtitle: "Choose the first day of the week", systemImage: "calendar")
-            }.accessibilityIdentifier("Meal planning")
+                FeatureEntryLabel(title: "Family details", subtitle: "Name, home location and meal week", systemImage: "house")
+            }.accessibilityIdentifier("Family details")
 
             NavigationLink {
                 FamilyMembersView(apiClient: apiClient, currentUserID: currentUser?.id ?? "")
             } label: {
                 FeatureEntryLabel(title: "Family members", subtitle: "People and admin roles", systemImage: "person.2")
             }.accessibilityIdentifier("Family Members")
-
-            NavigationLink {
-                HomeInfoView(apiClient: apiClient)
-            } label: {
-                FeatureEntryLabel(title: "Home location", subtitle: "Weather and departure times", systemImage: "mappin.and.ellipse")
-            }.accessibilityLabel("Home location")
 
             NavigationLink {
                 CalendarSubscriptionsView(apiClient: apiClient)
@@ -107,7 +95,7 @@ struct ProfileView: View {
             NavigationLink {
                 BinCollectionsView(apiClient: apiClient)
             } label: {
-                FeatureEntryLabel(title: "Bin collections", subtitle: "Upload schedule and set reminders", systemImage: "trash")
+                FeatureEntryLabel(title: "Bin collections", subtitle: "Upload the collection calendar", systemImage: "trash")
             }.accessibilityIdentifier("Bin Collections")
         }
         .listRowBackground(AppTheme.surface)

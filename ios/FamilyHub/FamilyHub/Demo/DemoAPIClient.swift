@@ -560,7 +560,9 @@ final class DemoAPIClient: APIClientProtocol {
         settings = AppSettings(familyName: settings.familyName, mealWeekStart: weekday)
     }
 
-    func updateFamilyName(_ name: String) async throws {}
+    func updateFamilyName(_ name: String) async throws {
+        settings = AppSettings(familyName: name, mealWeekStart: settings.mealWeekStart)
+    }
 
     func promoteUser(id: String) async throws -> User {
         try updateRole(id: id, role: "admin")

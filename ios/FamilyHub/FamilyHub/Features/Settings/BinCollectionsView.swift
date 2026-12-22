@@ -33,32 +33,15 @@ struct BinCollectionsView: View {
                 }
                 .disabled(isUploading)
                 .accessibilityIdentifier("Choose Bin Calendar")
-            } header: { Text("Collection schedule") }
-            .listRowBackground(AppTheme.surface)
-
-            Section {
-                Toggle("Send bin reminders at 7pm", isOn: Binding(
-                    get: { settings?.enabled ?? false },
-                    set: { enabled in Task { await updateReminders(enabled: enabled) } }
-                ))
-                .disabled(isUploading || (settings.map { $0.collectionCount == 0 || !$0.pushAvailable } ?? true))
-                if settings?.collectionCount ?? 0 > 0 {
-                    Text("The reminder goes to each iPhone that has notifications enabled.")
-                        .font(.footnote)
-                        .foregroundStyle(AppTheme.secondary)
-                }
-                if settings?.pushAvailable == false {
-                    Text("The server needs Apple push credentials before reminders can start.")
-                        .font(.footnote)
-                        .foregroundStyle(AppTheme.secondary)
-                }
                 if let statusMessage {
                     Text(statusMessage)
                         .font(.footnote)
                         .foregroundStyle(AppTheme.secondary)
                         .accessibilityIdentifier("Bin Calendar Status")
                 }
-            } header: { Text("Reminders") }
+            } header: { Text("Collection schedule") } footer: {
+                Text("Turn the 7pm reminder on or off in Settings > Notifications.")
+            }
             .listRowBackground(AppTheme.surface)
         }
         .appListStyle()
@@ -101,17 +84,5 @@ struct BinCollectionsView: View {
             statusMessage = "Calendar imported. \(settings?.collectionCount ?? 0) collection dates loaded."
             actionError = nil
         } catch { actionError = .from(error) }
-    }
-
-    private func updateReminders(enabled: Bool) async {
-        guard let settings else { return }
-        do {
-            self.settings = try await apiClient.updateBinReminders(enabled: enabled)
-            statusMessage = enabled ? "7pm reminders are on." : "7pm reminders are off."
-            actionError = nil
-        } catch {
-            self.settings = settings
-            actionError = .from(error)
-        }
     }
 }

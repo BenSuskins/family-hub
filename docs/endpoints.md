@@ -776,7 +776,7 @@ curl -s -X POST $BASE_URL/api/users/<userID>/demote -H "Authorization: Bearer $A
 
 ### `PATCH /api/settings`
 - **Usecase:** Update `family_name`, `meal_week_start`, or both. Omitted fields stay unchanged. Supply at least one field. The name must be nonempty; the weekday must be one of `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, or `sunday`. Invalid requests return 400 before any field is saved.
-- **Callers:** iOS app admin settings — Family name and Meal planning.
+- **Callers:** iOS app admin settings — Family details.
 - **Security:** API token + admin role. Returns 204.
 
 ```bash

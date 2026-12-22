@@ -103,6 +103,7 @@ final class FakeAPIClient: APIClientProtocol {
     var beforeFetchSettings: (() async -> Void)?
     var settingsResult: Result<AppSettings, Error> = .success(AppSettings(familyName: "Family"))
     var updateFamilyNameResult: Result<Void, Error> = .success(())
+    var updateMealWeekStartResult: Result<Void, Error> = .success(())
     var promoteUserResult: Result<User, Error> = .success(User(id: "2", name: "Other", email: "other@example.com", avatarURL: "", role: "admin"))
     var demoteUserResult: Result<User, Error> = .success(User(id: "2", name: "Other", email: "other@example.com", avatarURL: "", role: "member"))
     var categoriesResult: Result<[ChoreCategory], Error> = .success([])
@@ -218,11 +219,15 @@ final class FakeAPIClient: APIClientProtocol {
         return try result.get()
     }
     func updateMealWeekStart(_ weekday: MealWeekday) async throws {
-        try updateFamilyNameResult.get()
+        try updateMealWeekStartResult.get()
         let settings = try settingsResult.get()
         settingsResult = .success(AppSettings(familyName: settings.familyName, mealWeekStart: weekday))
     }
-    func updateFamilyName(_ name: String) async throws { try updateFamilyNameResult.get() }
+    func updateFamilyName(_ name: String) async throws {
+        try updateFamilyNameResult.get()
+        let settings = try settingsResult.get()
+        settingsResult = .success(AppSettings(familyName: name, mealWeekStart: settings.mealWeekStart))
+    }
     func promoteUser(id: String) async throws -> User { try promoteUserResult.get() }
     func demoteUser(id: String) async throws -> User { try demoteUserResult.get() }
     func fetchCategories() async throws -> [ChoreCategory] { try categoriesResult.get() }

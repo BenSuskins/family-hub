@@ -90,7 +90,7 @@ struct FamilyBroadcastView: View {
                 .navigationTitle("Family message")
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(isPresented: $showingNotifications) {
-                    ChoreRemindersView(apiClient: apiClient, isAdmin: true)
+                    NotificationSettingsView(apiClient: apiClient, isAdmin: true)
                 }
             }
         }

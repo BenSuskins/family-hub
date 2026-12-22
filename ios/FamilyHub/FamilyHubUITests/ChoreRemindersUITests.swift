@@ -9,20 +9,22 @@ final class ChoreRemindersUITests: XCTestCase {
         app.buttons["Try Demo"].tap()
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 10))
         app.buttons["Open profile"].tap()
-        XCTAssertTrue(app.buttons["Chore Reminders"].waitForExistence(timeout: 5))
-        app.buttons["Chore Reminders"].tap()
+        XCTAssertTrue(app.buttons["Notifications"].waitForExistence(timeout: 5))
+        app.buttons["Notifications"].tap()
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Goal notifications"].waitForExistence(timeout: 5))
-        app.swipeUp()
+        XCTAssertTrue(app.switches["Weekly check-in"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["When someone gives me a goal"].exists)
+        let zone = app.staticTexts["Time zone, Europe/London"]
+        for _ in 0..<5 where !zone.exists || !zone.isHittable { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["First reminder"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Second reminder"].exists)
-        XCTAssertEqual(app.datePickers.count, 2)
-        let times = app.buttons.matching(identifier: "Time Picker")
-        let first = (times.element(boundBy: 0).value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let second = (times.element(boundBy: 1).value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        XCTAssertTrue(first == "10:00" || first == "10:00 AM")
-        XCTAssertTrue(second == "16:30" || second == "4:30 PM")
-        XCTAssertTrue(app.staticTexts["Time zone, Europe/London"].exists)
+        // The check-in time can still be on screen, so look for both times among the pickers.
+        let times = app.buttons.matching(identifier: "Time Picker").allElementsBoundByIndex.map {
+            (($0.value as? String) ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        XCTAssertTrue(times.contains("10:00") || times.contains("10:00 AM"), "\(times)")
+        XCTAssertTrue(times.contains("16:30") || times.contains("4:30 PM"), "\(times)")
+        XCTAssertTrue(zone.exists)
         XCTAssertTrue(app.switches["Family Reminders"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Chore reminder settings"

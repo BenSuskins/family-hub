@@ -28,6 +28,15 @@ final class DesignUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
         capture(app, "today")
 
+        inspectSettings(in: app)
+        inspectCalendarAndChores(in: app)
+        inspectMeals(in: app)
+        inspectRecipes(in: app)
+        inspectHousehold(in: app)
+    }
+
+    @MainActor
+    private func inspectSettings(in app: XCUIApplication) {
         tap(app.buttons["Open profile"], in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         capture(app, "settings")
@@ -56,7 +65,10 @@ final class DesignUITests: XCTestCase {
         tap(app.buttons["Done"], in: app)
         back(app)
         tap(app.buttons["Done"], in: app)
+    }
 
+    @MainActor
+    private func inspectCalendarAndChores(in app: XCUIApplication) {
         select("Calendar", in: app)
         capture(app, "calendar")
         openChoresSettings(in: app)
@@ -68,7 +80,10 @@ final class DesignUITests: XCTestCase {
         capture(app, "chore-form")
         tap(app.buttons["Cancel"], in: app)
         closeChoresSettings(in: app)
+    }
 
+    @MainActor
+    private func inspectMeals(in app: XCUIApplication) {
         select("Food", in: app)
         capture(app, "food-overview")
         if UIDevice.current.userInterfaceIdiom == .phone { tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Meal plan")).firstMatch, in: app) }
@@ -78,6 +93,10 @@ final class DesignUITests: XCTestCase {
         capture(app, "meal-form")
         tap(app.buttons["Cancel"], in: app)
         if UIDevice.current.userInterfaceIdiom == .phone { back(app) }
+    }
+
+    @MainActor
+    private func inspectRecipes(in app: XCUIApplication) {
         tap(app.buttons["Recipes"], in: app)
         capture(app, "recipes")
         tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chicken Stir Fry")).firstMatch, in: app)
@@ -92,7 +111,10 @@ final class DesignUITests: XCTestCase {
         tap(app.buttons["New Recipe"], in: app)
         capture(app, "recipe-form")
         tap(app.buttons["Cancel"], in: app)
+    }
 
+    @MainActor
+    private func inspectHousehold(in app: XCUIApplication) {
         select("Household", in: app)
         capture(app, "household-overview")
         openShoppingListIfNeeded(in: app)

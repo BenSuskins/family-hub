@@ -67,9 +67,9 @@ private enum DemoData {
     ]
 
     static var chores: [Chore] {
-        let yesterday = APIDate.iso.string(from: Calendar.current.date(byAdding: .day, value: -1, to: Date())!)
+        let yesterday = APIDate.iso.string(from: Calendar.current.adding(.day, value: -1, to: Date()))
         let today = APIDate.iso.string(from: Date())
-        let nextWeek = APIDate.iso.string(from: Calendar.current.date(byAdding: .day, value: 7, to: Date())!)
+        let nextWeek = APIDate.iso.string(from: Calendar.current.adding(.day, value: 7, to: Date()))
         return [
             Chore(id: "demo-chore-1", name: "Vacuum living room", description: "Full vacuum including under the sofa.", status: .overdue, dueDate: yesterday, assignedToUserID: alexID, eligibleAssignees: [alexID, samID], recurrenceType: "weekly", recurrenceValue: "{\"interval\":1,\"days\":[\"monday\"]}", seriesID: "demo-series-1"),
             Chore(id: "demo-chore-2", name: "Do the dishes", description: "", status: .pending, dueDate: today, assignedToUserID: samID, eligibleAssignees: [alexID, samID], recurrenceType: "daily", seriesID: "demo-series-2"),
@@ -135,9 +135,9 @@ private enum DemoData {
     }
 
     static var calendarEvent: CalendarEvent {
-        let saturday = Calendar.current.date(byAdding: .day, value: daysUntilWeekend(), to: Date())!
-        let start = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: saturday)!
-        let end = Calendar.current.date(byAdding: .hour, value: 2, to: start)!
+        let saturday = Calendar.current.adding(.day, value: daysUntilWeekend(), to: Date())
+        let start = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: saturday) ?? saturday
+        let end = Calendar.current.adding(.hour, value: 2, to: start)
         let description = CalendarDemoData.usesLayoutFixtures
             ? "Calendar not up to date? Check the calendar subscription for the latest event details.\n\nSupport the calendar provider for more event updates and details."
             : "Weekly family get-together"
@@ -149,7 +149,7 @@ private enum DemoData {
         let today = Date()
         let weekday = calendar.component(.weekday, from: today)
         let daysToMonday = (weekday == 1 ? -6 : 2 - weekday)
-        let monday = calendar.date(byAdding: .day, value: daysToMonday + offset, to: today)!
+        let monday = calendar.adding(.day, value: daysToMonday + offset, to: today)
         return APIDate.dayString(monday)
     }
 

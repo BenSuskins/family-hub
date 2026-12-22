@@ -8,21 +8,21 @@ public struct CalendarSchedule {
     }
 
     public func monthStart(containing date: Date) -> Date {
-        calendar.dateInterval(of: .month, for: date)!.start
+        calendar.interval(of: .month, containing: date).start
     }
 
     public func weekStart(containing date: Date) -> Date {
-        calendar.dateInterval(of: .weekOfYear, for: date)!.start
+        calendar.interval(of: .weekOfYear, containing: date).start
     }
 
     public func adding(_ component: Calendar.Component, value: Int, to date: Date) -> Date {
-        calendar.date(byAdding: component, value: value, to: date)!
+        calendar.adding(component, value: value, to: date)
     }
 
     public func monthDays(containing date: Date) -> [Date?] {
         let start = monthStart(containing: date)
         let offset = (calendar.component(.weekday, from: start) - calendar.firstWeekday + 7) % 7
-        let count = calendar.range(of: .day, in: .month, for: start)!.count
+        let count = calendar.numberOfDaysInMonth(containing: start)
         let trailing = (7 - (offset + count) % 7) % 7
         return Array(repeating: nil, count: offset)
             + (0..<count).map { adding(.day, value: $0, to: start) }
@@ -32,8 +32,10 @@ public struct CalendarSchedule {
     public func dayKey(_ date: Date) -> String {
         var wireCalendar = Calendar(identifier: .gregorian)
         wireCalendar.timeZone = calendar.timeZone
-        let components = wireCalendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", components.year!, components.month!, components.day!)
+        let year = wireCalendar.component(.year, from: date)
+        let month = wireCalendar.component(.month, from: date)
+        let day = wireCalendar.component(.day, from: date)
+        return String(format: "%04d-%02d-%02d", year, month, day)
     }
 
     public func monthKey(_ date: Date) -> String {
@@ -51,7 +53,7 @@ public struct CalendarSchedule {
     }
 
     public func contains(_ event: CalendarEvent, on date: Date) -> Bool {
-        let day = calendar.dateInterval(of: .day, for: date)!
+        let day = calendar.interval(of: .day, containing: date)
         let (startTime, endTime) = localTimes(event)
         if let end = endTime {
             return startTime < day.end && end > day.start
@@ -69,7 +71,9 @@ public struct CalendarSchedule {
         var result: [Date] = []
         while day < min(end, interval.end) {
             result.append(day)
-            day = calendar.startOfDay(for: adding(.day, value: 1, to: day))
+            let nextDay = calendar.startOfDay(for: adding(.day, value: 1, to: day))
+            guard nextDay > day else { break }
+            day = nextDay
         }
         return result
     }
@@ -79,7 +83,7 @@ public struct CalendarSchedule {
     public func isMultiDay(_ event: CalendarEvent) -> Bool {
         let (startTime, endTime) = localTimes(event)
         guard let end = endTime, event.allDay || end.timeIntervalSince(startTime) >= 86_400 else { return false }
-        return end > calendar.dateInterval(of: .day, for: startTime)!.end
+        return end > calendar.interval(of: .day, containing: startTime).end
     }
 
     /// Start and end on the device's calendar. The end is nil unless it is after the start.
@@ -95,10 +99,13 @@ public struct CalendarSchedule {
     public func weekLayout(days: [Date?], multiDayEvents: [CalendarEvent], itemCounts: [Int], capacity: Int) -> CalendarWeekLayout {
         var occupied = Array(repeating: Set<Int>(), count: days.count)
         var bars: [CalendarWeekBar] = []
-        let spans = multiDayEvents.compactMap { event -> (event: CalendarEvent, first: Int, last: Int)? in
-            let columns = days.indices.filter { index in days[index].map { contains(event, on: $0) } ?? false }
+        let spans = multiDayEvents.compactMap { event -> (event: CalendarEvent, first: Int, last: Int, firstDay: Date, lastDay: Date)? in
+            let columns = days.enumerated().compactMap { index, day -> (index: Int, day: Date)? in
+                guard let day, contains(event, on: day) else { return nil }
+                return (index, day)
+            }
             guard let first = columns.first, let last = columns.last else { return nil }
-            return (event, first, last)
+            return (event, first.index, last.index, first.day, last.day)
         }.sorted {
             if $0.first != $1.first { return $0.first < $1.first }
             if $0.last != $1.last { return $0.last > $1.last }
@@ -110,8 +117,8 @@ public struct CalendarSchedule {
             for column in span.first...span.last { occupied[column].insert(line) }
             bars.append(CalendarWeekBar(
                 event: span.event, firstColumn: span.first, lastColumn: span.last, line: line,
-                continuesBefore: contains(span.event, on: adding(.day, value: -1, to: days[span.first]!)),
-                continuesAfter: contains(span.event, on: adding(.day, value: 1, to: days[span.last]!))
+                continuesBefore: contains(span.event, on: adding(.day, value: -1, to: span.firstDay)),
+                continuesAfter: contains(span.event, on: adding(.day, value: 1, to: span.lastDay))
             ))
         }
 
@@ -145,19 +152,19 @@ public struct CalendarSchedule {
 
     private func localAllDayDate(_ date: Date) -> Date {
         var source = Calendar(identifier: .gregorian)
-        source.timeZone = TimeZone(secondsFromGMT: 0)!
+        source.timeZone = .gmt
         var destination = source
         destination.timeZone = calendar.timeZone
-        return destination.date(from: source.dateComponents([.year, .month, .day], from: date))!
+        return destination.date(from: source.dateComponents([.year, .month, .day], from: date)) ?? date
     }
 
     public func minuteOfDay(_ date: Date) -> Double {
-        let components = calendar.dateComponents([.hour, .minute, .second], from: date)
-        return Double(components.hour! * 60 + components.minute!) + Double(components.second!) / 60
+        let minutes = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        return Double(minutes) + Double(calendar.component(.second, from: date)) / 60
     }
 
     public func placements(for events: [CalendarEvent], on date: Date, minimumMinutes: Double = 30) -> [CalendarPlacement] {
-        let day = calendar.dateInterval(of: .day, for: date)!
+        let day = calendar.interval(of: .day, containing: date)
         let entries = events.filter { !$0.allDay && contains($0, on: date) }
             .sorted { $0.startTime == $1.startTime ? $0.id < $1.id : $0.startTime < $1.startTime }
         var result: [CalendarPlacement] = []

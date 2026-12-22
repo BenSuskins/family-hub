@@ -26,6 +26,6 @@ public enum MealWeekday: String, Codable, CaseIterable, Sendable {
 
     public func weekStart(containing date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> Date {
         let offset = (calendar.component(.weekday, from: date) - calendarWeekday + 7) % 7
-        return calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: date))!
+        return calendar.adding(.day, value: -offset, to: calendar.startOfDay(for: date))
     }
 }

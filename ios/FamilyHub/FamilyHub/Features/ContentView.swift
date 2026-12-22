@@ -18,12 +18,13 @@ final class AppNavigation {
     /// Set when a notification asks for the check-in, and cleared once it opens.
     var goalCheckInID: UUID?
     var householdPath: [HouseholdDestination] = []
-    private(set) var rootRefreshIDs = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, UUID()) })
+    private(set) var rootRefreshIDs: [AppTab: UUID] = [:]
 
     // Avoid the Swift 6 isolated deinit runtime crash in synchronous callers.
     nonisolated deinit {}
 
-    func rootRefreshID(for tab: AppTab) -> UUID { rootRefreshIDs[tab]! }
+    /// Changes each time the tab should reload. Nil until the first reload.
+    func rootRefreshID(for tab: AppTab) -> UUID? { rootRefreshIDs[tab] }
 
     func select(_ tab: AppTab) {
         if selectedTab == tab {

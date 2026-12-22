@@ -256,39 +256,8 @@ struct ShoppingListView: View {
                         .onSubmit { saveRename(item) }
                         .disabled(isSavingRename)
                 } else {
-                    Button { beginRename(item) } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.name).strikethrough(model.isPurchased(item))
-                            if model.isPurchased(item) {
-                                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                                    if model.changingIDs.contains(item.id) {
-                                        Text("Saving purchase…")
-                                    } else if let seconds = model.remainingUndoSeconds(for: item) {
-                                        Text(seconds > 0 ? "Hides in \(seconds)s" : "Hiding item…")
-                                    }
-                                }.font(.caption).foregroundStyle(AppTheme.secondary)
-                            }
-                            if let area = inventoryModel.areas.first(where: { area in area.items.contains { $0.id == item.inventoryItemID } }) {
-                                Text(area.name).font(.subheadline).foregroundStyle(AppTheme.secondary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Rename \(item.name)")
-                    .disabled(!model.canEdit || isSavingRename || model.changingIDs.contains(item.id))
-                }
-                if renameID != item.id && model.isPurchased(item) {
-                    Button("Undo") { Task { _ = await model.toggle(item) } }
-                        .buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
-                        .disabled(!model.canEdit)
-                } else if renameID != item.id {
-                    Menu {
-                        Button("Delete", role: .destructive) { deletingItem = item }
-                    } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
-                    .accessibilityLabel("Actions for \(item.name)")
-                    .disabled(!model.canEdit || model.changingIDs.contains(item.id))
+                    itemButton(item)
+                    itemActions(item)
                 }
             }
             if renameID == item.id {
@@ -303,6 +272,46 @@ struct ShoppingListView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private func itemButton(_ item: ShoppingItem) -> some View {
+        Button { beginRename(item) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.name).strikethrough(model.isPurchased(item))
+                if model.isPurchased(item) {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        if model.changingIDs.contains(item.id) {
+                            Text("Saving purchase…")
+                        } else if let seconds = model.remainingUndoSeconds(for: item) {
+                            Text(seconds > 0 ? "Hides in \(seconds)s" : "Hiding item…")
+                        }
+                    }.font(.caption).foregroundStyle(AppTheme.secondary)
+                }
+                if let area = inventoryModel.areas.first(where: { area in area.items.contains { $0.id == item.inventoryItemID } }) {
+                    Text(area.name).font(.subheadline).foregroundStyle(AppTheme.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Rename \(item.name)")
+        .disabled(!model.canEdit || isSavingRename || model.changingIDs.contains(item.id))
+    }
+
+    @ViewBuilder
+    private func itemActions(_ item: ShoppingItem) -> some View {
+        if model.isPurchased(item) {
+            Button("Undo") { Task { _ = await model.toggle(item) } }
+                .buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+                .disabled(!model.canEdit)
+        } else {
+            Menu {
+                Button("Delete", role: .destructive) { deletingItem = item }
+            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+            .accessibilityLabel("Actions for \(item.name)")
+            .disabled(!model.canEdit || model.changingIDs.contains(item.id))
+        }
     }
 
     private var trimmedRename: String {

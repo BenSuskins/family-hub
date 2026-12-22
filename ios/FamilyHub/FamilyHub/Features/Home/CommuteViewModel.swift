@@ -102,13 +102,12 @@ final class CommuteViewModel {
             requestIDs[direction] = requestID
             requests[direction] = Task { [weak self] in
                 guard let self else { return }
-                let result: Result<CommuteBoard, Error>
                 let origin = direction == .toWork ? preferences.homeStationCode : preferences.workStationCode
                 let destination = direction == .toWork ? preferences.workStationCode : preferences.homeStationCode
+                let result: Result<CommuteBoard, Error>
                 do {
                     result = .success(try await apiClient.fetchCommuteTrains(from: origin, to: destination, count: preferences.trainCount))
-                }
-                catch { result = .failure(error) }
+                } catch { result = .failure(error) }
                 guard session == requestSession, requestIDs[direction] == requestID else { return }
                 requests.removeValue(forKey: direction)
                 requestIDs.removeValue(forKey: direction)
@@ -116,22 +115,25 @@ final class CommuteViewModel {
                 tick()
                 guard activeDirections.contains(direction) else { return }
                 switch result {
-                case .success(let board):
-                    guard board.origin.code == origin, board.destination.code == destination else {
-                        states[direction] = .failed(.decoding)
-                        return
-                    }
-                    guard isFresh(board) else {
-                        states[direction] = .failed(.timedOut)
-                        return
-                    }
-                    attempts[direction] = board.fetchedDate
-                    states[direction] = .loaded(board)
+                case .success(let board): show(board, for: direction, from: origin, to: destination)
                 case .failure(let error): states[direction] = .failed(.from(error))
                 }
             }
         }
         return activeDirections.compactMap { requests[$0] }
+    }
+
+    private func show(_ board: CommuteBoard, for direction: CommuteDirection, from origin: String, to destination: String) {
+        guard board.origin.code == origin, board.destination.code == destination else {
+            states[direction] = .failed(.decoding)
+            return
+        }
+        guard isFresh(board) else {
+            states[direction] = .failed(.timedOut)
+            return
+        }
+        attempts[direction] = board.fetchedDate
+        states[direction] = .loaded(board)
     }
 
     private func isFresh(_ board: CommuteBoard) -> Bool {

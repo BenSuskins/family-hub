@@ -33,6 +33,14 @@ final class MarketingScreenshotsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Blueberry Pancakes"].waitForExistence(timeout: 10))
         capture(app, named: "01-home", suffix: suffix)
+        captureCommute(in: app, suffix: suffix)
+        captureCalendarAndChores(in: app, suffix: suffix)
+        captureFood(in: app, suffix: suffix)
+        captureHousehold(in: app, suffix: suffix)
+    }
+
+    @MainActor
+    private func captureCommute(in app: XCUIApplication, suffix: String?) {
         let route = app.staticTexts["Home → Work"]
         let lastTrain = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Platform unconfirmed")).firstMatch
         XCTAssertTrue(route.waitForExistence(timeout: 5))
@@ -42,7 +50,10 @@ final class MarketingScreenshotsUITests: XCTestCase {
         XCTAssertTrue(route.isHittable)
         XCTAssertTrue(lastTrain.isHittable)
         capture(app, named: "10-commute", suffix: suffix)
+    }
 
+    @MainActor
+    private func captureCalendarAndChores(in app: XCUIApplication, suffix: String?) {
         selectFamilyTab("Calendar", in: app)
         XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 5))
         capture(app, named: "06-calendar", suffix: suffix)
@@ -51,7 +62,10 @@ final class MarketingScreenshotsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Chores"].waitForExistence(timeout: 5))
         capture(app, named: "07-chores", suffix: suffix)
         closeChoresSettings(in: app)
+    }
 
+    @MainActor
+    private func captureFood(in app: XCUIApplication, suffix: String?) {
         selectFamilyTab("Food", in: app)
         XCTAssertTrue(app.navigationBars["Food"].waitForExistence(timeout: 5))
         if UIDevice.current.userInterfaceIdiom == .phone {
@@ -73,7 +87,10 @@ final class MarketingScreenshotsUITests: XCTestCase {
         recipe.tap()
         XCTAssertTrue(app.buttons["Start cooking"].waitForExistence(timeout: 5))
         capture(app, named: "02-recipe-detail", suffix: suffix)
+    }
 
+    @MainActor
+    private func captureHousehold(in app: XCUIApplication, suffix: String?) {
         selectFamilyTab("Household", in: app)
         XCTAssertTrue(app.navigationBars["Household"].waitForExistence(timeout: 5))
         capture(app, named: "08-household", suffix: suffix)

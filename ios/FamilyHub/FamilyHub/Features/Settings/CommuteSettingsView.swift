@@ -49,7 +49,7 @@ struct CommuteSettingsView: View {
                     .disabled(!hasChanges || !canSave || isSaving)
             }
         }
-        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+        .environment(\.timeZone, .gmt)
         .task { await load() }
     }
 
@@ -174,10 +174,11 @@ struct CommuteSettingsView: View {
             Date(timeIntervalSinceReferenceDate: Double(CommuteSchedule.minutes(preferences[direction][keyPath: keyPath]) ?? 0) * 60)
         }, set: { date in
             var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-            let components = calendar.dateComponents([.hour, .minute], from: date)
+            calendar.timeZone = .gmt
+            let hour = calendar.component(.hour, from: date)
+            let minute = calendar.component(.minute, from: date)
             updateSchedule(direction) {
-                $0[keyPath: keyPath] = String(format: "%02d:%02d", components.hour!, components.minute!)
+                $0[keyPath: keyPath] = String(format: "%02d:%02d", hour, minute)
             }
         })
     }

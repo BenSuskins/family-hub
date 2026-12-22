@@ -87,7 +87,7 @@ final class CalendarViewModel {
         let date = schedule.calendar.dateComponents([.year, .month, .day], from: selectedDate)
         cancelLoads()
         schedule = CalendarSchedule(calendar: calendar)
-        selectedDate = calendar.date(from: date)!
+        selectedDate = calendar.date(from: date) ?? selectedDate
         responses = [:]
         failedMonths.removeAll()
         snapshotMetadata = [:]
@@ -179,70 +179,101 @@ final class CalendarViewModel {
             isLoading = false
             return
         }
-        let visibleMonths = viewMode == .month ? [] : timelineDays.map { schedule.monthStart(containing: $0) }
-        let required = Array(Set(visibleMonths + [currentMonth])).sorted()
-        let prefetchRadius = viewMode == .month ? 3 : 1
-        let adjacent = (1...prefetchRadius).flatMap { distance in
-            [
-                schedule.adding(.month, value: -distance, to: required.first!),
-                schedule.adding(.month, value: distance, to: required.last!),
-            ]
-        }
-        let months = required + adjacent.filter { !required.contains($0) }
-        let keys = Set(months.map { schedule.monthKey($0) })
-        for key in Array(requests.keys) where !keys.contains(key) || forceRefresh {
-            requests.removeValue(forKey: key)?.cancel()
-        }
-        isLoading = required.contains { forceRefresh && showsProgress || !hasLoaded($0) }
+        let required = requiredMonths()
+        let months = required + adjacentMonths(to: required)
+        cancelRequests(keeping: forceRefresh ? [] : months)
+        isLoading = forceRefresh && showsProgress || !required.allSatisfy { hasLoaded($0) }
         if responses.isEmpty { state = .loading }
         defer { if loadIdentifier == identifier { isLoading = false } }
 
-        for month in months {
-            guard !Task.isCancelled, loadIdentifier == identifier else { return }
-            if !required.contains(month) { isLoading = false }
-            let key = schedule.monthKey(month)
-            if !forceRefresh, responses[key] != nil {
-                let metadata: SnapshotMetadata?
-                if let storedMetadata = snapshotMetadata[key] {
-                    metadata = storedMetadata
-                } else {
-                    metadata = await apiClient.snapshotMetadata(for: "calendar-\(key)")
-                }
-                snapshotMetadata[key] = metadata
-                if metadata == nil || metadata?.isFresh == true { continue }
-            }
-            let request = requests[key] ?? Task { try await apiClient.fetchCalendar(view: "month", date: month, forceRefresh: forceRefresh) }
-            requests[key] = request
-            do {
-                let response = try await request.value
-                guard !Task.isCancelled, loadIdentifier == identifier else { return }
-                let metadata = await apiClient.snapshotMetadata(for: "calendar-\(key)")
-                guard !Task.isCancelled, loadIdentifier == identifier else { return }
-                requests[key] = nil
-                responses[key] = response
-                snapshotMetadata[key] = metadata
-                responseVersion += 1
-                responseVersions[key] = responseVersion
-                publish()
-            } catch {
-                guard !Task.isCancelled, loadIdentifier == identifier else { return }
-                requests[key] = nil
-                if required.contains(month) {
-                    failedMonths.insert(key)
-                    loadError = .from(error)
-                }
-            }
-        }
-        guard loadIdentifier == identifier, !Task.isCancelled else { return }
-        if !hasUsers || forceRefresh {
-            do {
-                let userList = try await apiClient.fetchUsers()
-                guard loadIdentifier == identifier, !Task.isCancelled else { return }
-                users = userList.keyedByID
-                hasUsers = true
-            } catch { /* Names do not prevent access to the calendar. */ }
-        }
+        await loadMonths(months, required: required, forceRefresh: forceRefresh, identifier: identifier)
+        guard isCurrentLoad(identifier) else { return }
+        if !hasUsers || forceRefresh { await loadUsers(identifier: identifier) }
+        guard isCurrentLoad(identifier) else { return }
         if responses.isEmpty, let loadError { state = .failed(loadError) }
+    }
+
+    /// False once a newer load has started or this one was cancelled.
+    private func isCurrentLoad(_ identifier: UUID) -> Bool {
+        !Task.isCancelled && loadIdentifier == identifier
+    }
+
+    /// The months on screen, earliest first.
+    private func requiredMonths() -> [Date] {
+        let visibleMonths = viewMode == .month ? [] : timelineDays.map { schedule.monthStart(containing: $0) }
+        return Array(Set(visibleMonths + [currentMonth])).sorted()
+    }
+
+    /// The months to fetch ahead, nearest first.
+    private func adjacentMonths(to required: [Date]) -> [Date] {
+        guard let first = required.first, let last = required.last else { return [] }
+        let prefetchRadius = viewMode == .month ? 3 : 1
+        return (1...prefetchRadius).flatMap { distance in
+            [
+                schedule.adding(.month, value: -distance, to: first),
+                schedule.adding(.month, value: distance, to: last),
+            ]
+        }.filter { !required.contains($0) }
+    }
+
+    private func cancelRequests(keeping months: [Date]) {
+        let keys = Set(months.map { schedule.monthKey($0) })
+        for key in Array(requests.keys) where !keys.contains(key) {
+            requests.removeValue(forKey: key)?.cancel()
+        }
+    }
+
+    private func loadMonths(_ months: [Date], required: [Date], forceRefresh: Bool, identifier: UUID) async {
+        for month in months {
+            guard isCurrentLoad(identifier) else { return }
+            if !required.contains(month) { isLoading = false }
+            do {
+                try await loadMonth(month, forceRefresh: forceRefresh, identifier: identifier)
+            } catch {
+                guard isCurrentLoad(identifier) else { return }
+                recordFailure(error, for: month, isRequired: required.contains(month))
+            }
+        }
+    }
+
+    private func loadMonth(_ month: Date, forceRefresh: Bool, identifier: UUID) async throws {
+        let key = schedule.monthKey(month)
+        if !forceRefresh, responses[key] != nil, await isFresh(key) { return }
+        let request = requests[key] ?? Task { try await apiClient.fetchCalendar(view: "month", date: month, forceRefresh: forceRefresh) }
+        requests[key] = request
+        let response = try await request.value
+        guard isCurrentLoad(identifier) else { return }
+        let metadata = await apiClient.snapshotMetadata(for: "calendar-\(key)")
+        guard isCurrentLoad(identifier) else { return }
+        requests[key] = nil
+        responses[key] = response
+        snapshotMetadata[key] = metadata
+        responseVersion += 1
+        responseVersions[key] = responseVersion
+        publish()
+    }
+
+    /// A month without metadata counts as fresh, because there is nothing to expire.
+    private func isFresh(_ key: String) async -> Bool {
+        if snapshotMetadata[key] == nil {
+            snapshotMetadata[key] = await apiClient.snapshotMetadata(for: "calendar-\(key)")
+        }
+        return snapshotMetadata[key]?.isFresh ?? true
+    }
+
+    private func recordFailure(_ error: Error, for month: Date, isRequired: Bool) {
+        let key = schedule.monthKey(month)
+        requests[key] = nil
+        guard isRequired else { return }
+        failedMonths.insert(key)
+        loadError = .from(error)
+    }
+
+    private func loadUsers(identifier: UUID) async {
+        // Names do not prevent access to the calendar, so a failure is not shown.
+        guard let userList = try? await apiClient.fetchUsers(), isCurrentLoad(identifier) else { return }
+        users = userList.keyedByID
+        hasUsers = true
     }
 
     func cancelLoads() {

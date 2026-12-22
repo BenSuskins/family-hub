@@ -16,7 +16,7 @@ struct RecipeMealRow: View {
 
     private var stub: Recipe {
         Recipe(
-            id: plan.recipeID!,
+            id: plan.recipeID ?? "",
             title: plan.name,
             steps: nil,
             ingredients: nil,

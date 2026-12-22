@@ -16,16 +16,16 @@ private final class ReminderHTTPFixture: @unchecked Sendable {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token" else { return (401, Data()) }
         if request.url?.path == "/api/chore-reminders" {
             if request.httpMethod == "PATCH" {
-                let body = try JSONSerialization.jsonObject(with: bodyData(request)) as! [String: Any]
-                settings.enabled = body["enabled"] as! Bool
-                settings.times = body["times"] as! [String]
+                let body = try XCTUnwrap(JSONSerialization.jsonObject(with: bodyData(request)) as? [String: Any])
+                settings.enabled = try XCTUnwrap(body["enabled"] as? Bool)
+                settings.times = try XCTUnwrap(body["times"] as? [String])
             }
             return (200, try JSONEncoder().encode(settings))
         }
         let identifier = request.url!.lastPathComponent
         switch request.httpMethod {
         case "PUT":
-            let body = try JSONSerialization.jsonObject(with: bodyData(request)) as! [String: Any]
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: bodyData(request)) as? [String: Any])
             guard body["environment"] as? String == "sandbox", let token = body["token"] as? String else { return (400, Data()) }
             devices[identifier] = token
         case "DELETE": devices.removeValue(forKey: identifier)

@@ -58,18 +58,19 @@ enum CalendarPalette {
             return color
         }
         if let color = Color(hex: value) { return color }
-        switch value.lowercased() {
-        case "red": return .red
-        case "orange": return .orange
-        case "yellow": return .orange
-        case "green": return AppTheme.accent
-        case "blue": return .blue
-        case "purple": return .purple
-        case "pink": return .pink
-        case "teal": return .teal
-        default: return .indigo
-        }
+        return namedColors[value.lowercased()] ?? .indigo
     }
+
+    private static let namedColors: [String: Color] = [
+        "red": .red,
+        "orange": .orange,
+        "yellow": .orange,
+        "green": AppTheme.accent,
+        "blue": .blue,
+        "purple": .purple,
+        "pink": .pink,
+        "teal": .teal
+    ]
 }
 
 extension CalendarViewModel {

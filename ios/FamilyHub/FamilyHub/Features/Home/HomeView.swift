@@ -262,22 +262,26 @@ struct HomeView: View {
                     if !stats.unavailable.contains("meals") { mealsSection(stats, hour: hour) }
                 case .goals: TodayGoalsCard(model: goals, navigation: navigation)
                 case .bins: binsSection(stats)
-                case .tomorrow:
-                    if !stats.tomorrowEvents.isEmpty {
-                        HomeSectionHeader(title: "Tomorrow") { EmptyView() }
-                        VStack(spacing: 0) {
-                            ForEach(stats.tomorrowEvents.prefix(3)) { event in
-                                NavigationLink {
-                                    EventDetailsView(event: event, apiClient: apiClient)
-                                } label: { EventRow(event: event, now: now) }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .groupedCard()
-                        .padding(.horizontal, 20)
-                    }
+                case .tomorrow: tomorrowSection(stats, now: now)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func tomorrowSection(_ stats: DashboardStats, now: Date) -> some View {
+        if !stats.tomorrowEvents.isEmpty {
+            HomeSectionHeader(title: "Tomorrow") { EmptyView() }
+            VStack(spacing: 0) {
+                ForEach(stats.tomorrowEvents.prefix(3)) { event in
+                    NavigationLink {
+                        EventDetailsView(event: event, apiClient: apiClient)
+                    } label: { EventRow(event: event, now: now) }
+                    .buttonStyle(.plain)
+                }
+            }
+            .groupedCard()
+            .padding(.horizontal, 20)
         }
     }
 
@@ -522,7 +526,8 @@ private struct TodayMealCard: View {
     var onTap: () -> Void
 
 
-    private var hasContent: Bool { !(mealPlan?.name ?? "").isEmpty }
+    private var plannedName: String? { mealPlan.map(\.name).flatMap { $0.isEmpty ? nil : $0 } }
+    private var hasContent: Bool { plannedName != nil }
 
     private var mealIcon: String {
         switch mealType {
@@ -543,7 +548,7 @@ private struct TodayMealCard: View {
                         .accessibilityHidden(true)
                 } else { WarmIcon(symbol: "fork.knife") }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(hasContent ? mealPlan!.name : mealType.capitalized)
+                    Text(plannedName ?? mealType.capitalized)
                         .font(.body.weight(.medium)).foregroundStyle(AppTheme.ink)
                     Text(hasContent ? mealType.capitalized : "Not planned")
                         .font(.subheadline).foregroundStyle(AppTheme.secondary)

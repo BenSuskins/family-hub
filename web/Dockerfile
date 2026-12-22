@@ -9,7 +9,7 @@ ENV NEXT_PUBLIC_FAMILY_HUB_API_URL=${NEXT_PUBLIC_FAMILY_HUB_API_URL}
 COPY . .
 RUN bun run build --webpack
 
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a pull request cancels the run it replaces. Runs on main never
+# cancel each other, because a cancelled run could leave an image unpublished.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    uses: ./.github/workflows/detect-changes.yml
+    with:
+      areas: |
+        server: server .github/workflows
+        web: web .github/workflows
+        ios: ios .github/workflows/ci.yml .github/workflows/ios.yml .github/scripts
+
+  server:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.changed), 'server')
+    uses: ./.github/workflows/verify-go.yml
+    with:
+      go-version: '1.27.x'
+      working-directory: server
+      lint: true
+
+  web:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.changed), 'web')
+    uses: ./.github/workflows/verify-js.yml
+    with:
+      working-directory: web
+      scripts: |
+        bun run lint
+        bun run test
+        bun run build
+
+  ios:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.changed), 'ios')
+    uses: ./.github/workflows/ios.yml
+
+  server-image:
+    needs: [server]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-container.yml
+    with:
+      image: ghcr.io/bensuskins/family-hub
+      context: ./server
+      push: ${{ github.ref == 'refs/heads/main' }}
+      tags: |
+        latest
+        ${{ github.sha }}
+
+  web-image:
+    needs: [web]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-container.yml
+    with:
+      image: ghcr.io/bensuskins/family-hub-web
+      context: ./web
+      push: ${{ github.ref == 'refs/heads/main' }}
+      build-args: NEXT_PUBLIC_FAMILY_HUB_API_URL=https://hub.suskins.co.uk
+      tags: |
+        latest
+        ${{ github.sha }}
+
+  # Always reports, so this is the one check to require before merging.
+  test:
+    if: always()
+    needs: [changes, server, web, ios, server-image, web-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

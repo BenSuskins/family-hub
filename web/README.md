@@ -74,7 +74,7 @@ Clear the display's local storage to return to the pairing screen. MSW is enable
 
 ## Deployment
 
-Build and deploy this app as a separate service from the Go API. The Docker image uses standalone output and includes only files needed to run the display. The `Web image` workflow publishes `ghcr.io/bensuskins/family-hub-web:latest` and a commit SHA tag after changes merge to `main`.
+Build and deploy this app as a separate service from the Go API. The Docker image uses standalone output and includes only files needed to run the display. The `CI` workflow publishes `ghcr.io/bensuskins/family-hub-web:latest` and a commit SHA tag after changes merge to `main`.
 
 ## Security
 

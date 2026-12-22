@@ -311,17 +311,18 @@ func findObjectOfType(data any, wanted string) (map[string]any, bool) {
 			return value, true
 		}
 		if graph, ok := value["@graph"].([]any); ok {
-			for _, item := range graph {
-				if found, ok := findObjectOfType(item, wanted); ok {
-					return found, true
-				}
-			}
+			return firstObjectOfType(graph, wanted)
 		}
 	case []any:
-		for _, item := range value {
-			if found, ok := findObjectOfType(item, wanted); ok {
-				return found, true
-			}
+		return firstObjectOfType(value, wanted)
+	}
+	return nil, false
+}
+
+func firstObjectOfType(items []any, wanted string) (map[string]any, bool) {
+	for _, item := range items {
+		if found, ok := findObjectOfType(item, wanted); ok {
+			return found, true
 		}
 	}
 	return nil, false

@@ -90,9 +90,16 @@ func (transaction *goalTransaction) Find(ctx context.Context, query goalapp.Quer
 	if err != nil {
 		return nil, err
 	}
+	if err := transaction.addPeriods(ctx, goals, positions, filter, query.EntriesFrom); err != nil {
+		return nil, err
+	}
+	return goals, nil
+}
+
+func (transaction *goalTransaction) addPeriods(ctx context.Context, goals []goaldomain.Goal, positions map[string]int, filter []any, entriesFrom string) error {
 	type location struct{ goal, period int }
 	periods := map[string]location{}
-	err = transaction.each(ctx, `SELECT p.id,p.goal_id,p.start_date,p.end_date,p.target,p.start_value,p.progress,p.state,p.completed_at FROM goal_periods p JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`ORDER BY p.start_date`, filter, func(rows *sql.Rows) error {
+	err := transaction.each(ctx, `SELECT p.id,p.goal_id,p.start_date,p.end_date,p.target,p.start_value,p.progress,p.state,p.completed_at FROM goal_periods p JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`ORDER BY p.start_date`, filter, func(rows *sql.Rows) error {
 		var period goaldomain.Period
 		var completed sql.NullInt64
 		if err := rows.Scan(&period.ID, &period.GoalID, &period.Start, &period.End, &period.Target, &period.StartValue, &period.Progress, &period.State, &completed); err != nil {
@@ -108,9 +115,9 @@ func (transaction *goalTransaction) Find(ctx context.Context, query goalapp.Quer
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	err = transaction.each(ctx, `SELECT e.id,e.period_id,COALESCE(e.user_id,''),e.amount,COALESCE(e.milestone_id,''),e.created_at FROM goal_entries e JOIN goal_periods p ON p.id=e.period_id JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`AND p.end_date>=? ORDER BY e.rowid`, append(filter, query.EntriesFrom), func(rows *sql.Rows) error {
+	return transaction.each(ctx, `SELECT e.id,e.period_id,COALESCE(e.user_id,''),e.amount,COALESCE(e.milestone_id,''),e.created_at FROM goal_entries e JOIN goal_periods p ON p.id=e.period_id JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`AND p.end_date>=? ORDER BY e.rowid`, append(filter, entriesFrom), func(rows *sql.Rows) error {
 		entry, err := scanGoalEntry(rows)
 		if err != nil {
 			return err
@@ -120,7 +127,6 @@ func (transaction *goalTransaction) Find(ctx context.Context, query goalapp.Quer
 		period.Entries = append(period.Entries, entry)
 		return nil
 	})
-	return goals, err
 }
 
 func (transaction *goalTransaction) each(ctx context.Context, query string, arguments []any, scan func(*sql.Rows) error) error {

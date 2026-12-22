@@ -197,6 +197,18 @@ func checkOutstanding(current *state, task app.Chore) error {
 	return nil
 }
 
+func checkReferences(current *state, task app.Chore) error {
+	if task.SeriesID != nil {
+		if _, ok := current.Series[*task.SeriesID]; !ok {
+			return errors.New("series does not exist")
+		}
+	}
+	if !validStatus(task.Status) || !validCategory(current, task.CategoryID) || !validUser(current, task.AssignedToUserID) || !validUser(current, task.CompletedByUserID) {
+		return errors.New("invalid chore")
+	}
+	return checkOutstanding(current, task)
+}
+
 func (store *Store) Create(ctx context.Context, task app.Chore) (app.Chore, error) {
 	err := store.access(ctx, func(current *state) error {
 		if !hasUser(current, task.CreatedByUserID) {
@@ -208,11 +220,6 @@ func (store *Store) Create(ctx context.Context, task app.Chore) (app.Chore, erro
 		if _, ok := current.Chores[task.ID]; ok {
 			return errors.New("chore already exists")
 		}
-		if task.SeriesID != nil {
-			if _, ok := current.Series[*task.SeriesID]; !ok {
-				return errors.New("series does not exist")
-			}
-		}
 		task.CreatedAt = time.Now()
 		task.UpdatedAt = task.CreatedAt
 		if task.Status == "" {
@@ -221,10 +228,7 @@ func (store *Store) Create(ctx context.Context, task app.Chore) (app.Chore, erro
 		if task.RecurrenceType == "" {
 			task.RecurrenceType = domain.RecurrenceNone
 		}
-		if !validStatus(task.Status) || !validCategory(current, task.CategoryID) || !validUser(current, task.AssignedToUserID) || !validUser(current, task.CompletedByUserID) {
-			return errors.New("invalid chore")
-		}
-		if err := checkOutstanding(current, task); err != nil {
+		if err := checkReferences(current, task); err != nil {
 			return err
 		}
 		persisted := clone(task)
@@ -247,15 +251,10 @@ func (store *Store) Update(ctx context.Context, task app.Chore) error {
 		}
 		task.CreatedAt = old.CreatedAt
 		task.CreatedByUserID = old.CreatedByUserID
-		if task.SeriesID != nil {
-			if _, ok := current.Series[*task.SeriesID]; !ok {
-				return errors.New("series does not exist")
-			}
-		}
-		if !validStatus(task.Status) || !validCategory(current, task.CategoryID) || !validUser(current, task.AssignedToUserID) || !validUser(current, task.CompletedByUserID) || !validUser(current, task.ResolvedByUserID) {
+		if !validUser(current, task.ResolvedByUserID) {
 			return errors.New("invalid chore")
 		}
-		if err := checkOutstanding(current, task); err != nil {
+		if err := checkReferences(current, task); err != nil {
 			return err
 		}
 		task.UpdatedAt = time.Now()
@@ -272,97 +271,104 @@ func (store *Store) FindAll(ctx context.Context, filter app.ChoreFilter) ([]app.
 		}
 		for _, raw := range current.Chores {
 			task := project(current, raw)
-			deleted := false
-			if task.SeriesID != nil {
-				series, ok := current.Series[*task.SeriesID]
-				deleted = ok && series.DeletedAt != nil
-			}
-			if !filter.IncludeHistory && (deleted || (task.Status != domain.StatusPending && task.Status != domain.StatusOverdue && task.Status != domain.StatusCompleted)) {
-				continue
-			}
-			if filter.HistoryOnly && !deleted && task.Status != domain.StatusCompleted && task.Status != domain.StatusSkipped && task.Status != domain.StatusSuperseded {
-				continue
-			}
-			if filter.SeriesID != nil && (task.SeriesID == nil || *task.SeriesID != *filter.SeriesID) {
-				continue
-			}
-			if filter.Status != nil && task.Status != *filter.Status {
-				continue
-			}
-			if len(filter.Statuses) > 0 && !contains(filter.Statuses, task.Status) {
-				continue
-			}
-			if len(filter.RecurrenceTypes) > 0 && !contains(filter.RecurrenceTypes, task.RecurrenceType) {
-				continue
-			}
-			if filter.AssignedToUser != nil && (task.AssignedToUserID == nil || *task.AssignedToUserID != *filter.AssignedToUser) {
-				continue
-			}
-			if filter.CategoryID != nil && (task.CategoryID == nil || *task.CategoryID != *filter.CategoryID) {
-				continue
-			}
-			if filter.DueBefore != nil && (task.DueDate == nil || task.DueDate.After(*filter.DueBefore)) {
-				continue
-			}
-			if filter.DueAfter != nil && (task.DueDate == nil || task.DueDate.Before(*filter.DueAfter)) {
-				continue
-			}
-			if filter.AfterID != "" {
-				cursor, ok := current.Chores[filter.AfterID]
-				if !ok {
-					continue
-				}
-				left, right := historyDate(task), historyDate(cursor)
-				if left.After(right) || (left.Equal(right) && task.ID >= cursor.ID) {
-					continue
-				}
-			}
-			result = append(result, task)
-		}
-		if filter.OnlyNextPerSeries {
-			earliest := map[string]app.Chore{}
-			for _, task := range result {
-				key := task.ID
-				if task.SeriesID != nil {
-					key = *task.SeriesID
-				}
-				existing, ok := earliest[key]
-				if !ok || earlier(task.DueDate, existing.DueDate) {
-					earliest[key] = task
-				}
-			}
-			result = nil
-			for _, task := range earliest {
+			if visible(current, task, filter) && matches(task, filter) && afterCursor(current, task, filter.AfterID) {
 				result = append(result, task)
 			}
 		}
-		sort.SliceStable(result, func(i, j int) bool {
-			first, second := result[i], result[j]
-			switch filter.OrderBy {
-			case app.OrderHistory:
-				left, right := historyDate(first), historyDate(second)
-				if left.Equal(right) {
-					return first.ID > second.ID
-				}
-				return left.After(right)
-			case app.OrderCompleted:
-				if datesEqual(first.CompletedAt, second.CompletedAt) {
-					return first.Name < second.Name
-				}
-				return later(first.CompletedAt, second.CompletedAt)
-			default:
-				if datesEqual(first.DueDate, second.DueDate) {
-					return first.Name < second.Name
-				}
-				return earlier(first.DueDate, second.DueDate)
-			}
-		})
+		if filter.OnlyNextPerSeries {
+			result = nextPerSeries(result)
+		}
+		sort.SliceStable(result, func(i, j int) bool { return before(result[i], result[j], filter) })
 		if filter.Limit > 0 && len(result) > filter.Limit {
 			result = result[:filter.Limit]
 		}
 		return nil
 	})
 	return clone(result), err
+}
+
+func visible(current *state, task app.Chore, filter app.ChoreFilter) bool {
+	deleted := false
+	if task.SeriesID != nil {
+		series, ok := current.Series[*task.SeriesID]
+		deleted = ok && series.DeletedAt != nil
+	}
+	listed := []domain.Status{domain.StatusPending, domain.StatusOverdue, domain.StatusCompleted}
+	if !filter.IncludeHistory && (deleted || !contains(listed, task.Status)) {
+		return false
+	}
+	finished := []domain.Status{domain.StatusCompleted, domain.StatusSkipped, domain.StatusSuperseded}
+	return !filter.HistoryOnly || deleted || contains(finished, task.Status)
+}
+
+func matches(task app.Chore, filter app.ChoreFilter) bool {
+	switch {
+	case !matchesValue(filter.SeriesID, task.SeriesID),
+		!matchesValue(filter.Status, &task.Status),
+		!matchesValue(filter.AssignedToUser, task.AssignedToUserID),
+		!matchesValue(filter.CategoryID, task.CategoryID),
+		len(filter.Statuses) > 0 && !contains(filter.Statuses, task.Status),
+		len(filter.RecurrenceTypes) > 0 && !contains(filter.RecurrenceTypes, task.RecurrenceType),
+		filter.DueBefore != nil && (task.DueDate == nil || task.DueDate.After(*filter.DueBefore)),
+		filter.DueAfter != nil && (task.DueDate == nil || task.DueDate.Before(*filter.DueAfter)):
+		return false
+	}
+	return true
+}
+
+// matchesValue treats a missing filter as matching everything.
+func matchesValue[T comparable](wanted, value *T) bool {
+	return wanted == nil || value != nil && *value == *wanted
+}
+
+func afterCursor(current *state, task app.Chore, cursorID string) bool {
+	if cursorID == "" {
+		return true
+	}
+	cursor, ok := current.Chores[cursorID]
+	if !ok {
+		return false
+	}
+	left, right := historyDate(task), historyDate(cursor)
+	return left.Before(right) || left.Equal(right) && task.ID < cursor.ID
+}
+
+func nextPerSeries(tasks []app.Chore) []app.Chore {
+	earliest := map[string]app.Chore{}
+	for _, task := range tasks {
+		key := task.ID
+		if task.SeriesID != nil {
+			key = *task.SeriesID
+		}
+		if existing, ok := earliest[key]; !ok || earlier(task.DueDate, existing.DueDate) {
+			earliest[key] = task
+		}
+	}
+	var result []app.Chore
+	for _, task := range earliest {
+		result = append(result, task)
+	}
+	return result
+}
+
+func before(first, second app.Chore, filter app.ChoreFilter) bool {
+	if filter.OrderBy == app.OrderHistory {
+		left, right := historyDate(first), historyDate(second)
+		if left.Equal(right) {
+			return first.ID > second.ID
+		}
+		return left.After(right)
+	}
+	if filter.OrderBy == app.OrderCompleted {
+		if datesEqual(first.CompletedAt, second.CompletedAt) {
+			return first.Name < second.Name
+		}
+		return later(first.CompletedAt, second.CompletedAt)
+	}
+	if datesEqual(first.DueDate, second.DueDate) {
+		return first.Name < second.Name
+	}
+	return earlier(first.DueDate, second.DueDate)
 }
 
 func contains[T comparable](values []T, value T) bool {

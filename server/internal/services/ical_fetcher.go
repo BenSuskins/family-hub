@@ -90,26 +90,18 @@ func convertICalEvent(event *ical.VEvent, subscriptionID string, subscriptionCol
 
 	allDay := isAllDayProperty(dtStartProp)
 
-	var startTime time.Time
-	var err error
+	startAt, endAt := event.GetStartAt, event.GetEndAt
 	if allDay {
-		startTime, err = event.GetAllDayStartAt()
-	} else {
-		startTime, err = event.GetStartAt()
+		startAt, endAt = event.GetAllDayStartAt, event.GetAllDayEndAt
 	}
+	startTime, err := startAt()
 	if err != nil {
 		return calendarapp.Event{}, fmt.Errorf("parsing DTSTART for event %q: %w", title, err)
 	}
 
 	var endTime *time.Time
-	if allDay {
-		if t, err := event.GetAllDayEndAt(); err == nil {
-			endTime = &t
-		}
-	} else {
-		if t, err := event.GetEndAt(); err == nil {
-			endTime = &t
-		}
+	if end, err := endAt(); err == nil {
+		endTime = &end
 	}
 
 	return calendarapp.Event{

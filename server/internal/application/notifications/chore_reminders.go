@@ -71,25 +71,36 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 		if !due {
 			continue
 		}
-		devices, err := service.devices.Devices(ctx)
+		slot := reminderSlot{index: index, now: now, local: local}
+		failure, err := service.deliverSlot(ctx, slot, scheduled.Add(reminderWindow))
 		if err != nil {
 			return err
 		}
-		slot := reminderSlot{index: index, now: now, local: local}
-		for _, device := range devices {
-			// Read again for each delivery so a retry sees completions from other devices.
-			summary, err := service.summary(ctx, local.Format("2006-01-02"))
-			if err != nil {
-				return err
-			}
-			failure, err := service.deliver(ctx, device, summary, slot, scheduled.Add(reminderWindow))
-			if err != nil {
-				return err
-			}
-			failures = append(failures, failure)
-		}
+		failures = append(failures, failure)
 	}
 	return errors.Join(failures...)
+}
+
+// deliverSlot returns failed sends separately from an error that must stop the run.
+func (service *ChoreReminderService) deliverSlot(ctx context.Context, slot reminderSlot, expires time.Time) (failure, err error) {
+	devices, err := service.devices.Devices(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var failures []error
+	for _, device := range devices {
+		// Read again for each delivery so a retry sees completions from other devices.
+		summary, err := service.summary(ctx, slot.local.Format("2006-01-02"))
+		if err != nil {
+			return nil, err
+		}
+		failure, err := service.deliver(ctx, device, summary, slot, expires)
+		if err != nil {
+			return nil, err
+		}
+		failures = append(failures, failure)
+	}
+	return errors.Join(failures...), nil
 }
 
 const reminderWindow = 5 * time.Minute
@@ -106,7 +117,6 @@ func reminderDue(clock string, now, local time.Time) (scheduled time.Time, due b
 	return scheduled, exists && !now.Before(scheduled) && now.Before(scheduled.Add(reminderWindow)), nil
 }
 
-// deliver returns a failed send separately from an error that must stop the run.
 func (service *ChoreReminderService) deliver(ctx context.Context, device Device, summary ChoreReminderSummary, slot reminderSlot, expires time.Time) (failure, err error) {
 	identifier, err := service.devices.Claim(ctx, device.ID, slot.local.Format("2006-01-02"), slot.index, slot.now)
 	if err != nil || identifier == "" {

@@ -20,7 +20,9 @@ func NewTestDatabase(t *testing.T) *sql.DB {
 	}
 
 	t.Cleanup(func() {
-		connection.Close()
+		if err := connection.Close(); err != nil {
+			t.Errorf("closing test database: %v", err)
+		}
 	})
 
 	return connection

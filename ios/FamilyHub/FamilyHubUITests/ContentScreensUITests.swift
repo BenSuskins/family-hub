@@ -3,22 +3,14 @@ import UIKit
 
 final class ContentScreensUITests: XCTestCase {
     @MainActor
-    func testShoppingReturnsToSharedToday() {
+    func testTodayHasNoShortcutButtons() {
         continueAfterFailure = false
         let app = launchDemo()
-        let shopping = app.buttons["Shopping"]
-        XCTAssertTrue(shopping.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home-weather"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Shopping"].exists)
+        XCTAssertFalse(app.buttons["Plan meals"].exists)
         XCTAssertFalse(app.buttons["My day"].exists)
         XCTAssertFalse(app.buttons["Our day"].exists)
-        shopping.tap()
-        let field = app.textFields["Item name"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("Today apples")
-        app.buttons["Add item"].tap()
-        XCTAssertTrue(app.buttons["Rename Today apples"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons["Done"].tap()
-        XCTAssertTrue(shopping.waitForExistence(timeout: 5))
         capture(app, "today-household")
     }
 

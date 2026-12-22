@@ -89,7 +89,7 @@ jobs:
                 -only-testing:FamilyHubTests
                 -only-testing:FamilyHubUITests/NavigationUITests/testTaskGroupsKeepTheirDestinations
                 -only-testing:FamilyHubUITests/MealEntryUITests/testReturnSavesCustomMealAndRecipeSelectionKeepsTheLink
-                -only-testing:FamilyHubUITests/ContentScreensUITests/testShoppingReturnsToSharedToday
+                -only-testing:FamilyHubUITests/ContentScreensUITests/testTodayHasNoShortcutButtons
               )
               allowance=180
               ;;

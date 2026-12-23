@@ -248,7 +248,8 @@ final class CalendarUITests: XCTestCase {
         timeline.pinch(withScale: 1.5, velocity: 1)
         XCTAssertTrue(app.navigationBars[dayTitle(15)].exists)
         timeline.pinch(withScale: 0.6, velocity: -1)
-        XCTAssertTrue(app.navigationBars[dayTitle(15)].exists, "A pinch must not open an item under a finger")
+        let screens = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+        XCTAssertTrue(app.navigationBars[dayTitle(15)].exists, "A pinch must stay on the day, but it opened \(screens)")
         // A hard pinch used to shrink the whole screen and close the day.
         timeline.pinch(withScale: 0.2, velocity: -4)
         capture(app, "calendar-day-pinched")

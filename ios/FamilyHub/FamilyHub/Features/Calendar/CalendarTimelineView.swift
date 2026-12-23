@@ -72,6 +72,8 @@ struct CalendarTimelineView: View {
                 state.progress = 0
             }
         }
+        // A finger moving right in a pinch would otherwise also go back to the month.
+        .background { ContentBackSwipeDisabler().accessibilityHidden(true) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar-timeline")
         .sheet(isPresented: Binding(

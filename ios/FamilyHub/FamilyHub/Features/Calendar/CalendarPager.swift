@@ -135,5 +135,6 @@ final class CalendarTimelineState {
     /// The page in view, with a fraction while paging.
     var progress = 0.0
     var allDaySheetDate: Date?
+    @ObservationIgnored let pinchGuard = CalendarPinchGuard()
     @ObservationIgnored var verticalOffset = 0.0
 }

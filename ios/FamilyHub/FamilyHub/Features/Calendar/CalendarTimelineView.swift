@@ -11,7 +11,8 @@ struct CalendarTimelineView: View {
     @State private var pinchStart: (offset: Double, height: Double)?
     @State private var pinchedHourHeight: Double?
     @GestureState private var isPinching = false
-    @State private var pinchGuard = CalendarPinchGuard()
+    /// True for a pinch anywhere on the screen, including one with a finger on the dates or all-day area.
+    @GestureState private var isPinchingScreen = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ScaledMetric(relativeTo: .caption2) private var weekBarHeight: CGFloat = 20
@@ -62,6 +63,8 @@ struct CalendarTimelineView: View {
                 timeline(pageWidth: pageWidth)
             }
         }
+        .simultaneousGesture(MagnifyGesture().updating($isPinchingScreen) { _, isPinching, _ in isPinching = true })
+        .onChange(of: isPinchingScreen) { _, isPinching in state.pinchGuard.update(isPinching: isPinching) }
         .onChange(of: viewModel.selectedDate) { _, _ in
             // Pages cover a fixed range either side of the anchor, so move it before they run out.
             if abs(currentPage) > pages.upperBound - 5 {
@@ -112,7 +115,9 @@ struct CalendarTimelineView: View {
         let isToday = calendar.isDate(date, inSameDayAs: viewModel.today)
         let isFilled = isSelected || isWeek && isToday
         return Button {
-            if isWeek { viewModel.openDay(date) } else { viewModel.selectDate(date) }
+            state.pinchGuard.tap {
+                if isWeek { viewModel.openDay(date) } else { viewModel.selectDate(date) }
+            }
         } label: {
             VStack(spacing: 3) {
                 Text(date.formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(.secondary)
@@ -166,7 +171,7 @@ struct CalendarTimelineView: View {
                     .frame(width: axisWidth, height: contentHeight, alignment: .topLeading)
                 CalendarPager(pages: pages, selection: currentPage, width: pageWidth, onScroll: { state.progress = $0 },
                               onSelect: { select(page: $0) }, page: { page in
-                    CalendarTimelinePage(viewModel: viewModel, days: days(on: page), hourHeight: hourHeight, pinchGuard: pinchGuard)
+                    CalendarTimelinePage(viewModel: viewModel, days: days(on: page), hourHeight: hourHeight, pinchGuard: state.pinchGuard)
                 })
                 .id(CalendarPagerIdentity(anchor: anchor, width: pageWidth))
                 .frame(height: contentHeight)
@@ -190,10 +195,7 @@ struct CalendarTimelineView: View {
                 .onEnded { _ in finishPinch() }
         )
         // A cancelled pinch never calls onEnded.
-        .onChange(of: isPinching) { _, isPinching in
-            pinchGuard.update(isPinching: isPinching)
-            if !isPinching { finishPinch() }
-        }
+        .onChange(of: isPinching) { _, isPinching in if !isPinching { finishPinch() } }
     }
 
     /// Resizes the hours around the fingers instead of the top of the day.

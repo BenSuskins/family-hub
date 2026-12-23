@@ -67,7 +67,7 @@ struct CalendarAllDayPage: View {
             VStack(spacing: 0) {
                 bars(layout)
                 if let day = days.first, !viewModel.meals(for: day).isEmpty || !viewModel.chores(for: day).isEmpty {
-                    Button { state.allDaySheetDate = day } label: {
+                    Button { state.pinchGuard.tap { state.allDaySheetDate = day } } label: {
                         summary(day)
                             .frame(maxWidth: .infinity, minHeight: style.summaryHeight, alignment: .leading)
                             .contentShape(Rectangle())
@@ -93,7 +93,9 @@ struct CalendarAllDayPage: View {
                     if !style.isWide {
                         eventBar(bar).allowsHitTesting(false).accessibilityHidden(true)
                     } else {
-                        NavigationLink(value: CalendarRoute.event(bar.event)) { eventBar(bar) }
+                        Button {
+                            state.pinchGuard.tap { viewModel.path.append(.event(bar.event)) }
+                        } label: { eventBar(bar) }
                             .buttonStyle(.plain)
                             .accessibilityLabel("All day, \(bar.event.title)")
                             .accessibilityIdentifier("calendar-all-day-event-\(bar.event.id)")
@@ -142,7 +144,7 @@ struct CalendarAllDayPage: View {
             Text("+\(count)").font(.caption2.weight(.semibold)).foregroundStyle(AppTheme.accent)
                 .allowsHitTesting(false).accessibilityHidden(true)
         } else {
-            Button { state.allDaySheetDate = day } label: {
+            Button { state.pinchGuard.tap { state.allDaySheetDate = day } } label: {
                 Text("+\(count) more").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.accent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -207,7 +209,7 @@ struct CalendarAllDayPage: View {
     /// Sits behind the week's items, so a tap anywhere but on an event opens the day's list.
     private func dayButton(_ day: Date) -> some View {
         let count = viewModel.items(for: day, untimedOnly: true).count
-        return Button { state.allDaySheetDate = day } label: {
+        return Button { state.pinchGuard.tap { state.allDaySheetDate = day } } label: {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

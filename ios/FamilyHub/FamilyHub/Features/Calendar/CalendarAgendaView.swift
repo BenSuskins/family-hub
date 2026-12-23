@@ -111,6 +111,8 @@ struct CalendarAgendaView: View {
 
 struct CalendarItemRow: View {
     let item: CalendarDisplayItem
+    /// Off inside a `List`, which adds its own arrow to links.
+    var showsChevron = true
 
     var body: some View {
         Group {
@@ -138,7 +140,7 @@ struct CalendarItemRow: View {
                 }
             }
             Spacer(minLength: 0)
-            if case .event = item.content {
+            if showsChevron, case .event = item.content {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
             }
         }

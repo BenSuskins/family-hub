@@ -45,7 +45,7 @@ final class CalendarUITests: XCTestCase {
         ] {
             XCTAssertTrue(app.descendants(matching: .any)["calendar-item-\(identifier)"].exists)
         }
-        app.descendants(matching: .any)["calendar-item-meal-2026-03-15-lunch"].swipeUp()
+        app.descendants(matching: .any)["calendar-all-day-sheet"].firstMatch.swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["calendar-item-meal-2026-03-15-dinner"].waitForExistence(timeout: 5))
 
         app.buttons["calendar-all-day-done"].tap()
@@ -87,6 +87,7 @@ final class CalendarUITests: XCTestCase {
             XCTAssertTrue(zoomTarget.waitForExistence(timeout: 5))
             zoomTarget.pinch(withScale: 0.6, velocity: -1)
             capture(app, "calendar-month-minimum-zoom")
+            XCTAssertTrue(months.exists, "A pinch must not open the day under a finger")
             let lastDay = app.buttons["calendar-date-2026-03-31"]
             let april = app.staticTexts["April"]
             XCTAssertTrue(lastDay.waitForExistence(timeout: 5))
@@ -243,12 +244,16 @@ final class CalendarUITests: XCTestCase {
         capture(app, "calendar-day-paged")
         timeline.swipeRight()
         XCTAssertTrue(app.navigationBars[dayTitle(15)].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["calendar-event-fixture-school"].isHittable)
-        timeline.pinch(withScale: 1.5, velocity: 1)
+        // The timeline runs under the tab bar, so pinching all of it would put a finger on a tab.
+        let event = app.buttons["calendar-event-fixture-school"]
+        XCTAssertTrue(event.isHittable)
+        event.pinch(withScale: 1.5, velocity: 1)
         XCTAssertTrue(app.navigationBars[dayTitle(15)].exists)
-        timeline.pinch(withScale: 0.6, velocity: -1)
+        event.pinch(withScale: 0.6, velocity: -1)
+        let screens = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+        XCTAssertTrue(app.navigationBars[dayTitle(15)].exists, "A pinch must stay on the day, but it opened \(screens)")
         // A hard pinch used to shrink the whole screen and close the day.
-        timeline.pinch(withScale: 0.2, velocity: -4)
+        event.pinch(withScale: 0.2, velocity: -4)
         capture(app, "calendar-day-pinched")
         XCTAssertTrue(app.navigationBars[dayTitle(15)].exists)
         XCTAssertTrue(timeline.isHittable)

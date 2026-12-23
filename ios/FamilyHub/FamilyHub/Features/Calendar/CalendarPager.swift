@@ -5,6 +5,9 @@ import SwiftUI
 struct CalendarPager<Page: View>: View {
     let pages: ClosedRange<Int>
     let selection: Int
+    /// The exact page width. Sizing pages from their scroll container instead can use the wrong
+    /// container for the first layout, which leaves the pager open on a different page.
+    let width: CGFloat
     /// Reports a page as soon as it is mostly in view, or only once scrolling stops.
     let selectsWhileScrolling: Bool
     let onScroll: (Double) -> Void
@@ -16,11 +19,12 @@ struct CalendarPager<Page: View>: View {
     @State private var isUserScrolling = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(pages: ClosedRange<Int>, selection: Int, selectsWhileScrolling: Bool = true,
+    init(pages: ClosedRange<Int>, selection: Int, width: CGFloat, selectsWhileScrolling: Bool = true,
          onScroll: @escaping (Double) -> Void = { _ in }, onSelect: @escaping (Int) -> Void,
          @ViewBuilder page: @escaping (Int) -> Page) {
         self.pages = pages
         self.selection = selection
+        self.width = width
         self.selectsWhileScrolling = selectsWhileScrolling
         self.onScroll = onScroll
         self.onSelect = onSelect
@@ -32,13 +36,15 @@ struct CalendarPager<Page: View>: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(pages, id: \.self) { index in
-                    page(index).containerRelativeFrame(.horizontal)
+                    page(index).frame(width: width)
                 }
             }.scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $position)
         .scrollIndicators(.hidden)
+        .frame(width: width)
+        .onAppear { onScroll(Double(selection)) }
         .onScrollGeometryChange(for: Double.self) { geometry in
             geometry.containerSize.width > 0 ? Double(geometry.contentOffset.x / geometry.containerSize.width) : 0
         } action: { _, offset in
@@ -80,6 +86,29 @@ struct CalendarPager<Page: View>: View {
     }
 }
 
+/// A pager keeps its scroll offset when its pages change size, so a new width needs a new pager.
+struct CalendarPagerIdentity: Hashable {
+    let anchor: Date
+    let width: CGFloat
+}
+
+/// Lifting two fingers can also count as a tap on whatever is under one of them.
+/// This ignores taps during a pinch and just after it.
+final class CalendarPinchGuard {
+    private var isPinching = false
+    private var endedAt = Date.distantPast
+
+    func update(isPinching: Bool) {
+        if self.isPinching, !isPinching { endedAt = Date() }
+        self.isPinching = isPinching
+    }
+
+    func tap(_ action: () -> Void) {
+        guard !isPinching, Date().timeIntervalSince(endedAt) > 0.3 else { return }
+        action()
+    }
+}
+
 /// Moves a header in step with the pager below it. Only this view redraws while paging.
 struct CalendarPagedHeader<Content: View>: View {
     let state: CalendarTimelineState
@@ -106,5 +135,6 @@ final class CalendarTimelineState {
     /// The page in view, with a fraction while paging.
     var progress = 0.0
     var allDaySheetDate: Date?
+    @ObservationIgnored let pinchGuard = CalendarPinchGuard()
     @ObservationIgnored var verticalOffset = 0.0
 }

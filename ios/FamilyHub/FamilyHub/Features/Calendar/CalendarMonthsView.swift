@@ -7,6 +7,7 @@ struct CalendarMonthsView: View {
     @State private var visibleMonth: Date?
     @State private var scrollPhase: ScrollPhase = .idle
     @GestureState private var magnification = 1.0
+    @State private var pinchGuard = CalendarPinchGuard()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: CalendarViewModel) {
@@ -38,13 +39,14 @@ struct CalendarMonthsView: View {
             ScrollView {
                 LazyVStack(spacing: 12) {
                     ForEach(months, id: \.self) { month in
-                        CalendarMonthGrid(viewModel: viewModel, month: month, rowHeight: max(44, rowHeight))
+                        CalendarMonthGrid(viewModel: viewModel, month: month, rowHeight: max(44, rowHeight), pinchGuard: pinchGuard)
                             .id(month)
                     }
                 }.scrollTargetLayout()
             }
             .scrollPosition(id: $visibleMonth, anchor: .top)
             .scrollDisabled(isZooming)
+            .onChange(of: isZooming) { _, isZooming in pinchGuard.update(isPinching: isZooming) }
             .onScrollPhaseChange { previousPhase, phase in
                 scrollPhase = phase
                 if phase == .idle, previousPhase == .interacting || previousPhase == .decelerating,
@@ -105,6 +107,7 @@ private struct CalendarMonthGrid: View {
     let viewModel: CalendarViewModel
     let month: Date
     let rowHeight: Double
+    let pinchGuard: CalendarPinchGuard
     @ScaledMetric(relativeTo: .title2) private var titleHeight: CGFloat = 44
 
     var body: some View {
@@ -117,7 +120,7 @@ private struct CalendarMonthGrid: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(0..<weeks, id: \.self) { week in
                 CalendarMonthWeek(viewModel: viewModel, days: Array(days[(week * 7)..<(week * 7 + 7)]),
-                                  height: rowHeight)
+                                  height: rowHeight, pinchGuard: pinchGuard)
             }
         }
         .frame(height: titleHeight + CGFloat(weeks) * CGFloat(rowHeight), alignment: .top)
@@ -129,6 +132,7 @@ private struct CalendarMonthWeek: View {
     let viewModel: CalendarViewModel
     let days: [Date?]
     let height: Double
+    let pinchGuard: CalendarPinchGuard
     @ScaledMetric(relativeTo: .body) private var dayNumberSize: CGFloat = 30
     @ScaledMetric(relativeTo: .caption2) private var lineHeight: CGFloat = 18
 
@@ -172,7 +176,7 @@ private struct CalendarMonthWeek: View {
         let isToday = calendar.isDate(date, inSameDayAs: viewModel.today)
         let count = items.count + multiDayCount
         return Button {
-            viewModel.openDay(date)
+            pinchGuard.tap { viewModel.openDay(date) }
         } label: {
             ZStack(alignment: .topLeading) {
                 Text(date.formatted(.dateTime.day()))

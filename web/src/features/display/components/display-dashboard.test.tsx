@@ -112,6 +112,47 @@ test("shows rolling calendar and meal previews and hides cards without entries",
   assert.equal(screen.queryByRole("region", { name: "Low inventory" }), null);
 });
 
+test("lists an ongoing event once under today, beside the next timed events", () => {
+  const timed = ["Library", "Swimming", "Dinner"].map((Title, index) => ({
+    ID: Title,
+    Title,
+    StartTime: `2026-10-27T${18 + index}:00:00Z`,
+  }));
+  renderDashboard({
+    snapshot: makeSnapshot({
+      events: [
+        {
+          ID: "away",
+          Title: "Away",
+          StartTime: "2026-10-24T00:00:00Z",
+          EndTime: "2026-10-28T00:00:00Z",
+          AllDay: true,
+        },
+        {
+          ID: "finished",
+          Title: "Finished",
+          StartTime: "2026-10-24T00:00:00Z",
+          EndTime: "2026-10-27T00:00:00Z",
+          AllDay: true,
+        },
+        ...timed,
+      ],
+    }),
+  });
+
+  const today = within(
+    screen.getByRole("region", { name: "Today’s calendar events" }),
+  );
+  for (const title of ["Away", "Library", "Swimming", "Dinner"])
+    assert.equal(today.getAllByText(title).length, 1);
+  const week = within(
+    screen.getByRole("region", { name: "Calendar for the next seven days" }),
+  );
+  const away = week.getByText("Away").closest("button");
+  assert.match(away?.textContent ?? "", /Tue 27 Oct.*All day/);
+  assert.equal(screen.queryByText("Finished"), null);
+});
+
 test("ranks available cards and displays no more than five", () => {
   renderDashboard({
     snapshot: makeSnapshot({

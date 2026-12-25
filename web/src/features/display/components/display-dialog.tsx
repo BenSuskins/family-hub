@@ -7,10 +7,15 @@ import { KioskApp } from "@/features/display/apps/kiosk-app";
 import { ChoreCompletionDialog } from "@/features/display/components/chore-completion-dialog";
 import type {
   DisplaySelection,
+  EventDetails,
   KioskAppName,
   Snapshot,
 } from "@/features/display/model/display-types";
-import { displayDialogTitle } from "@/features/display/model/display-formatters";
+import { eventDays } from "@/features/display/model/calendar-events";
+import {
+  clockTime,
+  displayDialogTitle,
+} from "@/features/display/model/display-formatters";
 
 type DisplayDialogProps = {
   selection: Exclude<DisplaySelection, null>;
@@ -253,39 +258,53 @@ function Launcher({
   );
 }
 
+const longDate = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+function eventDateLabel(event: EventDetails, timezone: string) {
+  const { first, last } = eventDays(
+    {
+      StartTime: event.startTime,
+      EndTime: event.endTime,
+      AllDay: event.allDay,
+    },
+    timezone,
+  );
+  const label = (day: string) => longDate.format(new Date(`${day}T12:00:00Z`));
+  return first === last ? label(first) : `${label(first)} – ${label(last)}`;
+}
+
+function eventTimeLabel(event: EventDetails, timezone: string) {
+  if (event.allDay) return "All day";
+  const start = clockTime(event.startTime, timezone);
+  return event.endTime
+    ? `${start}–${clockTime(event.endTime, timezone)}`
+    : start;
+}
+
 function FamilyEventDetails({
   event,
   timezone,
 }: {
-  event: Extract<DisplaySelection, { kind: "event" }>["event"];
+  event: EventDetails;
   timezone: string;
 }) {
-  const startTime = new Date(event.startTime);
-  const endTime = event.endTime ? new Date(event.endTime) : null;
   const leaveAt = event.leaveAt ? new Date(event.leaveAt) : null;
 
   return (
     <div className="event-detail">
       <Typography as="p" variant="dialogLabel">
-        {startTime.toLocaleDateString("en-GB", {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-          timeZone: timezone,
-        })}
+        {eventDateLabel(event, timezone)}
       </Typography>
       <Typography as="h3" variant="detailTitle">
         {event.title}
       </Typography>
       <Typography as="p" variant="detailBody">
-        {startTime.toLocaleTimeString("en-GB", {
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZone: timezone,
-        })}
-        {endTime
-          ? `–${endTime.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: timezone })}`
-          : ""}
+        {eventTimeLabel(event, timezone)}
       </Typography>
       {event.location && (
         <Typography as="p" variant="detailBody">

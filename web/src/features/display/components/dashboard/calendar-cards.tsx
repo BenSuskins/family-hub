@@ -5,11 +5,11 @@ import {
   CardHeading,
   type CardProps,
 } from "@/features/display/components/dashboard/card";
-import { eventDateKey } from "@/features/display/model/dashboard-view";
 import {
-  clockTime,
-  shortDate,
-} from "@/features/display/model/display-formatters";
+  eventDays,
+  eventTimeOnDay,
+} from "@/features/display/model/calendar-events";
+import { shortDate } from "@/features/display/model/display-formatters";
 import type {
   DisplayDeparture,
   DisplayEvent,
@@ -24,6 +24,7 @@ type OpenEvent = (
 
 type CalendarCardProps = CardProps & {
   events: DisplayEvent[];
+  today: string;
   timezone: string;
   onOpenEvent: OpenEvent;
 };
@@ -32,9 +33,15 @@ export function TodayCalendarCard({
   rank,
   events,
   departures,
+  today,
   timezone,
   onOpenEvent,
 }: CalendarCardProps & { departures: DisplayDeparture[] }) {
+  // All-day events do not use up the space for the next timed events.
+  const shown = [
+    ...events.filter((event) => event.AllDay),
+    ...events.filter((event) => !event.AllDay).slice(0, 3),
+  ];
   return (
     <Card
       rank={rank}
@@ -47,7 +54,7 @@ export function TodayCalendarCard({
         title="Coming up"
         hint={eventCount(events)}
       />
-      {events.slice(0, 3).map((event) => {
+      {shown.map((event) => {
         const departure = departures.find((item) => item.eventID === event.ID);
         return (
           <EventButton
@@ -60,7 +67,7 @@ export function TodayCalendarCard({
             onOpenEvent={onOpenEvent}
           >
             <Typography as="span" variant="displayEventTime">
-              {eventTime(event, timezone)}
+              {eventTimeOnDay(event, today, timezone)}
             </Typography>
           </EventButton>
         );
@@ -73,6 +80,7 @@ export function TodayCalendarCard({
 export function WeekCalendarCard({
   rank,
   events,
+  today,
   timezone,
   onOpenEvent,
 }: CalendarCardProps) {
@@ -88,22 +96,27 @@ export function WeekCalendarCard({
         title="Next seven days"
         hint={eventCount(events)}
       />
-      {events.map((event) => (
-        <EventButton
-          key={event.ID}
-          event={event}
-          className="display-event display-week-event"
-          meta={event.Location}
-          onOpenEvent={onOpenEvent}
-        >
-          <Typography as="span" variant="displayEventDate">
-            {shortDate(eventDateKey(event, timezone))}
-          </Typography>
-          <Typography as="small" variant="displayEventTime">
-            {eventTime(event, timezone)}
-          </Typography>
-        </EventButton>
-      ))}
+      {events.map((event) => {
+        // An event that has already started is listed under today.
+        const { first } = eventDays(event, timezone);
+        const day = first < today ? today : first;
+        return (
+          <EventButton
+            key={event.ID}
+            event={event}
+            className="display-event display-week-event"
+            meta={event.Location}
+            onOpenEvent={onOpenEvent}
+          >
+            <Typography as="span" variant="displayEventDate">
+              {shortDate(day)}
+            </Typography>
+            <Typography as="small" variant="displayEventTime">
+              {eventTimeOnDay(event, day, timezone)}
+            </Typography>
+          </EventButton>
+        );
+      })}
       <div className="calendar-card-footer">Shared family calendar</div>
     </Card>
   );
@@ -136,6 +149,7 @@ function EventButton({
             title: event.Title,
             startTime: event.StartTime,
             endTime: event.EndTime,
+            allDay: event.AllDay,
             location: event.Location,
           },
           click,
@@ -160,8 +174,4 @@ function EventButton({
 
 function eventCount(events: DisplayEvent[]) {
   return `${events.length} ${events.length === 1 ? "event" : "events"}`;
-}
-
-function eventTime(event: DisplayEvent, timezone: string) {
-  return event.AllDay ? "All day" : clockTime(event.StartTime, timezone);
 }

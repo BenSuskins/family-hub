@@ -8,7 +8,7 @@ import {
   removeStorage,
   snapshotKey,
 } from "@/features/display/api/display-api";
-import { eventDateKey } from "@/features/display/model/dashboard-view";
+import { eventOverlapsDays } from "@/features/display/model/calendar-events";
 import type {
   DisplayEvent,
   Snapshot,
@@ -118,8 +118,7 @@ function calendarEvents(
   const finalDay = addDaysKey(today, 6);
   const events = new Map<string, DisplayEvent>();
   for (const event of responses.flatMap((response) => response?.events ?? [])) {
-    const eventDate = eventDateKey(event, timezone);
-    const isInWindow = eventDate >= today && eventDate <= finalDay;
+    const isInWindow = eventOverlapsDays(event, today, finalDay, timezone);
     if (isInWindow && !events.has(event.ID)) events.set(event.ID, event);
   }
   return [...events.values()];

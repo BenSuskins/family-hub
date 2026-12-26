@@ -350,14 +350,17 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .calendar-today { padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; }
 .calendar-today:disabled { opacity: .45; cursor: default; }
 .week-scroll { overflow: auto; border: 1px solid var(--border); border-radius: 14px; }
-.week-grid { min-width: 740px; display: grid; grid-template-columns: 54px repeat(7, minmax(80px, 1fr)); grid-template-rows: 48px repeat(6, 75px); background: var(--surface); }
+.week-grid { min-width: 614px; display: grid; grid-template-columns: 54px repeat(7, minmax(80px, 1fr)); grid-template-rows: 48px; grid-auto-rows: auto; background: var(--surface); }
 .week-corner, .week-day, .week-hour, .week-cell { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .week-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; }
 .week-day > span { font-size: 16px; font-weight: 650; }
 .week-hour { padding-top: 7px; color: var(--secondary); text-align: center; font-size: 11px; }
-.week-cell { position: relative; display: flex; flex-direction: column; gap: 2px; overflow: hidden; padding: 3px; }
-.week-event { --event-color: #7895a7; flex: 1; height: auto; min-height: 0; overflow: hidden; border-left: 3px solid var(--event-color); border-radius: 6px; padding: 4px; background: color-mix(in srgb, var(--event-color) 14%, var(--surface)); font-size: 11px; line-height: 1.2; }
+.week-cell { position: relative; min-width: 0; min-height: 75px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; padding: 3px; }
+.week-cell.is-lane { min-height: 42px; }
+.week-event { --event-color: #7895a7; flex: 1; height: auto; min-height: 0; overflow: hidden; border-left: 3px solid var(--event-color); border-radius: 6px; padding: 4px; background: color-mix(in srgb, var(--event-color) 14%, var(--surface)); font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
 .week-event > small { display: block; margin-bottom: 3px; }
+.calendar-notice { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.calendar-notice > p { margin: 0; }
 .calendar-empty { margin: 0 0 10px; color: var(--secondary); }
 .event-detail { display: grid; gap: 12px; padding: 8px; }
 .event-detail > p:first-child { color: var(--secondary); }

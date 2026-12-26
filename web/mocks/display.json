@@ -35,6 +35,31 @@
   "calendar": {
     "events": [
       {
+        "ID": "event-grandparents",
+        "Title": "Grandparents staying",
+        "StartTime": "{{allDay:-2}}",
+        "EndTime": "{{allDay:3}}",
+        "AllDay": true,
+        "Location": "Home",
+        "Color": "#9b7754"
+      },
+      {
+        "ID": "event-early-train",
+        "Title": "Early train",
+        "StartTime": "{{todayAt:06:45}}",
+        "EndTime": "{{todayAt:07:40}}",
+        "Location": "Kelvedon Station",
+        "Color": "#718da6"
+      },
+      {
+        "ID": "event-late-film",
+        "Title": "Film night",
+        "StartTime": "{{dateAt:1:20:30}}",
+        "EndTime": "{{dateAt:1:22:30}}",
+        "Location": "Home",
+        "Color": "#8b503c"
+      },
+      {
         "ID": "event-school-dropoff",
         "Title": "School drop-off",
         "StartTime": "{{todayAt:08:30}}",

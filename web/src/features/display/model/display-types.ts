@@ -127,6 +127,7 @@ export type EventDetails = {
   title: string;
   startTime: string;
   endTime?: string | null;
+  allDay?: boolean;
   location?: string;
   leaveAt?: string;
   drivingSeconds?: number;

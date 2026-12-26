@@ -1,8 +1,8 @@
+import { eventOverlapsDays } from "@/features/display/model/calendar-events";
 import { hourAt } from "@/features/display/model/display-formatters";
 import type {
   CommuteBoard,
   DisplayChore,
-  DisplayEvent,
   DisplayInventoryArea,
   DisplayInventoryItem,
   DisplayMeal,
@@ -133,11 +133,6 @@ function chooseCards(
     .slice(0, maxCards);
 }
 
-export function eventDateKey(event: DisplayEvent, timezone: string) {
-  if (event.AllDay) return event.StartTime.slice(0, 10);
-  return dayKeyAt(new Date(event.StartTime), timezone);
-}
-
 function calendarContent(
   snapshot: Snapshot | null,
   clock: Date,
@@ -149,14 +144,11 @@ function calendarContent(
     snapshot?.events ?? [],
     clock,
     timezone,
-  ).filter((event) => {
-    const eventDate = eventDateKey(event, timezone);
-    return eventDate >= today && eventDate <= finalDay;
-  });
+  ).filter((event) => eventOverlapsDays(event, today, finalDay, timezone));
   return {
     weekEvents,
-    events: weekEvents.filter(
-      (event) => eventDateKey(event, timezone) === today,
+    events: weekEvents.filter((event) =>
+      eventOverlapsDays(event, today, today, timezone),
     ),
   };
 }

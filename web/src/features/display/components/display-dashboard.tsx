@@ -198,6 +198,7 @@ const cardRenderers: Record<DisplayCardKey, CardRenderer> = {
       rank={rank}
       events={view.events}
       departures={view.departures}
+      today={view.dateKey}
       timezone={view.timezone}
       onOpenEvent={dashboard.onOpenEvent}
     />
@@ -206,6 +207,7 @@ const cardRenderers: Record<DisplayCardKey, CardRenderer> = {
     <WeekCalendarCard
       rank={rank}
       events={view.weekEvents}
+      today={view.dateKey}
       timezone={view.timezone}
       onOpenEvent={dashboard.onOpenEvent}
     />

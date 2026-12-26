@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import fixture from "../../mocks/display.json";
+import { eventOverlapsDays } from "@/features/display/model/calendar-events";
 
 type Fixture = typeof fixture;
 type MockState = {
@@ -83,6 +84,10 @@ const placeholders: [RegExp, (...values: string[]) => string][] = [
   ],
   [/^\{\{date:(-?\d+)\}\}$/, (offset) => dateAtOffset(Number(offset))],
   [
+    /^\{\{allDay:(-?\d+)\}\}$/,
+    (offset) => `${dateAtOffset(Number(offset))}T00:00:00Z`,
+  ],
+  [
     /^\{\{dateAt:(-?\d+):([01]\d|2[0-3]):([0-5]\d)\}\}$/,
     (offset, hours, minutes) =>
       timeOnDay(Number(offset), Number(hours), Number(minutes)),
@@ -157,6 +162,9 @@ const prototypeEventIds = new Set([
   "event-football",
   "event-thursday-swim",
   "event-pizza",
+  "event-early-train",
+  "event-late-film",
+  "event-grandparents",
 ]);
 
 function mockCalendar(
@@ -165,16 +173,22 @@ function mockCalendar(
 ) {
   const calendar = resolveFixture(state.data.calendar) as Fixture["calendar"];
   const inWeek = (value: string) => value >= week.start && value < week.end;
+  const today = dateAtOffset(0);
+  const covers = (
+    event: Fixture["calendar"]["events"][number],
+    firstDay: string,
+    lastDay: string,
+  ) => eventOverlapsDays(event, firstDay, lastDay, "Europe/London");
   const inView = (event: Fixture["calendar"]["events"][number]) => {
     if (view === "week") return prototypeEventIds.has(event.ID);
-    if (view === "dashboard")
-      return event.StartTime.slice(0, 10) === dateAtOffset(0);
-    return true;
+    return view !== "dashboard" || covers(event, today, today);
   };
   return {
     ...calendar,
     events: calendar.events.filter(
-      (event) => inView(event) && inWeek(event.StartTime.slice(0, 10)),
+      (event) =>
+        inView(event) &&
+        covers(event, week.start, dateAtOffsetFrom(week.end, -1)),
     ),
     chores: calendar.chores.filter(
       (chore) => !chore.DueDate || inWeek(chore.DueDate),

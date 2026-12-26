@@ -12,6 +12,8 @@ type KioskResource<T> = {
 
 type ResourceResult<T> = { data: T; error: "" } | { data: null; error: string };
 
+type ResourceState<T> = { key: string; data: T | null; error: string };
+
 async function requestResource<T>(
   path: string,
   token: string,
@@ -26,32 +28,52 @@ async function requestResource<T>(
   }
 }
 
+/**
+ * Loads one resource. A failed refresh keeps the data already loaded for the
+ * same path and token, but another path or token never shows that data.
+ */
 export function useKioskResource<T>(
   path: string,
   token: string,
 ): KioskResource<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState("");
+  const key = JSON.stringify([path, token]);
+  const [state, setState] = useState<ResourceState<T>>({
+    key,
+    data: null,
+    error: "",
+  });
   const requestGeneration = useRef(0);
-  const reload = useCallback(async () => {
+
+  const load = useCallback(async () => {
     const generation = ++requestGeneration.current;
     const result = await requestResource<T>(path, token);
     if (generation !== requestGeneration.current) return;
-    if (!result.error) setData(result.data);
-    setError(result.error);
-  }, [path, token]);
+    setState((previous) => {
+      const saved = previous.key === key ? previous.data : null;
+      return { key, data: result.data ?? saved, error: result.error };
+    });
+  }, [key, path, token]);
+
+  const setError = useCallback(
+    (error: string) =>
+      setState((previous) =>
+        previous.key === key ? { ...previous, error } : previous,
+      ),
+    [key],
+  );
 
   useEffect(() => {
-    const generation = ++requestGeneration.current;
-    void requestResource<T>(path, token).then((result) => {
-      if (generation !== requestGeneration.current) return;
-      if (!result.error) setData(result.data);
-      setError(result.error);
-    });
+    void load();
     return () => {
       requestGeneration.current += 1;
     };
-  }, [path, token]);
+  }, [load]);
 
-  return { data, error, setError, reload };
+  const isCurrent = state.key === key;
+  return {
+    data: isCurrent ? state.data : null,
+    error: isCurrent ? state.error : "",
+    setError,
+    reload: load,
+  };
 }

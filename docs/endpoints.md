@@ -642,6 +642,8 @@ curl -s -o /dev/null -w "%{http_code}\n" $BASE_URL/api/recipes/<recipeID>/image 
 - **Usecase:** Unified view: chores + iCal events + meals for the range.
   Periods use UTC dates, with an inclusive start and an exclusive end.
   Events include any overlap with the period. Month results include the full last day.
+  Repeating feed events appear on each date they repeat, with cancelled and moved
+  occurrences applied. Each occurrence has its own stable `ID`.
   Year results contain only events: `chores` and `meals` are always empty lists.
   When a feed cache is more than 30 minutes old, the response uses the cached
   events and starts a background refresh. A later request sees the refreshed

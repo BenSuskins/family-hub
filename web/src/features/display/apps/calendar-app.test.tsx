@@ -198,26 +198,35 @@ test("a calendar the server could not read is not shown as empty", async () => {
   assert.equal(screen.queryByText("No events this week."), null);
 });
 
-/** The day numbers in a month that show a dot, with how many. */
-function dottedDays(month: RegExp) {
-  const tile = screen.getByRole("button", { name: month });
-  return [...tile.querySelectorAll(".year-day")]
-    .map((day) => [day.textContent, day.querySelectorAll("i").length] as const)
-    .filter(([, dots]) => dots > 0);
+/** The bars in a month's row, as title, first day, last day and lane. */
+function yearBars(month: string) {
+  const row = screen.getByText(month).closest(".year-row");
+  return [...(row?.querySelectorAll<HTMLElement>(".year-event") ?? [])].map(
+    (bar) => {
+      const [start, end] = bar.style.gridColumn.split(" / ").map(Number);
+      return [bar.textContent, start - 1, end - 2, Number(bar.style.gridRow)];
+    },
+  );
 }
 
-test("Year marks each day with its calendar colours", async () => {
+test("Year draws events across the days they cover", async () => {
   const requests: string[] = [];
   globalThis.fetch = async (input) => {
     requests.push(new URL(String(input), "http://localhost").search);
     return calendarWith([
       lunch,
-      { ...lunch, ID: "same-colour" },
-      { ...lunch, ID: "teal", Color: "teal" },
+      { ...lunch, ID: "tea", Title: "Tea", StartTime: "2026-12-25T16:00:00Z" },
       {
-        ID: "new-year",
-        Title: "New year trip",
-        StartTime: "2026-12-30T00:00:00Z",
+        ID: "guests",
+        Title: "Guests",
+        StartTime: "2026-11-29T00:00:00Z",
+        EndTime: "2026-12-03T00:00:00Z",
+        AllDay: true,
+      },
+      {
+        ID: "trip",
+        Title: "Trip",
+        StartTime: "2026-12-24T00:00:00Z",
         EndTime: "2027-01-03T00:00:00Z",
         AllDay: true,
       },
@@ -225,19 +234,38 @@ test("Year marks each day with its calendar colours", async () => {
   };
   openCalendar();
   fireEvent.click(screen.getByRole("button", { name: "Year" }));
-  await screen.findByRole("button", { name: "December, events on 3 days" });
+  const week = await screen.findByRole("button", {
+    name: "Week of 21 December, 3 events",
+  });
 
   assert.equal(requests.at(-1), "?view=year&year=2026");
-  assert.deepEqual(dottedDays(/^December/), [
-    ["25", 2],
-    ["30", 1],
-    ["31", 1],
+  assert.deepEqual(yearBars("Nov"), [["Guests", 29, 30, 2]]);
+  assert.deepEqual(yearBars("Dec"), [
+    ["Trip", 24, 31, 2],
+    ["Guests", 1, 2, 2],
+    ["Lunch", 25, 25, 3],
   ]);
-  assert.ok(screen.getByRole("button", { name: "January, no events" }));
-  assert.equal(document.querySelector(".is-today")?.textContent, "25");
+  // Tea finds no free lane on the 25th, a Friday.
+  assert.equal(week.textContent, "MTWTF+1SS");
+  assert.equal(week.querySelector(".is-today")?.textContent, "F+1");
 });
 
-test("Year pages by year, and a month opens a week inside it", async () => {
+test("Year has every day of each month, in its own column", async () => {
+  serveEvents([]);
+  openCalendar("Europe/London", new Date("2028-02-29T12:00:00Z"));
+  fireEvent.click(screen.getByRole("button", { name: "Year" }));
+  await screen.findByText("No events this year.");
+  const rows = [...document.querySelectorAll(".year-row:not(.year-header)")];
+  assert.deepEqual(
+    rows.map((row) => row.querySelectorAll(".year-day").length),
+    [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31],
+  );
+  const lastWeek = screen.getByRole("button", { name: /^Week of 28 February/ });
+  assert.equal(lastWeek.style.gridColumn, "29 / span 2");
+  assert.equal(lastWeek.getAttribute("aria-current"), "date");
+});
+
+test("Year pages by year, and a day opens its week", async () => {
   serveEvents([]);
   openCalendar();
   fireEvent.click(screen.getByRole("button", { name: "Year" }));
@@ -245,17 +273,17 @@ test("Year pages by year, and a month opens a week inside it", async () => {
   assert.ok(
     screen.getByRole("button", { name: "Today" }).hasAttribute("disabled"),
   );
-  fireEvent.click(screen.getByRole("button", { name: /^December/ }));
-  assert.ok(screen.getByText("21 December – 27 December"));
+  fireEvent.click(screen.getByRole("button", { name: /^Week of 17 August/ }));
+  assert.ok(screen.getByText("17 August – 23 August"));
 
   fireEvent.click(screen.getByRole("button", { name: "Year" }));
   fireEvent.click(screen.getByRole("button", { name: "Next year" }));
   assert.ok(screen.getByText("2027"));
   assert.equal(document.querySelector(".is-today"), null);
-  fireEvent.click(screen.getByRole("button", { name: /^January/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Week of 1 January/ }));
   assert.ok(screen.getByText("28 December – 3 January"));
 
-  // That week starts in 2026, but the month that opened it is in 2027.
+  // That week starts in 2026, but the day that opened it is in 2027.
   fireEvent.click(screen.getByRole("button", { name: "Year" }));
   assert.ok(screen.getByText("2027"));
   fireEvent.click(screen.getByRole("button", { name: "Today" }));

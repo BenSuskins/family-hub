@@ -2,16 +2,34 @@
 
 import { useMemo, type CSSProperties } from "react";
 import { Typography } from "@/components/typography";
-import { eventColorsByDay } from "@/features/display/model/calendar-events";
+import {
+  eventSpans,
+  spanBars,
+  type EventSpan,
+} from "@/features/display/model/calendar-events";
+import { calendarEventColor } from "@/lib/calendar-color";
 import { addDaysKey, mondayKey, type DisplayEvent } from "@/lib/display-logic";
 
 const monthNumbers = Array.from({ length: 12 }, (_, index) => index + 1);
-const maximumDots = 3;
-const monthName = new Intl.DateTimeFormat("en-GB", {
+const dayNumbers = Array.from({ length: 31 }, (_, index) => index + 1);
+const laneCount = 2;
+const shortMonth = new Intl.DateTimeFormat("en-GB", {
+  month: "short",
+  timeZone: "UTC",
+});
+const dayAndMonth = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
   month: "long",
   timeZone: "UTC",
 });
+const weekdayLetter = new Intl.DateTimeFormat("en-GB", {
+  weekday: "narrow",
+  timeZone: "UTC",
+});
 
+type OpenWeek = (day: string) => void;
+
+/** A wall planner: one row for each month and one column for each day. */
 export function YearCalendar({
   year,
   today,
@@ -23,98 +41,180 @@ export function YearCalendar({
   today: string;
   events: DisplayEvent[];
   timezone: string;
-  onOpenWeek: (day: string) => void;
+  onOpenWeek: OpenWeek;
 }) {
-  const colorsByDay = useMemo(
-    () => eventColorsByDay(events, `${year}-01-01`, `${year}-12-31`, timezone),
-    [events, year, timezone],
+  const spans = useMemo(() => eventSpans(events, timezone), [events, timezone]);
+  return (
+    <div className="year-scroll">
+      <div
+        className="year-grid"
+        role="group"
+        aria-label={`Family calendar, ${year}`}
+      >
+        <div className="year-row year-header" aria-hidden="true">
+          {dayNumbers.map((day) => (
+            <Typography
+              as="span"
+              variant="calendarYearDay"
+              key={day}
+              style={{ gridColumn: day + 1 }}
+            >
+              {day}
+            </Typography>
+          ))}
+        </div>
+        {monthNumbers.map((month) => (
+          <MonthRow
+            key={month}
+            month={`${year}-${String(month).padStart(2, "0")}`}
+            today={today}
+            spans={spans}
+            onOpenWeek={onOpenWeek}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MonthRow({
+  month,
+  today,
+  spans,
+  onOpenWeek,
+}: {
+  month: string;
+  today: string;
+  spans: EventSpan[];
+  onOpenWeek: OpenWeek;
+}) {
+  const weeks = monthWeeks(month);
+  const { bars, hiddenByDay } = useMemo(
+    () => spanBars(spans, `${month}-01`, lastDayOf(month), laneCount),
+    [spans, month],
   );
   return (
-    <div
-      className="year-grid"
-      role="group"
-      aria-label={`Family calendar, ${year}`}
-    >
-      {monthNumbers.map((month) => (
-        <YearMonth
-          key={month}
-          month={`${year}-${String(month).padStart(2, "0")}`}
+    <div className={`year-row${today.startsWith(month) ? " is-current" : ""}`}>
+      <Typography as="strong" variant="calendarMonth">
+        {shortMonth.format(noon(month + "-01"))}
+      </Typography>
+      {weeks.map((days) => (
+        <MonthWeek
+          key={days[0]}
+          days={days}
           today={today}
-          colorsByDay={colorsByDay}
+          eventCount={
+            spans.filter(
+              ({ first, last }) =>
+                first <= days[days.length - 1] && last >= days[0],
+            ).length
+          }
+          hiddenByDay={hiddenByDay}
           onOpenWeek={onOpenWeek}
         />
+      ))}
+      {bars.map(({ event, first, last, lane }) => (
+        <Typography
+          as="span"
+          variant="calendarYearEvent"
+          className="year-event"
+          key={event.ID}
+          style={
+            {
+              "--event-color": calendarEventColor(event.Color),
+              gridColumn: `${dayColumn(first)} / ${dayColumn(last) + 1}`,
+              gridRow: lane + 2,
+            } as CSSProperties
+          }
+        >
+          {event.Title}
+        </Typography>
       ))}
     </div>
   );
 }
 
-function YearMonth({
-  month,
+/** The part of a week inside one month, as a single target that opens it. */
+function MonthWeek({
+  days,
   today,
-  colorsByDay,
+  eventCount,
+  hiddenByDay,
   onOpenWeek,
 }: {
-  month: string;
+  days: string[];
   today: string;
-  colorsByDay: Map<string, string[]>;
-  onOpenWeek: (day: string) => void;
+  eventCount: number;
+  hiddenByDay: Map<string, number>;
+  onOpenWeek: OpenWeek;
 }) {
-  const firstDay = `${month}-01`;
-  const isCurrent = today.startsWith(month);
-  const name = monthName.format(new Date(`${firstDay}T12:00:00Z`));
-  const days = monthDays(month);
-  const busyDays = days.filter((day) => day && colorsByDay.has(day)).length;
+  const [first] = days;
   return (
     <button
-      className={`year-month${isCurrent ? " is-current" : ""}`}
-      aria-label={`${name}, ${busyDaysLabel(busyDays)}`}
-      aria-current={isCurrent ? "date" : undefined}
-      onClick={() => onOpenWeek(isCurrent ? today : firstDay)}
+      className="year-week"
+      style={{
+        gridColumn: `${dayColumn(first)} / span ${days.length}`,
+        gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
+      }}
+      aria-label={`Week of ${dayAndMonth.format(noon(first))}, ${eventCountLabel(eventCount)}`}
+      aria-current={days.includes(today) ? "date" : undefined}
+      onClick={() => onOpenWeek(first)}
     >
-      <Typography as="strong" variant="calendarMonth">
-        {name}
-      </Typography>
-      <span className="year-days">
-        {days.map((day, index) => (
-          <span
-            className={`year-day${day === today ? " is-today" : ""}`}
-            key={day ?? `blank-${index}`}
-          >
-            {day && <YearDay day={day} colors={colorsByDay.get(day) ?? []} />}
-          </span>
-        ))}
-      </span>
+      {days.map((day) => (
+        <span className={dayClass(day, today)} key={day}>
+          <Typography as="span" variant="calendarYearDay">
+            {weekdayLetter.format(noon(day))}
+          </Typography>
+          {hiddenByDay.has(day) && (
+            <Typography
+              as="small"
+              variant="calendarYearEvent"
+              className="year-more"
+            >
+              +{hiddenByDay.get(day)}
+            </Typography>
+          )}
+        </span>
+      ))}
     </button>
   );
 }
 
-function YearDay({ day, colors }: { day: string; colors: string[] }) {
-  return (
-    <>
-      <Typography as="span" variant="calendarYearDay">
-        {Number(day.slice(8))}
-      </Typography>
-      <span className="year-dots">
-        {colors.slice(0, maximumDots).map((color) => (
-          <i key={color} style={{ "--event-color": color } as CSSProperties} />
-        ))}
-      </span>
-    </>
-  );
+function dayClass(day: string, today: string) {
+  const isWeekend = [0, 6].includes(noon(day).getUTCDay());
+  return ["year-day", isWeekend && "is-weekend", day === today && "is-today"]
+    .filter(Boolean)
+    .join(" ");
 }
 
-/** A month's days, after a blank for each weekday before the 1st. */
-function monthDays(month: string) {
-  const days: (string | null)[] = [];
-  const firstDay = `${month}-01`;
-  for (let day = mondayKey(firstDay); day < firstDay; day = addDaysKey(day, 1))
-    days.push(null);
-  for (let day = firstDay; day.startsWith(month); day = addDaysKey(day, 1))
-    days.push(day);
-  return days;
+/** A month's days, split where each new week starts. */
+function monthWeeks(month: string) {
+  const weeks: string[][] = [];
+  let day = `${month}-01`;
+  while (day.startsWith(month)) {
+    const nextMonday = addDaysKey(mondayKey(day), 7);
+    const days: string[] = [];
+    for (; day < nextMonday && day.startsWith(month); day = addDaysKey(day, 1))
+      days.push(day);
+    weeks.push(days);
+  }
+  return weeks;
 }
 
-function busyDaysLabel(count: number) {
+function lastDayOf(month: string) {
+  return addDaysKey(addDaysKey(`${month}-28`, 4).slice(0, 7) + "-01", -1);
+}
+
+/** Column 1 holds the month names. */
+function dayColumn(day: string) {
+  return Number(day.slice(8)) + 1;
+}
+
+function noon(day: string) {
+  return new Date(`${day}T12:00:00Z`);
+}
+
+function eventCountLabel(count: number) {
   if (count === 0) return "no events";
-  return `events on ${count} ${count === 1 ? "day" : "days"}`;
+  return `${count} ${count === 1 ? "event" : "events"}`;
 }

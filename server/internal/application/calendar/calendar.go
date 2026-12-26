@@ -16,7 +16,7 @@ type Store interface {
 }
 type Feed interface {
 	Fetch(context.Context, string) (string, error)
-	Parse(string, string, string) ([]Event, error)
+	Parse(data, subscriptionID, color string, start, end time.Time) ([]Event, error)
 }
 type Service struct {
 	subRepo      Store
@@ -69,7 +69,7 @@ func (fetcher *Service) Events(ctx context.Context, start, end time.Time) ([]Eve
 
 	var events []Event
 	for _, sub := range subs {
-		subEvents, err := fetcher.fetchSubscription(ctx, sub)
+		subEvents, err := fetcher.fetchSubscription(ctx, sub, start, end)
 		if err != nil {
 			slog.Warn("skipping ical subscription", "name", sub.Name, "error", err)
 			continue
@@ -95,7 +95,7 @@ func (event Event) overlaps(start, end time.Time) bool {
 	return !event.StartTime.Before(start) && event.StartTime.Before(end)
 }
 
-func (fetcher *Service) fetchSubscription(ctx context.Context, sub Subscription) ([]Event, error) {
+func (fetcher *Service) fetchSubscription(ctx context.Context, sub Subscription, start, end time.Time) ([]Event, error) {
 	needsFetch := sub.LastFetchedAt == nil || fetcher.now().Sub(*sub.LastFetchedAt) > fetcher.cacheTTL
 	switch {
 	case needsFetch && sub.CachedData != nil:
@@ -108,7 +108,7 @@ func (fetcher *Service) fetchSubscription(ctx context.Context, sub Subscription)
 		return nil, fmt.Errorf("no cached data for subscription %q", sub.Name)
 	}
 
-	return fetcher.feed.Parse(*sub.CachedData, sub.ID, sub.Color)
+	return fetcher.feed.Parse(*sub.CachedData, sub.ID, sub.Color, start, end)
 }
 
 func (fetcher *Service) refreshInBackground(sub Subscription) {

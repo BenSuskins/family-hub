@@ -40,6 +40,7 @@ export const typographyVariants = [
   "calendarHour",
   "calendarMonth",
   "calendarYearDay",
+  "calendarYearEvent",
   "calendarEvent",
   "calendarEventTime",
   "displayEventTitle",

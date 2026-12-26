@@ -176,11 +176,12 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 
 ## Wall display calendar
 
-- Open the calendar on Week. Year shows twelve small months that fit the screen
-  without scrolling, with today filled in green.
-- Mark a day in Year with one dot for each calendar color, up to three.
-- Make each month in Year one target. It opens this week in the current month,
-  and the first week of any other month.
+- Open the calendar on Week. Year is a planner grid that fits the screen: months
+  down the left, days 1 to 31 across, weekends shaded and today in green.
+- Draw events in Year as bars in their calendar color, across the days they
+  cover. Show two bars on a day, longest events first, and count the rest.
+- Tap a day in Year to open its week. Each week of a month is one target, because
+  a single day is too narrow.
 
 ## Wall display meal timing
 

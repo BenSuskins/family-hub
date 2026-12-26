@@ -52,20 +52,24 @@ func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, e
 	return string(data), nil
 }
 
-func (fetcher *ICalAdapter) Parse(data string, subscriptionID string, subscriptionColor string) ([]calendarapp.Event, error) {
+// Parse returns the feed's events, with repeating events worked out for the
+// period from start to end. Other events are returned whatever their dates.
+func (fetcher *ICalAdapter) Parse(data string, subscriptionID string, subscriptionColor string, start, end time.Time) ([]calendarapp.Event, error) {
 	cal, err := ical.ParseCalendar(strings.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("parsing ical: %w", err)
 	}
 
+	sources := cal.Events()
+	replaced := replacedOccurrences(sources)
 	var events []calendarapp.Event
-	for _, e := range cal.Events() {
-		event, err := convertICalEvent(e, subscriptionID, subscriptionColor)
+	for _, source := range sources {
+		event, err := convertICalEvent(source, subscriptionID, subscriptionColor)
 		if err != nil {
 			slog.Debug("skipping ical event", "error", err)
 			continue
 		}
-		events = append(events, event)
+		events = append(events, expandICalEvent(source, event, replaced, start, end)...)
 	}
 	return events, nil
 }
@@ -78,7 +82,7 @@ func eventPropertyValue(event *ical.VEvent, property ical.ComponentProperty, fal
 }
 
 func convertICalEvent(event *ical.VEvent, subscriptionID string, subscriptionColor string) (calendarapp.Event, error) {
-	uid := subscriptionID + "-" + eventPropertyValue(event, ical.ComponentPropertyUniqueId, "unknown")
+	uid := subscriptionID + "-" + eventUID(event)
 	title := eventPropertyValue(event, ical.ComponentPropertySummary, "(No title)")
 	description := eventPropertyValue(event, ical.ComponentPropertyDescription, "")
 	location := eventPropertyValue(event, ical.ComponentPropertyLocation, "")

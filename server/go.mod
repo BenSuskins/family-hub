@@ -9,6 +9,7 @@ require (
 	github.com/go-chi/httprate v0.16.1
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/google/uuid v1.6.0
+	github.com/teambition/rrule-go v1.8.2
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0
 	modernc.org/sqlite v1.64.0

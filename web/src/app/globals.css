@@ -416,6 +416,10 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .meal-edit-form .action-button { min-height: 44px; }
 .meal-edit-hint { margin-top: 16px; }
 .meal-edit-view { display: grid; gap: 10px; }
+.meal-type-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.meal-type-filter button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.meal-type-filter button[aria-pressed="true"] { border-color: transparent; background: var(--sage); color: var(--accent); font-weight: 650; }
+.meal-filter-empty { padding: 12px 14px; }
 .meal-choice-list { display: grid; }
 .meal-choice { width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--ink); text-align: left; font-size: 17px; cursor: pointer; }
 .meal-choice[aria-pressed="true"] { border-radius: 12px; background: var(--sage); }

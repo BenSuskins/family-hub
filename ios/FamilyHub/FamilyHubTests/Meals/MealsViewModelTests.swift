@@ -225,3 +225,31 @@ final class MealDraftTests: XCTestCase {
         XCTAssertEqual(draft.recipeID, "pasta")
     }
 }
+
+@MainActor
+final class MealRecipeFilterTests: XCTestCase {
+    private let recipes = [
+        Recipe(id: "stir-fry", title: "Chicken Stir Fry", mealType: "dinner"),
+        Recipe(id: "salad", title: "Chicken Salad", mealType: "lunch"),
+        Recipe(id: "toast", title: "Toast"),
+    ]
+
+    private func matchingIDs(name: String, mealType: String?) -> [String] {
+        MealEditSheet.matchingRecipes(recipes, name: name, mealType: mealType).map(\.id)
+    }
+
+    func testShowsEveryRecipeWithoutAMealType() {
+        XCTAssertEqual(matchingIDs(name: "", mealType: nil), ["stir-fry", "salad", "toast"])
+    }
+
+    func testShowsOnlyRecipesOfTheSelectedMealType() {
+        XCTAssertEqual(matchingIDs(name: "", mealType: "lunch"), ["salad"])
+        XCTAssertEqual(matchingIDs(name: "", mealType: "dessert"), [])
+    }
+
+    func testCombinesTheMealTypeWithTheTypedName() {
+        XCTAssertEqual(matchingIDs(name: "chicken", mealType: nil), ["salad", "stir-fry"])
+        XCTAssertEqual(matchingIDs(name: "chicken", mealType: "dinner"), ["stir-fry"])
+        XCTAssertEqual(matchingIDs(name: "toast", mealType: "dinner"), [])
+    }
+}

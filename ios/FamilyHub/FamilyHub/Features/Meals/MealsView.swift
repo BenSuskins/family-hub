@@ -314,6 +314,7 @@ struct MealEditSheet: View {
     @FocusState private var nameIsFocused: Bool
     @State private var draft: MealDraft
     @State private var recipes: [Recipe] = []
+    @State private var selectedMealType: String?
     @State private var isSaving = false
     @State private var isLoadingRecipes = true
     @State private var recipeError: APIError?
@@ -328,11 +329,16 @@ struct MealEditSheet: View {
     }
 
     private var filteredRecipes: [Recipe] {
-        let query = Self.searchWords(draft.name)
+        Self.matchingRecipes(recipes, name: draft.name, mealType: selectedMealType)
+    }
+
+    static func matchingRecipes(_ allRecipes: [Recipe], name: String, mealType: String?) -> [Recipe] {
+        let recipes = mealType.map { type in allRecipes.filter { $0.mealType == type } } ?? allRecipes
+        let query = searchWords(name)
         guard !query.isEmpty else { return recipes }
         var scoredRecipes: [(recipe: Recipe, score: Int)] = []
         for recipe in recipes {
-            guard let score = Self.matchScore(query, against: recipe.title) else { continue }
+            guard let score = matchScore(query, against: recipe.title) else { continue }
             scoredRecipes.append((recipe: recipe, score: score))
         }
         scoredRecipes.sort { left, right in
@@ -416,6 +422,15 @@ struct MealEditSheet: View {
                     Text("Meal name")
                 }.listRowBackground(AppTheme.surface)
                 Section("Matching recipes") {
+                    if !recipes.isEmpty {
+                        Picker("Meal Type", selection: $selectedMealType) {
+                            Text("All").tag(String?.none)
+                            ForEach(RecipesViewModel.mealTypeOptions, id: \.self) { mealType in
+                                Text(mealType.capitalized).tag(String?.some(mealType))
+                            }
+                        }
+                        .accessibilityIdentifier("Recipe meal type")
+                    }
                     if isLoadingRecipes {
                         ProgressView("Loading recipes")
                     } else if let recipeError {
@@ -423,7 +438,9 @@ struct MealEditSheet: View {
                         Text("You can still save a meal name.").foregroundStyle(AppTheme.secondary)
                         Button("Retry recipes") { Task { await loadRecipes() } }
                     } else if filteredRecipes.isEmpty {
-                        Text("No matching recipes. You can save the meal name.")
+                        Text(selectedMealType == nil
+                             ? "No matching recipes. You can save the meal name."
+                             : "No matching recipes. Try another meal type or save the meal name.")
                             .foregroundStyle(AppTheme.secondary)
                     }
                     ForEach(filteredRecipes) { recipe in

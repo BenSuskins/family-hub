@@ -398,11 +398,13 @@
   "recipes": [
     {
       "ID": "recipe-ratatouille",
-      "Title": "Ratatouille"
+      "Title": "Ratatouille",
+      "MealType": "dinner"
     },
     {
       "ID": "recipe-pancakes",
-      "Title": "Weekend pancakes"
+      "Title": "Weekend pancakes",
+      "MealType": "breakfast"
     }
   ],
   "recipeDetails": {

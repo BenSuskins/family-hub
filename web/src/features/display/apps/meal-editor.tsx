@@ -10,6 +10,15 @@ export type RecipeChoice = {
   MealType?: string | null;
 };
 
+const recipeMealTypes = [
+  { value: "", label: "All" },
+  { value: "breakfast", label: "Breakfast" },
+  { value: "lunch", label: "Lunch" },
+  { value: "dinner", label: "Dinner" },
+  { value: "side", label: "Side" },
+  { value: "dessert", label: "Dessert" },
+];
+
 type MealEditorProps = {
   dayLabel: string;
   currentMeal?: DisplayMeal;
@@ -26,6 +35,11 @@ type MealEditorProps = {
 export function MealEditor(props: MealEditorProps) {
   const { currentMeal, recipes, recipesError, error, busy, onSave } = props;
   const [customName, setCustomName] = useState<string | null>(null);
+  // Empty shows every recipe.
+  const [mealType, setMealType] = useState("");
+  const visibleRecipes = mealType
+    ? recipes.filter((recipe) => recipe.MealType === mealType)
+    : recipes;
   const currentIsRecipe = recipes.some(
     (recipe) => recipe.Title === currentMeal?.Name,
   );
@@ -49,6 +63,9 @@ export function MealEditor(props: MealEditorProps) {
           {error}
         </Typography>
       )}
+      {recipes.length > 0 && (
+        <MealTypeFilter selected={mealType} onSelect={setMealType} />
+      )}
       <div className="meal-choice-list">
         {currentMeal && !currentIsRecipe && (
           <MealChoice
@@ -58,7 +75,17 @@ export function MealEditor(props: MealEditorProps) {
             onChoose={props.onKeepCurrent}
           />
         )}
-        {recipes.map((recipe) => (
+        {mealType && visibleRecipes.length === 0 && (
+          <Typography
+            as="p"
+            variant="mealChoiceHint"
+            className="meal-filter-empty"
+            role="status"
+          >
+            No {mealType} recipes yet.
+          </Typography>
+        )}
+        {visibleRecipes.map((recipe) => (
           <MealChoice
             key={recipe.ID}
             name={recipe.Title}
@@ -89,6 +116,33 @@ export function MealEditor(props: MealEditorProps) {
           onSave={() => onSave(customName)}
         />
       )}
+    </div>
+  );
+}
+
+type MealTypeFilterProps = {
+  selected: string;
+  onSelect: (mealType: string) => void;
+};
+
+function MealTypeFilter({ selected, onSelect }: MealTypeFilterProps) {
+  return (
+    <div
+      className="meal-type-filter"
+      role="group"
+      aria-label="Filter recipes by meal type"
+    >
+      {recipeMealTypes.map(({ value, label }) => (
+        <button
+          key={label}
+          aria-pressed={selected === value}
+          onClick={() => onSelect(value)}
+        >
+          <Typography as="span" variant="caption">
+            {label}
+          </Typography>
+        </button>
+      ))}
     </div>
   );
 }

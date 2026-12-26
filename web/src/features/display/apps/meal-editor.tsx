@@ -23,6 +23,7 @@ type MealEditorProps = {
   dayLabel: string;
   currentMeal?: DisplayMeal;
   recipes: RecipeChoice[];
+  recentMeals?: DisplayMeal[];
   recipesError: string;
   error: string;
   /** The recipe being saved, or "custom". Empty when nothing is saving. */
@@ -41,7 +42,12 @@ export function MealEditor(props: MealEditorProps) {
     ? recipes.filter((recipe) => recipe.MealType === mealType)
     : recipes;
   const currentIsRecipe = recipes.some(
-    (recipe) => recipe.Title === currentMeal?.Name,
+    (recipe) => recipe.ID === currentMeal?.RecipeID,
+  );
+  const recentChoices = mealType ? [] : (props.recentMeals ?? []);
+  const recentRecipeIDs = new Set(recentChoices.map((meal) => meal.RecipeID));
+  const remainingRecipes = visibleRecipes.filter(
+    (recipe) => !recentRecipeIDs.has(recipe.ID),
   );
   return (
     <div className="meal-edit-view">
@@ -49,14 +55,10 @@ export function MealEditor(props: MealEditorProps) {
         Choose a meal for {props.dayLabel}.
       </Typography>
       {recipesError && (
-        <Typography as="p" variant="body" role="alert">
-          {recipesError}{" "}
-          <button className="text-action" onClick={props.onRetryRecipes}>
-            <Typography as="span" variant="caption">
-              Try again
-            </Typography>
-          </button>
-        </Typography>
+        <RecipeLoadError
+          message={recipesError}
+          onRetry={props.onRetryRecipes}
+        />
       )}
       {error && (
         <Typography as="p" variant="body" role="alert">
@@ -85,11 +87,17 @@ export function MealEditor(props: MealEditorProps) {
             No {mealType} recipes yet.
           </Typography>
         )}
-        {visibleRecipes.map((recipe) => (
+        <RecentChoices
+          choices={recentChoices}
+          busy={busy}
+          hasMoreRecipes={remainingRecipes.length > 0}
+          onSave={onSave}
+        />
+        {remainingRecipes.map((recipe) => (
           <MealChoice
             key={recipe.ID}
             name={recipe.Title}
-            planned={recipe.Title === currentMeal?.Name}
+            planned={recipe.ID === currentMeal?.RecipeID}
             saving={busy === recipe.ID}
             disabled={Boolean(busy)}
             onChoose={() => onSave(recipe.Title, recipe.ID)}
@@ -117,6 +125,67 @@ export function MealEditor(props: MealEditorProps) {
         />
       )}
     </div>
+  );
+}
+
+function RecipeLoadError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <Typography as="p" variant="body" role="alert">
+      {message}{" "}
+      <button className="text-action" onClick={onRetry}>
+        <Typography as="span" variant="caption">
+          Try again
+        </Typography>
+      </button>
+    </Typography>
+  );
+}
+
+function RecentChoices({
+  choices,
+  busy,
+  hasMoreRecipes,
+  onSave,
+}: {
+  choices: DisplayMeal[];
+  busy: string;
+  hasMoreRecipes: boolean;
+  onSave: MealEditorProps["onSave"];
+}) {
+  if (!choices.length) return null;
+  return (
+    <>
+      <Typography as="h3" variant="dialogLabel" className="meal-recent-heading">
+        Recently planned
+      </Typography>
+      {choices.map((meal) => (
+        <MealChoice
+          key={
+            meal.RecipeID ? `recipe:${meal.RecipeID}` : `custom:${meal.Name}`
+          }
+          name={meal.Name}
+          planned={false}
+          saving={Boolean(meal.RecipeID) && busy === meal.RecipeID}
+          disabled={Boolean(busy)}
+          onChoose={() => onSave(meal.Name, meal.RecipeID ?? undefined)}
+        />
+      ))}
+      {hasMoreRecipes && (
+        <Typography
+          as="h3"
+          variant="dialogLabel"
+          className="meal-recent-heading"
+        >
+          More recipes
+        </Typography>
+      )}
+    </>
   );
 }
 

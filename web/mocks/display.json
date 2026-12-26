@@ -141,6 +141,22 @@
     ],
     "meals": [
       {
+        "Date": "{{date:-1}}",
+        "MealType": "dinner",
+        "Name": "Ratatouille",
+        "RecipeID": "recipe-ratatouille"
+      },
+      {
+        "Date": "{{date:-3}}",
+        "MealType": "dinner",
+        "Name": "Mushroom pasta"
+      },
+      {
+        "Date": "{{date:-5}}",
+        "MealType": "dinner",
+        "Name": "Vegetable curry"
+      },
+      {
         "Date": "{{today}}",
         "MealType": "breakfast",
         "Name": "Berry porridge"

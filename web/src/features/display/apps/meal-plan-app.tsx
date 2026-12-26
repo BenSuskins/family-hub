@@ -14,7 +14,7 @@ import type {
   MealEditTarget,
   MealType,
 } from "@/features/display/model/display-types";
-import { dayKeyAt, mealWindowAt } from "@/lib/display-logic";
+import { addDaysKey, dayKeyAt, mealWindowAt } from "@/lib/display-logic";
 
 const mealTypes: MealType[] = ["breakfast", "lunch", "dinner"];
 const mealLabels: Record<MealType, string> = {
@@ -58,6 +58,11 @@ export function MealPlanApp({
     token,
   );
 
+  const history = useKioskResource<DisplayMeal[]>(
+    `/api/display/meals?week=${addDaysKey(activeDate, -7)}`,
+    token,
+  );
+
   useEffect(() => {
     onDialogTitleChange?.(editingType ? `Edit ${editingType}` : null);
     return () => onDialogTitleChange?.(null);
@@ -93,6 +98,12 @@ export function MealPlanApp({
         }
         currentMeal={findMeal(meals, editing)}
         recipes={recipes.data ?? []}
+        recentMeals={recentMealChoices(
+          history.error ? [] : (history.data ?? []),
+          recipes.data ?? [],
+          editing,
+          findMeal(meals, editing),
+        )}
         recipesError={recipes.error}
         error={error}
         busy={busy}
@@ -176,4 +187,41 @@ function MealDay({ date, timezone, meals, error, onEdit }: MealDayProps) {
 
 function findMeal(meals: DisplayMeal[], { date, mealType }: MealEditTarget) {
   return meals.find((meal) => meal.Date === date && meal.MealType === mealType);
+}
+
+export function recentMealChoices(
+  history: DisplayMeal[],
+  recipes: RecipeChoice[],
+  target: MealEditTarget,
+  current?: DisplayMeal,
+): DisplayMeal[] {
+  const recipeNames = new Map(
+    recipes.map((recipe) => [recipe.ID, recipe.Title]),
+  );
+  const identity = (meal: DisplayMeal) =>
+    meal.RecipeID
+      ? `recipe:${meal.RecipeID}`
+      : `custom:${meal.Name.trim().toLowerCase()}`;
+  const seen = new Set(current ? [identity(current)] : []);
+  const firstDay = addDaysKey(target.date, -7);
+  const choices: DisplayMeal[] = [];
+  const sorted = [...history].sort((left, right) =>
+    right.Date.localeCompare(left.Date),
+  );
+  for (const meal of sorted) {
+    if (
+      meal.MealType !== target.mealType ||
+      meal.Date < firstDay ||
+      meal.Date >= target.date
+    )
+      continue;
+    const name = meal.RecipeID
+      ? recipeNames.get(meal.RecipeID)
+      : meal.Name.trim();
+    if (!name || seen.has(identity(meal))) continue;
+    seen.add(identity(meal));
+    choices.push({ ...meal, Name: name });
+    if (choices.length === 3) break;
+  }
+  return choices;
 }

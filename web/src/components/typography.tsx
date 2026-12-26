@@ -38,6 +38,8 @@ export const typographyVariants = [
   "calendarWeekday",
   "calendarDate",
   "calendarHour",
+  "calendarMonth",
+  "calendarYearDay",
   "calendarEvent",
   "calendarEventTime",
   "displayEventTitle",

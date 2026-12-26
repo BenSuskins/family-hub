@@ -21,7 +21,7 @@ func TestOpenAPICalendarReadAndAccessContract(t *testing.T) {
 		for _, token := range []string{"", route.wrong} {
 			fixture.expect(t, http.StatusUnauthorized, http.MethodGet, route.path+"?view=day&date=2026-10-25", token, "", true)
 		}
-		for _, query := range []string{"?view=day&date=not-a-date", "?view=week&date=not-a-date", "?view=month&month=not-a-month"} {
+		for _, query := range []string{"?view=day&date=not-a-date", "?view=week&date=not-a-date", "?view=month&month=not-a-month", "?view=year&year=not-a-year"} {
 			fixture.expect(t, http.StatusBadRequest, http.MethodGet, route.path+query, route.token, "", true)
 		}
 		response := fixture.expect(t, http.StatusOK, http.MethodGet, route.path+"?view=day&date=2026-10-25", route.token, "", true)

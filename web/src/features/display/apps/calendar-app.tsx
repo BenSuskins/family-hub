@@ -3,24 +3,32 @@
 import { Fragment, useState, type CSSProperties } from "react";
 import { Typography } from "@/components/typography";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
+import { YearCalendar } from "@/features/display/apps/year-calendar";
 import { ResourceStatus } from "@/features/display/components/resource-status";
 import {
   eventDays,
   eventTimeOnDay,
 } from "@/features/display/model/calendar-events";
 import { calendarEventColor } from "@/lib/calendar-color";
-import {
-  hourAt,
-  weekStartAt,
-} from "@/features/display/model/display-formatters";
+import { hourAt } from "@/features/display/model/display-formatters";
 import type { DisplayChore } from "@/features/display/model/display-types";
-import type { DisplayEvent } from "@/lib/display-logic";
+import {
+  addDaysKey,
+  dayKeyAt,
+  mondayKey,
+  type DisplayEvent,
+} from "@/lib/display-logic";
 
 type CalendarData = {
   events: DisplayEvent[];
   chores: DisplayChore[];
   availability?: Record<string, string>;
 };
+const noEvents: DisplayEvent[] = [];
+const calendarViews = [
+  { name: "week", title: "Week" },
+  { name: "year", title: "Year" },
+] as const;
 const dayMilliseconds = 86_400_000;
 const timeSlots = [8, 10, 12, 14, 16, 18];
 const firstHour = timeSlots[0];
@@ -37,6 +45,9 @@ const weekday = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+/** Any day inside the period on screen, so both views stay on the same dates. */
+type CalendarPeriod = { view: "week" | "year"; day: string };
+
 export function CalendarApp({
   token,
   timezone,
@@ -46,70 +57,129 @@ export function CalendarApp({
   timezone: string;
   clock: Date;
 }) {
-  const [week, setWeek] = useState(() => weekStartAt(clock, timezone));
+  const today = dayKeyAt(clock, timezone);
+  const [{ view, day }, setPeriod] = useState<CalendarPeriod>({
+    view: "week",
+    day: today,
+  });
+  const week = mondayKey(day);
+  const year = Number(day.slice(0, 4));
   const resource = useKioskResource<CalendarData>(
-    `/api/display/calendar?view=week&date=${week}`,
+    view === "week"
+      ? `/api/display/calendar?view=week&date=${week}`
+      : `/api/display/calendar?view=year&year=${year}`,
     token,
   );
-
+  const events = resource.data?.events ?? noEvents;
   const dates = Array.from({ length: 7 }, (_, index) =>
     dateInWeek(week, index),
   );
   const weekLabel = `${dayAndMonth.format(dates[0])} – ${dayAndMonth.format(dates[6])}`;
-  const moveWeek = (offset: number) =>
-    setWeek(weekStartAt(dateInWeek(week, offset * 7), "UTC"));
-  const currentWeek = weekStartAt(clock, timezone);
 
   return (
     <div>
-      <div className="calendar-toolbar">
-        <button
-          className="calendar-nav"
-          aria-label="Previous week"
-          onClick={() => moveWeek(-1)}
-        >
-          ‹
-        </button>
-        <Typography as="strong" variant="caption">
-          {weekLabel}
-        </Typography>
-        <button
-          className="calendar-nav"
-          aria-label="Next week"
-          onClick={() => moveWeek(1)}
-        >
-          ›
-        </button>
-        <button
-          className="calendar-today"
-          onClick={() => setWeek(currentWeek)}
-          disabled={week === currentWeek}
-        >
-          <Typography as="span" variant="caption">
-            Today
-          </Typography>
-        </button>
-      </div>
-      <WeekContent
-        resource={resource}
-        dates={dates}
-        weekLabel={weekLabel}
-        timezone={timezone}
+      <CalendarToolbar
+        period={{ view, day }}
+        label={view === "week" ? weekLabel : String(year)}
+        today={today}
+        onChange={setPeriod}
       />
+      <CalendarStatus resource={resource} view={view} />
+      {view === "week" ? (
+        <WeekCalendar
+          dates={dates}
+          events={events}
+          weekLabel={weekLabel}
+          timezone={timezone}
+        />
+      ) : (
+        <YearCalendar
+          year={year}
+          today={today}
+          events={events}
+          timezone={timezone}
+          onOpenWeek={(openDay) => setPeriod({ view: "week", day: openDay })}
+        />
+      )}
     </div>
   );
 }
 
-function WeekContent({
+function CalendarToolbar({
+  period: { view, day },
+  label,
+  today,
+  onChange,
+}: {
+  period: CalendarPeriod;
+  label: string;
+  today: string;
+  onChange: (period: CalendarPeriod) => void;
+}) {
+  const move = (offset: number) =>
+    onChange({
+      view,
+      day:
+        view === "week"
+          ? addDaysKey(day, offset * 7)
+          : `${Number(day.slice(0, 4)) + offset}-01-01`,
+    });
+  const showsToday =
+    view === "week"
+      ? mondayKey(day) === mondayKey(today)
+      : day.slice(0, 4) === today.slice(0, 4);
+  return (
+    <div className="calendar-toolbar">
+      <button
+        className="calendar-nav"
+        aria-label={`Previous ${view}`}
+        onClick={() => move(-1)}
+      >
+        ‹
+      </button>
+      <Typography as="strong" variant="caption">
+        {label}
+      </Typography>
+      <button
+        className="calendar-nav"
+        aria-label={`Next ${view}`}
+        onClick={() => move(1)}
+      >
+        ›
+      </button>
+      <button
+        className="calendar-today"
+        onClick={() => onChange({ view, day: today })}
+        disabled={showsToday}
+      >
+        <Typography as="span" variant="caption">
+          Today
+        </Typography>
+      </button>
+      <div className="calendar-views" role="group" aria-label="Calendar view">
+        {calendarViews.map(({ name, title }) => (
+          <button
+            key={name}
+            aria-pressed={view === name}
+            onClick={() => onChange({ view: name, day })}
+          >
+            <Typography as="span" variant="caption">
+              {title}
+            </Typography>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Sits above the calendar, which stays while loading so buttons keep their place. */
+function CalendarStatus({
   resource: { data: calendar, error, setError, reload },
-  dates,
-  weekLabel,
-  timezone,
+  view,
 }: {
   resource: ReturnType<typeof useKioskResource<CalendarData>>;
-  dates: Date[];
-  weekLabel: string;
-  timezone: string;
+  view: CalendarPeriod["view"];
 }) {
   const eventsUnavailable = calendar?.availability?.events === "unavailable";
   const problem =
@@ -119,33 +189,24 @@ function WeekContent({
     setError("");
     void reload();
   };
-  // The grid stays while a week loads, so the week buttons keep their place.
+  if (!calendar || problem)
+    return (
+      <div className="calendar-notice">
+        <ResourceStatus error={problem} />
+        {problem && (
+          <button className="calendar-today" onClick={retry}>
+            <Typography as="span" variant="caption">
+              Try again
+            </Typography>
+          </button>
+        )}
+      </div>
+    );
+  if (calendar.events.length > 0) return null;
   return (
-    <>
-      {(!calendar || problem) && (
-        <div className="calendar-notice">
-          <ResourceStatus error={problem} />
-          {problem && (
-            <button className="calendar-today" onClick={retry}>
-              <Typography as="span" variant="caption">
-                Try again
-              </Typography>
-            </button>
-          )}
-        </div>
-      )}
-      {calendar?.events.length === 0 && !problem && (
-        <Typography as="p" variant="body" className="calendar-empty">
-          No events this week.
-        </Typography>
-      )}
-      <WeekCalendar
-        dates={dates}
-        events={calendar?.events ?? []}
-        weekLabel={weekLabel}
-        timezone={timezone}
-      />
-    </>
+    <Typography as="p" variant="body" className="calendar-empty">
+      No events this {view}.
+    </Typography>
   );
 }
 

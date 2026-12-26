@@ -138,6 +138,11 @@ function calendarWeek(date: string) {
   return { start, end };
 }
 
+function calendarYear(value: string) {
+  if (!/^\d{4}$/.test(value)) return null;
+  return { start: `${value}-01-01`, end: `${Number(value) + 1}-01-01` };
+}
+
 function dateAtOffsetFrom(date: string, offset: number) {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + offset))
@@ -169,10 +174,11 @@ const prototypeEventIds = new Set([
 
 function mockCalendar(
   view: string | null,
-  week: { start: string; end: string },
+  period: { start: string; end: string },
 ) {
   const calendar = resolveFixture(state.data.calendar) as Fixture["calendar"];
-  const inWeek = (value: string) => value >= week.start && value < week.end;
+  const inPeriod = (value: string) =>
+    value >= period.start && value < period.end;
   const today = dateAtOffset(0);
   const covers = (
     event: Fixture["calendar"]["events"][number],
@@ -188,12 +194,12 @@ function mockCalendar(
     events: calendar.events.filter(
       (event) =>
         inView(event) &&
-        covers(event, week.start, dateAtOffsetFrom(week.end, -1)),
+        covers(event, period.start, dateAtOffsetFrom(period.end, -1)),
     ),
     chores: calendar.chores.filter(
-      (chore) => !chore.DueDate || inWeek(chore.DueDate),
+      (chore) => !chore.DueDate || inPeriod(chore.DueDate),
     ),
-    meals: calendar.meals.filter((meal) => inWeek(meal.Date)),
+    meals: calendar.meals.filter((meal) => inPeriod(meal.Date)),
   };
 }
 
@@ -223,14 +229,14 @@ function mockMeals(query: URLSearchParams) {
 
 function mockResource(resource: string, query: URLSearchParams) {
   const data = state.data;
-  const week = calendarWeek(query.get("date") ?? dateAtOffset(0));
-  if (!week)
-    return json({ error: "Invalid date format, use YYYY-MM-DD." }, 400);
+  const view = resource === "calendar" ? query.get("view") : null;
+  const period =
+    view === "year"
+      ? calendarYear(query.get("year") ?? dateAtOffset(0).slice(0, 4))
+      : calendarWeek(query.get("date") ?? dateAtOffset(0));
+  if (!period) return json({ error: "Invalid calendar period." }, 400);
   if (resource === "meals") return mockMeals(query);
-  const calendar = mockCalendar(
-    resource === "calendar" ? query.get("view") : null,
-    week,
-  );
+  const calendar = mockCalendar(view, period);
   const resources: Record<string, unknown> = {
     dashboard: mockDashboard(calendar.chores),
     settings: data.settings,

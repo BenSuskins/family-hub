@@ -107,6 +107,12 @@ direct debits, so they have no paid state. The server stores pay and the split;
 `FamilyHubKit` works out the breakdown. Do not save pay on the device or show it
 on a wall display.
 
+**Home upkeep** — Jobs, completions and reminders live in
+`internal/application/upkeep/` and their rules in `internal/domain/upkeep/`.
+The next due date counts from the day a job was done. Completions use a
+client-supplied ID so a retry cannot count twice. Upkeep has no paperwork and
+no link to Bills.
+
 **Startup and shutdown** — `server/internal/server/` composes shared HTTP and
 worker dependencies. `server/main.go` configures push and starts them.
 `server/lifecycle.go` cancels workers and drains HTTP on shutdown.
@@ -142,6 +148,7 @@ Image and database backup routes return binary data on success.
 | Recipes | `handlers/api.go` | `application/recipes/`, `domain/recipes/`, `services/recipe_extractor.go` | URL import and API CRUD; share sheet uses JSON routes |
 | Inventory | `handlers/api_inventory.go` | `application/inventory/`, `domain/inventory/` | Areas, items, stock |
 | Bills | `handlers/bills.go` | `application/bills/`, `domain/bills/` | Household bills, take-home pay and how bills are split |
+| Home upkeep | `handlers/upkeep.go` | `application/upkeep/`, `domain/upkeep/`, `application/notifications/upkeep_reminders.go` | Services, checks and renewals with history and reminders |
 | Goals | `handlers/goals.go` | `application/goals/`, `domain/goals/`, `application/notifications/goal_check_ins.go`, `goal_assignments.go` | Weekly, monthly and annual goals with personal check-ins and new-goal notifications |
 | Shopping | `handlers/shopping.go` | `application/shopping/`, `domain/shopping/` | Shared shopping list |
 | Scratchpad | `handlers/scratchpad.go` | `application/scratchpad/`, `domain/scratchpad/` | Shared drawing |

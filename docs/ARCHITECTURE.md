@@ -33,6 +33,7 @@ flowchart LR
 | Household domain | Inventory, shopping, scratchpad and home settings rules | `server/internal/domain/` |
 | Goals | Goal operations and storage ports; period, pace and streak rules | `server/internal/application/goals/`, `server/internal/domain/goals/` |
 | Bills | Bill, pay and split operations, storage port and rules | `server/internal/application/bills/`, `server/internal/domain/bills/` |
+| Home upkeep | Job, completion and reminder operations, storage port and due date rules | `server/internal/application/upkeep/`, `server/internal/domain/upkeep/` |
 | Integration applications | Calendar, recipe import, weather, rail and departure operations | `server/internal/application/calendar/`, `recipes/`, `commute/`, `weather/` |
 | Dashboard and bins | Dashboard read orchestration, bin schedule and parser ports | `server/internal/application/dashboard/`, `bins/` |
 | Identity | OIDC exchange, account setup and token administration operations and ports | `server/internal/application/identity/` |
@@ -136,7 +137,7 @@ HTTP clients are injectable; some SQLite adapter timestamps still use wall time.
 cancels the worker context and in-flight calendar refreshes. The server stops
 accepting requests and drains active requests and workers for up to 30 seconds;
 it closes active HTTP connections if the deadline expires. Chore, bin
-and goal reminders, and new-goal notifications, run every 30 seconds. The overdue checker and goal period
+goal and upkeep reminders, and new-goal notifications, run every 30 seconds. The overdue checker and goal period
 updates run every five minutes.
 The database restore adapter retains its separate restart path.
 

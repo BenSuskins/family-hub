@@ -24,6 +24,7 @@ import (
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	scratchapp "github.com/bensuskins/family-hub/internal/application/scratchpad"
 	shoppingapp "github.com/bensuskins/family-hub/internal/application/shopping"
+	upkeepapp "github.com/bensuskins/family-hub/internal/application/upkeep"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	weatherapp "github.com/bensuskins/family-hub/internal/application/weather"
 	"github.com/bensuskins/family-hub/internal/config"
@@ -97,6 +98,7 @@ type application struct {
 	commute        *commuteapp.CommuteService
 	weather        *weatherapp.Service
 	departures     *commuteapp.DepartureService
+	upkeep         *upkeepapp.Service
 	pushEnabled    bool
 }
 
@@ -117,6 +119,7 @@ func newApplication(ctx context.Context, database *sql.DB, cfg config.Config, st
 		commute:        commuteapp.New(services.NewHuxleyClient(cfg.HuxleyBaseURL, cfg.HuxleyAccessToken, dependencies.RailClient, now), now),
 		weather:        weatherapp.New(services.NewOpenMeteo(dependencies.ProviderClient, "https://api.open-meteo.com/v1/forecast", now), now),
 		departures:     commuteapp.NewDepartureService(services.NewDepartureCalendar(calendar), driving, now),
+		upkeep:         upkeepapp.New(repository.NewUpkeepRepository(database), reminderConfig.HouseholdLocation, uuid.NewString, now),
 		pushEnabled:    pushEnabled,
 	}
 }
@@ -148,6 +151,7 @@ func newEndpoints(database *sql.DB, cfg config.Config, stores repositories, app 
 		backups:    handlers.NewBackupHandler(database, cfg.DatabasePath),
 		goals:      handlers.NewGoalHandler(app.goals, app.pushEnabled),
 		bills:      handlers.NewBillHandler(billapp.New(repository.NewBillRepository(database), uuid.NewString)),
+		upkeep:     handlers.NewUpkeepHandler(app.upkeep, app.pushEnabled),
 		profiles:   handlers.NewProfileHandler(stores.users),
 		images:     handlers.NewImageHandler(stores.recipes),
 		calendars:  handlers.NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(stores.calendars, app.calendar, nil)),
@@ -186,11 +190,13 @@ func newWorkers(database *sql.DB, stores repositories, app application, dependen
 	bins := notifications.NewBinReminderService(app.reminderConfig, stores.notifications, sender)
 	goalCheckIns := notifications.NewGoalCheckInService(services.NewGoalCheckIns(app.goals, app.reminderConfig.HouseholdLocation), stores.notifications, sender)
 	goalAssignments := notifications.NewGoalAssignmentService(repository.NewGoalAssignmentRepository(database), stores.notifications, sender)
+	upkeep := notifications.NewUpkeepReminderService(services.NewUpkeepReminders(app.upkeep, app.reminderConfig.HouseholdLocation), stores.notifications, sender)
 	return []Worker{
 		{Name: "sending chore reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return reminders.Check(ctx, now()) }},
 		{Name: "sending bin reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return bins.Check(ctx, now()) }},
 		{Name: "sending goal check-ins", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return goalCheckIns.Check(ctx, now()) }},
 		{Name: "sending goal assignments", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return goalAssignments.Check(ctx, now()) }},
+		{Name: "sending upkeep reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return upkeep.Check(ctx, now()) }},
 		{Name: "updating goal periods", Interval: 5 * time.Minute, Run: app.goals.Rollover},
 		{Name: "updating overdue chores", Interval: 5 * time.Minute, Run: app.chores.UpdateOverdueChores},
 	}

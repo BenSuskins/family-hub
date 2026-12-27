@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: marketing-screenshots
+  group: marketing-screenshots-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:

@@ -153,7 +153,7 @@ extension HouseholdUITests {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Gym")
-        let amount = app.textFields["Amount in pounds"]
+        let amount = app.textFields.matching(NSPredicate(format: "label CONTAINS %@", "Amount")).firstMatch
         amount.tap()
         amount.typeText("25")
         capture("bills-form", app)
@@ -187,7 +187,7 @@ extension HouseholdUITests {
         XCTAssertTrue(alarms.waitForExistence(timeout: 5))
         alarms.tap()
         app.buttons["Mark as done"].tap()
-        XCTAssertTrue(app.textFields["Cost in pounds"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "label CONTAINS %@", "Cost")).firstMatch.waitForExistence(timeout: 5))
         capture("upkeep-done-form", app)
         app.buttons["Save"].tap()
         let undo = app.buttons["Undo Test smoke alarms"]

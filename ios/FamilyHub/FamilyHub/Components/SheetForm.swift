@@ -41,14 +41,8 @@ struct PoundsField: View {
     @Binding var amount: String
 
     var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: 2) {
-                Text("£").accessibilityHidden(true)
-                TextField("0", text: $amount)
-                    .keyboardType(.decimalPad)
-                    .fixedSize()
-                    .accessibilityLabel("\(title) in pounds")
-            }
+        LabeledContent("\(title) (£)") {
+            TextField("0", text: $amount).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
         }
     }
 }

@@ -64,7 +64,14 @@ private enum DemoData {
             categoryID: saladID,
             hasImage: false
         ),
+        quickDinner(id: "demo-recipe-gnocchi", title: "Pesto Gnocchi", cookTime: "15 min", steps: ["Boil the gnocchi until they float.", "Stir through the pesto."], ingredients: ["500g gnocchi", "4 tbsp pesto"]),
+        quickDinner(id: "demo-recipe-wraps", title: "Halloumi Wraps", cookTime: "20 min", steps: ["Fry the halloumi until golden.", "Fill the wraps with halloumi and salad."], ingredients: ["225g halloumi", "4 wraps", "1 bag salad"]),
     ]
+
+    private static func quickDinner(id: String, title: String, cookTime: String, steps: [String], ingredients: [String]) -> Recipe {
+        Recipe(id: id, title: title, steps: steps, ingredients: [IngredientGroup(name: "Ingredients", items: ingredients)],
+               mealType: "dinner", servings: 4, cookTime: cookTime, categoryID: mainCourseID)
+    }
 
     static var chores: [Chore] {
         let yesterday = APIDate.iso.string(from: Calendar.current.adding(.day, value: -1, to: Date()))

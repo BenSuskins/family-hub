@@ -5,14 +5,19 @@ struct MealsView: View {
     @State private var viewModel: MealsViewModel
     @State private var recipesViewModel: RecipesViewModel
     @State private var editingMeal: EditingMeal?
+    @State private var fillWeek: FillWeekViewModel?
+    /// Kept until the sheet has closed, when `fillWeek` is already nil.
+    @State private var filling: FillWeekViewModel?
     @State private var visibleMealID: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let apiClient: any APIClientProtocol
     private let isFoodHome: Bool
+    private let navigation: AppNavigation?
 
-    init(apiClient: any APIClientProtocol, isFoodHome: Bool = false, viewModel: MealsViewModel? = nil) {
+    init(apiClient: any APIClientProtocol, isFoodHome: Bool = false, viewModel: MealsViewModel? = nil, navigation: AppNavigation? = nil) {
         self.apiClient = apiClient
         self.isFoodHome = isFoodHome
+        self.navigation = navigation
         _viewModel = State(wrappedValue: viewModel ?? MealsViewModel(apiClient: apiClient))
         _recipesViewModel = State(wrappedValue: RecipesViewModel(apiClient: apiClient))
     }
@@ -44,6 +49,7 @@ struct MealsView: View {
                         }.frame(minHeight: 44)
                     }
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                if !isFoodHome { fillSection }
             }
             switch viewModel.state {
             case .idle, .loading:
@@ -108,6 +114,10 @@ struct MealsView: View {
         .sheet(item: $editingMeal) { meal in
             MealEditSheet(meal: meal, viewModel: viewModel, apiClient: apiClient)
         }
+        .sheet(item: $fillWeek, onDismiss: finishFilling) { FillWeekSheet(model: $0, apiClient: apiClient) }
+        .errorAlert(editingMeal == nil && fillWeek == nil ? $viewModel.actionError : .constant(nil))
+        .onAppear { openRequestedFill() }
+        .onChange(of: navigation?.fillWeekID) { _, _ in openRequestedFill() }
         .task { await viewModel.load() }
         .onReceive(NotificationCenter.default.publisher(for: .familyHubIntentChanged)) { _ in Task { await viewModel.load() } }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await viewModel.load() } } }
@@ -138,6 +148,62 @@ struct MealsView: View {
         }
         .accessibilityLabel("Recipes")
         .accessibilityHint("Browse your family cookbook")
+    }
+
+    @ViewBuilder
+    private var fillSection: some View {
+        if viewModel.hasEmptyMeals || !viewModel.filledMeals.isEmpty {
+            Section {
+                if viewModel.hasEmptyMeals {
+                    Button { startFilling() } label: { Label("Fill my week", systemImage: "sparkles") }
+                        .buttonStyle(AppSecondaryButtonStyle())
+                        .accessibilityIdentifier("Fill my week")
+                }
+                if !viewModel.filledMeals.isEmpty {
+                    HStack {
+                        Text(viewModel.filledMeals.count == 1 ? "1 meal added" : "\(viewModel.filledMeals.count) meals added")
+                            .foregroundStyle(AppTheme.secondary)
+                        Spacer()
+                        Button("Undo") { Task { await viewModel.undoFill() } }
+                            .font(.body.weight(.semibold))
+                            .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
+                            .accessibilityLabel("Undo Fill my week")
+                    }
+                    .padding(.horizontal, 16)
+                } else if let count = viewModel.dinnersToPlan, count > 0 {
+                    Text(count == 1 ? "1 dinner still to plan" : "\(count) dinners still to plan")
+                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
+        }
+    }
+
+    private func startFilling() {
+        fillWeek = FillWeekViewModel(week: viewModel.currentWeek, apiClient: apiClient)
+        filling = fillWeek
+    }
+
+    private func finishFilling() {
+        let added = filling?.added ?? []
+        filling = nil
+        Task { await viewModel.finishFilling(added) }
+    }
+
+    /// Home can ask for the sheet. Wait for the household's own meal week before opening it.
+    private func openRequestedFill() {
+        guard !isFoodHome, let navigation, navigation.fillWeekID != nil else { return }
+        navigation.fillWeekID = nil
+        Task {
+            if !viewModel.weekDays.contains(where: { Calendar.current.isDateInToday($0) }) { viewModel.goToCurrentWeek() }
+            await viewModel.load()
+            startFilling()
+        }
     }
 
     private var weekControls: some View {

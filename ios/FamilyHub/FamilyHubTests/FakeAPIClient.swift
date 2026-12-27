@@ -208,8 +208,21 @@ final class FakeAPIClient: APIClientProtocol {
         guard url.lastPathComponent.hasSuffix(".db.gz") else { throw APIError.badRequest(serverMessage: "Select a .db.gz backup.") }
     }
     func fetchUsers() async throws -> [User] { try usersResult.get() }
-    func saveMeal(date: String, mealType: String, name: String, recipeID: String?) async throws -> MealPlan { try saveMealResult.get() }
-    func deleteMeal(date: String, mealType: String) async throws { try deleteMealResult.get() }
+    var savedMeals: [MealPlan] = []
+    var deletedMealIDs: [String] = []
+    var failsSavingMealID: String?
+    func saveMeal(date: String, mealType: String, name: String, recipeID: String?) async throws -> MealPlan {
+        let result = try saveMealResult.get()
+        let meal = MealPlan(date: date, mealType: mealType, name: name, notes: "", recipeID: recipeID)
+        if meal.id == failsSavingMealID { throw APIError.offline }
+        savedMeals.append(meal)
+        // Older tests set their own result. Otherwise answer as the server does.
+        return result.date.isEmpty ? meal : result
+    }
+    func deleteMeal(date: String, mealType: String) async throws {
+        try deleteMealResult.get()
+        deletedMealIDs.append("\(date)-\(mealType)")
+    }
     func fetchMe() async throws -> User { try meResult.get() }
     func uploadAvatar(imageData: Data, mimeType: String) async throws -> User { try uploadAvatarResult.get() }
     func deleteAvatar() async throws { try deleteAvatarResult.get() }

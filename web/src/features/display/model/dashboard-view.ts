@@ -1,5 +1,6 @@
 import { eventOverlapsDays } from "@/features/display/model/calendar-events";
 import { hourAt } from "@/features/display/model/display-formatters";
+import { isLowStock } from "@/features/display/model/inventory-stock";
 import type {
   CommuteBoard,
   DisplayChore,
@@ -181,11 +182,10 @@ function openChores(chores: DisplayChore[]) {
 
 function lowInventory(areas: DisplayInventoryArea[]): LowInventoryItem[] {
   return areas.flatMap((area) =>
-    area.Items.filter((item) =>
-      item.TrackingMode === "level"
-        ? item.Level <= item.LowAt
-        : item.Quantity <= item.LowAt,
-    ).map((item) => ({ ...item, areaName: area.Name })),
+    area.Items.filter(isLowStock).map((item) => ({
+      ...item,
+      areaName: area.Name,
+    })),
   );
 }
 

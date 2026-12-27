@@ -465,6 +465,10 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .inventory-step button:disabled { opacity: .5; }
 .inventory-unit { min-width: 48px; color: var(--secondary); font-size: 13px; }
 .area-heading { margin: 18px 0 3px; }
+.recipe-search { display: grid; gap: 6px; }
+.recipe-search-controls { display: flex; align-items: center; gap: 8px; }
+.recipe-search-controls input { flex: 1; width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; }
+.recipe-search-clear { flex-shrink: 0; min-height: 44px; padding: 8px 14px; color: var(--accent); font-weight: 650; }
 .recipe-row { width: 100%; min-height: 58px; display: flex; align-items: center; gap: 11px; padding: 12px 3px !important; border: 0 !important; border-bottom: 1px solid var(--border) !important; border-radius: 0 !important; background: transparent !important; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
 .recipe-row-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--sage); color: var(--accent); }
 .recipe-row-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }

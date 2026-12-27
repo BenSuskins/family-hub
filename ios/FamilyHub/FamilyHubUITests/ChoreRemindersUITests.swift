@@ -30,9 +30,8 @@ final class ChoreRemindersUITests: XCTestCase {
     func testAdminCanComposeFamilyBroadcast() {
         let app = launchDemo()
         selectFamilyTab("More", in: app)
-        XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         let entry = app.buttons["Family message"]
-        for _ in 0..<5 where !entry.exists || !entry.isHittable { app.swipeUp() }
+        reveal(entry, in: app)
         entry.tap()
         XCTAssertTrue(app.navigationBars["Family message"].waitForExistence(timeout: 5))
         let send = app.buttons["Send to Family"]

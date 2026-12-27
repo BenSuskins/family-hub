@@ -107,7 +107,9 @@ final class CalendarUITests: XCTestCase {
         months.swipeUp()
         tab.tap()
         let date = app.buttons["calendar-date-2026-03-15"]
-        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        let foundToday = date.waitForExistence(timeout: 5)
+        let screens = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+        XCTAssertTrue(foundToday, "Today is not on screen, which shows \(screens)")
         XCTAssertTrue(months.waitForExistence(timeout: 5))
         XCTAssertTrue(date.isHittable)
         date.tap()

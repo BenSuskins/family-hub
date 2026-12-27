@@ -113,29 +113,26 @@ final class CalendarViewModelTests: XCTestCase {
         XCTAssertEqual(reopened.selectedDate, today)
     }
 
-    func testTappingTheTabAgainGoesToTodayAndKeepsTheView() async throws {
+    func testTappingTheTabAgainGoesToTodayAndKeepsTheView() {
         let today = DateComponents(calendar: .current, year: 2026, month: 3, day: 15).date!
         for mode in CalendarViewMode.allCases {
             for systemClosesFirst in [true, false] {
                 let viewModel = CalendarViewModel(apiClient: FakeAPIClient(), now: { today }, preferences: nil)
                 viewModel.setView(mode)
                 viewModel.selectDate(viewModel.schedule.adding(.year, value: 2, to: today))
-                if systemClosesFirst { viewModel.path = [] }
-                await viewModel.returnToToday()
-                if !systemClosesFirst {
-                    viewModel.path = []
-                    try await Task.sleep(for: .milliseconds(300))
-                }
+                let stack = viewModel.stackIdentity
+                if systemClosesFirst { viewModel.setPath([], fromStack: stack) }
+                viewModel.returnToToday()
+                if !systemClosesFirst { viewModel.setPath([], fromStack: stack) }
                 XCTAssertEqual(viewModel.viewMode, mode)
                 XCTAssertEqual(viewModel.selectedDate, today)
             }
         }
     }
 
-    func testGoingBackToYearStaysThere() async throws {
+    func testGoingBackToYearStaysThere() {
         let viewModel = CalendarViewModel(apiClient: FakeAPIClient(), preferences: nil)
-        viewModel.path = []
-        try await Task.sleep(for: .milliseconds(200))
+        viewModel.setPath([], fromStack: viewModel.stackIdentity)
         XCTAssertEqual(viewModel.viewMode, .year)
     }
 

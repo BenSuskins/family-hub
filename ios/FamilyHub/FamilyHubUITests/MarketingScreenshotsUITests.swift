@@ -20,7 +20,10 @@ final class MarketingScreenshotsUITests: XCTestCase {
     private func captureMarketingScreens(suffix: String?) {
         continueAfterFailure = false
 
-        let app = launchDemo(arguments: ["-marketing-screenshots", "-AppleInterfaceStyle", "Light"])
+        let app = launchDemo(arguments: [
+            "-marketing-screenshots", "-AppleInterfaceStyle", "Light",
+            "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB",
+        ])
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Blueberry Pancakes"].waitForExistence(timeout: 20))
         capture(app, named: "01-home", suffix: suffix)

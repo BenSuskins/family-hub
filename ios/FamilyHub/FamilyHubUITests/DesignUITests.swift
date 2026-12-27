@@ -58,8 +58,9 @@ final class DesignUITests: XCTestCase {
         captureSettled(app, "token-form")
         let tokenName = app.textFields["Token name"]
         tap(tokenName, in: app)
-        tokenName.typeText("Screen Test")
+        tokenName.typeText("Screen Test\n")
         tap(app.buttons["Create token"], in: app)
+        XCTAssertTrue(app.staticTexts["Save your token"].waitForExistence(timeout: 5))
         tap(app.buttons["Copy Token"], in: app)
         captureSettled(app, "token-created")
         tap(app.buttons["Done"], in: app)

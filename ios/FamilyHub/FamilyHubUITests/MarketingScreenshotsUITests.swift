@@ -46,7 +46,7 @@ final class MarketingScreenshotsUITests: XCTestCase {
     @MainActor
     private func captureCalendarAndChores(in app: XCUIApplication, suffix: String?) {
         selectFamilyTab("Calendar", in: app)
-        XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["calendar-view-menu"].waitForExistence(timeout: 5))
         capture(app, named: "06-calendar", suffix: suffix)
 
         openChores(in: app)

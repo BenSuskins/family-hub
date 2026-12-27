@@ -6,15 +6,11 @@ import { sendDisplayChange } from "@/features/display/api/display-api";
 import { ResourceStatus } from "@/features/display/components/resource-status";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
 
-type InventoryItem = {
-  ID: string;
-  Name: string;
-  TrackingMode: string;
-  Quantity: number;
-  Level: number;
-  Unit: string;
-};
-type InventoryArea = { ID: string; Name: string; Items: InventoryItem[] };
+import type {
+  DisplayInventoryArea,
+  DisplayInventoryItem,
+} from "@/features/display/model/display-types";
+import { isLowStock } from "@/features/display/model/inventory-stock";
 
 export function InventoryApp({
   token,
@@ -28,10 +24,11 @@ export function InventoryApp({
     error,
     setError,
     reload,
-  } = useKioskResource<InventoryArea[]>("/api/display/inventory", token);
+  } = useKioskResource<DisplayInventoryArea[]>("/api/display/inventory", token);
   const [busy, setBusy] = useState("");
+  const [lowOnly, setLowOnly] = useState(false);
 
-  async function changeStock(item: InventoryItem, direction: 1 | -1) {
+  async function changeStock(item: DisplayInventoryItem, direction: 1 | -1) {
     setBusy(item.ID);
     setError("");
     const change =
@@ -56,17 +53,40 @@ export function InventoryApp({
   }
 
   if (!areas) return <ResourceStatus error={error} />;
+  const lowAreas = areas
+    .map((area) => ({
+      ...area,
+      Items: area.Items.filter(isLowStock),
+    }))
+    .filter((area) => area.Items.length > 0);
+  const lowCount = lowAreas.reduce(
+    (count, area) => count + area.Items.length,
+    0,
+  );
+  const visibleAreas = lowOnly ? lowAreas : areas;
   return (
     <div className="kiosk-list inventory-list">
-      <Typography as="p" variant="dialogLabel" className="dialog-label">
-        Browse by area.
-      </Typography>
+      <InventoryFilter
+        lowOnly={lowOnly}
+        lowCount={lowCount}
+        onChange={setLowOnly}
+      />
+      {!error && lowOnly && lowCount === 0 && (
+        <Typography as="p" variant="body" role="status">
+          No items are at or below their low-stock threshold.
+        </Typography>
+      )}
+      {!error && !lowOnly && areas.every((area) => area.Items.length === 0) && (
+        <Typography as="p" variant="body">
+          Add inventory items in Family Hub on your phone to see them here.
+        </Typography>
+      )}
       {error && (
         <Typography as="p" variant="body" role="alert">
           {error}
         </Typography>
       )}
-      {areas.map((area) => (
+      {visibleAreas.map((area) => (
         <section className="inventory-area" key={area.ID}>
           <Typography as="h3" variant="areaHeading" className="area-heading">
             {area.Name}
@@ -85,8 +105,33 @@ export function InventoryApp({
   );
 }
 
+function InventoryFilter({
+  lowOnly,
+  lowCount,
+  onChange,
+}: {
+  lowOnly: boolean;
+  lowCount: number;
+  onChange: (lowOnly: boolean) => void;
+}) {
+  return (
+    <div
+      className="inventory-filter"
+      role="group"
+      aria-label="Filter inventory"
+    >
+      <button aria-pressed={!lowOnly} onClick={() => onChange(false)}>
+        All items
+      </button>
+      <button aria-pressed={lowOnly} onClick={() => onChange(true)}>
+        Low stock ({lowCount})
+      </button>
+    </div>
+  );
+}
+
 type InventoryRowProps = {
-  item: InventoryItem;
+  item: DisplayInventoryItem;
   busy: boolean;
   onChangeStock: (direction: 1 | -1) => void;
 };
@@ -94,7 +139,7 @@ type InventoryRowProps = {
 function InventoryRow({ item, busy, onChangeStock }: InventoryRowProps) {
   const isLevel = item.TrackingMode === "level";
   const amount = isLevel ? item.Level : item.Quantity;
-  const isLow = isLevel ? amount <= 25 : amount <= 1;
+  const isLow = isLowStock(item);
   const isFull = isLevel && amount >= 100;
   const unitLabel = item.Unit ? `${item.Unit} of ` : "";
   return (

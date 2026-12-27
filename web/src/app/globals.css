@@ -456,6 +456,9 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .meal-custom-form { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding-top: 8px; }
 .meal-custom-form label { display: grid; flex: 1; gap: 6px; color: var(--secondary); }
 .meal-custom-form input { min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; }
+.inventory-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.inventory-filter button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.inventory-filter button[aria-pressed="true"] { border-color: transparent; background: var(--sage); color: var(--accent); font-weight: 650; }
 .inventory-list section { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .inventory-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 18px; }
 .inventory-row > span:first-child small { display: block; margin-top: 3px; color: var(--secondary); font-size: 13px; }

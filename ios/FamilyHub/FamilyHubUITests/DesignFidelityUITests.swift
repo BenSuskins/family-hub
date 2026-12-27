@@ -17,7 +17,9 @@ final class DesignFidelityUITests: XCTestCase {
         let originalIngredients = field.value as? String ?? ""
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.9)).tap()
         field.typeText("\n1 lime")
-        XCTAssertEqual(field.value as? String, originalIngredients + "\n1 lime")
+        // A slow simulator can still be typing when typeText returns.
+        let typed = expectation(for: NSPredicate(format: "value == %@", originalIngredients + "\n1 lime"), evaluatedWith: field)
+        wait(for: [typed], timeout: 5)
         app.buttons["Done"].tap()
         let method = app.buttons["Edit recipe method"]
         reveal(method, in: app)

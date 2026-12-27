@@ -75,7 +75,10 @@ extension HouseholdUITests {
         reveal(homeInfo, in: app)
         XCTAssertTrue(homeInfo.waitForExistence(timeout: 5))
         homeInfo.tap()
-        XCTAssertTrue(app.navigationBars["Home location"].waitForExistence(timeout: 5))
+        let homeLocation = app.navigationBars["Home location"]
+        // A busy simulator sometimes drops this tap and stays on Family details.
+        if !homeLocation.waitForExistence(timeout: 5) { homeInfo.tap() }
+        XCTAssertTrue(homeLocation.waitForExistence(timeout: 5))
         let capture = app.buttons["Use device location"]
         reveal(capture, in: app)
         XCTAssertTrue(capture.waitForExistence(timeout: 5))

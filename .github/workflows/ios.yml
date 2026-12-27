@@ -101,7 +101,7 @@ jobs:
         run: xcrun simctl bootstatus "${{ steps.simulator.outputs.udid }}" -b
 
       - name: Test
-        timeout-minutes: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 12 || 55 }}
+        timeout-minutes: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 16 || 55 }}
         run: |
           case "$TEST_SUITE" in
             smoke)

@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/credentials"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
@@ -44,9 +45,9 @@ func TestOpenAPIDisplayTrainResponseContract(t *testing.T) {
 		fixture.expect(t, http.StatusUnauthorized, http.MethodGet, "/api/display/trains", token, "", true)
 	}
 	ctx := context.Background()
-	token, err := repository.NewAPITokenRepository(fixture.database).FindByTokenHash(ctx, repository.HashToken("display"))
+	token, err := sqlite.NewAPITokenRepository(fixture.database).FindByTokenHash(ctx, credentials.Hash("display"))
 	assert.NoError(t, err)
-	pairing := repository.NewDisplayPairingRepository(fixture.database)
+	pairing := sqlite.NewDisplayPairingRepository(fixture.database)
 	assert.NoError(t, pairing.CreateChallenge(ctx, "display-contract", "secret", time.Now().Add(time.Hour)))
 	preferences := testDisplayPreferences{ToWork: testDisplaySchedule{Weekdays: []int{2, 3, 4, 5, 6}, Start: "06:30", End: "09:30"}, ToHome: testDisplaySchedule{Weekdays: []int{2, 3, 4, 5, 6}, Start: "16:00", End: "19:30"}, TrainCount: 3}
 	encoded, err := json.Marshal(preferences)
@@ -63,7 +64,7 @@ func TestOpenAPIDisplayTrainResponseContract(t *testing.T) {
 	encoded, err = json.Marshal(preferences)
 	assert.NoError(t, err)
 	assert.Must(fixture.database.ExecContext(ctx, "UPDATE paired_displays SET commute_preferences=? WHERE id=?", string(encoded), "display-contract"))(t)
-	assert.NoError(t, repository.NewSettingsRepository(fixture.database).Set(ctx, "home_info", `{"timezone":"invalid/timezone"}`))
+	assert.NoError(t, sqlite.NewSettingsRepository(fixture.database).Set(ctx, "home_info", `{"timezone":"invalid/timezone"}`))
 	response = fixture.request(t, http.MethodGet, "/api/display/trains", "display", "", true)
 	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != `{"boards":[],"status":"outside_schedule","timezone":"UTC"}` {
 		t.Fatalf("outside schedule: %d %s", response.Code, response.Body.String())

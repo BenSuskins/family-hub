@@ -9,38 +9,44 @@ import (
 	"time"
 
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/google/uuid"
 )
 
 var ErrChoreAlreadyComplete = choredomain.ErrAlreadyResolved
 
-type ChoreService struct {
-	choreRepo      ChoreRepository
-	assignmentRepo ChoreAssignmentRepository
-	userRepo       UserRepository
-	seriesRepo     ChoreSeriesRepository
-	now            func() time.Time
-	timezone       func(context.Context) (string, error)
+type Dependencies struct {
+	Chores      ChoreRepository
+	Assignments ChoreAssignmentRepository
+	Users       UserRepository
+	// Series is optional. Without it, each chore carries its own rule.
+	Series          ChoreSeriesRepository
+	ParseRecurrence func(string) (choredomain.RecurrenceConfig, error)
+	NewID           func() string
+	Now             func() time.Time
+	Timezone        func(context.Context) (string, error)
 }
 
-func NewChoreService(
-	choreRepo ChoreRepository,
-	assignmentRepo ChoreAssignmentRepository,
-	userRepo UserRepository,
-	seriesRepo ChoreSeriesRepository,
-	options ...ChoreOption,
-) *ChoreService {
-	service := &ChoreService{
-		choreRepo:      choreRepo,
-		assignmentRepo: assignmentRepo,
-		userRepo:       userRepo,
-		seriesRepo:     seriesRepo,
-		now:            time.Now,
+type ChoreService struct {
+	choreRepo       ChoreRepository
+	assignmentRepo  ChoreAssignmentRepository
+	userRepo        UserRepository
+	seriesRepo      ChoreSeriesRepository
+	parseRecurrence func(string) (choredomain.RecurrenceConfig, error)
+	newID           func() string
+	now             func() time.Time
+	timezone        func(context.Context) (string, error)
+}
+
+func NewChoreService(dependencies Dependencies) *ChoreService {
+	return &ChoreService{
+		choreRepo:       dependencies.Chores,
+		assignmentRepo:  dependencies.Assignments,
+		userRepo:        dependencies.Users,
+		seriesRepo:      dependencies.Series,
+		parseRecurrence: dependencies.ParseRecurrence,
+		newID:           dependencies.NewID,
+		now:             dependencies.Now,
+		timezone:        dependencies.Timezone,
 	}
-	for _, option := range options {
-		option(service)
-	}
-	return service
 }
 
 func (service *ChoreService) AssignNextUser(ctx context.Context, chore Chore) (Chore, error) {
@@ -99,16 +105,6 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, la
 	return chore, nil
 }
 
-type ChoreOption func(*ChoreService)
-
-func WithChoreClock(clock func() time.Time) ChoreOption {
-	return func(service *ChoreService) { service.now = clock }
-}
-
-func WithChoreTimezone(timezone func(context.Context) (string, error)) ChoreOption {
-	return func(service *ChoreService) { service.timezone = timezone }
-}
-
 func (service *ChoreService) CompleteChore(ctx context.Context, choreID, userID string) error {
 	return service.resolve(ctx, choreID, userID, choredomain.StatusCompleted)
 }
@@ -118,13 +114,9 @@ func (service *ChoreService) SkipChore(ctx context.Context, choreID, userID stri
 }
 
 func (service *ChoreService) householdNow(ctx context.Context) (time.Time, error) {
-	timezone := "Europe/London"
-	if service.timezone != nil {
-		configuredTimezone, err := service.timezone(ctx)
-		if err != nil {
-			return time.Time{}, err
-		}
-		timezone = configuredTimezone
+	timezone, err := service.timezone(ctx)
+	if err != nil {
+		return time.Time{}, err
 	}
 	location, err := time.LoadLocation(timezone)
 	if err != nil {
@@ -216,7 +208,7 @@ func (service *ChoreService) createNextOccurrence(ctx context.Context, task Chor
 		rule.Name = definition.Name
 		rule.Description = definition.Description
 	}
-	next, err := nextTaskDate(rule, now)
+	next, err := service.nextTaskDate(rule, now)
 	if err != nil {
 		return err
 	}
@@ -251,21 +243,17 @@ func (service *ChoreService) createNextOccurrence(ctx context.Context, task Chor
 	return err
 }
 
-func nextTaskDate(task Chore, now time.Time) (*time.Time, error) {
+func (service *ChoreService) nextTaskDate(task Chore, now time.Time) (*time.Time, error) {
 	if task.RecurrenceType == choredomain.RecurrenceNone || task.RecurrenceType == "" {
 		return nil, nil
 	}
-	recurrence := task.RecurrenceType
-	if task.RecurOnComplete {
-		return choredomain.CalculateNextDueDate(choredomain.Schedule{
-			RecurrenceType:  recurrence,
-			RecurrenceValue: task.RecurrenceValue,
-			RecurOnComplete: true,
-		}, now)
-	}
-	config, err := choredomain.ParseConfig(task.RecurrenceValue)
+	config, err := service.parseRecurrence(task.RecurrenceValue)
 	if err != nil {
 		return nil, err
+	}
+	if task.RecurOnComplete {
+		next := choredomain.AdvanceToNextOccurrence(now, task.RecurrenceType, config)
+		return &next, nil
 	}
 	if task.DueDate == nil {
 		task.DueDate = &now
@@ -273,7 +261,7 @@ func nextTaskDate(task Chore, now time.Time) (*time.Time, error) {
 	date := *task.DueDate
 	date = time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, now.Location())
 	for iteration := 0; iteration < 36600; iteration++ {
-		next := choredomain.AdvanceToNextOccurrence(date, recurrence, config)
+		next := choredomain.AdvanceToNextOccurrence(date, task.RecurrenceType, config)
 		if !next.After(date) {
 			return nil, errors.New("recurrence does not advance")
 		}
@@ -509,7 +497,7 @@ func (service *ChoreService) CreateChore(ctx context.Context, task Chore, eligib
 		scoped.assignmentRepo = assignments
 		scoped.userRepo = users
 		scoped.seriesRepo = definitions
-		identifier := uuid.NewString()
+		identifier := service.newID()
 		task.ID = identifier
 		task.SeriesID = &identifier
 		task.LastAssignedIndex = -1

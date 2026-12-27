@@ -11,14 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/cleanup"
-
+	"github.com/bensuskins/family-hub/internal/adapters/apns"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
-
+	"github.com/bensuskins/family-hub/internal/cleanup"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/database"
 	"github.com/bensuskins/family-hub/internal/server"
-	"github.com/bensuskins/family-hub/internal/services"
 )
 
 func main() {
@@ -34,13 +32,13 @@ func run() error {
 		return fmt.Errorf("loading config: %w", err)
 	}
 
-	connection, err := database.Open(cfg.DatabasePath)
+	connection, err := sqlite.Open(cfg.DatabasePath)
 	if err != nil {
 		return fmt.Errorf("opening database: %w", err)
 	}
 	defer cleanup.Close(connection)
 
-	if err := database.Migrate(connection); err != nil {
+	if err := sqlite.Migrate(connection); err != nil {
 		return fmt.Errorf("running migrations: %w", err)
 	}
 
@@ -61,7 +59,7 @@ func compose(ctx context.Context, database *sql.DB, cfg config.Config, now func(
 		if err != nil {
 			return nil, nil, errors.New("reading APNs signing key failed")
 		}
-		sender, err := services.NewAPNsSender(cfg.APNsKeyID, cfg.APNsTeamID, cfg.APNsTopic, key, nil)
+		sender, err := apns.NewAPNsSender(cfg.APNsKeyID, cfg.APNsTeamID, cfg.APNsTopic, key, nil)
 		if err != nil {
 			return nil, nil, fmt.Errorf("configuring APNs: %w", err)
 		}

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/upkeep"
 	domain "github.com/bensuskins/family-hub/internal/domain/upkeep"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
 
@@ -20,7 +20,7 @@ func newUpkeepService(t *testing.T) *app.Service {
 		t.Fatal(err)
 	}
 	next := 0
-	return app.New(repository.NewUpkeepRepository(testutil.NewTestDatabase(t)),
+	return app.New(sqlite.NewUpkeepRepository(testutil.NewTestDatabase(t)),
 		func(context.Context) (*time.Location, error) { return location, nil },
 		func() string { next++; return fmt.Sprint("job", next) },
 		// Already 1 July in London.

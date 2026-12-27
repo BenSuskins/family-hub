@@ -31,18 +31,16 @@ linters:
             - "!$test"
           deny:
             - pkg: database/sql
-              desc: Storage belongs in internal/repository.
+              desc: Storage belongs in internal/adapters/sqlite.
+            - pkg: encoding/json
+              desc: Wire and storage formats belong in internal/adapters.
             - pkg: net/http
-              desc: Transport belongs in internal/handlers and internal/services.
+              desc: Transport belongs in internal/adapters.
             - pkg: github.com/bensuskins/family-hub/internal/application
               desc: Dependencies point inwards. Domain code must not import use cases.
-            - pkg: github.com/bensuskins/family-hub/internal/handlers
-              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
-            - pkg: github.com/bensuskins/family-hub/internal/repository
+            - pkg: github.com/bensuskins/family-hub/internal/adapters
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
             - pkg: github.com/bensuskins/family-hub/internal/server
-              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
-            - pkg: github.com/bensuskins/family-hub/internal/services
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
         application:
           files:
@@ -50,17 +48,25 @@ linters:
             - "!$test"
           deny:
             - pkg: database/sql
-              desc: Storage belongs in internal/repository.
+              desc: Storage belongs in internal/adapters/sqlite.
+            - pkg: encoding/json
+              desc: Wire and storage formats belong in internal/adapters.
             - pkg: net/http
-              desc: Transport belongs in internal/handlers and internal/services.
-            - pkg: github.com/bensuskins/family-hub/internal/handlers
-              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
-            - pkg: github.com/bensuskins/family-hub/internal/repository
+              desc: Transport belongs in internal/adapters.
+            - pkg: github.com/bensuskins/family-hub/internal/adapters
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
             - pkg: github.com/bensuskins/family-hub/internal/server
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
-            - pkg: github.com/bensuskins/family-hub/internal/services
-              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+        http:
+          files:
+            - "**/internal/adapters/httpapi/**"
+            - "**/internal/adapters/middleware/**"
+            - "!$test"
+          deny:
+            - pkg: database/sql
+              desc: Storage belongs in internal/adapters/sqlite.
+            - pkg: github.com/bensuskins/family-hub/internal/adapters/sqlite
+              desc: Handlers call use cases. Connect storage at startup.
     errcheck:
       check-blank: true
     gocognit:

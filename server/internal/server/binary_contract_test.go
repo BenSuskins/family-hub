@@ -13,19 +13,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestOpenAPIRecipeImageBinaryContract(t *testing.T) {
 	fixture := newContractFixture(t)
 	ctx := context.Background()
-	user, err := repository.NewUserRepository(fixture.database).FindByOIDCSubject(ctx, "member")
+	user, err := sqlite.NewUserRepository(fixture.database).FindByOIDCSubject(ctx, "member")
 	if err != nil {
 		t.Fatal(err)
 	}
-	recipes := repository.NewRecipeRepository(fixture.database)
+	recipes := sqlite.NewRecipeRepository(fixture.database)
 	recipe, err := recipes.Create(ctx, recipeapp.SavedRecipe{Title: "Photo", CreatedByUserID: user.ID})
 	if err != nil {
 		t.Fatal(err)

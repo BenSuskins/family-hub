@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/household"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -31,7 +31,7 @@ func (fake *householdSettingsFake) Set(ctx context.Context, key, value string) e
 func TestHouseholdSettingsStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) app.Settings{
 		"fake":   func(*testing.T) app.Settings { return &householdSettingsFake{values: map[string]string{}} },
-		"sqlite": func(t *testing.T) app.Settings { return repository.NewSettingsRepository(testutil.NewTestDatabase(t)) },
+		"sqlite": func(t *testing.T) app.Settings { return sqlite.NewSettingsRepository(testutil.NewTestDatabase(t)) },
 	}
 	for name, factory := range factories {
 		t.Run(name, func(t *testing.T) { checkHouseholdSettingsStoreContract(t, factory) })

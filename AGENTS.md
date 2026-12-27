@@ -35,28 +35,35 @@ API token into the shared app group so extensions can read them. See
 
 ## Architecture
 
-Chores, household data, recipes, user administration, categories, tokens, and settings flow through feature application operations to SQLite adapters. Some other handlers still call repositories directly.
+The server uses ports and adapters. Dependencies point inwards: adapters import
+application packages, and application packages import domain packages. Lint and
+`internal/architecture/` check this.
 
 ```
 server/
 ├── internal/
-│   ├── application/     # Feature operations and storage ports
+│   ├── application/     # Feature operations and the ports they need
 │   ├── domain/          # Feature rules
+│   ├── adapters/
+│   │   ├── httpapi/     # JSON and binary API handlers
+│   │   ├── middleware/  # Bearer auth and admin enforcement
+│   │   ├── sqlite/      # Storage ports, connection and migrations
+│   │   ├── features/    # Connects one feature to another's port
+│   │   └── .../         # One package per provider or format
+│   ├── server/          # Startup wiring and Chi routes
 │   ├── config/          # Environment parsing
-│   ├── database/        # DB connection and migration runner
-│   ├── repository/      # SQLite implementations of the storage ports
-│   ├── services/        # Business logic and external URL guards
-│   ├── handlers/        # JSON and binary API handlers
-│   ├── middleware/      # Bearer auth and admin enforcement
-│   ├── server/          # Chi router wiring
 │   └── testutil/        # Shared test helpers
 ```
 
 ## Key Patterns
 
-**Repositories** — SQLite adapters live in `internal/repository/`. The ports they satisfy
-live in the application packages.
-Repository tests use in-memory SQLite (`:memory:`).
+**Layers** — Domain and application packages do not import `database/sql`,
+`encoding/json`, `net/http` or an adapter, and features do not import each other.
+Handlers call application operations, never storage. Clocks, IDs and secrets are
+passed in at startup.
+
+**Storage** — SQLite adapters live in `internal/adapters/sqlite/`. The ports they
+satisfy live in the application packages. Tests use in-memory SQLite (`:memory:`).
 
 **Chores** — Chore operations and storage ports live in
 `internal/application/chores/`. Chore rules live in `internal/domain/chores/`.
@@ -73,8 +80,8 @@ Shared stock and shopping contracts live in `internal/contracttests/`.
 
 **External data** — Calendar subscriptions and feeds, recipe import, rail,
 departure estimates, and weather use feature packages in
-`internal/application/`. External HTTP and parsing adapters remain in
-`internal/services/`. Calendar view and display commute operations combine
+`internal/application/`. Each provider has its own
+package in `internal/adapters/`. Calendar view and display commute operations combine
 feature capabilities through consumer-owned ports. The calendar cache uses stale
 data when a refresh fails.
 Recipe catalogue operations live in `internal/application/recipes/`; legacy
@@ -84,8 +91,9 @@ handler remains a media adapter.
 **Displays and notifications** — Pairing and display settings live in
 `internal/application/displays/`. SQLite commits a claimed display and token
 together. Broadcasts, reminder delivery, and device registration live in
-`internal/application/notifications/`; APNs and reminder configuration
-adapters remain in `internal/services/`. The SQLite delivery claim completes
+`internal/application/notifications/`; APNs is in
+`internal/adapters/apns/` and reminder settings in
+`internal/adapters/storedsettings/`. The SQLite delivery claim completes
 before a notification is sent.
 
 **Goals** — Goal operations live in `internal/application/goals/` and period,
@@ -118,12 +126,9 @@ worker dependencies. `server/main.go` configures push and starts them.
 Calendar background refreshes use the server lifetime. Keep worker intervals
 and the bounded shutdown behavior when changing startup.
 
-**Services** — Other business logic lives in `internal/services/`. Avoid direct
-repository access from handlers when logic belongs in a service.
-
 **Authentication** — Identity exchange and account setup live in
-`internal/application/identity/`; `internal/services/oidc_provider.go` calls
-the OIDC user-info endpoint. `POST /api/auth/exchange` exchanges an OIDC bearer
+`internal/application/identity/`, which also checks tokens for the middleware;
+`internal/adapters/oidc/` calls the OIDC user-info endpoint. `POST /api/auth/exchange` exchanges an OIDC bearer
 token for a Family Hub API token. All other authenticated routes require
 `Authorization: Bearer <token>`. Admin routes also require the admin role.
 The API does not issue web sessions. An opt-in setting serves the API explorer.
@@ -132,37 +137,37 @@ The API does not issue web sessions. An opt-in setting serves the API explorer.
 Image and database backup routes return binary data on success.
 
 **SSRF guard** — Any handler that fetches an external URL for a user must use
-`services.ValidateExternalURL` and `services.NewSafeHTTPClient` in
-`services/safenet.go`.
+`safehttp.ValidateExternalURL` and `safehttp.NewClient` in
+`internal/adapters/safehttp/`.
 
 ## Feature Map
 
-| Area | Handler | Service | Notes |
+| Area | Handler in `adapters/httpapi/` | Service | Notes |
 |------|---------|---------|-------|
-| Chores | `handlers/api.go` | `application/chores/`, `domain/chores/` | Recurrence: daily, weekly, monthly, custom cron |
-| Calendar | `handlers/api.go`, `handlers/calendar_subscriptions_api.go` | `application/calendar/`, `services/ical_fetcher.go` | Unified events and admin-managed iCal feeds |
-| Weather and departures | `handlers/household.go` | `application/weather/`, `application/commute/` | Forecasts and driving estimates |
-| Trains | `handlers/commute.go`, `handlers/display_commute.go` | `application/commute/`, `services/commute.go` | Huxley rail provider |
-| Meals | `handlers/api.go` | `application/meals/` | Weekly planner backed by `meal_plans` |
-| Recipes | `handlers/api.go` | `application/recipes/`, `domain/recipes/`, `services/recipe_extractor.go` | URL import and API CRUD; share sheet uses JSON routes |
-| Inventory | `handlers/api_inventory.go` | `application/inventory/`, `domain/inventory/` | Areas, items, stock |
-| Bills | `handlers/bills.go` | `application/bills/`, `domain/bills/` | Household bills, take-home pay and how bills are split |
-| Home upkeep | `handlers/upkeep.go` | `application/upkeep/`, `domain/upkeep/`, `application/notifications/upkeep_reminders.go` | Services, checks and renewals with history and reminders |
-| Goals | `handlers/goals.go` | `application/goals/`, `domain/goals/`, `application/notifications/goal_check_ins.go`, `goal_assignments.go` | Weekly, monthly and annual goals with personal check-ins and new-goal notifications |
-| Shopping | `handlers/shopping.go` | `application/shopping/`, `domain/shopping/` | Shared shopping list |
-| Scratchpad | `handlers/scratchpad.go` | `application/scratchpad/`, `domain/scratchpad/` | Shared drawing |
-| Home settings | `handlers/household.go` | `application/household/`, `domain/household/` | Location and time zone |
-| Displays | `handlers/display_pairing.go` | `application/displays/` | Claim creates a display and token atomically |
-| Reminders | `handlers/chore_reminders.go` | `application/notifications/` | Chore and bin reminders use SQLite delivery claims |
-| Broadcasts | `handlers/broadcasts.go` | `application/notifications/` | Claim delivery before sending |
-| Dashboard and bins | `handlers/api.go`, `handlers/bin_collections.go` | `application/dashboard/`, `application/bins/` | Dashboard reads and bin calendar management |
-| Admin | `handlers/api.go`, `handlers/backup.go` | `application/users/`, `categories/`, `identity/`, `household/` | User, category, token and settings operations; backup/restore remain infrastructure |
+| Chores | `chores.go` | `application/chores/`, `domain/chores/` | Recurrence: daily, weekly, monthly, custom cron |
+| Calendar | `calendar.go`, `calendar_subscriptions_api.go` | `application/calendar/`, `adapters/ical/` | Unified events and admin-managed iCal feeds |
+| Weather and departures | `household.go` | `application/weather/`, `application/commute/` | Forecasts and driving estimates |
+| Trains | `commute.go`, `display_commute.go` | `application/commute/`, `adapters/huxley/` | Huxley rail provider |
+| Meals | `meals.go` | `application/meals/` | Weekly planner backed by `meal_plans` |
+| Recipes | `recipes.go` | `application/recipes/`, `domain/recipes/`, `adapters/recipeimport/` | URL import and API CRUD; share sheet uses JSON routes |
+| Inventory | `api_inventory.go` | `application/inventory/`, `domain/inventory/` | Areas, items, stock |
+| Bills | `bills.go` | `application/bills/`, `domain/bills/` | Household bills, take-home pay and how bills are split |
+| Home upkeep | `upkeep.go` | `application/upkeep/`, `domain/upkeep/`, `application/notifications/upkeep_reminders.go` | Services, checks and renewals with history and reminders |
+| Goals | `goals.go` | `application/goals/`, `domain/goals/`, `application/notifications/goal_check_ins.go`, `goal_assignments.go` | Weekly, monthly and annual goals with personal check-ins and new-goal notifications |
+| Shopping | `shopping.go` | `application/shopping/`, `domain/shopping/` | Shared shopping list |
+| Scratchpad | `scratchpad.go` | `application/scratchpad/`, `domain/scratchpad/` | Shared drawing |
+| Home settings | `household.go` | `application/household/`, `domain/household/` | Location and time zone |
+| Displays | `display_pairing.go` | `application/displays/` | Claim creates a display and token atomically |
+| Reminders | `chore_reminders.go` | `application/notifications/` | Chore and bin reminders use SQLite delivery claims |
+| Broadcasts | `broadcasts.go` | `application/notifications/` | Claim delivery before sending |
+| Dashboard and bins | `api.go`, `bin_collections.go` | `application/dashboard/`, `application/bins/` | Dashboard reads and bin calendar management |
+| Admin | `administration.go`, `backup.go` | `application/users/`, `categories/`, `identity/`, `household/`, `backups/` | User, category, token and settings operations; backups copy and replace the database file |
 
 ## Gotchas
 
 - `modernc.org/sqlite` is pure Go (no CGO). Use `:memory:` for isolated tests.
 - Database migrations run automatically on startup from
-  `internal/database/migrations/`.
+  `internal/adapters/sqlite/migrations/`.
 - OIDC tokens are accepted only by `/api/auth/exchange`; other API routes need
   the long-lived Family Hub Bearer token.
 

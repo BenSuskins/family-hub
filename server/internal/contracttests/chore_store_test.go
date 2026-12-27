@@ -6,13 +6,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/recurrence"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/bensuskins/family-hub/internal/testutil/chorefakes"
+	"github.com/google/uuid"
 )
 
 type choreFixture struct {
@@ -27,9 +29,9 @@ func TestChoreStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) choreFixture{
 		"sqlite": func(t *testing.T) choreFixture {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "contract", Email: "contract@example.com", Name: "Member", Role: userapp.RoleMember})
+			user, err := sqlite.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "contract", Email: "contract@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
-			return choreFixture{store: repository.NewChoreRepository(db), user: user, assignments: repository.NewChoreAssignmentRepository(db)}
+			return choreFixture{store: sqlite.NewChoreRepository(db), user: user, assignments: sqlite.NewChoreAssignmentRepository(db)}
 		},
 		"fake": func(t *testing.T) choreFixture {
 			user := userapp.User{ID: "user-contract", OIDCSubject: "contract", Email: "contract@example.com", Name: "Member", Role: userapp.RoleMember}
@@ -241,20 +243,26 @@ func TestChoreLifecycleContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []userapp.User){
 		"sqlite": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []userapp.User) {
 			database := testutil.NewTestDatabase(t)
-			people := repository.NewUserRepository(database)
+			people := sqlite.NewUserRepository(database)
 			users := []userapp.User{}
 			for _, name := range []string{"Alice", "Bob"} {
 				user, err := people.Create(context.Background(), userapp.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: userapp.RoleMember})
 				assert.NoError(t, err)
 				users = append(users, user)
 			}
-			store := repository.NewChoreRepository(database)
-			return choreapp.NewChoreService(store, repository.NewChoreAssignmentRepository(database), people, repository.NewChoreSeriesRepository(database), choreapp.WithChoreClock(fixedChoreTime)), store, users
+			store := sqlite.NewChoreRepository(database)
+			return choreapp.NewChoreService(choreapp.Dependencies{
+				Chores: store, Assignments: sqlite.NewChoreAssignmentRepository(database), Users: people, Series: sqlite.NewChoreSeriesRepository(database),
+				ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: fixedChoreTime, Timezone: testutil.HouseholdTimezone,
+			}), store, users
 		},
 		"fake": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []userapp.User) {
 			users := []userapp.User{{ID: "alice", Name: "Alice"}, {ID: "bob", Name: "Bob"}}
 			store := chorefakes.New(users)
-			return choreapp.NewChoreService(store, store.Assignments(), store.Users(), store.Series(), choreapp.WithChoreClock(fixedChoreTime)), store, users
+			return choreapp.NewChoreService(choreapp.Dependencies{
+				Chores: store, Assignments: store.Assignments(), Users: store.Users(), Series: store.Series(),
+				ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: fixedChoreTime, Timezone: testutil.HouseholdTimezone,
+			}), store, users
 		},
 	}
 	for name, factory := range factories {
@@ -327,16 +335,22 @@ func TestChoreConcurrentCompletionContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, userapp.User){
 		"sqlite": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, userapp.User) {
 			database := testutil.NewTestDatabase(t)
-			people := repository.NewUserRepository(database)
+			people := sqlite.NewUserRepository(database)
 			user, err := people.Create(context.Background(), userapp.User{OIDCSubject: "concurrent", Email: "concurrent@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
-			store := repository.NewChoreRepository(database)
-			return choreapp.NewChoreService(store, repository.NewChoreAssignmentRepository(database), people, repository.NewChoreSeriesRepository(database), choreapp.WithChoreClock(fixedChoreTime)), store, user
+			store := sqlite.NewChoreRepository(database)
+			return choreapp.NewChoreService(choreapp.Dependencies{
+				Chores: store, Assignments: sqlite.NewChoreAssignmentRepository(database), Users: people, Series: sqlite.NewChoreSeriesRepository(database),
+				ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: fixedChoreTime, Timezone: testutil.HouseholdTimezone,
+			}), store, user
 		},
 		"fake": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, userapp.User) {
 			user := userapp.User{ID: "member", Name: "Member"}
 			store := chorefakes.New([]userapp.User{user})
-			return choreapp.NewChoreService(store, store.Assignments(), store.Users(), store.Series(), choreapp.WithChoreClock(fixedChoreTime)), store, user
+			return choreapp.NewChoreService(choreapp.Dependencies{
+				Chores: store, Assignments: store.Assignments(), Users: store.Users(), Series: store.Series(),
+				ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: fixedChoreTime, Timezone: testutil.HouseholdTimezone,
+			}), store, user
 		},
 	}
 	for name, factory := range factories {
@@ -380,9 +394,9 @@ func TestChoreFilteringContract(t *testing.T) {
 	factories := map[string]func(*testing.T) choreFixture{
 		"sqlite": func(t *testing.T) choreFixture {
 			database := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "filters", Email: "filters@example.com", Name: "Member", Role: userapp.RoleMember})
+			user, err := sqlite.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "filters", Email: "filters@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
-			return choreFixture{store: repository.NewChoreRepository(database), user: user}
+			return choreFixture{store: sqlite.NewChoreRepository(database), user: user}
 		},
 		"fake": func(t *testing.T) choreFixture {
 			user := userapp.User{ID: "member", Name: "Member"}

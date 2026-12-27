@@ -36,10 +36,10 @@ func importProblem(layer, name string) string {
 	switch {
 	case layer == "application" && application:
 		return "another application package"
-	case layer == "domain" && application, slices.Contains([]string{"database/sql", "net/http"}, name):
+	case layer == "domain" && application, slices.Contains([]string{"database/sql", "encoding/json", "net/http"}, name):
 		return "adapter or transport package"
 	}
-	for _, adapter := range []string{"repository", "handlers", "server", "services"} {
+	for _, adapter := range []string{"adapters", "server"} {
 		if strings.Contains(name, "/internal/"+adapter) {
 			return "adapter or transport package"
 		}

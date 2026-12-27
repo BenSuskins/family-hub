@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
-	"github.com/google/uuid"
 )
 
 var (
@@ -31,9 +29,6 @@ type Subscriptions struct {
 }
 
 func NewSubscriptions(store SubscriptionStore, refresher Refresher, newID func() string) *Subscriptions {
-	if newID == nil {
-		newID = uuid.NewString
-	}
 	return &Subscriptions{store: store, refresher: refresher, newID: newID}
 }
 

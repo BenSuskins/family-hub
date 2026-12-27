@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/chores"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/bensuskins/family-hub/internal/testutil/chorefakes"
@@ -18,9 +18,9 @@ func TestChoreOverdueClockContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.ChoreRepository, string){
 		"sqlite": func(t *testing.T) (app.ChoreRepository, string) {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "clock", Email: "clock@example.com", Name: "Clock", Role: userapp.RoleMember})
+			user, err := sqlite.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "clock", Email: "clock@example.com", Name: "Clock", Role: userapp.RoleMember})
 			assert.NoError(t, err)
-			return repository.NewChoreRepository(db), user.ID
+			return sqlite.NewChoreRepository(db), user.ID
 		},
 		"fake": func(t *testing.T) (app.ChoreRepository, string) {
 			user := userapp.User{ID: "clock", Name: "Clock"}

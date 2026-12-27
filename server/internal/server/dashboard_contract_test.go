@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
 	"github.com/bensuskins/family-hub/internal/config"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
@@ -27,21 +27,21 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 		t.Run(route.path+" auth and empty", func(t *testing.T) { checkOpenAPIDashboardRoutesContract(t, fixture, route) })
 	}
 	ctx := context.Background()
-	user, err := repository.NewUserRepository(fixture.database).FindByOIDCSubject(ctx, "member")
+	user, err := sqlite.NewUserRepository(fixture.database).FindByOIDCSubject(ctx, "member")
 	assert.NoError(t, err)
-	chore, err := repository.NewChoreRepository(fixture.database).Create(ctx, choreapp.Chore{Name: "Wash dishes", Description: "Kitchen", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
+	chore, err := sqlite.NewChoreRepository(fixture.database).Create(ctx, choreapp.Chore{Name: "Wash dishes", Description: "Kitchen", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
 	assert.NoError(t, err)
 	location, err := time.LoadLocation("Europe/London")
 	assert.NoError(t, err)
 	anchor := now.In(location)
-	meals := repository.NewMealPlanRepository(fixture.database)
+	meals := sqlite.NewMealPlanRepository(fixture.database)
 	for offset, name := range map[int]string{-1: "Yesterday", 0: "Soup", 6: "Last day", 7: "Next week"} {
 		day := anchor.AddDate(0, 0, offset).Format(time.DateOnly)
 		assert.NoError(t, meals.Upsert(ctx, mealapp.Meal{Date: day, MealType: mealapp.Dinner, Name: name, Notes: "Warm", CreatedByUserID: user.ID}))
 	}
 	tomorrow := anchor.AddDate(0, 0, 1).Format("2006-01-02")
 	schedule := `{"enabled":true,"collections":[{"date":"` + tomorrow + `","type":"food_caddy","name":"Food caddy"},{"date":"1900-01-01","type":"grey","name":"Waste"}]}`
-	assert.NoError(t, repository.NewSettingsRepository(fixture.database).Set(ctx, "bin_schedule", schedule))
+	assert.NoError(t, sqlite.NewSettingsRepository(fixture.database).Set(ctx, "bin_schedule", schedule))
 	for _, route := range routes {
 		t.Run(route.path+" populated", func(t *testing.T) { checkOpenAPIDashboardRoutesContract2(t, fixture, chore, tomorrow, route) })
 	}
@@ -95,7 +95,7 @@ func checkOpenAPIDashboardRoutesContract(t *testing.T, fixture *contractFixture,
 
 func TestDashboardIsolatesMalformedBinSchedule(t *testing.T) {
 	f := newContractFixture(t)
-	if err := repository.NewSettingsRepository(f.database).Set(t.Context(), "bin_schedule", "{"); err != nil {
+	if err := sqlite.NewSettingsRepository(f.database).Set(t.Context(), "bin_schedule", "{"); err != nil {
 		t.Fatal(err)
 	}
 	for path, token := range map[string]string{"/api/dashboard": "member", "/api/display/dashboard": "display"} {

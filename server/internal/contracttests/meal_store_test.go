@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/meals"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -176,9 +176,9 @@ func mealStoreFixture(t *testing.T, name string) (store app.Store, creator, reci
 	}
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "meal-contract", Email: "meal@example.com", Name: "Member", Role: userapp.RoleMember})
+	user, err := sqlite.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "meal-contract", Email: "meal@example.com", Name: "Member", Role: userapp.RoleMember})
 	assert.NoError(t, err)
-	recipe, err := repository.NewRecipeRepository(database).Create(ctx, recipeapp.SavedRecipe{Title: "Soup", CreatedByUserID: user.ID})
+	recipe, err := sqlite.NewRecipeRepository(database).Create(ctx, recipeapp.SavedRecipe{Title: "Soup", CreatedByUserID: user.ID})
 	assert.NoError(t, err)
-	return repository.NewMealPlanRepository(database), user.ID, recipe.ID
+	return sqlite.NewMealPlanRepository(database), user.ID, recipe.ID
 }

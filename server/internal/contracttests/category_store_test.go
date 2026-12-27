@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/categories"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -91,10 +91,10 @@ func checkCategoryStoreContract(t *testing.T, name string) {
 		store = &categoryStoreFake{items: make(map[string]app.Category)}
 	} else {
 		database := testutil.NewTestDatabase(t)
-		user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "category-contract", Email: "category@example.com", Name: "Category", Role: userapp.RoleAdmin})
+		user, err := sqlite.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "category-contract", Email: "category@example.com", Name: "Category", Role: userapp.RoleAdmin})
 		assert.NoError(t, err)
 		userID = user.ID
-		store = repository.NewCategoryRepository(database)
+		store = sqlite.NewCategoryRepository(database)
 	}
 	ctx := context.Background()
 	cancelled, cancel := context.WithCancel(ctx)

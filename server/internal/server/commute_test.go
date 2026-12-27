@@ -6,26 +6,27 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/credentials"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestCommuteRouteRequiresBearerToken(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
-	users := repository.NewUserRepository(database)
+	users := sqlite.NewUserRepository(database)
 	user, err := users.Create(context.Background(), userapp.User{
 		OIDCSubject: "commuter", Email: "commuter@example.com", Name: "Commuter", Role: userapp.RoleMember,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	tokens := repository.NewAPITokenRepository(database)
+	tokens := sqlite.NewAPITokenRepository(database)
 	_, err = tokens.Create(context.Background(), identityapp.TokenRecord{
-		Name: "commute-test", TokenHash: repository.HashToken("valid-test-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID,
+		Name: "commute-test", TokenHash: credentials.Hash("valid-test-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID,
 	})
 	if err != nil {
 		t.Fatal(err)

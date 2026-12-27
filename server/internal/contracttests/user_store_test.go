@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -154,7 +154,7 @@ func userStoreFixture(t *testing.T, name string) app.Store {
 		}}
 	}
 	database := testutil.NewTestDatabase(t)
-	adapter := repository.NewUserRepository(database)
+	adapter := sqlite.NewUserRepository(database)
 	for _, item := range []app.User{
 		{ID: "first", OIDCSubject: "first-subject", Email: "first@example.com", Name: "Zebra", Role: app.RoleMember},
 		{ID: "second", OIDCSubject: "second-subject", Email: "second@example.com", Name: "Alpha", Role: app.RoleMember},

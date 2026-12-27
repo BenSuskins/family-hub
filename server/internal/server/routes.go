@@ -6,12 +6,12 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"github.com/bensuskins/family-hub/internal/apidocs"
+	"github.com/bensuskins/family-hub/internal/adapters/apidocs"
+	"github.com/bensuskins/family-hub/internal/adapters/httpapi"
+	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
+	"github.com/bensuskins/family-hub/internal/adapters/middleware"
+	"github.com/bensuskins/family-hub/internal/adapters/observability"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/handlers"
-	"github.com/bensuskins/family-hub/internal/httpresponse"
-	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/observability"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/httprate"
@@ -19,25 +19,25 @@ import (
 
 // endpoints holds the handlers that the routes refer to.
 type endpoints struct {
-	api            *handlers.APIHandler
-	household      *handlers.HouseholdHandler
-	reminders      *handlers.ChoreReminderHandler
-	bins           *handlers.BinCollectionsHandler
-	broadcasts     *handlers.BroadcastHandler
-	backups        *handlers.BackupHandler
-	goals          *handlers.GoalHandler
-	bills          *handlers.BillHandler
-	upkeep         *handlers.UpkeepHandler
-	profiles       *handlers.ProfileHandler
-	images         *handlers.ImageHandler
-	calendars      *handlers.CalendarSubscriptionsAPIHandler
-	scratchpad     *handlers.ScratchpadHandler
-	displayCommute *handlers.DisplayCommuteHandler
-	displays       *handlers.DisplayPairingHandler
-	commute        *handlers.CommuteHandler
+	api            *httpapi.APIHandler
+	household      *httpapi.HouseholdHandler
+	reminders      *httpapi.ChoreReminderHandler
+	bins           *httpapi.BinCollectionsHandler
+	broadcasts     *httpapi.BroadcastHandler
+	backups        *httpapi.BackupHandler
+	goals          *httpapi.GoalHandler
+	bills          *httpapi.BillHandler
+	upkeep         *httpapi.UpkeepHandler
+	profiles       *httpapi.ProfileHandler
+	images         *httpapi.ImageHandler
+	calendars      *httpapi.CalendarSubscriptionsAPIHandler
+	scratchpad     *httpapi.ScratchpadHandler
+	displayCommute *httpapi.DisplayCommuteHandler
+	displays       *httpapi.DisplayPairingHandler
+	commute        *httpapi.CommuteHandler
 }
 
-func newRouter(cfg config.Config, stores repositories, endpoints endpoints) *chi.Mux {
+func newRouter(cfg config.Config, authenticator middleware.Authenticator, users middleware.Users, endpoints endpoints) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.ClientAddress(cfg.TrustedProxies))
 	router.Use(chimiddleware.Logger)
@@ -70,7 +70,7 @@ func newRouter(cfg config.Config, stores repositories, endpoints endpoints) *chi
 	router.With(limitByAddress(10)).Post("/api/auth/exchange", endpoints.api.ExchangeToken)
 
 	router.Group(func(routes chi.Router) {
-		routes.Use(middleware.RequireUser(stores.tokens, stores.users))
+		routes.Use(middleware.RequireUser(authenticator, users))
 		endpoints.householdRoutes(routes)
 		endpoints.choreRoutes(routes)
 		endpoints.goalRoutes(routes)
@@ -85,7 +85,7 @@ func newRouter(cfg config.Config, stores repositories, endpoints endpoints) *chi
 		})
 	})
 	router.Group(func(routes chi.Router) {
-		routes.Use(middleware.RequireDisplay(stores.tokens))
+		routes.Use(middleware.RequireDisplay(authenticator))
 		endpoints.displayRoutes(routes)
 	})
 	router.With(limitByAddress(5)).Post("/api/display-pairing/challenges", endpoints.displays.CreateChallenge)

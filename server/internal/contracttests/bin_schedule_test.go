@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
+	"github.com/bensuskins/family-hub/internal/adapters/storedsettings"
 	"github.com/bensuskins/family-hub/internal/application/bins"
-	"github.com/bensuskins/family-hub/internal/repository"
-	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -34,7 +34,7 @@ func (fake *binScheduleFake) Save(ctx context.Context, schedule bins.Schedule) e
 
 func TestBinScheduleStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) bins.Store{"fake": func(*testing.T) bins.Store { return &binScheduleFake{} }, "sqlite": func(t *testing.T) bins.Store {
-		return services.NewBinScheduleAdapter(repository.NewSettingsRepository(testutil.NewTestDatabase(t)))
+		return storedsettings.NewBinScheduleAdapter(sqlite.NewSettingsRepository(testutil.NewTestDatabase(t)))
 	}}
 	for name, factory := range factories {
 		t.Run(name, func(t *testing.T) { checkBinScheduleStoreContract(t, factory) })

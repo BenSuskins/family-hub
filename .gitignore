@@ -57,6 +57,7 @@ plans/
 ios/build/
 ios/DerivedData/
 ios/FamilyHubKit/.build/
+ios/FamilyHubKit/.swiftpm/
 ios/**/*.xcodeproj/xcuserdata/
 ios/**/*.xcodeproj/project.xcworkspace/xcuserdata/
 ios/**/*.xcworkspace/xcuserdata/

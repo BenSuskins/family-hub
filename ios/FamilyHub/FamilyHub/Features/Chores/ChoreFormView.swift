@@ -92,27 +92,7 @@ struct ChoreFormView: View {
                     }
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .disabled(isSaving)
-            .interactiveDismissDisabled(isSaving)
-            .appListStyle()
-            .navigationTitle(isEditing ? "Edit Chore" : "New Chore")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }.disabled(isSaving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isSaving {
-                        ProgressView()
-                    } else {
-                        Button("Save") {
-                            Task { await save() }
-                        }.buttonStyle(AppCommitButtonStyle())
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isDeleting)
-                    }
-                }
-            }
+            .sheetForm(title: isEditing ? "Edit Chore" : "New Chore", isSaving: isSaving, canSave: !name.trimmingCharacters(in: .whitespaces).isEmpty && !isDeleting, save: save)
             .onAppear {
                 viewModel.actionError = nil
                 populate()
@@ -123,9 +103,7 @@ struct ChoreFormView: View {
                 isPresented: $showDeleteConfirm,
                 titleVisibility: .visible
             ) {
-                Button("Delete", role: .destructive) {
-                    Task { await delete() }
-                }
+                Button("Delete", role: .destructive, action: delete)
             } message: {
                 Text("This removes \"\(name)\"\(isRecurringSeries ? " and keeps its history" : "").")
             }
@@ -382,10 +360,7 @@ struct ChoreFormView: View {
         }
     }
 
-    private func save() async {
-        isSaving = true
-        defer { isSaving = false }
-
+    private func save() {
         let dueDateStr: String? = hasDueDate ? formatDate(dueDate) : nil
         let dueTimeStr: String? = hasDueTime ? formatTime(dueTime) : nil
         let recurring = recurrenceType != "none"
@@ -408,26 +383,20 @@ struct ChoreFormView: View {
             recurOnComplete: recurring && recurOnComplete
         )
 
-        if case .edit(let chore) = mode {
-            if let updated = await viewModel.updateChore(id: chore.id, request) {
-                onSave?(updated)
-                dismiss()
+        submitForm($isSaving, dismiss: dismiss) {
+            let saved: Chore?
+            switch mode {
+            case .create: saved = await viewModel.createChore(request)
+            case .edit(let chore): saved = await viewModel.updateChore(id: chore.id, request)
             }
-        } else {
-            if let created = await viewModel.createChore(request) {
-                onSave?(created)
-                dismiss()
-            }
+            if let saved { onSave?(saved) }
+            return saved != nil
         }
     }
 
-    private func delete() async {
+    private func delete() {
         guard case .edit(let chore) = mode else { return }
-        isDeleting = true
-        defer { isDeleting = false }
-        if await viewModel.deleteChore(id: chore.id) {
-            dismiss()
-        }
+        submitForm($isDeleting, dismiss: dismiss) { await viewModel.deleteChore(id: chore.id) }
     }
 
     // MARK: - Date helpers

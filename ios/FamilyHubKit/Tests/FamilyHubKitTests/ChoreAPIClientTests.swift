@@ -13,7 +13,7 @@ private final class ChoreHTTPFixture: @unchecked Sendable {
     func respond(_ request: URLRequest) throws -> (Int, Data) {
         lock.lock()
         defer { lock.unlock() }
-        guard request.value(forHTTPHeaderField: "Authorization") == "Bearer chore-token" else { return (401, Data()) }
+        guard request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token" else { return (401, Data()) }
         let path = request.url!.path
         let method = request.httpMethod!
         calls.append("\(method) \(path)")
@@ -38,30 +38,17 @@ private final class ChoreHTTPFixture: @unchecked Sendable {
     }
 }
 
-private final class ChoreURLProtocol: URLProtocol, @unchecked Sendable {
+private final class ChoreURLProtocol: StubURLProtocol, @unchecked Sendable {
     static let fixture = ChoreHTTPFixture()
-    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "chores.example" }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        do {
-            let (status, data) = try Self.fixture.respond(request)
-            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
-        } catch { client?.urlProtocol(self, didFailWithError: error) }
+    override class func respond(to request: URLRequest) throws -> Response {
+        let (status, data) = try fixture.respond(request)
+        return (status, data, [:])
     }
-    override func stopLoading() {}
 }
 
 final class ChoreAPIClientTests: XCTestCase {
     func testDefinitionHistoryAndSkipUseTheAuthenticatedContract() async throws {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [ChoreURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
-        let provider = StaticTokenProvider(token: "chore-token")
-        let client = APIClient(baseURL: URL(string: "https://chores.example")!, session: session, tokenProvider: provider, retryPolicy: .none)
+        let client = ChoreURLProtocol.makeClient(host: "chores.example")
         let definitions = try await client.fetchChoreDefinitions(includeInactive: true, forceRefresh: true)
         XCTAssertEqual(definitions.first?.id, "bins")
         let request = ChoreRequest(name: "Bins", description: "", assignees: [])

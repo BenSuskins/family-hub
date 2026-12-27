@@ -3,10 +3,7 @@ import XCTest
 final class ChoreRemindersUITests: XCTestCase {
     @MainActor
     func testFamilyReminderSettingsShowBothTimesAndTimezone() {
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo()
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 10))
         app.buttons["Open profile"].tap()
         XCTAssertTrue(app.buttons["Notifications"].waitForExistence(timeout: 5))
@@ -26,17 +23,12 @@ final class ChoreRemindersUITests: XCTestCase {
         XCTAssertTrue(times.contains("16:30") || times.contains("4:30 PM"), "\(times)")
         XCTAssertTrue(zone.exists)
         XCTAssertTrue(app.switches["Family Reminders"].exists)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "Chore reminder settings"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        capture(app, "Chore reminder settings")
     }
+
     @MainActor
     func testAdminCanComposeFamilyBroadcast() {
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo()
         selectFamilyTab("More", in: app)
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         let entry = app.buttons["Family message"]
@@ -50,13 +42,9 @@ final class ChoreRemindersUITests: XCTestCase {
         field.typeText("Dinner is ready.")
         XCTAssertTrue(send.isEnabled)
         if let done = app.buttons.matching(identifier: "Done").allElementsBoundByIndex.first(where: \.isHittable) { done.tap() }
-        if !send.isHittable { app.swipeUp() }
+        reveal(send, in: app)
         send.tap()
         XCTAssertTrue(app.staticTexts["No family iPhones have notifications enabled."].waitForExistence(timeout: 5))
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "Family broadcast result"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        capture(app, "Family broadcast result")
     }
-
 }

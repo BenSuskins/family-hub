@@ -52,26 +52,7 @@ struct GoalFormView: View {
                     TextField("Optional. A note to your future self.", text: $notes, axis: .vertical).lineLimit(1...4)
                 }.listRowBackground(AppTheme.surface)
             }
-            .appListStyle()
-            .scrollDismissesKeyboard(.interactively)
-            .disabled(isSaving)
-            .interactiveDismissDisabled(isSaving)
-            .navigationTitle(isEditing ? "Edit Goal" : "New Goal")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }.disabled(isSaving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isSaving {
-                        ProgressView()
-                    } else {
-                        Button(isEditing ? "Save" : "Plant") { Task { await save() } }
-                            .buttonStyle(AppCommitButtonStyle())
-                            .disabled(request == nil)
-                    }
-                }
-            }
+            .sheetForm(title: isEditing ? "Edit Goal" : "New Goal", isSaving: isSaving, canSave: request != nil, saveTitle: isEditing ? "Save" : "Plant", save: save)
             .onAppear(perform: populate)
             .onChange(of: measure) { _, measure in
                 // A number that suits counting rarely suits a savings goal.
@@ -355,16 +336,11 @@ struct GoalFormView: View {
         return request
     }
 
-    private func save() async {
+    private func save() {
         guard let request else { return }
-        isSaving = true
-        defer { isSaving = false }
-        let saved: Bool
-        if let goal {
-            saved = await model.update(id: goal.id, request)
-        } else {
-            saved = await model.create(request)
+        submitForm($isSaving, dismiss: dismiss) {
+            if let goal { return await model.update(id: goal.id, request) }
+            return await model.create(request)
         }
-        if saved { dismiss() }
     }
 }

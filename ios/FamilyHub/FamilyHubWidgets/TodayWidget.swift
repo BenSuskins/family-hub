@@ -3,13 +3,7 @@ import SwiftUI
 import WidgetKit
 import FamilyHubKit
 
-/// The family's day on the Home Screen: the agenda, what still needs doing and
-/// what's for dinner, in one widget.
-///
-/// A chores-only widget shipped first and answered half the question — it told
-/// you there were four chores while saying nothing about the swimming lesson at
-/// six that makes two of them impossible. The day is the unit people actually
-/// plan in, so that is the unit the widget shows.
+/// The family's day on the Home Screen: the agenda, what still needs doing and what's for dinner.
 struct TodayWidget: Widget {
     // Shared with the app, which reloads this widget by name.
     static let kind = WidgetKind.today
@@ -19,7 +13,7 @@ struct TodayWidget: Widget {
             TodayView(entry: entry, presentation: .today)
                 // Preserve the existing URL when the app's navigation changes.
                 .widgetURL(URL(string: "familyhub://today"))
-                .containerBackground(for: .widget) { WidgetPalette.background }
+                .containerBackground(for: .widget) { AppTheme.background }
         }
         .configurationDisplayName("Today")
         .description("Your family's day: calendar events, chores due, and tonight's meal.")
@@ -45,7 +39,7 @@ private func focusedFamilyConfiguration(
     StaticConfiguration(kind: kind, provider: TodayProvider()) { entry in
         TodayView(entry: entry, presentation: presentation)
             .widgetURL(destination)
-            .containerBackground(for: .widget) { WidgetPalette.background }
+            .containerBackground(for: .widget) { AppTheme.background }
     }
     .configurationDisplayName(name)
     .description(description)

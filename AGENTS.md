@@ -24,7 +24,7 @@ change.
 |--------|-----------|-------|
 | `FamilyHub` | `ios/FamilyHub/FamilyHub/` | The app |
 | `FamilyHubWidgets` | `ios/FamilyHub/FamilyHubWidgets/` | WidgetKit extension |
-| `GoalPlants` | `ios/FamilyHub/GoalPlants/` | Goal flower drawing, compiled into the app and the widgets |
+| `Shared` | `ios/FamilyHub/Shared/` | Colours and goal flowers, compiled into the app and the widgets |
 | `ShareExtension` | `ios/FamilyHub/ShareExtension/` | Recipe share sheet |
 | `FamilyHubWatch Watch App` | `ios/FamilyHub/FamilyHubWatch Watch App/` | Cook mode on the wrist |
 | `FamilyHubKit` | `ios/FamilyHubKit/` | Shared models and networking, Foundation-only for Linux CI |

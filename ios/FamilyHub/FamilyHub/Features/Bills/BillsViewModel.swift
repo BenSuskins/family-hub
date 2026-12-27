@@ -5,15 +5,18 @@ import FamilyHubKit
 @Observable
 @MainActor
 final class BillsViewModel {
-    private(set) var state: ViewState<BillBook> = .idle
     private(set) var users: [User] = []
-    var actionError: APIError?
-    /// Only the newest load may change the screen.
-    private var latestLoad = 0
+    private let loader = LoadedValue<BillBook>()
     private let apiClient: any APIClientProtocol
 
     init(apiClient: any APIClientProtocol) {
         self.apiClient = apiClient
+    }
+
+    var state: ViewState<BillBook> { loader.state }
+    var actionError: APIError? {
+        get { loader.actionError }
+        set { loader.actionError = newValue }
     }
 
     var book: BillBook {
@@ -56,27 +59,14 @@ final class BillsViewModel {
     }
 
     func load() async {
-        latestLoad += 1
-        let load = latestLoad
-        if case .loaded = state {} else { state = .loading }
-        do {
+        var latestUsers: [User] = []
+        let isLoaded = await loader.load {
             async let users = apiClient.fetchUsers()
             async let book = apiClient.fetchBills()
-            let loaded = try await (users, book)
-            guard load == latestLoad else { return }
-            self.users = loaded.0
-            state = .loaded(loaded.1)
-            actionError = nil
-        } catch {
-            guard load == latestLoad else { return }
-            if Task.isCancelled {
-                if case .loading = state { state = .idle }
-            } else if case .loaded = state {
-                actionError = .from(error)
-            } else {
-                state = .failed(.from(error))
-            }
+            latestUsers = try await users
+            return try await book
         }
+        if isLoaded { users = latestUsers }
     }
 
     func save(_ request: BillRequest, id: String?) async -> Bool {
@@ -105,16 +95,8 @@ final class BillsViewModel {
         await change { try await apiClient.saveBillSplit(request) }
     }
 
-    /// Returns true once the server has saved the change, even if the reload after it fails.
     private func change(_ operation: () async throws -> Void) async -> Bool {
-        do {
-            try await operation()
-        } catch {
-            actionError = .from(error)
-            return false
-        }
-        await load()
-        return true
+        await loader.change(operation, reload: load)
     }
 }
 

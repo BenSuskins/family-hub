@@ -41,7 +41,7 @@ struct GoalsWidgetView: View {
             default: medium
             }
         }
-        .foregroundStyle(WidgetPalette.ink)
+        .foregroundStyle(AppTheme.ink)
         .widgetURL(family == .systemMedium ? WidgetLink.goals : entry.items.first.map { WidgetLink.goal($0.id) } ?? WidgetLink.goals)
     }
 
@@ -91,11 +91,11 @@ struct GoalsWidgetView: View {
                         Link(destination: WidgetLink.goal(item.id)) {
                             HStack(spacing: 10) {
                                 GoalPlantTile(variety: item.variety, fraction: item.fraction, isComplete: false,
-                                              background: WidgetPalette.iconBackground.opacity(renderingMode == .fullColor ? 1 : 0.15), size: 32)
+                                              background: AppTheme.iconBackground.opacity(renderingMode == .fullColor ? 1 : 0.15), size: 32)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(item.title).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
                                     GoalSubtitle(item: item, status: entry.logStatus(item))
-                                    GoalProgressBar(fraction: item.fraction, tint: WidgetPalette.accent, height: 3).padding(.top, 1)
+                                    GoalProgressBar(fraction: item.fraction, tint: AppTheme.accent, height: 3).padding(.top, 1)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -116,7 +116,7 @@ struct GoalsWidgetView: View {
             if entry.status == .cached {
                 Label { Text(entry.data.capturedAt, style: .time) } icon: { Image(systemName: "clock") }
                     .font(.caption2)
-                    .foregroundStyle(WidgetPalette.secondary)
+                    .foregroundStyle(AppTheme.secondary)
                     .accessibilityLabel("Saved at \(entry.data.capturedAt.formatted(date: .omitted, time: .shortened))")
             }
         }
@@ -125,7 +125,7 @@ struct GoalsWidgetView: View {
     private var messageView: some View {
         Text(message ?? "")
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(WidgetPalette.secondary)
+            .foregroundStyle(AppTheme.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
@@ -136,9 +136,9 @@ private struct GoalSubtitle: View {
 
     var body: some View {
         switch status {
-        case .saving: Text("Saving…").font(.caption2).foregroundStyle(WidgetPalette.secondary)
-        case .failed: Text("Not saved. Tap to retry").font(.caption2).foregroundStyle(WidgetPalette.clay)
-        case nil: Text(item.progress).font(.caption2).foregroundStyle(WidgetPalette.secondary).lineLimit(1).privacySensitive()
+        case .saving: Text("Saving…").font(.caption2).foregroundStyle(AppTheme.secondary)
+        case .failed: Text("Not saved. Tap to retry").font(.caption2).foregroundStyle(AppTheme.clay)
+        case nil: Text(item.progress).font(.caption2).foregroundStyle(AppTheme.secondary).lineLimit(1).privacySensitive()
         }
     }
 }
@@ -150,9 +150,9 @@ private struct GoalsWidgetBackground: View {
 
     var body: some View {
         ZStack {
-            WidgetPalette.background
+            AppTheme.background
             if family == .systemSmall, let item = entry.items.first {
-                GoalWave(level: 0.72 * min(max(item.fraction, 0), 1)).fill(WidgetPalette.sage)
+                GoalWave(level: 0.72 * min(max(item.fraction, 0), 1)).fill(AppTheme.sage)
             }
         }
     }
@@ -172,11 +172,11 @@ private struct GoalWidgetButton: View {
                     if item.action == .addOne { Text("+1") } else { Image(systemName: "checkmark") }
                 }
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(WidgetPalette.accent)
+                .foregroundStyle(AppTheme.accent)
                 .frame(width: 48, height: 36)
-                .background(WidgetPalette.sage.opacity(isFullColor ? 1 : 0.2), in: Capsule())
+                .background(AppTheme.sage.opacity(isFullColor ? 1 : 0.2), in: Capsule())
                 // Keeps the button visible when the small widget has filled with sage.
-                .overlay { if isFullColor { Capsule().stroke(WidgetPalette.background, lineWidth: 2) } }
+                .overlay { if isFullColor { Capsule().stroke(AppTheme.background, lineWidth: 2) } }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

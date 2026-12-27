@@ -85,21 +85,9 @@ struct ItemFormView: View {
                     Section { Button("Delete Item", role: .destructive) { confirmDelete = true }.foregroundStyle(AppTheme.destructive) }.listRowBackground(AppTheme.surface)
                 }
             }
-            .disabled(isSaving)
-            .appListStyle()
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(isEditing ? "Edit Item" : "New Item")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSaving) }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isSaving { ProgressView() }
-                    else { Button("Save") { Task { await save() } }.buttonStyle(AppCommitButtonStyle()).disabled(trimmedName.isEmpty || !validStock) }
-                }
-            }
-            .interactiveDismissDisabled(isSaving)
+            .sheetForm(title: isEditing ? "Edit Item" : "New Item", isSaving: isSaving, canSave: !trimmedName.isEmpty && validStock, save: save)
             .confirmationDialog("Delete \(name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete Item", role: .destructive) { Task { await delete() } }
+                Button("Delete Item", role: .destructive, action: delete)
             }
             .onAppear(perform: populate)
             .errorAlert($viewModel.actionError)
@@ -126,27 +114,19 @@ struct ItemFormView: View {
         }
     }
 
-    private func save() async {
-        isSaving = true
-        defer { isSaving = false }
+    private func save() {
         let request = ItemRequest(name: trimmedName, trackingMode: trackingMode,
                                   quantity: quantity, level: level, unit: unit, lowAt: lowAt)
-        let result: InventoryItem?
-        switch mode {
-        case .create(let areaID):
-            result = await viewModel.createItem(areaID: areaID, request)
-        case .edit(let item):
-            result = await viewModel.updateItem(areaID: item.areaID, id: item.id, request)
+        submitForm($isSaving, dismiss: dismiss) {
+            switch mode {
+            case .create(let areaID): await viewModel.createItem(areaID: areaID, request) != nil
+            case .edit(let item): await viewModel.updateItem(areaID: item.areaID, id: item.id, request) != nil
+            }
         }
-        if result != nil { dismiss() }
     }
 
-    private func delete() async {
+    private func delete() {
         guard case .edit(let item) = mode else { return }
-        isSaving = true
-        defer { isSaving = false }
-        if await viewModel.deleteItem(areaID: item.areaID, id: item.id) {
-            dismiss()
-        }
+        submitForm($isSaving, dismiss: dismiss) { await viewModel.deleteItem(areaID: item.areaID, id: item.id) }
     }
 }

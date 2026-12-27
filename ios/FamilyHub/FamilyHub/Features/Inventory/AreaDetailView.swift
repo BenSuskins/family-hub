@@ -92,18 +92,13 @@ struct AreaDetailView: View {
             case .editItem(let item): ItemFormView(mode: .edit(item), viewModel: viewModel)
             }
         }
-        .confirmationDialog("Delete \(deletingItem?.name ?? "item")?", isPresented: Binding(
-            get: { deletingItem != nil }, set: { if !$0 { deletingItem = nil } }
-        ), titleVisibility: .visible) {
+        .confirmationDialog("Delete \(deletingItem?.name ?? "item")?", isPresented: $deletingItem.isPresent(), titleVisibility: .visible) {
             if let item = deletingItem {
                 Button("Delete Item", role: .destructive) { Task { await viewModel.deleteItem(areaID: areaID, id: item.id) } }
             }
         }
         .errorAlert($viewModel.actionError)
-        .alert("Shopping List", isPresented: Binding(
-            get: { viewModel.shoppingMessage != nil }, set: { if !$0 { viewModel.shoppingMessage = nil } }
-        )) { Button("OK") { viewModel.shoppingMessage = nil } }
-        message: { Text(viewModel.shoppingMessage ?? "") }
+        .shoppingMessageAlert($viewModel.shoppingMessage)
     }
 
     private func filterPicker(_ area: InventoryArea) -> some View {

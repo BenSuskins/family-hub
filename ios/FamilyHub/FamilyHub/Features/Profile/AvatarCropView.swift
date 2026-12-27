@@ -64,10 +64,7 @@ struct AvatarCropView: View {
                     Button("Use Photo") { confirmCrop() }
                 }
             }
-            .alert("Couldn’t prepare photo", isPresented: Binding(
-                get: { errorMessage != nil },
-                set: { if !$0 { errorMessage = nil } }
-            )) {
+            .alert("Couldn’t prepare photo", isPresented: $errorMessage.isPresent()) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(errorMessage ?? "Try choosing another image.")

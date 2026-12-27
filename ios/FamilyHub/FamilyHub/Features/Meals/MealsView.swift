@@ -500,7 +500,7 @@ struct MealEditSheet: View {
                             .focused($nameIsFocused)
                             .autocorrectionDisabled(false)
                             .submitLabel(.done)
-                            .onSubmit { Task { await save() } }
+                            .onSubmit(save)
                         if !draft.name.isEmpty {
                             Button {
                                 draft.name = ""
@@ -594,31 +594,13 @@ struct MealEditSheet: View {
                     }.listRowBackground(AppTheme.surface)
                 }
             }
-            .disabled(isSaving)
-            .appListStyle()
-            .navigationTitle(meal.name.isEmpty ? "Add \(meal.mealType.capitalized)" : "Edit \(meal.mealType.capitalized)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSaving) }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isSaving { ProgressView() }
-                    else {
-                        Button("Save") { Task { await save() } }.buttonStyle(AppCommitButtonStyle()).disabled(!canSave)
-                    }
-                }
-            }
+            .sheetForm(title: "\(meal.name.isEmpty ? "Add" : "Edit") \(meal.mealType.capitalized)", isSaving: isSaving, canSave: canSave, save: save)
             .errorAlert($viewModel.actionError)
             .confirmationDialog("Remove this meal?", isPresented: $confirmRemoval) {
                 Button("Remove Meal", role: .destructive) {
-                    Task {
-                        isSaving = true
-                        let removed = await viewModel.deleteMeal(date: meal.date, mealType: meal.mealType)
-                        isSaving = false
-                        if removed { dismiss() }
-                    }
+                    submitForm($isSaving, dismiss: dismiss) { await viewModel.deleteMeal(date: meal.date, mealType: meal.mealType) }
                 }
             }
-            .interactiveDismissDisabled(isSaving)
             .task {
                 nameIsFocused = true
                 await loadRecipes()
@@ -626,14 +608,13 @@ struct MealEditSheet: View {
         }
     }
 
-    private func save() async {
+    private func save() {
         guard canSave, !isSaving else { return }
-        isSaving = true
-        let saved = await viewModel.saveMeal(date: meal.date, mealType: meal.mealType,
-                                             name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                             recipeID: draft.recipeID)
-        isSaving = false
-        if saved { dismiss() }
+        submitForm($isSaving, dismiss: dismiss) {
+            await viewModel.saveMeal(date: meal.date, mealType: meal.mealType,
+                                     name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                     recipeID: draft.recipeID)
+        }
     }
 
     private func loadRecipes() async {

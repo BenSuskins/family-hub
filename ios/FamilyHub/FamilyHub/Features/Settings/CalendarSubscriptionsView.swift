@@ -181,10 +181,7 @@ struct CalendarSubscriptionsView: View {
                 return error
             }
         }
-        .confirmationDialog("Delete \(pendingDeletion?.name ?? "calendar")?", isPresented: Binding(
-            get: { pendingDeletion != nil },
-            set: { if !$0 { pendingDeletion = nil } }
-        ), titleVisibility: .visible) {
+        .confirmationDialog("Delete \(pendingDeletion?.name ?? "calendar")?", isPresented: $pendingDeletion.isPresent(), titleVisibility: .visible) {
             if let subscription = pendingDeletion {
                 Button("Delete Calendar", role: .destructive) { Task { await viewModel.delete(id: subscription.id) } }
             }

@@ -24,11 +24,8 @@ final class WatchLinkPayloadTests: XCTestCase {
         XCTAssertTrue(isWatchTransportable(payload))
     }
 
-    // The regression this file exists for. `stepDurations` is `[Int?]`, so a
-    // step with no recognisable timing encoded as JSON `null`, which became
-    // `NSNull` once the payload was decomposed. `NSNull` is not a property-list
-    // type, so WatchConnectivity silently dropped the transfer and the watch sat
-    // on its empty screen while the phone reported the recipe sent.
+    // A step without a time encodes as JSON `null`. Sent as plain values that becomes `NSNull`,
+    // which WatchConnectivity silently drops.
     func testHandoffWithUntimedStepsIsStillTransportable() throws {
         let recipe = Recipe(
             id: "r1",

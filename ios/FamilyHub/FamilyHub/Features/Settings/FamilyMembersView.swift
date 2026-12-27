@@ -26,20 +26,9 @@ final class FamilyMembersViewModel {
         }
     }
 
-    func promote(user: User) async {
+    func setAdmin(_ isAdmin: Bool, user: User) async {
         do {
-            let updated = try await apiClient.promoteUser(id: user.id)
-            if let index = users.firstIndex(where: { $0.id == updated.id }) {
-                users[index] = updated
-            }
-        } catch {
-            actionError = .from(error)
-        }
-    }
-
-    func demote(user: User) async {
-        do {
-            let updated = try await apiClient.demoteUser(id: user.id)
+            let updated = try await isAdmin ? apiClient.promoteUser(id: user.id) : apiClient.demoteUser(id: user.id)
             if let index = users.firstIndex(where: { $0.id == updated.id }) {
                 users[index] = updated
             }
@@ -204,8 +193,7 @@ private struct FamilyMemberRoleView: View {
                 Task {
                     isSaving = true
                     model.actionError = nil
-                    if selectedIsAdmin { await model.promote(user: current) }
-                    else { await model.demote(user: current) }
+                    await model.setAdmin(selectedIsAdmin, user: current)
                     isSaving = false
                     if model.actionError == nil { dismiss() }
                 }

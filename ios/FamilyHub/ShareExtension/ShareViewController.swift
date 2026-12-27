@@ -132,31 +132,23 @@ final class ShareViewController: UIViewController {
     }
 
     private func notConfiguredView() -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.largeTitle)
-                .foregroundStyle(.orange)
-            Text("Family Hub Not Set Up")
-                .font(.headline)
-            Text("Please open Family Hub and sign in before using the share extension.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("Dismiss") { self.complete() }
-                .buttonStyle(.borderedProminent)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        messageView(symbol: "exclamationmark.triangle", colour: .orange, title: "Family Hub Not Set Up",
+                    message: "Please open Family Hub and sign in before using the share extension.")
     }
 
     private func noURLView() -> some View {
+        messageView(symbol: "link.badge.plus", colour: .secondary, title: "No Link Found",
+                    message: "Share a recipe page, or a TikTok or Instagram post, to add it as a recipe.")
+    }
+
+    private func messageView(symbol: String, colour: Color, title: String, message: String) -> some View {
         VStack(spacing: 16) {
-            Image(systemName: "link.badge.plus")
+            Image(systemName: symbol)
                 .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text("No Link Found")
+                .foregroundStyle(colour)
+            Text(title)
                 .font(.headline)
-            Text("Share a recipe page, or a TikTok or Instagram post, to add it as a recipe.")
+            Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

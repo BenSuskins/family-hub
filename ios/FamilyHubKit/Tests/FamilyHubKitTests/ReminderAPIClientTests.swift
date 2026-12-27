@@ -16,7 +16,7 @@ private final class ReminderHTTPFixture: @unchecked Sendable {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token" else { return (401, Data()) }
         if request.url?.path == "/api/chore-reminders" {
             if request.httpMethod == "PATCH" {
-                let body = try XCTUnwrap(JSONSerialization.jsonObject(with: bodyData(request)) as? [String: Any])
+                let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.sentBody) as? [String: Any])
                 settings.enabled = try XCTUnwrap(body["enabled"] as? Bool)
                 settings.times = try XCTUnwrap(body["times"] as? [String])
             }
@@ -25,7 +25,7 @@ private final class ReminderHTTPFixture: @unchecked Sendable {
         let identifier = request.url!.lastPathComponent
         switch request.httpMethod {
         case "PUT":
-            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: bodyData(request)) as? [String: Any])
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.sentBody) as? [String: Any])
             guard body["environment"] as? String == "sandbox", let token = body["token"] as? String else { return (400, Data()) }
             devices[identifier] = token
         case "DELETE": devices.removeValue(forKey: identifier)
@@ -39,47 +39,19 @@ private final class ReminderHTTPFixture: @unchecked Sendable {
         defer { lock.unlock() }
         return devices[identifier]
     }
-
-    private func bodyData(_ request: URLRequest) -> Data {
-        if let data = request.httpBody { return data }
-        guard let stream = request.httpBodyStream else { return Data() }
-        stream.open()
-        defer { stream.close() }
-        var result = Data()
-        var buffer = [UInt8](repeating: 0, count: 1024)
-        while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            if count <= 0 { break }
-            result.append(buffer, count: count)
-        }
-        return result
-    }
 }
 
-private final class ReminderURLProtocol: URLProtocol, @unchecked Sendable {
+private final class ReminderURLProtocol: StubURLProtocol, @unchecked Sendable {
     static let fixture = ReminderHTTPFixture()
-    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "reminders.example" }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        do {
-            let (status, data) = try Self.fixture.respond(request)
-            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
-        } catch { client?.urlProtocol(self, didFailWithError: error) }
+    override class func respond(to request: URLRequest) throws -> Response {
+        let (status, data) = try fixture.respond(request)
+        return (status, data, [:])
     }
-    override func stopLoading() {}
 }
 
 final class ReminderAPIClientTests: XCTestCase {
     func testSettingsAndDeviceLifecycleUseTheAuthenticatedWireContract() async throws {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [ReminderURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
-        let provider = StaticTokenProvider(token: "fixture-token")
-        let client = APIClient(baseURL: URL(string: "https://reminders.example")!, session: session, tokenProvider: provider, retryPolicy: .none)
+        let client = ReminderURLProtocol.makeClient(host: "reminders.example")
         var settings = try await client.fetchChoreReminders()
         XCTAssertEqual(settings.times, ["10:00", "16:30"])
         settings.enabled = true

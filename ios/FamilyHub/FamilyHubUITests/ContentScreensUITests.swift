@@ -17,7 +17,7 @@ final class ContentScreensUITests: XCTestCase {
     @MainActor
     func testHomeAgendaLimitsTheDescriptionAndKeepsFullEventDetails() {
         continueAfterFailure = false
-        let app = launchDemo(layoutFixtures: true)
+        let app = launchDemo(arguments: ["-calendar-layout-fixtures"])
         let description = app.staticTexts["home-event-description-demo-event-1"]
         reveal(description, in: app)
         XCTAssertTrue(description.waitForExistence(timeout: 5))
@@ -32,7 +32,7 @@ final class ContentScreensUITests: XCTestCase {
     @MainActor
     func testEndedHomeAgendaEventIsMutedAndStillOpens() {
         continueAfterFailure = false
-        let app = launchDemo(homeAgendaFixtures: true)
+        let app = launchDemo(arguments: ["-home-agenda-fixtures"])
         let endedEvent = app.buttons["home-event-home-ended-event"]
         reveal(endedEvent, in: app)
 
@@ -48,7 +48,7 @@ final class ContentScreensUITests: XCTestCase {
         continueAfterFailure = false
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         defer { XCUIDevice.shared.orientation = .portrait }
-        let app = launchDemo(largeText: true, mealImages: true)
+        let app = launchDemo(arguments: ["-demo-meal-card-images"], largeText: true)
         let weather = app.buttons["home-weather"]
         reveal(weather, in: app)
         let date = app.staticTexts["home-date"]
@@ -71,7 +71,7 @@ final class ContentScreensUITests: XCTestCase {
     @MainActor
     func testHomeKeepsWeatherInTheHeaderAndMealCardsEqual() {
         continueAfterFailure = false
-        let app = launchDemo(mealImages: true)
+        let app = launchDemo(arguments: ["-demo-meal-card-images"])
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Shopping List"].exists)
         XCTAssertFalse(app.buttons["Manage"].exists)
@@ -99,7 +99,7 @@ final class ContentScreensUITests: XCTestCase {
     func testIngredientAddsOneShoppingItemAndKeepsTheChecklist() {
         continueAfterFailure = false
         let app = launchDemo()
-        selectTab("Food", in: app)
+        selectFamilyTab("Food", in: app)
         let recipes = app.buttons["Recipes"]
         reveal(recipes, in: app)
         let breakfast = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "Add breakfast", "Edit breakfast:")).firstMatch
@@ -120,7 +120,7 @@ final class ContentScreensUITests: XCTestCase {
         XCTAssertEqual(checklist.value as? String, "Checked")
         capture(app, "recipe-ingredient-added")
 
-        selectTab("More", in: app)
+        selectFamilyTab("More", in: app)
         openShoppingListIfNeeded(in: app)
         XCTAssertFalse(app.staticTexts["Running low"].exists)
         let item = app.buttons["Purchase 500g chicken breast, sliced"]
@@ -139,7 +139,7 @@ final class ContentScreensUITests: XCTestCase {
     func testLowStockAdditionCanBePurchasedAndRestocked() {
         continueAfterFailure = false
         let app = launchDemo()
-        selectTab("More", in: app)
+        selectFamilyTab("More", in: app)
         app.buttons["Inventory"].tap()
         let addStock = app.buttons["Add Fabric softener to shopping list"]
         reveal(addStock, in: app)
@@ -178,7 +178,7 @@ final class ContentScreensUITests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = launchDemo(largeText: true)
-        selectTab("Food", in: app)
+        selectFamilyTab("Food", in: app)
         let breakfast = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "Add breakfast", "Edit breakfast:")).firstMatch
         reveal(breakfast, in: app)
         breakfast.tap()
@@ -189,7 +189,7 @@ final class ContentScreensUITests: XCTestCase {
         meal.typeText("Soup and bread\n")
         XCTAssertTrue(app.buttons["Edit breakfast: Soup and bread"].waitForExistence(timeout: 5))
 
-        selectTab("More", in: app)
+        selectFamilyTab("More", in: app)
         openShoppingListIfNeeded(in: app)
         let item = app.textFields["Item name"]
         reveal(item, in: app)
@@ -205,60 +205,5 @@ final class ContentScreensUITests: XCTestCase {
         reveal(inventory, in: app)
         inventory.tap()
         XCTAssertTrue(app.navigationBars["Inventory"].waitForExistence(timeout: 5))
-    }
-
-    @MainActor
-    private func launchDemo(largeText: Bool = false, mealImages: Bool = false, layoutFixtures: Bool = false, homeAgendaFixtures: Bool = false) -> XCUIApplication {
-        let app = XCUIApplication()
-        if largeText {
-            app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        }
-        if mealImages { app.launchArguments.append("-demo-meal-card-images") }
-        if layoutFixtures { app.launchArguments.append("-calendar-layout-fixtures") }
-        if homeAgendaFixtures { app.launchArguments.append("-home-agenda-fixtures") }
-        app.launch()
-        let demo = app.buttons["Try Demo"]
-        reveal(demo, in: app)
-        demo.tap()
-        return app
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    @MainActor
-    private func selectTab(_ name: String, in app: XCUIApplication) {
-        let tabs = app.tabBars.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
-        if let tab = tabs.first(where: { $0.isHittable }) { tab.tap(); return }
-        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
-        if let button = buttons.first(where: { $0.isHittable }) { button.tap(); return }
-        let sidebar = app.buttons["ToggleSidebar"]
-        if sidebar.exists && sidebar.isHittable { sidebar.tap() }
-        let label = app.collectionViews.staticTexts.matching(NSPredicate(format: "label == %@", name)).firstMatch
-        XCTAssertTrue(label.waitForExistence(timeout: 5))
-        label.tap()
-    }
-
-    @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
-        var scrollTowardTop = towardTop
-        for _ in 0..<20 {
-            if element.exists && element.isHittable {
-                let top = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY : 0
-                let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.windows.firstMatch.frame.maxY
-                if element.frame.midY > top && element.frame.midY < bottom { return }
-                scrollTowardTop = element.frame.midY <= top
-            }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: scrollTowardTop ? 0.4 : 0.7))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: scrollTowardTop ? 0.7 : 0.4))
-            start.press(forDuration: 0.1, thenDragTo: end)
-        }
-        XCTAssertTrue(element.waitForExistence(timeout: 5))
-        XCTAssertTrue(element.isHittable)
     }
 }

@@ -50,15 +50,10 @@ struct FamilyHubApp: App {
     }
 }
 
-/// Keeps one APIClient alive across body re-evaluations.
+/// Keeps one APIClient, and its recipe and image caches, alive while SwiftUI re-evaluates the scene.
+/// A new client is made only when the server URL changes.
 ///
-/// The client owns a RecipeCache actor and a 50 MB image NSCache. Building it
-/// inline in the body — as this app used to — discarded both every time SwiftUI
-/// re-evaluated the scene, so nothing was ever really cached. A new client is
-/// made only when the server URL actually changes.
-///
-/// Deliberately not @Observable: the cache is an implementation detail and
-/// swapping it must not invalidate the view that just asked for it.
+/// Not @Observable: swapping the client must not invalidate the view that just asked for it.
 final class APIClientStore {
     private var cached: (baseURL: URL, client: APIClient)?
 

@@ -16,10 +16,6 @@ import Foundation
 /// `FindDueToday` filters on `status = 'pending'`, so nothing in the payload
 /// says how many were completed today. The widget therefore says "4 to do"
 /// rather than inventing a "3 of 7 done" denominator it has no way to source.
-///
-/// The encoding is not compatible with the chores-only snapshot this replaced.
-/// That needs no migration: a snapshot that won't decode reads back as "no
-/// cache", which is exactly the state that sends the widget to the network.
 public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
 
     /// What a timeline row is. Decides the row's tint, and whether it carries a

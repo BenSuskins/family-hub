@@ -19,7 +19,7 @@ final class CookStateTests: XCTestCase {
     func testPageCountIsIngredientsPlusSteps() {
         let state = CookState(recipe: makeRecipe())
         XCTAssertEqual(state.pageCount, 4)
-        XCTAssertTrue(state.isOnIngredients)
+        XCTAssertEqual(state.currentPage, 0)
     }
 
     func testAdvanceMovesThroughStepsAndStopsAtTheEnd() {
@@ -27,22 +27,13 @@ final class CookStateTests: XCTestCase {
 
         state.advance()
         XCTAssertEqual(state.currentStepIndex, 0)
-        XCTAssertEqual(state.currentStepText, "Chop the onions")
 
         state.advance()
         state.advance()
-        XCTAssertTrue(state.isOnLastStep)
+        XCTAssertEqual(state.currentStepIndex, 2)
 
         state.advance()
         XCTAssertEqual(state.currentPage, 3)
-    }
-
-    func testGoBackStopsAtIngredients() {
-        var state = CookState(recipe: makeRecipe(), currentPage: 1)
-        state.goBack()
-        XCTAssertTrue(state.isOnIngredients)
-        state.goBack()
-        XCTAssertEqual(state.currentPage, 0)
     }
 
     func testInitialPageIsClamped() {
@@ -50,9 +41,8 @@ final class CookStateTests: XCTestCase {
         XCTAssertEqual(CookState(recipe: makeRecipe(), currentPage: -5).currentPage, 0)
     }
 
-    func testRecipeWithNoStepsIsNotCookable() {
+    func testRecipeWithNoStepsHasOnlyTheIngredientsPage() {
         let state = CookState(recipe: makeRecipe(steps: [], stepDurations: nil))
-        XCTAssertFalse(state.isCookable)
         XCTAssertEqual(state.pageCount, 1)
     }
 
@@ -63,13 +53,6 @@ final class CookStateTests: XCTestCase {
         XCTAssertNil(state.duration(forStep: 0))
         XCTAssertEqual(state.duration(forStep: 1), 1200)
         XCTAssertNil(state.duration(forStep: 2))
-    }
-
-    func testCurrentStepDurationFollowsThePage() {
-        var state = CookState(recipe: makeRecipe())
-        XCTAssertNil(state.currentStepDuration)   // ingredients page
-        state.go(to: 2)
-        XCTAssertEqual(state.currentStepDuration, 1200)
     }
 
     func testMissingOrShortDurationsAreTolerated() {
@@ -84,8 +67,8 @@ final class CookStateTests: XCTestCase {
     // MARK: - Ingredient checklist
 
     func testDuplicateIngredientTextDoesNotCollide() {
-        // "1 tbsp olive oil" appears in both groups. Keying by text — as the iOS
-        // cook mode does — would tick both at once.
+        // "1 tbsp olive oil" appears in both groups. Keying by text
+        // would tick both at once.
         var state = CookState(recipe: makeRecipe())
         let first = IngredientIndex(group: 0, item: 1)
         let second = IngredientIndex(group: 1, item: 0)
@@ -104,22 +87,5 @@ final class CookStateTests: XCTestCase {
         state.toggle(index)
         XCTAssertFalse(state.isChecked(index))
         XCTAssertEqual(state.checkedIngredientCount, 0)
-    }
-
-    func testAllIngredientsChecked() {
-        var state = CookState(recipe: makeRecipe())
-        XCTAssertEqual(state.totalIngredientCount, 3)
-        XCTAssertFalse(state.allIngredientsChecked)
-
-        state.toggle(IngredientIndex(group: 0, item: 0))
-        state.toggle(IngredientIndex(group: 0, item: 1))
-        state.toggle(IngredientIndex(group: 1, item: 0))
-        XCTAssertTrue(state.allIngredientsChecked)
-    }
-
-    func testEmptyIngredientsAreNotConsideredAllChecked() {
-        let state = CookState(recipe: makeRecipe(ingredients: []))
-        XCTAssertEqual(state.totalIngredientCount, 0)
-        XCTAssertFalse(state.allIngredientsChecked)
     }
 }

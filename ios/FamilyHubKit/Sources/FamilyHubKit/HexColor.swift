@@ -1,13 +1,7 @@
 import Foundation
 
-/// A colour parsed from the `RRGGBB` strings the server stores against iCal
-/// subscriptions, as plain components.
-///
-/// It lives here rather than beside the app's `Color(hex:)` because the widget
-/// extension needs the same parsing and cannot import the app target —
-/// FamilyHubKit is the one module both reach. Keeping it Foundation-only also
-/// means the Linux CI job tests the parsing, which it could never do for a
-/// SwiftUI `Color` extension.
+/// A colour parsed from the `RRGGBB` strings the server stores for calendars, as plain components.
+/// Foundation-only, so the Linux CI job can test the parsing.
 public struct HexColor: Equatable {
     public let red: Double
     public let green: Double

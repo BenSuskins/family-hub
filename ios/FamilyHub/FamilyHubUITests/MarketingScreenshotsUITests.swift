@@ -20,16 +20,7 @@ final class MarketingScreenshotsUITests: XCTestCase {
     private func captureMarketingScreens(suffix: String?) {
         continueAfterFailure = false
 
-        let app = XCUIApplication()
-        app.launchArguments = ["-marketing-screenshots", "-AppleInterfaceStyle", "Light"]
-        app.launch()
-
-        let demo = app.buttons["Try Demo"]
-        for _ in 0..<6 where !demo.exists || !demo.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(demo.waitForExistence(timeout: 10))
-        demo.tap()
+        let app = launchDemo(arguments: ["-marketing-screenshots", "-AppleInterfaceStyle", "Light"])
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Blueberry Pancakes"].waitForExistence(timeout: 10))
         capture(app, named: "01-home", suffix: suffix)
@@ -108,9 +99,6 @@ final class MarketingScreenshotsUITests: XCTestCase {
 
     @MainActor
     private func capture(_ app: XCUIApplication, named name: String, suffix: String?) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = suffix.map { "\(name)-\($0)" } ?? name
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        capture(app, suffix.map { "\(name)-\($0)" } ?? name)
     }
 }

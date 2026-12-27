@@ -22,7 +22,7 @@ private final class MealSettingsFixture: @unchecked Sendable {
         case ("GET", "/api/settings"):
             return (200, Data(#"{"family_name":"Family","meal_week_start":"\#(weekday)"}"#.utf8))
         case ("PATCH", "/api/settings"):
-            lastPatch = (try? JSONSerialization.jsonObject(with: Self.bodyData(request)) as? [String: String]) ?? [:]
+            lastPatch = (try? JSONSerialization.jsonObject(with: request.sentBody) as? [String: String]) ?? [:]
             weekday = lastPatch["meal_week_start"] ?? weekday
             return (204, Data())
         case ("GET", "/api/meals"):
@@ -35,34 +35,14 @@ private final class MealSettingsFixture: @unchecked Sendable {
             return (404, Data())
         }
     }
-
-    private static func bodyData(_ request: URLRequest) -> Data {
-        if let body = request.httpBody { return body }
-        guard let stream = request.httpBodyStream else { return Data() }
-        stream.open()
-        defer { stream.close() }
-        var result = Data()
-        var buffer = [UInt8](repeating: 0, count: 512)
-        while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            if count <= 0 { break }
-            result.append(buffer, count: count)
-        }
-        return result
-    }
 }
 
-private final class MealSettingsURLProtocol: URLProtocol, @unchecked Sendable {
+private final class MealSettingsURLProtocol: StubURLProtocol, @unchecked Sendable {
     static let fixture = MealSettingsFixture()
-    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "meal-settings.example" || request.url?.host == "other-meal-settings.example" }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        let (status, data) = Self.fixture.respond(request)
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: data)
-        client?.urlProtocolDidFinishLoading(self)
+    override class func respond(to request: URLRequest) throws -> Response {
+        let (status, data) = fixture.respond(request)
+        return (status, data, [:])
     }
-    override func stopLoading() {}
 }
 
 @MainActor
@@ -110,8 +90,6 @@ final class MealSettingsAPIClientTests: XCTestCase {
     }
 
     private func makeClient(provider: StaticTokenProvider, host: String = "meal-settings.example") -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [MealSettingsURLProtocol.self]
-        return APIClient(baseURL: URL(string: "https://\(host)")!, session: URLSession(configuration: configuration), tokenProvider: provider, retryPolicy: .none)
+        MealSettingsURLProtocol.makeClient(host: host, provider: provider)
     }
 }

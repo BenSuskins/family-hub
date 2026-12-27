@@ -87,9 +87,7 @@ struct ShoppingListView: View {
                 }
             }
         }
-        .confirmationDialog("Delete \(deletingItem?.name ?? "item")?", isPresented: Binding(
-            get: { deletingItem != nil }, set: { if !$0 { deletingItem = nil } }
-        ), titleVisibility: .visible) {
+        .confirmationDialog("Delete \(deletingItem?.name ?? "item")?", isPresented: $deletingItem.isPresent(), titleVisibility: .visible) {
             if let item = deletingItem {
                 Button("Delete Item", role: .destructive) { Task { await model.remove(item) } }
             }

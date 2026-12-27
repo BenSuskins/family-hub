@@ -187,18 +187,6 @@ final class DesignFidelityUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchDemo(largeText: Bool = false) -> XCUIApplication {
-        let app = XCUIApplication()
-        if largeText { app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
-        app.launch()
-        let demo = app.buttons["Try Demo"]
-        XCTAssertTrue(demo.waitForExistence(timeout: 10))
-        reveal(demo, in: app)
-        demo.tap()
-        return app
-    }
-
-    @MainActor
     private func openRecipe(in app: XCUIApplication) {
         selectFamilyTab("Food", in: app)
         reveal(app.buttons["Recipes"], in: app)
@@ -208,25 +196,5 @@ final class DesignFidelityUITests: XCTestCase {
         reveal(recipe, in: app)
         recipe.tap()
         XCTAssertTrue(app.buttons["Start cooking"].waitForExistence(timeout: 5))
-    }
-
-    @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        _ = element.waitForExistence(timeout: 3)
-        for _ in 0..<8 {
-            if element.exists && element.isHittable { return }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        Thread.sleep(forTimeInterval: 0.4)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

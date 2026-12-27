@@ -3,16 +3,12 @@ import XCTest
 final class AdminToolsUITests: XCTestCase {
     @MainActor
     func testAdminCanManageCalendarFeedsAndCreateBackup() {
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo()
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 10))
         app.buttons["Open profile"].tap()
 
         let calendarSettings = app.buttons["Calendar feeds settings"]
-        if !calendarSettings.isHittable { app.swipeUp() }
-        XCTAssertTrue(calendarSettings.waitForExistence(timeout: 5))
+        reveal(calendarSettings, in: app)
         calendarSettings.tap()
         XCTAssertTrue(app.navigationBars["Calendars"].waitForExistence(timeout: 5))
 
@@ -31,8 +27,7 @@ final class AdminToolsUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         openServerSettings(in: app)
         let backupSettings = app.buttons["Database backup settings"]
-        if !backupSettings.isHittable { app.swipeUp() }
-        XCTAssertTrue(backupSettings.waitForExistence(timeout: 5))
+        reveal(backupSettings, in: app)
         backupSettings.tap()
         XCTAssertTrue(app.navigationBars["Database Backup"].waitForExistence(timeout: 5))
         app.buttons["Create Database Backup"].tap()
@@ -42,11 +37,7 @@ final class AdminToolsUITests: XCTestCase {
 
     @MainActor
     func testMemberCannotSeeAdminCalendarOrBackupSettings() {
-        let app = XCUIApplication()
-        app.launchArguments.append("-demo-member")
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo(arguments: ["-demo-member"])
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 10))
         app.buttons["Open profile"].tap()
         XCTAssertTrue(app.buttons["Server and data"].waitForExistence(timeout: 5))

@@ -85,10 +85,7 @@ struct RecipeFormView: View {
                     .disabled(isSaving || title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .alert("Error", isPresented: Binding(
-                get: { validationError != nil },
-                set: { if !$0 { validationError = nil } }
-            )) {
+            .alert("Error", isPresented: $validationError.isPresent()) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(validationError ?? "")

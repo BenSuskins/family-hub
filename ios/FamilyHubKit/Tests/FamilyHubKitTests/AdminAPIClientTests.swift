@@ -32,7 +32,7 @@ private final class AdminHTTPFixture: @unchecked Sendable {
     func respond(_ request: URLRequest) -> (Int, Data, [String: String]) {
         lock.lock()
         storedRequests.append(request)
-        storedBodies.append(Array(Self.bodyData(request)))
+        storedBodies.append(Array(request.sentBody))
         lock.unlock()
         let route = "\(request.httpMethod ?? "") \(request.url?.path ?? "")"
         return Self.responses[route] ?? (404, Data(), [:])
@@ -56,43 +56,17 @@ private final class AdminHTTPFixture: @unchecked Sendable {
         "DELETE /api/displays/display-1": (204, Data(), [:]),
         "GET /api/admin/backup": (200, Data("backup archive".utf8), ["Content-Type": "application/gzip", "Content-Disposition": "attachment; filename=family-hub-backup-2026-10-22.db.gz"]),
     ]
-
-    private static func bodyData(_ request: URLRequest) -> Data {
-        if let body = request.httpBody { return body }
-        guard let stream = request.httpBodyStream else { return Data() }
-        stream.open()
-        defer { stream.close() }
-        var result = Data()
-        var buffer = [UInt8](repeating: 0, count: 1024)
-        while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            if count <= 0 { break }
-            result.append(buffer, count: count)
-        }
-        return result
-    }
 }
 
-private final class AdminURLProtocol: URLProtocol, @unchecked Sendable {
+private final class AdminURLProtocol: StubURLProtocol, @unchecked Sendable {
     static let fixture = AdminHTTPFixture()
-    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "admin.example" }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        let (status, data, headers) = Self.fixture.respond(request)
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"].merging(headers) { _, new in new })!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: data)
-        client?.urlProtocolDidFinishLoading(self)
-    }
-    override func stopLoading() {}
+    override class func respond(to request: URLRequest) throws -> Response { fixture.respond(request) }
 }
 
 final class AdminAPIClientTests: XCTestCase {
-    private let provider = StaticTokenProvider(token: "fixture-token")
-
     func testCalendarFeedActionsUseAdminAPIContract() async throws {
         AdminURLProtocol.fixture.reset()
-        let client = makeClient()
+        let client = AdminURLProtocol.makeClient(host: "admin.example")
         let calendars = try await client.fetchCalendarSubscriptions()
         XCTAssertEqual(calendars.map(\.name), ["School"])
         XCTAssertEqual(calendars.first?.color, "indigo")
@@ -114,7 +88,7 @@ final class AdminAPIClientTests: XCTestCase {
 
     func testBackupDownloadsToNamedFileAndRestoreUploadsFromFile() async throws {
         AdminURLProtocol.fixture.reset()
-        let client = makeClient()
+        let client = AdminURLProtocol.makeClient(host: "admin.example")
         let backupURL = try await client.downloadDatabaseBackup()
         defer { try? FileManager.default.removeItem(at: backupURL) }
         XCTAssertEqual(backupURL.lastPathComponent, "family-hub-backup-2026-10-22.db.gz")
@@ -132,7 +106,7 @@ final class AdminAPIClientTests: XCTestCase {
 
     func testBinScheduleSettingsAndUploadUseAdminAPIContract() async throws {
         AdminURLProtocol.fixture.reset()
-        let client = makeClient()
+        let client = AdminURLProtocol.makeClient(host: "admin.example")
         let loaded = try await client.fetchBinSchedule()
         XCTAssertEqual(loaded.collectionCount, 12)
         XCTAssertTrue(loaded.enabled)
@@ -154,7 +128,7 @@ final class AdminAPIClientTests: XCTestCase {
 
     func testDisplayPairingAndRevocationUseServerContracts() async throws {
         AdminURLProtocol.fixture.reset()
-        let client = makeClient()
+        let client = AdminURLProtocol.makeClient(host: "admin.example")
         let displays = try await client.fetchPairedDisplays()
         XCTAssertEqual(displays.map(\.name), ["Kitchen"])
         XCTAssertEqual(displays[0].pairedByUserID, "")
@@ -172,12 +146,5 @@ final class AdminAPIClientTests: XCTestCase {
         XCTAssertEqual(body, ["pairingCode": String(repeating: "a", count: 64), "name": "Hall"])
         XCTAssertEqual(requests[2].url?.path, "/api/displays/display-1/name")
         XCTAssertEqual(requests[4].url?.path, "/api/displays/display-1/commute")
-    }
-
-    private func makeClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [AdminURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        return APIClient(baseURL: URL(string: "https://admin.example")!, session: session, tokenProvider: provider, retryPolicy: .none)
     }
 }

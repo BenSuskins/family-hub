@@ -42,18 +42,7 @@ struct AreaFormView: View {
                     }
                 }.listRowBackground(AppTheme.surface)
             }
-            .disabled(isSaving)
-            .appListStyle()
-            .navigationTitle(isEditing ? "Edit Area" : "New Area")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSaving) }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isSaving { ProgressView() }
-                    else { Button("Save") { Task { await save() } }.buttonStyle(AppCommitButtonStyle()).disabled(trimmedName.isEmpty) }
-                }
-            }
-            .interactiveDismissDisabled(isSaving)
+            .sheetForm(title: isEditing ? "Edit Area" : "New Area", isSaving: isSaving, canSave: !trimmedName.isEmpty, save: save)
             .onAppear(perform: populate)
             .errorAlert($viewModel.actionError)
         }
@@ -69,17 +58,13 @@ struct AreaFormView: View {
         }
     }
 
-    private func save() async {
-        isSaving = true
-        defer { isSaving = false }
+    private func save() {
         let request = AreaRequest(name: trimmedName, icon: icon, tint: tint)
-        let result: InventoryArea?
-        switch mode {
-        case .create:
-            result = await viewModel.createArea(request)
-        case .edit(let area):
-            result = await viewModel.updateArea(id: area.id, request)
+        submitForm($isSaving, dismiss: dismiss) {
+            switch mode {
+            case .create: await viewModel.createArea(request) != nil
+            case .edit(let area): await viewModel.updateArea(id: area.id, request) != nil
+            }
         }
-        if result != nil { dismiss() }
     }
 }

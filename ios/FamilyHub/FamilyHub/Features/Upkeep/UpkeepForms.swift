@@ -77,20 +77,12 @@ struct UpkeepFormView: View {
 
     private func save() {
         guard let request = draft.request else { return }
-        submit { await model.save(request, id: job?.id) }
+        submitForm($isSaving, dismiss: dismiss) { await model.save(request, id: job?.id) }
     }
 
     private func delete() {
         guard let job else { return }
-        submit { await model.delete(id: job.id) }
-    }
-
-    private func submit(_ operation: @escaping () async -> Bool) {
-        isSaving = true
-        Task {
-            if await operation() { dismiss() }
-            isSaving = false
-        }
+        submitForm($isSaving, dismiss: dismiss) { await model.delete(id: job.id) }
     }
 }
 
@@ -134,10 +126,6 @@ struct UpkeepDoneView: View {
     private func save() {
         guard let pence = UpkeepDraft.pence(cost) else { return }
         let completion = UpkeepCompletion(id: completionID, doneOn: APIDate.dayString(doneOn), costPence: pence)
-        isSaving = true
-        Task {
-            if await model.complete(job, completion) { dismiss() }
-            isSaving = false
-        }
+        submitForm($isSaving, dismiss: dismiss) { await model.complete(job, completion) }
     }
 }

@@ -8,20 +8,10 @@ final class RecipesViewModelTests: XCTestCase {
         let client = FakeAPIClient()
         let model = RecipesViewModel(apiClient: client)
         let index = IngredientIndex(group: 0, item: 0)
-        let started = expectation(description: "Shopping request starts")
-        var finishAddition: CheckedContinuation<Void, Never>?
-        client.beforeAddShopping = {
-            await withCheckedContinuation { continuation in
-                finishAddition = continuation
-                started.fulfill()
-            }
-        }
-        let adding = Task { await model.addIngredient("2 onions", at: index) }
-        await fulfillment(of: [started], timeout: 2)
+        let finishAdding = await startAdding(at: index, to: model, client: client)
 
         await model.addIngredient("2 onions", at: index)
-        finishAddition?.resume()
-        await adding.value
+        await finishAdding()
         await model.addIngredient("2 onions", at: index)
 
         let items = try await client.fetchShopping()
@@ -56,21 +46,11 @@ final class RecipesViewModelTests: XCTestCase {
         let client = FakeAPIClient()
         let model = RecipesViewModel(apiClient: client)
         let index = IngredientIndex(group: 0, item: 0)
-        let started = expectation(description: "Shopping request starts")
-        var finishAddition: CheckedContinuation<Void, Never>?
-        client.beforeAddShopping = {
-            await withCheckedContinuation { continuation in
-                finishAddition = continuation
-                started.fulfill()
-            }
-        }
-        let adding = Task { await model.addIngredient("2 onions", at: index) }
-        await fulfillment(of: [started], timeout: 2)
+        let finishAdding = await startAdding(at: index, to: model, client: client)
 
         XCTAssertEqual(model.ingredientShoppingState(at: index), .adding)
         model.beginRecipeVisit()
-        finishAddition?.resume()
-        await adding.value
+        await finishAdding()
 
         XCTAssertEqual(model.ingredientShoppingState(at: index), .ready)
     }
@@ -140,6 +120,24 @@ final class RecipesViewModelTests: XCTestCase {
         guard case .failed = viewModel.state else {
             XCTFail("expected failed state")
             return
+        }
+    }
+
+    /// Returns once the server has the request. Call the result to let the server answer.
+    private func startAdding(at index: IngredientIndex, to model: RecipesViewModel, client: FakeAPIClient) async -> () async -> Void {
+        let started = expectation(description: "Shopping request starts")
+        var finishAddition: CheckedContinuation<Void, Never>?
+        client.beforeAddShopping = {
+            await withCheckedContinuation { continuation in
+                finishAddition = continuation
+                started.fulfill()
+            }
+        }
+        let adding = Task { await model.addIngredient("2 onions", at: index) }
+        await fulfillment(of: [started], timeout: 2)
+        return {
+            finishAddition?.resume()
+            await adding.value
         }
     }
 }

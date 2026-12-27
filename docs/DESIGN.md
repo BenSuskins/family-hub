@@ -135,8 +135,10 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
   when a user selects a recipe.
 - Let people sort the recipe picker by name or by most planned, and remember the
   choice on that iPhone. Show how often each recipe was planned only in that sort.
-- Open More to Shopping List, Inventory and Chores, and show admins Send family
+- Open More to Shopping List, Inventory, Chores and Bills, and show admins Send family
   message. Show what needs buying or restocking in the row, not a second list.
+- Bills are direct debits. Show what is left after them and where the money goes,
+  monthly or yearly. Do not show paid states, reminders or who owes whom.
 - Hide purchased items after five seconds and offer Undo during that period.
 - Keep inventory restock actions linked to their source shopping item.
 

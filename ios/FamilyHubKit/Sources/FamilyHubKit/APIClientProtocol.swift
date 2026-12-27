@@ -136,6 +136,15 @@ public protocol APIClientProtocol: AnyObject {
     func fetchGoalPreferences() async throws -> GoalPreferences
     func updateGoalPreferences(_ preferences: GoalPreferences) async throws -> GoalPreferences
 
+    // Bills. Never save a copy on the device, because they include pay.
+    func fetchBills() async throws -> BillBook
+    func createBill(_ request: BillRequest) async throws -> Bill
+    func updateBill(id: String, _ request: BillRequest) async throws -> Bill
+    func deleteBill(id: String) async throws
+    func savePay(userID: String, _ request: PayRequest) async throws
+    func removeBillPerson(userID: String) async throws
+    func saveBillSplit(_ request: BillSplitRequest) async throws
+
     // Inventory
     func fetchInventory() async throws -> [InventoryArea]
     func createArea(_ request: AreaRequest) async throws -> InventoryArea

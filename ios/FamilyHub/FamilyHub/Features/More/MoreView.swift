@@ -5,23 +5,26 @@ import FamilyHubKit
 struct MoreView: View {
     let apiClient: any APIClientProtocol
     let shopping: ShoppingViewModel
+    let bills: BillsViewModel
     @State private var inventory: InventoryViewModel
     @State private var isAdmin = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(apiClient: any APIClientProtocol, shopping: ShoppingViewModel) {
+    init(apiClient: any APIClientProtocol, shopping: ShoppingViewModel, bills: BillsViewModel) {
         self.apiClient = apiClient
         self.shopping = shopping
+        self.bills = bills
         _inventory = State(wrappedValue: InventoryViewModel(apiClient: apiClient))
     }
 
     var body: some View {
         List {
             Section {
-                Text("Shopping, stock, chores and more.").foregroundStyle(AppTheme.secondary)
+                Text("Shopping, stock, chores, bills and more.").foregroundStyle(AppTheme.secondary)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }.listRowBackground(Color.clear)
             householdSection
+            moneySection
             if isAdmin { familySection }
         }
         .listStyle(.insetGrouped)
@@ -50,6 +53,17 @@ struct MoreView: View {
                 FeatureEntryLabel(title: "Chores", subtitle: "Set up chores and repeat rules", systemImage: "checklist")
             }
             .accessibilityIdentifier("Open chores")
+        }
+        .listRowBackground(AppTheme.surface)
+    }
+
+    private var moneySection: some View {
+        Section("Money") {
+            NavigationLink(value: MoreDestination.bills) {
+                FeatureEntryLabel(title: "Bills", subtitle: bills.summary, systemImage: "sterlingsign")
+            }
+            .accessibilityLabel("Bills")
+            .accessibilityHint(bills.summary)
         }
         .listRowBackground(AppTheme.surface)
     }
@@ -83,8 +97,9 @@ struct MoreView: View {
     private func load() async {
         async let shoppingLoad: Void = shopping.load()
         async let inventoryLoad: Void = inventory.load()
+        async let billsLoad: Void = bills.load()
         // Keep the last known role when the request fails.
         if let user = try? await apiClient.fetchMe() { isAdmin = user.isAdmin }
-        _ = await (shoppingLoad, inventoryLoad)
+        _ = await (shoppingLoad, inventoryLoad, billsLoad)
     }
 }

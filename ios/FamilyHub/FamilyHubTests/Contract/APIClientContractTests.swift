@@ -38,6 +38,21 @@ final class DemoAPIClientContractTests: XCTestCase {
         XCTAssertTrue(fetched.first { $0.id == first.id }?.restocked == true)
     }
 
+    func test_removingSomeoneSharesTheirBillsEqually() async throws {
+        let client = makeClient()
+        let userID = try await client.fetchMe().id
+        let request = BillRequest(name: "Gym", category: .other, amountPence: 2_500, period: .monthly, userID: userID)
+        let bill = try await client.createBill(request)
+        try await client.saveBillSplit(BillSplitRequest(split: .income))
+        try await client.removeBillPerson(userID: userID)
+        let book = try await client.fetchBills()
+        XCTAssertEqual(book.split, .equal)
+        XCTAssertFalse(book.people.contains { $0.userID == userID })
+        XCTAssertNil(try XCTUnwrap(book.bills.first { $0.id == bill.id }).userID)
+        try await client.deleteBill(id: bill.id)
+        await assertThrows { try await client.deleteBill(id: bill.id) }
+    }
+
     func test_shoppingItemSurvivesInventoryDeletion() async throws {
         let client = makeClient()
         let area = try await client.createArea(AreaRequest(name: "Disposable area", icon: "box", tint: "blue"))

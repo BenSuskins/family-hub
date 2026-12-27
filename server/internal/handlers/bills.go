@@ -71,6 +71,8 @@ func (handler *BillHandler) List(writer http.ResponseWriter, request *http.Reque
 	for index, person := range book.People {
 		response.People[index] = billPersonResponse{UserID: person.UserID, PayPence: person.PayPence, Period: string(person.Period), Share: person.Share}
 	}
+	// Pay is private, so no copy may stay on a phone.
+	writer.Header().Set("Cache-Control", "no-store")
 	writeJSON(writer, http.StatusOK, response)
 }
 

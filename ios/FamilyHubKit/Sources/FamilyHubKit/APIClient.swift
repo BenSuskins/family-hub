@@ -912,6 +912,36 @@ public final class APIClient: APIClientProtocol {
         try await delete("api/displays/\(id)")
     }
 
+    // MARK: - Bills
+
+    public func fetchBills() async throws -> BillBook {
+        try await get("api/bills")
+    }
+
+    public func createBill(_ request: BillRequest) async throws -> Bill {
+        try await post("api/bills", body: request)
+    }
+
+    public func updateBill(id: String, _ request: BillRequest) async throws -> Bill {
+        try await put("api/bills/\(id)", body: request)
+    }
+
+    public func deleteBill(id: String) async throws {
+        try await delete("api/bills/\(id)")
+    }
+
+    public func savePay(userID: String, _ request: PayRequest) async throws {
+        try await sendVoid(path: "api/bills/people/\(userID)", method: "PUT", body: request)
+    }
+
+    public func removeBillPerson(userID: String) async throws {
+        try await delete("api/bills/people/\(userID)")
+    }
+
+    public func saveBillSplit(_ request: BillSplitRequest) async throws {
+        try await sendVoid(path: "api/bills/split", method: "PUT", body: request)
+    }
+
     // MARK: - Inventory
 
     public func fetchInventory() async throws -> [InventoryArea] {

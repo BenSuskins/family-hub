@@ -131,3 +131,50 @@ private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 }
+
+extension HouseholdUITests {
+    @MainActor
+    func testBillsShowWhatIsLeftAndUpdateWhenABillIsAdded() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
+        app.buttons["Try Demo"].tap()
+        selectFamilyTab("More", in: app)
+        let bills = app.buttons["Bills"]
+        reveal(bills, in: app)
+        bills.tap()
+        XCTAssertTrue(app.navigationBars["Bills"].waitForExistence(timeout: 5))
+        let left = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "£3,309")).firstMatch
+        XCTAssertTrue(left.waitForExistence(timeout: 5))
+        capture("bills", app)
+        app.buttons["New bill"].tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Gym")
+        let amount = app.textFields["Amount in pounds"]
+        amount.tap()
+        amount.typeText("25")
+        capture("bills-form", app)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "£3,284")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Change how shared bills are split"].tap()
+        XCTAssertTrue(app.navigationBars["Split shared bills"].waitForExistence(timeout: 5))
+        app.buttons["Your own split"].tap()
+        XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: 5))
+        capture("bills-split", app)
+        app.buttons["Cancel"].tap()
+        app.buttons["Open all"].tap()
+        XCTAssertTrue(app.buttons["Close all"].waitForExistence(timeout: 5))
+        capture("bills-open", app)
+    }
+
+    @MainActor
+    private func capture(_ name: String, _ app: XCUIApplication) {
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+}

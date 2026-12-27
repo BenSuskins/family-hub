@@ -40,7 +40,11 @@ func TestOpenAPIBillLifecycleContract(t *testing.T) {
 		} `json:"people"`
 		Split string `json:"split"`
 	}
-	assert.NoError(t, json.Unmarshal(fixture.expect(t, http.StatusOK, http.MethodGet, "/api/bills", "member", "", true).Body.Bytes(), &book))
+	listed := fixture.expect(t, http.StatusOK, http.MethodGet, "/api/bills", "member", "", true)
+	if listed.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("pay must not be cached")
+	}
+	assert.NoError(t, json.Unmarshal(listed.Body.Bytes(), &book))
 	if len(book.Bills) != 1 || book.Bills[0].Name != "Phones" || book.Bills[0].UserID != nil || len(book.People) != 1 || book.People[0].Share != 100 || book.Split != "custom" {
 		t.Fatalf("got %+v", book)
 	}

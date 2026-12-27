@@ -327,4 +327,35 @@ extension FakeAPIClient {
     func deleteShopping(id: String) async throws { shoppingItems.removeAll { $0.id == id } }
     func clearPurchasedShopping() async throws { shoppingItems.removeAll(where: \.purchased) }
     func restockShopping(id: String, request: ShoppingRestock) async throws -> ShoppingItem { throw APIError.notFound }
+
+    var billBook = BillBook()
+    var billsError: Error?
+    var billChangeError: Error?
+    var billRequests: [BillRequest] = []
+    var payRequests: [String: PayRequest] = [:]
+    var beforeFetchBills: (() async -> Void)?
+    func fetchBills() async throws -> BillBook {
+        let book = billBook
+        await beforeFetchBills?()
+        if let billsError { throw billsError }
+        return book
+    }
+    func createBill(_ request: BillRequest) async throws -> Bill {
+        if let billChangeError { throw billChangeError }
+        billRequests.append(request)
+        let bill = Bill(id: "bill-\(billRequests.count)", request)
+        billBook = BillBook(bills: billBook.bills + [bill], people: billBook.people, split: billBook.split)
+        return bill
+    }
+    func updateBill(id: String, _ request: BillRequest) async throws -> Bill {
+        if let billChangeError { throw billChangeError }
+        return Bill(id: id, request)
+    }
+    func deleteBill(id: String) async throws {
+        if let billChangeError { throw billChangeError }
+        billBook = BillBook(bills: billBook.bills.filter { $0.id != id }, people: billBook.people, split: billBook.split)
+    }
+    func savePay(userID: String, _ request: PayRequest) async throws { payRequests[userID] = request }
+    func removeBillPerson(userID: String) async throws {}
+    func saveBillSplit(_ request: BillSplitRequest) async throws {}
 }

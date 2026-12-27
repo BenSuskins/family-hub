@@ -194,7 +194,7 @@ func checkOpenAPIAccessRulesAgainstRealRouter(t *testing.T, fixture *contractFix
 func TestOpenAPIReadContracts(t *testing.T) {
 	fixture := newContractFixture(t)
 	for _, path := range []string{
-		"/api/client-config", "/api/me", "/api/users", "/api/categories", "/api/settings", "/api/home-info", "/api/weather", "/api/departures", "/api/chores", "/api/chore-definitions", "/api/chore-history", "/api/meals", "/api/recipes", "/api/calendar", "/api/inventory", "/api/shopping", "/api/goals", "/api/goal-preferences", "/api/scratchpad", "/api/chore-reminders", "/api/bin-collections", "/api/dashboard", "/api/tokens", "/api/calendars", "/api/displays",
+		"/api/client-config", "/api/me", "/api/users", "/api/categories", "/api/settings", "/api/home-info", "/api/weather", "/api/departures", "/api/chores", "/api/chore-definitions", "/api/chore-history", "/api/meals", "/api/recipes", "/api/calendar", "/api/inventory", "/api/shopping", "/api/goals", "/api/goal-preferences", "/api/bills", "/api/scratchpad", "/api/chore-reminders", "/api/bin-collections", "/api/dashboard", "/api/tokens", "/api/calendars", "/api/displays",
 		"/api/display/home-info", "/api/display/weather", "/api/display/departures", "/api/display/bin-collections", "/api/display/chores", "/api/display/dashboard", "/api/display/people", "/api/display/meals", "/api/display/calendar", "/api/display/shopping", "/api/display/inventory", "/api/display/scratchpad", "/api/display/recipes", "/api/openapi.json",
 	} {
 		t.Run(path, func(t *testing.T) {

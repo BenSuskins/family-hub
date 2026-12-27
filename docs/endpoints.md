@@ -1242,3 +1242,60 @@ curl -s -X PATCH "$BASE_URL/api/inventory/items/$ITEM_ID/stock" \
   -H 'Content-Type: application/json' \
   -d '{"quantityDelta":-1}'
 ```
+
+## Bills
+
+All bill routes require a Bearer API token, so every signed-in member can see
+and change every bill and everyone's pay. Wall displays cannot read them. Bills
+are regular payments such as direct debits, so there is no paid state. Amounts
+are whole pence. `period` is `monthly` or `yearly`.
+
+`due` is the day of the month for a monthly bill, the month (1 to 12) for a
+yearly one, and 0 when not set. `userID` names the only person who pays a bill.
+When it is null, everyone in `people` shares the bill.
+
+Errors are 400 for invalid values and 404 for a missing bill or person.
+
+### `GET /api/bills` / `POST /api/bills`
+
+- **Usecase:** Read the bills, the people who pay them and the split, or add a bill. `category` is `housing`, `energy`, `communications`, `insurance`, `transport`, `subscriptions` or `other`. The app works out the breakdown.
+- **Used by:** iOS Bills in More.
+- **Security:** Bearer API token.
+
+```sh
+curl -s "$BASE_URL/api/bills" -H "Authorization: Bearer $API_TOKEN" | jq
+curl -s -X POST "$BASE_URL/api/bills" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Council tax","category":"housing","amountPence":18600,"period":"monthly","due":1,"userID":null}' | jq
+```
+
+### `PUT /api/bills/{id}` / `DELETE /api/bills/{id}`
+
+- **Usecase:** Replace or delete a bill.
+- **Used by:** iOS bill form.
+- **Security:** Bearer API token.
+
+```sh
+curl -s -X DELETE "$BASE_URL/api/bills/$BILL_ID" -H "Authorization: Bearer $API_TOKEN"
+```
+
+### `PUT /api/bills/people/{userID}` / `DELETE /api/bills/people/{userID}`
+
+- **Usecase:** Add someone who pays the bills, or change their take-home pay. Removing someone shares any bills that were only theirs and returns to an equal split.
+- **Used by:** iOS pay form.
+- **Security:** Bearer API token.
+
+```sh
+curl -s -X PUT "$BASE_URL/api/bills/people/$USER_ID" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"payPence":265000,"period":"monthly"}'
+```
+
+### `PUT /api/bills/split`
+
+- **Usecase:** Choose how shared bills are split: `equal`, `income` or `custom`. A custom split needs `shares`, with a percentage for everyone in `people`, that add up to 100.
+- **Used by:** iOS Bills in More.
+- **Security:** Bearer API token.
+
+```sh
+curl -s -X PUT "$BASE_URL/api/bills/split" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"split":"income"}'
+```

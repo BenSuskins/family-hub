@@ -6,7 +6,7 @@ enum AppTab: CaseIterable {
 }
 enum FoodDestination: Hashable { case mealPlan, recipes }
 enum GoalsDestination: Hashable { case detail(String), past }
-enum MoreDestination: Hashable { case shopping, inventory, chores, familyMessage }
+enum MoreDestination: Hashable { case shopping, inventory, chores, bills, familyMessage }
 
 @Observable
 final class AppNavigation {
@@ -81,6 +81,7 @@ struct ContentView: View {
     let apiClient: any APIClientProtocol
     @State private var shoppingModel: ShoppingViewModel
     @State private var goalsModel: GoalsViewModel
+    @State private var billsModel: BillsViewModel
     @State private var navigation = AppNavigation()
     @State private var notifications = ChoreNotificationManager.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -89,6 +90,7 @@ struct ContentView: View {
         self.apiClient = apiClient
         _shoppingModel = State(wrappedValue: ShoppingViewModel(apiClient: apiClient))
         _goalsModel = State(wrappedValue: GoalsViewModel(apiClient: apiClient))
+        _billsModel = State(wrappedValue: BillsViewModel(apiClient: apiClient))
     }
 
     var body: some View {
@@ -115,12 +117,13 @@ struct ContentView: View {
             }
             Tab("More", systemImage: "ellipsis.circle", value: AppTab.more) {
                 NavigationStack(path: $navigation.morePath) {
-                    MoreView(apiClient: apiClient, shopping: shoppingModel)
+                    MoreView(apiClient: apiClient, shopping: shoppingModel, bills: billsModel)
                     .navigationDestination(for: MoreDestination.self) { destination in
                         switch destination {
                         case .shopping: ShoppingListView(apiClient: apiClient, model: shoppingModel)
                         case .inventory: InventoryHomeView(apiClient: apiClient)
                         case .chores: ChoresListView(apiClient: apiClient)
+                        case .bills: BillsView(apiClient: apiClient, model: billsModel)
                         case .familyMessage: FamilyBroadcastView(apiClient: apiClient)
                         }
                     }

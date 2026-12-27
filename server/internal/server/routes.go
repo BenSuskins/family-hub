@@ -26,6 +26,7 @@ type endpoints struct {
 	broadcasts     *handlers.BroadcastHandler
 	backups        *handlers.BackupHandler
 	goals          *handlers.GoalHandler
+	bills          *handlers.BillHandler
 	profiles       *handlers.ProfileHandler
 	images         *handlers.ImageHandler
 	calendars      *handlers.CalendarSubscriptionsAPIHandler
@@ -72,6 +73,7 @@ func newRouter(cfg config.Config, stores repositories, endpoints endpoints) *chi
 		endpoints.householdRoutes(routes)
 		endpoints.choreRoutes(routes)
 		endpoints.goalRoutes(routes)
+		endpoints.billRoutes(routes)
 		endpoints.foodRoutes(routes)
 		endpoints.inventoryRoutes(routes)
 		routes.Group(func(routes chi.Router) {
@@ -142,6 +144,16 @@ func (endpoints endpoints) goalRoutes(routes chi.Router) {
 	routes.Delete("/api/goals/{id}/progress/{entryID}", endpoints.goals.UndoProgress)
 	routes.Get("/api/goal-preferences", endpoints.goals.Preferences)
 	routes.Put("/api/goal-preferences", endpoints.goals.UpdatePreferences)
+}
+
+func (endpoints endpoints) billRoutes(routes chi.Router) {
+	routes.Get("/api/bills", endpoints.bills.List)
+	routes.Post("/api/bills", endpoints.bills.Create)
+	routes.Put("/api/bills/split", endpoints.bills.SaveSplit)
+	routes.Put("/api/bills/people/{userID}", endpoints.bills.SavePay)
+	routes.Delete("/api/bills/people/{userID}", endpoints.bills.RemovePerson)
+	routes.Put("/api/bills/{id}", endpoints.bills.Update)
+	routes.Delete("/api/bills/{id}", endpoints.bills.Delete)
 }
 
 func (endpoints endpoints) foodRoutes(routes chi.Router) {

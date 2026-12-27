@@ -36,6 +36,7 @@ final class CalendarViewModel {
     private(set) var monthScale: Double
     private(set) var hourHeight: Double
     private(set) var navigationRevision = 0
+    private(set) var stackIdentity = 0
     private(set) var users: [String: User] = [:]
     private(set) var snapshotMetadata: [String: SnapshotMetadata] = [:]
     private(set) var schedule: CalendarSchedule
@@ -52,8 +53,7 @@ final class CalendarViewModel {
     private var loadIdentifier = UUID()
     private var failedMonths: Set<String> = []
     private var hasUsers = false
-    @ObservationIgnored private var tabTappedAt = Date.distantPast
-    @ObservationIgnored private var closedByTabTap: (mode: CalendarViewMode, date: Date)?
+    @ObservationIgnored private var closedToYear: (mode: CalendarViewMode, date: Date)?
 
     init(apiClient: any APIClientProtocol, calendar: Calendar = .current,
          now: @escaping () -> Date = Date.init, preferences: UserDefaults? = .standard) {
@@ -143,11 +143,7 @@ final class CalendarViewModel {
             return screens + (openEvent.map { [.event($0)] } ?? [])
         }
         set {
-            if newValue.isEmpty, viewMode != .year {
-                closedByTabTap = (viewMode, Date())
-                // The system can close the screens after it reports the tap.
-                if isRecent(tabTappedAt) { Task { await finishTabTap() } }
-            }
+            if newValue.isEmpty, viewMode != .year { closedToYear = (viewMode, Date()) }
             if newValue.contains(.timeline) {
                 setView(viewMode == .week ? .week : .day)
             } else {
@@ -170,22 +166,22 @@ final class CalendarViewModel {
     }
 
     /// Tapping the calendar tab again goes to today and keeps the current view.
-    func returnToToday() async {
-        tabTappedAt = Date()
-        await finishTabTap()
-    }
-
-    /// The system answers the same tap by closing back to Year, so this waits a moment and
-    /// reopens the view that was showing.
-    private func finishTabTap() async {
-        try? await Task.sleep(for: .milliseconds(50))
+    ///
+    /// The system answers the same tap by closing back to Year, before or after this runs. A new
+    /// navigation stack opens straight on the right screen and leaves the closing one behind.
+    func returnToToday() {
+        if let closedToYear, Date().timeIntervalSince(closedToYear.date) < 1 { setView(closedToYear.mode) }
+        closedToYear = nil
+        openEvent = nil
         goToToday()
-        guard let closedByTabTap, isRecent(closedByTabTap.date) else { return }
-        self.closedByTabTap = nil
-        setView(closedByTabTap.mode)
+        stackIdentity += 1
     }
 
-    private func isRecent(_ date: Date) -> Bool { Date().timeIntervalSince(date) < 1 }
+    /// Ignores a stack that has been replaced, which can still report that it closed.
+    func setPath(_ path: [CalendarRoute], fromStack identity: Int) {
+        guard identity == stackIdentity else { return }
+        self.path = path
+    }
 
     func hasLoaded(_ month: Date) -> Bool { responses[schedule.monthKey(month)] != nil }
 

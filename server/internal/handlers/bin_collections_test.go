@@ -69,12 +69,7 @@ func binScheduleUploadRequest(t *testing.T, filename, contents string) *http.Req
 
 func binCollectionsRouter(handler *BinCollectionsHandler, user userapp.User) *chi.Mux {
 	router := chi.NewRouter()
-	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			ctx := context.WithValue(request.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(writer, request.WithContext(ctx))
-		})
-	})
+	router.Use(signedInAs(user))
 	router.Use(middleware.RequireAdmin)
 	router.Post("/api/bin-collections", handler.Upload)
 	return router

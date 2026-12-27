@@ -96,7 +96,7 @@ func TestShoppingPurchaseRestockAndDeletedInventory(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	database.SetMaxOpenConns(1)
 	users := repository.NewUserRepository(database)
-	user := newInventoryTestUser(t, users)
+	user := newTestUser(t, users)
 	inventory := repository.NewInventoryRepository(database)
 	area, err := inventory.CreateArea(context.Background(), inventorydomain.Area{Name: "Kitchen", CreatedByUserID: user.ID})
 	assert.NoError(t, err)
@@ -104,11 +104,7 @@ func TestShoppingPurchaseRestockAndDeletedInventory(t *testing.T) {
 	assert.NoError(t, err)
 	handler := NewHouseholdHandler(householdapp.New(repository.NewSettingsRepository(database), repository.NewSettingsRepository(database)), nil, nil, shoppingapp.New(repository.NewShoppingRepository(database, repository.NewShoppingInventory), uuid.NewString, time.Now))
 	router := chi.NewRouter()
-	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			next.ServeHTTP(writer, request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, user)))
-		})
-	})
+	router.Use(signedInAs(user))
 	handler.RegisterShopping(router)
 	call := func(method, path, body string, status int) shoppingResponse {
 		t.Helper()
@@ -148,7 +144,7 @@ func TestShoppingPurchaseRestockAndDeletedInventory(t *testing.T) {
 func TestConcurrentRestockChangesStockOnce(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user := newInventoryTestUser(t, users)
+	user := newTestUser(t, users)
 	inventory := repository.NewInventoryRepository(database)
 	area, err := inventory.CreateArea(context.Background(), inventorydomain.Area{Name: "Bathroom", CreatedByUserID: user.ID})
 	if err != nil {
@@ -189,7 +185,7 @@ func TestConcurrentRestockChangesStockOnce(t *testing.T) {
 
 func TestShoppingLevelRestockAndRestore(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
-	user := newInventoryTestUser(t, repository.NewUserRepository(database))
+	user := newTestUser(t, repository.NewUserRepository(database))
 	inventory := repository.NewInventoryRepository(database)
 	area, err := inventory.CreateArea(context.Background(), inventorydomain.Area{Name: "Laundry", CreatedByUserID: user.ID})
 	if err != nil {

@@ -19,8 +19,6 @@ import (
 
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
-	"github.com/bensuskins/family-hub/internal/middleware"
-
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -28,9 +26,8 @@ import (
 )
 
 func TestInventoryStock_AdjustsCountAndPreservesDetails(t *testing.T) {
-	database := testutil.NewTestDatabase(t)
-	repo := repository.NewInventoryRepository(database)
-	user := newInventoryTestUser(t, repository.NewUserRepository(database))
+	api := newAPIFixture(t)
+	repo, router, user := api.inventory, api.router, api.user
 	area, err := repo.CreateArea(context.Background(), inventorydomain.Area{Name: "Cupboard", CreatedByUserID: user.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -39,9 +36,6 @@ func TestInventoryStock_AdjustsCountAndPreservesDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(repo), inventoryapp.NewStockService(repo), nil, nil, nil, "", "")
-	router := chi.NewRouter()
-	router.Patch("/api/inventory/items/{id}/stock", handler.UpdateInventoryStock)
 	recorder := doRequest(t, router, http.MethodPatch, "/api/inventory/items/"+item.ID+"/stock", `{"quantityDelta":-2}`)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", recorder.Code, recorder.Body.String())
@@ -56,16 +50,12 @@ func TestInventoryStock_AdjustsCountAndPreservesDetails(t *testing.T) {
 }
 
 func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
-	database := testutil.NewTestDatabase(t)
-	repo := repository.NewInventoryRepository(database)
-	user := newInventoryTestUser(t, repository.NewUserRepository(database))
+	api := newAPIFixture(t)
+	repo, router, user := api.inventory, api.router, api.user
 	area, err := repo.CreateArea(context.Background(), inventorydomain.Area{Name: "Kitchen", CreatedByUserID: user.ID})
 	assert.NoError(t, err)
 	item, err := repo.CreateItem(context.Background(), inventorydomain.Item{AreaID: area.ID, Name: "Tins", Quantity: 5, CreatedByUserID: user.ID})
 	assert.NoError(t, err)
-	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(repo), inventoryapp.NewStockService(repo), nil, nil, nil, "", "")
-	router := chi.NewRouter()
-	router.Patch("/api/inventory/items/{id}/stock", handler.UpdateInventoryStock)
 	path := "/api/inventory/items/" + item.ID + "/stock"
 	for _, body := range []string{`{}`, `{"quantity":1,"quantityDelta":2}`, `{"quantity":-1}`, `{"quantity":1.5}`, `{"level":20}`, `{"quantity":9223372036854775808}`} {
 		recorder := doRequest(t, router, http.MethodPatch, path, body)
@@ -132,17 +122,18 @@ func TestInventoryStockSwiftContract(t *testing.T) {
 	}
 	database := testutil.NewTestDatabase(t)
 	repo := repository.NewInventoryRepository(database)
-	user := newInventoryTestUser(t, repository.NewUserRepository(database))
-	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(repo), inventoryapp.NewStockService(repo), nil, nil, nil, "", "")
+	user := newTestUser(t, repository.NewUserRepository(database))
+	handler := &APIHandler{inventoryService: inventoryapp.New(repo), stockService: inventoryapp.NewStockService(repo)}
 	var uncertainRequests atomic.Int32
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
+		signedIn := signedInAs(user)(next)
 		return http.HandlerFunc(func(writer http.ResponseWriter, httpRequest *http.Request) {
 			if httpRequest.Header.Get("Authorization") != "Bearer siri-contract-token" {
 				writer.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			next.ServeHTTP(writer, httpRequest.WithContext(context.WithValue(httpRequest.Context(), middleware.UserContextKey, user)))
+			signedIn.ServeHTTP(writer, httpRequest)
 		})
 	})
 	router.Get("/api/inventory", handler.ListInventory)
@@ -176,9 +167,8 @@ func TestInventoryStockSwiftContract(t *testing.T) {
 }
 
 func TestInventoryStock_RejectsCountOverflow(t *testing.T) {
-	database := testutil.NewTestDatabase(t)
-	repo := repository.NewInventoryRepository(database)
-	user := newInventoryTestUser(t, repository.NewUserRepository(database))
+	api := newAPIFixture(t)
+	repo, router, user := api.inventory, api.router, api.user
 	area, err := repo.CreateArea(context.Background(), inventorydomain.Area{Name: "Kitchen", CreatedByUserID: user.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -187,9 +177,6 @@ func TestInventoryStock_RejectsCountOverflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, nil, inventoryapp.New(repo), inventoryapp.NewStockService(repo), nil, nil, nil, "", "")
-	router := chi.NewRouter()
-	router.Patch("/api/inventory/items/{id}/stock", handler.UpdateInventoryStock)
 	response := doRequest(t, router, http.MethodPatch, "/api/inventory/items/"+item.ID+"/stock", `{"quantityDelta":1}`)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("overflow response: %d: %s", response.Code, response.Body.String())

@@ -20,19 +20,6 @@ const choreSeriesColumns = `id, name, description, created_by_user_id, category_
 		rotation_cursor_user_id, deleted_at,
 		created_at, updated_at`
 
-type ChoreSeriesRepository interface {
-	FindAll(context.Context) ([]choreapp.ChoreSeries, error)
-	// FindByID returns the series, or (nil, nil) when no such series exists, so
-	// callers can fall back to per-occurrence fields during the migration window.
-	FindByID(ctx context.Context, id string) (*choreapp.ChoreSeries, error)
-	Create(ctx context.Context, series choreapp.ChoreSeries) (choreapp.ChoreSeries, error)
-	Update(ctx context.Context, series choreapp.ChoreSeries) error
-	SetRotationCursor(ctx context.Context, seriesID string, userID string) error
-	MarkDeleted(ctx context.Context, seriesID string) error
-	SetEligibleAssignees(ctx context.Context, seriesID string, userIDs []string) error
-	GetEligibleAssignees(ctx context.Context, seriesID string) ([]string, error)
-}
-
 type SQLiteChoreSeriesRepository struct {
 	database queryConnection
 }

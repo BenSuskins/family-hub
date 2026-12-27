@@ -117,17 +117,6 @@ func (repository *SQLiteUserRepository) SetRole(ctx context.Context, id string, 
 	return nil
 }
 
-func (repository *SQLiteUserRepository) UpdateProfile(ctx context.Context, id string, name string, email string, avatarURL string) error {
-	_, err := repository.database.ExecContext(ctx,
-		"UPDATE users SET name = ?, email = ?, avatar_url = ?, updated_at = ? WHERE id = ?",
-		name, email, avatarURL, time.Now(), id,
-	)
-	if err != nil {
-		return fmt.Errorf("updating user profile: %w", err)
-	}
-	return nil
-}
-
 func (repository *SQLiteUserRepository) FindAvatarData(ctx context.Context, userID string) (string, error) {
 	var avatarData string
 	err := repository.database.QueryRowContext(ctx,
@@ -158,18 +147,6 @@ func (repository *SQLiteUserRepository) ClearAvatar(ctx context.Context, userID 
 	)
 	if err != nil {
 		return fmt.Errorf("clearing avatar: %w", err)
-	}
-	return nil
-}
-
-func (repository *SQLiteUserRepository) MarkOnboarded(ctx context.Context, id string) error {
-	now := time.Now()
-	_, err := repository.database.ExecContext(ctx,
-		"UPDATE users SET onboarded_at = COALESCE(onboarded_at, ?), updated_at = ? WHERE id = ?",
-		now, now, id,
-	)
-	if err != nil {
-		return fmt.Errorf("marking user as onboarded: %w", err)
 	}
 	return nil
 }

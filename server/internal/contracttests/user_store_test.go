@@ -153,14 +153,14 @@ func userStoreFixture(t *testing.T, name string) app.Store {
 			"second": {ID: "second", OIDCSubject: "second-subject", Email: "second@example.com", Name: "Alpha", Role: app.RoleMember, CreatedAt: now, UpdatedAt: now},
 		}}
 	}
-	db := testutil.NewTestDatabase(t)
-	adapter := repository.NewUserRepository(db)
+	database := testutil.NewTestDatabase(t)
+	adapter := repository.NewUserRepository(database)
 	for _, item := range []app.User{
 		{ID: "first", OIDCSubject: "first-subject", Email: "first@example.com", Name: "Zebra", Role: app.RoleMember},
 		{ID: "second", OIDCSubject: "second-subject", Email: "second@example.com", Name: "Alpha", Role: app.RoleMember},
 	} {
 		assert.Must(adapter.Create(ctx, item))(t)
 	}
-	assert.NoError(t, adapter.MarkOnboarded(ctx, "first"))
+	assert.Must(database.ExecContext(ctx, "UPDATE users SET onboarded_at = ? WHERE id = ?", time.Now(), "first"))(t)
 	return adapter
 }

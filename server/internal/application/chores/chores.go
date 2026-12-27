@@ -59,9 +59,7 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, la
 		return chore, errors.New("no users available for assignment")
 	}
 
-	// When a series definition exists, its rotation cursor is the authoritative
-	// anchor so rotation is durable across the whole series; otherwise fall back
-	// to the caller-supplied previous assignee.
+	// The series' cursor keeps the rotation going across every occurrence.
 	if series != nil {
 		lastAssignedUserID = series.RotationCursorUserID
 	}
@@ -92,8 +90,6 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, la
 		return chore, fmt.Errorf("updating chore assignment: %w", err)
 	}
 
-	// Advance the durable rotation cursor on the series so the next occurrence
-	// continues from this assignee regardless of which row it lives on.
 	if series != nil {
 		if err := service.seriesRepo.SetRotationCursor(ctx, series.ID, assigneeID); err != nil {
 			return chore, fmt.Errorf("updating rotation cursor: %w", err)
@@ -289,9 +285,7 @@ func nextTaskDate(task Chore, now time.Time) (*time.Time, error) {
 	return nil, errors.New("recurrence exceeds date limit")
 }
 
-// loadSeries returns the chore_series definition for a chore, or nil when there
-// is no series repository, no series id, or no definition row yet (the latter
-// keeps pre-Phase-4 occurrences working via per-occurrence fields).
+// loadSeries returns nil when the chore has no series definition.
 func (service *ChoreService) loadSeries(ctx context.Context, seriesID *string) *ChoreSeries {
 	if service.seriesRepo == nil || seriesID == nil {
 		return nil
@@ -304,18 +298,8 @@ func (service *ChoreService) loadSeries(ctx context.Context, seriesID *string) *
 	return series
 }
 
-// SeriesByID exposes the series definition to handlers (e.g. to render the
-// authoritative eligible pool on the edit form). Returns (nil, nil) when absent.
-func (service *ChoreService) SeriesByID(ctx context.Context, seriesID string) (*ChoreSeries, error) {
-	if service.seriesRepo == nil {
-		return nil, nil
-	}
-	return service.seriesRepo.FindByID(ctx, seriesID)
-}
-
-// applySeriesRule overlays the recurrence rule, end conditions and timing from
-// the series definition onto a chore copy, making the series the source of truth
-// for behaviour. Historical task names and owners remain unchanged.
+// applySeriesRule returns the chore with its series' rule, end and timing.
+// Historical task names and owners remain unchanged.
 func applySeriesRule(chore Chore, series *ChoreSeries) Chore {
 	if series == nil {
 		return chore
@@ -330,10 +314,8 @@ func applySeriesRule(chore Chore, series *ChoreSeries) Chore {
 	return chore
 }
 
-// findCandidates resolves the eligible assignee pool for a chore. When the chore
-// belongs to a series with a definition row, the series pool is authoritative
-// (so pool edits apply to every occurrence, including already-seeded ones);
-// otherwise it falls back to the per-occurrence pool.
+// findCandidates lists who can be assigned. The series' pool wins over the
+// chore's own, so that an edit applies to every occurrence.
 func (service *ChoreService) findCandidates(ctx context.Context, choreID string, series *ChoreSeries) ([]string, error) {
 	var eligibleIDs []string
 	if series != nil {
@@ -397,10 +379,7 @@ func (service *ChoreService) ensureSeriesID(ctx context.Context, chore *Chore) e
 	return service.choreRepo.Update(ctx, *chore)
 }
 
-// ensureSeriesRow creates a minimal chore_series definition from the chore when
-// one does not yet exist, satisfying the chores.series_id foreign key. The rule
-// is taken from the chore's own fields (which, for in-memory chores, still carry
-// the intended rule). No-op when the definition already exists.
+// ensureSeriesRow creates the chore's series definition when it does not exist.
 func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore Chore) error {
 	if service.seriesRepo == nil || chore.SeriesID == nil {
 		return nil
@@ -412,24 +391,30 @@ func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore Chore) e
 	if existing != nil {
 		return nil
 	}
-	_, err = service.seriesRepo.Create(ctx, ChoreSeries{
-		ID:                   *chore.SeriesID,
-		Name:                 chore.Name,
-		Description:          chore.Description,
-		CreatedByUserID:      chore.CreatedByUserID,
-		CategoryID:           chore.CategoryID,
-		DueTime:              chore.DueTime,
-		RecurrenceType:       chore.RecurrenceType,
-		RecurrenceValue:      chore.RecurrenceValue,
-		RecurOnComplete:      chore.RecurOnComplete,
-		RecurrenceUntil:      chore.RecurrenceUntil,
-		RecurrenceCount:      chore.RecurrenceCount,
-		RotationCursorUserID: chore.AssignedToUserID,
-	})
+	definition := definitionFor(chore)
+	definition.RotationCursorUserID = chore.AssignedToUserID
+	_, err = service.seriesRepo.Create(ctx, definition)
 	if err != nil {
 		return fmt.Errorf("creating series row: %w", err)
 	}
 	return nil
+}
+
+// definitionFor copies the repeating parts of a chore, which must have a series ID.
+func definitionFor(chore Chore) ChoreSeries {
+	return ChoreSeries{
+		ID:              *chore.SeriesID,
+		Name:            chore.Name,
+		Description:     chore.Description,
+		CreatedByUserID: chore.CreatedByUserID,
+		CategoryID:      chore.CategoryID,
+		DueTime:         chore.DueTime,
+		RecurrenceType:  chore.RecurrenceType,
+		RecurrenceValue: chore.RecurrenceValue,
+		RecurOnComplete: chore.RecurOnComplete,
+		RecurrenceUntil: chore.RecurrenceUntil,
+		RecurrenceCount: chore.RecurrenceCount,
+	}
 }
 
 func newChoreFromTemplate(template Chore, dueDate *time.Time, lastAssignedIndex int) Chore {
@@ -462,21 +447,7 @@ func (service *ChoreService) SyncSeriesDefinition(ctx context.Context, chore Cho
 		return fmt.Errorf("loading series for sync: %w", err)
 	}
 
-	def := ChoreSeries{
-		ID:              seriesID,
-		Name:            chore.Name,
-		Description:     chore.Description,
-		CreatedByUserID: chore.CreatedByUserID,
-		CategoryID:      chore.CategoryID,
-		DueTime:         chore.DueTime,
-		RecurrenceType:  chore.RecurrenceType,
-		RecurrenceValue: chore.RecurrenceValue,
-		RecurOnComplete: chore.RecurOnComplete,
-		RecurrenceUntil: chore.RecurrenceUntil,
-		RecurrenceCount: chore.RecurrenceCount,
-	}
-
-	if err := service.saveDefinition(ctx, def, existing, chore.AssignedToUserID); err != nil {
+	if err := service.saveDefinition(ctx, definitionFor(chore), existing, chore.AssignedToUserID); err != nil {
 		return err
 	}
 
@@ -518,9 +489,7 @@ func (service *ChoreService) UpdateOverdueChores(ctx context.Context) error {
 	}
 
 	for _, chore := range overdueChores {
-		// FindOverdueChores returns rows already marked overdue too; skip them
-		// so we don't rewrite unchanged rows every cycle. MarkOverdue is
-		// additionally guarded by status = 'pending' in SQL.
+		// FindOverdueChores also returns chores that are already marked.
 		if chore.Status == choredomain.StatusOverdue {
 			continue
 		}

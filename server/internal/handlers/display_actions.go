@@ -7,9 +7,7 @@ import (
 
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 
-	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-	"github.com/go-chi/chi/v5"
 )
 
 type displayPerson struct {
@@ -48,17 +46,7 @@ func (handler *APIHandler) CompleteDisplayChore(writer http.ResponseWriter, requ
 		writeAPIError(writer, request, http.StatusInternalServerError, "could not verify household member", err)
 		return
 	}
-	err := handler.choreService.CompleteChore(request.Context(), chi.URLParam(request, "id"), body.UserID)
-	switch {
-	case err == nil:
-		writer.WriteHeader(http.StatusNoContent)
-	case errors.Is(err, choreapp.ErrChoreAlreadyComplete):
-		writeJSONError(writer, http.StatusConflict, "chore is already complete")
-	case errors.Is(err, choreapp.ErrChoreNotFound):
-		writeJSONError(writer, http.StatusNotFound, "chore not found")
-	default:
-		writeAPIError(writer, request, http.StatusInternalServerError, "failed to complete chore", err)
-	}
+	handler.completeChore(writer, request, body.UserID)
 }
 
 func (handler *APIHandler) SaveDisplayMeal(writer http.ResponseWriter, request *http.Request) {
@@ -83,14 +71,5 @@ func (handler *APIHandler) SaveDisplayMeal(writer http.ResponseWriter, request *
 		writeJSONError(writer, http.StatusBadRequest, "mealType must be breakfast, lunch, or dinner")
 		return
 	}
-	saved, err := handler.mealService.Save(request.Context(), meal)
-	if err != nil {
-		if errors.Is(err, mealapp.ErrSave) {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to save meal", err)
-		} else {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to retrieve saved meal", err)
-		}
-		return
-	}
-	writeJSON(writer, http.StatusOK, mealResponseFor(saved))
+	handler.saveMeal(writer, request, meal)
 }

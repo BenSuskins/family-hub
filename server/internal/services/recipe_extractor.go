@@ -92,19 +92,26 @@ func extractStructuredRecipe(document *html.Node) (recipeapp.Recipe, bool) {
 }
 
 func extractFromJSONLD(document *html.Node) (recipeapp.Recipe, bool) {
-	var scripts []string
-	findJSONLDScripts(document, &scripts)
-
-	for _, scriptContent := range scripts {
-		var raw any
-		if err := json.Unmarshal([]byte(scriptContent), &raw); err != nil {
-			continue
-		}
+	for _, raw := range jsonLDValues(document) {
 		if recipeMap, found := findRecipeObject(raw); found {
 			return parseRecipeMap(recipeMap), true
 		}
 	}
 	return recipeapp.Recipe{}, false
+}
+
+// jsonLDValues decodes every JSON-LD script in the page, leaving out invalid ones.
+func jsonLDValues(document *html.Node) []any {
+	var scripts []string
+	findJSONLDScripts(document, &scripts)
+	var values []any
+	for _, script := range scripts {
+		var value any
+		if json.Unmarshal([]byte(script), &value) == nil {
+			values = append(values, value)
+		}
+	}
+	return values
 }
 
 func findJSONLDScripts(node *html.Node, results *[]string) {

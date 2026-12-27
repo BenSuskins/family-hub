@@ -27,15 +27,7 @@ func (repository *SQLiteChoreRepository) FindByID(ctx context.Context, id string
 	var chore choreapp.Chore
 	err := repository.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s %s WHERE c.id = ?", choreSelectColumns, choreJoin), id,
-	).Scan(
-		&chore.ID, &chore.Name, &chore.Description, &chore.CreatedByUserID, &chore.CategoryID,
-		&chore.AssignedToUserID, &chore.LastAssignedIndex,
-		&chore.DueDate, &chore.DueTime,
-		&chore.RecurrenceType, &chore.RecurrenceValue, &chore.RecurOnComplete, &chore.SeriesID,
-		&chore.RecurrenceUntil, &chore.RecurrenceCount,
-		&chore.Status, &chore.CompletedAt, &chore.CompletedByUserID, &chore.ResolvedAt, &chore.ResolvedByUserID,
-		&chore.CreatedAt, &chore.UpdatedAt,
-	)
+	).Scan(choreFields(&chore)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return choreapp.Chore{}, choreapp.ErrChoreNotFound
 	}
@@ -45,11 +37,7 @@ func (repository *SQLiteChoreRepository) FindByID(ctx context.Context, id string
 	return chore, nil
 }
 
-// As of migration 016 the recurrence rule lives in chore_series, not on chores.
-// Reads LEFT JOIN the series and project the rule fields back into the same
-// column order the model scans, so the rest of the code is unaffected by the
-// normalization. choreColumnNames is the bare list for the OnlyNextPerSeries
-// subquery wrapper.
+// choreSelectColumns takes the recurrence rule from chore_series, so queries need choreJoin.
 const choreSelectColumns = `c.id AS id, c.name AS name, c.description AS description,
 		c.created_by_user_id AS created_by_user_id, c.category_id AS category_id,
 		c.assigned_to_user_id AS assigned_to_user_id, c.last_assigned_index AS last_assigned_index,
@@ -63,6 +51,7 @@ const choreSelectColumns = `c.id AS id, c.name AS name, c.description AS descrip
 		c.resolved_at AS resolved_at, c.resolved_by_user_id AS resolved_by_user_id,
 		c.created_at AS created_at, c.updated_at AS updated_at`
 
+// choreColumnNames repeats the list without tables, for queries that wrap another.
 const choreColumnNames = `id, name, description, created_by_user_id, category_id,
 		assigned_to_user_id, last_assigned_index, due_date, due_time,
 		recurrence_type, recurrence_value, recur_on_complete, series_id,
@@ -189,9 +178,7 @@ func (repository *SQLiteChoreRepository) Create(ctx context.Context, chore chore
 		chore.RecurrenceType = choredomain.RecurrenceNone
 	}
 
-	// The recurrence rule lives in chore_series (migration 016); only occurrence
-	// state is stored here. series_id has a foreign key, so the series row must
-	// already exist when it is non-null.
+	// The recurrence rule is stored in chore_series, whose row must exist first.
 	_, err := repository.database.ExecContext(ctx,
 		`INSERT INTO chores (id, name, description, created_by_user_id, category_id,
 			assigned_to_user_id, last_assigned_index,
@@ -268,9 +255,7 @@ func (repository *SQLiteChoreRepository) FindOverdueChores(ctx context.Context, 
 	return overdue, nil
 }
 
-// MarkOverdue flips a chore to overdue only if it is still pending. The
-// status guard makes the call idempotent so a chore already marked overdue is
-// left untouched (no needless updated_at churn).
+// MarkOverdue changes only pending chores, so repeating it keeps updated_at.
 func (repository *SQLiteChoreRepository) MarkOverdue(ctx context.Context, choreID string) error {
 	_, err := repository.database.ExecContext(ctx,
 		"UPDATE chores SET status = 'overdue', updated_at = ? WHERE id = ? AND status = 'pending'",
@@ -280,36 +265,6 @@ func (repository *SQLiteChoreRepository) MarkOverdue(ctx context.Context, choreI
 		return fmt.Errorf("marking chore overdue: %w", err)
 	}
 	return nil
-}
-
-func (repository *SQLiteChoreRepository) FindDueToday(ctx context.Context) ([]choreapp.Chore, error) {
-	today := time.Now().Truncate(24 * time.Hour)
-	tomorrow := today.Add(24 * time.Hour)
-
-	rows, err := repository.database.QueryContext(ctx,
-		fmt.Sprintf(`SELECT %s %s
-		WHERE cs.deleted_at IS NULL AND c.due_date >= ? AND c.due_date < ? AND c.status = 'pending'
-		ORDER BY c.due_date ASC`, choreSelectColumns, choreJoin),
-		today, tomorrow,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("finding chores due today: %w", err)
-	}
-	defer cleanup.Close(rows)
-
-	return scanChores(rows)
-}
-
-func (repository *SQLiteChoreRepository) CountByStatusAndUser(ctx context.Context, status choredomain.Status, userID string) (int, error) {
-	var count int
-	err := repository.database.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM chores WHERE status = ? AND assigned_to_user_id = ?",
-		status, userID,
-	).Scan(&count)
-	if err != nil {
-		return 0, fmt.Errorf("counting chores: %w", err)
-	}
-	return count, nil
 }
 
 func (repository *SQLiteChoreRepository) SetEligibleAssignees(ctx context.Context, choreID string, userIDs []string) error {
@@ -359,19 +314,24 @@ func (repository *SQLiteChoreRepository) CountBySeries(ctx context.Context, seri
 	return count, nil
 }
 
+// choreFields lists the scan targets in the order of choreSelectColumns.
+func choreFields(chore *choreapp.Chore) []any {
+	return []any{
+		&chore.ID, &chore.Name, &chore.Description, &chore.CreatedByUserID, &chore.CategoryID,
+		&chore.AssignedToUserID, &chore.LastAssignedIndex,
+		&chore.DueDate, &chore.DueTime,
+		&chore.RecurrenceType, &chore.RecurrenceValue, &chore.RecurOnComplete, &chore.SeriesID,
+		&chore.RecurrenceUntil, &chore.RecurrenceCount,
+		&chore.Status, &chore.CompletedAt, &chore.CompletedByUserID, &chore.ResolvedAt, &chore.ResolvedByUserID,
+		&chore.CreatedAt, &chore.UpdatedAt,
+	}
+}
+
 func scanChores(rows *sql.Rows) ([]choreapp.Chore, error) {
 	var chores []choreapp.Chore
 	for rows.Next() {
 		var chore choreapp.Chore
-		if err := rows.Scan(
-			&chore.ID, &chore.Name, &chore.Description, &chore.CreatedByUserID, &chore.CategoryID,
-			&chore.AssignedToUserID, &chore.LastAssignedIndex,
-			&chore.DueDate, &chore.DueTime,
-			&chore.RecurrenceType, &chore.RecurrenceValue, &chore.RecurOnComplete, &chore.SeriesID,
-			&chore.RecurrenceUntil, &chore.RecurrenceCount,
-			&chore.Status, &chore.CompletedAt, &chore.CompletedByUserID, &chore.ResolvedAt, &chore.ResolvedByUserID,
-			&chore.CreatedAt, &chore.UpdatedAt,
-		); err != nil {
+		if err := rows.Scan(choreFields(&chore)...); err != nil {
 			return nil, fmt.Errorf("scanning chore: %w", err)
 		}
 		chores = append(chores, chore)

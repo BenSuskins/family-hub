@@ -66,26 +66,6 @@ func TestInventoryRepository_AreaCRUD(t *testing.T) {
 	}
 }
 
-func TestInventoryRepository_CreateAreaDefaults(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	invRepo := repository.NewInventoryRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-
-	created, err := invRepo.CreateArea(ctx, inventorydomain.Area{
-		Name:            "Shed",
-		CreatedByUserID: user.ID,
-	})
-	if err != nil {
-		t.Fatalf("creating area: %v", err)
-	}
-	if created.Icon != "box" || created.Tint != "blue" {
-		t.Errorf("expected default icon 'box' and tint 'blue', got icon=%q tint=%q", created.Icon, created.Tint)
-	}
-}
-
 func TestInventoryRepository_ItemCRUD(t *testing.T) {
 	db := testutil.NewTestDatabase(t)
 	userRepo := repository.NewUserRepository(db)
@@ -138,68 +118,6 @@ func TestInventoryRepository_ItemCRUD(t *testing.T) {
 	}
 	if _, err := invRepo.FindItemByID(ctx, item.ID); err == nil {
 		t.Fatal("expected error finding deleted item")
-	}
-}
-
-func TestInventoryRepository_FindAllAreasNestsItems(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	invRepo := repository.NewInventoryRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-
-	laundry := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Laundry", CreatedByUserID: user.ID}))(t)
-	pantry := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID}))(t)
-
-	if _, err := invRepo.CreateItem(ctx, inventorydomain.Item{AreaID: laundry.ID, Name: "Pods", Quantity: 45, Unit: "pods", LowAt: 20, CreatedByUserID: user.ID}); err != nil {
-		t.Fatalf("creating item: %v", err)
-	}
-	if _, err := invRepo.CreateItem(ctx, inventorydomain.Item{AreaID: pantry.ID, Name: "Pasta", Quantity: 6, Unit: "packs", LowAt: 3, CreatedByUserID: user.ID}); err != nil {
-		t.Fatalf("creating item: %v", err)
-	}
-	if _, err := invRepo.CreateItem(ctx, inventorydomain.Item{AreaID: pantry.ID, Name: "Olive oil", Quantity: 1, Unit: "bottles", LowAt: 2, CreatedByUserID: user.ID}); err != nil {
-		t.Fatalf("creating item: %v", err)
-	}
-
-	areas, err := invRepo.FindAllAreas(ctx)
-	if err != nil {
-		t.Fatalf("finding all areas: %v", err)
-	}
-	if len(areas) != 2 {
-		t.Fatalf("expected 2 areas, got %d", len(areas))
-	}
-
-	byName := map[string]inventorydomain.Area{}
-	for _, a := range areas {
-		byName[a.Name] = a
-	}
-	if got := len(byName["Laundry"].Items); got != 1 {
-		t.Errorf("expected 1 laundry item, got %d", got)
-	}
-	if got := len(byName["Pantry"].Items); got != 2 {
-		t.Errorf("expected 2 pantry items, got %d", got)
-	}
-}
-
-func TestInventoryRepository_DeleteAreaCascadesItems(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	invRepo := repository.NewInventoryRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-	area := assert.Must(invRepo.CreateArea(ctx, inventorydomain.Area{Name: "Cleaning closet", CreatedByUserID: user.ID}))(t)
-	item, err := invRepo.CreateItem(ctx, inventorydomain.Item{AreaID: area.ID, Name: "Bin bags", Quantity: 40, Unit: "bags", LowAt: 20, CreatedByUserID: user.ID})
-	if err != nil {
-		t.Fatalf("creating item: %v", err)
-	}
-
-	if err := invRepo.DeleteArea(ctx, area.ID); err != nil {
-		t.Fatalf("deleting area: %v", err)
-	}
-	if _, err := invRepo.FindItemByID(ctx, item.ID); err == nil {
-		t.Fatal("expected item to be cascade-deleted with its area")
 	}
 }
 

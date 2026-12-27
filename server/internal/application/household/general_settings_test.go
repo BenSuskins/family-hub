@@ -49,14 +49,14 @@ type failingGeneralSettings struct {
 	failure error
 }
 
-func (fake failingGeneralSettings) Load(_ context.Context, key string) (string, bool, error) {
-	if key == fake.failKey {
-		return "", false, fake.failure
+func (f failingGeneralSettings) Load(_ context.Context, key string) (string, bool, error) {
+	if key == f.failKey {
+		return "", false, f.failure
 	}
 	return "name", true, nil
 }
 
-func (fake failingGeneralSettings) Set(context.Context, string, string) error { return fake.failure }
+func (f failingGeneralSettings) Set(context.Context, string, string) error { return f.failure }
 
 func TestGeneralSettingsMealReadError(t *testing.T) {
 	cause := errors.New("read failed")

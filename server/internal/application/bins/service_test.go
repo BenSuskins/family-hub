@@ -13,16 +13,16 @@ type storeFake struct {
 	saves            int
 }
 
-func (fake *storeFake) Load(context.Context) (Schedule, error) {
-	return fake.schedule, fake.loadErr
+func (s *storeFake) Load(context.Context) (Schedule, error) {
+	return s.schedule, s.loadErr
 }
 
-func (fake *storeFake) Save(_ context.Context, schedule Schedule) error {
-	fake.saves++
-	if fake.saveErr != nil {
-		return fake.saveErr
+func (s *storeFake) Save(_ context.Context, schedule Schedule) error {
+	s.saves++
+	if s.saveErr != nil {
+		return s.saveErr
 	}
-	fake.schedule = schedule
+	s.schedule = schedule
 	return nil
 }
 
@@ -33,12 +33,12 @@ type parserFake struct {
 	afterParse  func()
 }
 
-func (fake *parserFake) Parse(_ string, now time.Time) ([]Collection, error) {
-	fake.parsedAt = now
-	if fake.afterParse != nil {
-		fake.afterParse()
+func (p *parserFake) Parse(_ string, now time.Time) ([]Collection, error) {
+	p.parsedAt = now
+	if p.afterParse != nil {
+		p.afterParse()
 	}
-	return fake.collections, fake.err
+	return p.collections, p.err
 }
 
 func TestUploadDoesNotSaveInvalidCalendar(t *testing.T) {

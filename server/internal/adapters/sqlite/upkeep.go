@@ -12,15 +12,15 @@ import (
 
 const settingsKeyUpkeepReminders = "upkeep_reminders"
 
-type SQLiteUpkeepRepository struct{ database *sql.DB }
+type UpkeepRepository struct{ database *sql.DB }
 
-func NewUpkeepRepository(database *sql.DB) *SQLiteUpkeepRepository {
-	return &SQLiteUpkeepRepository{database: database}
+func NewUpkeepRepository(database *sql.DB) *UpkeepRepository {
+	return &UpkeepRepository{database: database}
 }
 
-func (repository *SQLiteUpkeepRepository) Book(ctx context.Context) (upkeepdomain.Book, error) {
+func (u *UpkeepRepository) Book(ctx context.Context) (upkeepdomain.Book, error) {
 	var book upkeepdomain.Book
-	err := withTransaction(ctx, repository.database, func(connection queryConnection) error {
+	err := withTransaction(ctx, u.database, func(connection queryConnection) error {
 		var err error
 		if book.Jobs, err = findUpkeepJobs(ctx, connection); err != nil {
 			return err
@@ -81,32 +81,32 @@ func findUpkeepReminders(ctx context.Context, connection queryConnection) (upkee
 	return reminders, json.Unmarshal([]byte(saved), &reminders)
 }
 
-func (repository *SQLiteUpkeepRepository) SaveReminders(ctx context.Context, reminders upkeepdomain.Reminders) error {
+func (u *UpkeepRepository) SaveReminders(ctx context.Context, reminders upkeepdomain.Reminders) error {
 	saved, err := json.Marshal(reminders)
 	if err != nil {
 		return err
 	}
-	_, err = repository.database.ExecContext(ctx, `INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, settingsKeyUpkeepReminders, string(saved))
+	_, err = u.database.ExecContext(ctx, `INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, settingsKeyUpkeepReminders, string(saved))
 	return err
 }
 
-func (repository *SQLiteUpkeepRepository) InsertJob(ctx context.Context, job upkeepdomain.Job) error {
-	_, err := repository.database.ExecContext(ctx, `INSERT INTO upkeep_jobs (id,name,due_date,repeat_months,cost_pence,contact) VALUES (?,?,?,?,?,?)`,
+func (u *UpkeepRepository) InsertJob(ctx context.Context, job upkeepdomain.Job) error {
+	_, err := u.database.ExecContext(ctx, `INSERT INTO upkeep_jobs (id,name,due_date,repeat_months,cost_pence,contact) VALUES (?,?,?,?,?,?)`,
 		job.ID, job.Name, job.Due, job.RepeatMonths, job.CostPence, job.Contact)
 	return err
 }
 
-func (repository *SQLiteUpkeepRepository) UpdateJob(ctx context.Context, job upkeepdomain.Job) error {
-	return changeOne(ctx, repository.database, upkeepdomain.ErrNotFound, `UPDATE upkeep_jobs SET name=?,due_date=?,repeat_months=?,cost_pence=?,contact=? WHERE id=? AND finished=0`,
+func (u *UpkeepRepository) UpdateJob(ctx context.Context, job upkeepdomain.Job) error {
+	return changeOne(ctx, u.database, upkeepdomain.ErrNotFound, `UPDATE upkeep_jobs SET name=?,due_date=?,repeat_months=?,cost_pence=?,contact=? WHERE id=? AND finished=0`,
 		job.Name, job.Due, job.RepeatMonths, job.CostPence, job.Contact, job.ID)
 }
 
-func (repository *SQLiteUpkeepRepository) DeleteJob(ctx context.Context, id string) error {
-	return changeOne(ctx, repository.database, upkeepdomain.ErrNotFound, `DELETE FROM upkeep_jobs WHERE id=?`, id)
+func (u *UpkeepRepository) DeleteJob(ctx context.Context, id string) error {
+	return changeOne(ctx, u.database, upkeepdomain.ErrNotFound, `DELETE FROM upkeep_jobs WHERE id=?`, id)
 }
 
-func (repository *SQLiteUpkeepRepository) Complete(ctx context.Context, entry upkeepdomain.Entry) error {
-	return withTransaction(ctx, repository.database, func(connection queryConnection) error {
+func (u *UpkeepRepository) Complete(ctx context.Context, entry upkeepdomain.Entry) error {
+	return withTransaction(ctx, u.database, func(connection queryConnection) error {
 		recorded, err := isUpkeepEntryRecorded(ctx, connection, entry)
 		if err != nil || recorded {
 			return err
@@ -151,8 +151,8 @@ func isUpkeepEntryRecorded(ctx context.Context, connection queryConnection, entr
 	}
 }
 
-func (repository *SQLiteUpkeepRepository) Undo(ctx context.Context, entryID string) error {
-	return withTransaction(ctx, repository.database, func(connection queryConnection) error {
+func (u *UpkeepRepository) Undo(ctx context.Context, entryID string) error {
+	return withTransaction(ctx, u.database, func(connection queryConnection) error {
 		if _, err := connection.ExecContext(ctx, `UPDATE upkeep_jobs SET finished=0, due_date=latest.previous_due
 			FROM (SELECT id,job_id,previous_due FROM upkeep_history WHERE job_id=(SELECT job_id FROM upkeep_history WHERE id=?) ORDER BY sequence DESC LIMIT 1) AS latest
 			WHERE upkeep_jobs.id=latest.job_id AND latest.id=?`, entryID, entryID); err != nil {

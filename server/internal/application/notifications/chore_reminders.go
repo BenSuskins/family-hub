@@ -46,12 +46,12 @@ func NewChoreReminderService(settings ChoreConfig, chores reminderChoreReader, d
 	return service
 }
 
-func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) error {
-	settings, err := service.settings.ChoreSettings(ctx)
+func (c *ChoreReminderService) Check(ctx context.Context, now time.Time) error {
+	settings, err := c.settings.ChoreSettings(ctx)
 	if err != nil {
 		return err
 	}
-	if !settings.Enabled || service.sender == nil {
+	if !settings.Enabled || c.sender == nil {
 		return nil
 	}
 	location, err := time.LoadLocation(settings.Timezone)
@@ -59,7 +59,7 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 		return err
 	}
 	local := now.In(location)
-	if err := service.devices.Prune(ctx, local.AddDate(0, 0, -7).Format("2006-01-02")); err != nil {
+	if err := c.devices.Prune(ctx, local.AddDate(0, 0, -7).Format("2006-01-02")); err != nil {
 		return err
 	}
 	var failures []error
@@ -72,7 +72,7 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 			continue
 		}
 		slot := reminderSlot{index: index, now: now, local: local}
-		failure, err := service.deliverSlot(ctx, slot, scheduled.Add(reminderWindow))
+		failure, err := c.deliverSlot(ctx, slot, scheduled.Add(reminderWindow))
 		if err != nil {
 			return err
 		}
@@ -82,19 +82,19 @@ func (service *ChoreReminderService) Check(ctx context.Context, now time.Time) e
 }
 
 // deliverSlot returns failed sends separately from an error that must stop the run.
-func (service *ChoreReminderService) deliverSlot(ctx context.Context, slot reminderSlot, expires time.Time) (failure, err error) {
-	devices, err := service.devices.Devices(ctx)
+func (c *ChoreReminderService) deliverSlot(ctx context.Context, slot reminderSlot, expires time.Time) (failure, err error) {
+	devices, err := c.devices.Devices(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var failures []error
 	for _, device := range devices {
 		// Read again for each delivery so a retry sees completions from other devices.
-		summary, err := service.summary(ctx, slot.local.Format("2006-01-02"))
+		summary, err := c.summary(ctx, slot.local.Format("2006-01-02"))
 		if err != nil {
 			return nil, err
 		}
-		failure, err := service.deliver(ctx, device, summary, slot, expires)
+		failure, err := c.deliver(ctx, device, summary, slot, expires)
 		if err != nil {
 			return nil, err
 		}
@@ -117,31 +117,31 @@ func reminderDue(clock string, now, local time.Time) (scheduled time.Time, due b
 	return scheduled, exists && !now.Before(scheduled) && now.Before(scheduled.Add(reminderWindow)), nil
 }
 
-func (service *ChoreReminderService) deliver(ctx context.Context, device Device, summary ChoreReminderSummary, slot reminderSlot, expires time.Time) (failure, err error) {
-	identifier, err := service.devices.Claim(ctx, device.ID, slot.local.Format("2006-01-02"), slot.index, slot.now)
+func (c *ChoreReminderService) deliver(ctx context.Context, device Device, summary ChoreReminderSummary, slot reminderSlot, expires time.Time) (failure, err error) {
+	identifier, err := c.devices.Claim(ctx, device.ID, slot.local.Format("2006-01-02"), slot.index, slot.now)
 	if err != nil || identifier == "" {
 		return nil, err
 	}
 	var sendError error
 	if summary.Count > 0 {
-		sendError = service.sender.Send(ctx, device, summary, identifier, expires)
+		sendError = c.sender.Send(ctx, device, summary, identifier, expires)
 	}
 	retry, invalidDevice := pushOutcome(sendError)
 	if invalidDevice {
-		failure = service.devices.Invalidate(ctx, device)
+		failure = c.devices.Invalidate(ctx, device)
 	}
 	if sendError != nil {
 		failure = errors.Join(failure, fmt.Errorf("reminder delivery %s: %w", identifier, sendError))
 	}
-	return failure, service.devices.Finish(ctx, identifier, retry)
+	return failure, c.devices.Finish(ctx, identifier, retry)
 }
 
-func (service *ChoreReminderService) summary(ctx context.Context, today string) (ChoreReminderSummary, error) {
-	chores, err := service.chores.ReminderChores(ctx)
+func (c *ChoreReminderService) summary(ctx context.Context, today string) (ChoreReminderSummary, error) {
+	chores, err := c.chores.ReminderChores(ctx)
 	if err != nil {
 		return ChoreReminderSummary{}, err
 	}
-	names, err := service.names(ctx)
+	names, err := c.names(ctx)
 	if err != nil {
 		return ChoreReminderSummary{}, err
 	}
@@ -163,12 +163,12 @@ func (service *ChoreReminderService) summary(ctx context.Context, today string) 
 	return summary, nil
 }
 
-func (service *ChoreReminderService) names(ctx context.Context) (map[string]string, error) {
+func (c *ChoreReminderService) names(ctx context.Context) (map[string]string, error) {
 	names := map[string]string{}
-	if service.users == nil {
+	if c.users == nil {
 		return names, nil
 	}
-	people, err := service.users.ReminderPeople(ctx)
+	people, err := c.users.ReminderPeople(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -179,26 +179,26 @@ func (service *ChoreReminderService) names(ctx context.Context) (map[string]stri
 }
 
 // Chore due dates store calendar dates, rather than instants in the household timezone.
-func (chore ReminderChore) dueBy(today string) bool {
-	return chore.Overdue || chore.DueDate == nil || chore.DueDate.Format("2006-01-02") <= today
+func (r ReminderChore) dueBy(today string) bool {
+	return r.Overdue || r.DueDate == nil || r.DueDate.Format("2006-01-02") <= today
 }
 
-func (chore ReminderChore) overdueOn(today string) bool {
-	return chore.Overdue || chore.DueDate != nil && chore.DueDate.Format("2006-01-02") < today
+func (r ReminderChore) overdueOn(today string) bool {
+	return r.Overdue || r.DueDate != nil && r.DueDate.Format("2006-01-02") < today
 }
 
 // remindBefore orders overdue chores first, then by due date, name and ID.
-func (chore ReminderChore) remindBefore(other ReminderChore, today string) bool {
-	if chore.overdueOn(today) != other.overdueOn(today) {
-		return chore.overdueOn(today)
+func (r ReminderChore) remindBefore(other ReminderChore, today string) bool {
+	if r.overdueOn(today) != other.overdueOn(today) {
+		return r.overdueOn(today)
 	}
-	if chore.DueDate != nil && other.DueDate != nil && !chore.DueDate.Equal(*other.DueDate) {
-		return chore.DueDate.Before(*other.DueDate)
+	if r.DueDate != nil && other.DueDate != nil && !r.DueDate.Equal(*other.DueDate) {
+		return r.DueDate.Before(*other.DueDate)
 	}
-	if chore.Name != other.Name {
-		return chore.Name < other.Name
+	if r.Name != other.Name {
+		return r.Name < other.Name
 	}
-	return chore.ID < other.ID
+	return r.ID < other.ID
 }
 
 type ChoreReminderTask struct {
@@ -210,10 +210,10 @@ type ChoreReminderSummary struct {
 	Tasks []ChoreReminderTask
 }
 
-func (summary ChoreReminderSummary) Message() PushMessage {
+func (c ChoreReminderSummary) Message() PushMessage {
 	assignees := []string{}
 	tasksByAssignee := map[string][]string{}
-	for _, task := range summary.Tasks {
+	for _, task := range c.Tasks {
 		assignee := strings.Join(strings.Fields(task.Assignee), " ")
 		if _, exists := tasksByAssignee[assignee]; !exists {
 			assignees = append(assignees, assignee)

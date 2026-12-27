@@ -22,10 +22,10 @@ type fakeReminderSender struct {
 	sendError error
 }
 
-func (sender *fakeReminderSender) Send(ctx context.Context, device notifications.Device, summary notifications.ChoreReminderSummary, deliveryID string, expires time.Time) error {
-	sender.counts = append(sender.counts, summary.Count)
-	sender.summaries = append(sender.summaries, summary)
-	return sender.sendError
+func (f *fakeReminderSender) Send(ctx context.Context, device notifications.Device, summary notifications.ChoreReminderSummary, deliveryID string, expires time.Time) error {
+	f.counts = append(f.counts, summary.Count)
+	f.summaries = append(f.summaries, summary)
+	return f.sendError
 }
 
 func TestChoreReminderSendsFamilyCountOncePerSlotAcrossRestart(t *testing.T) {
@@ -251,9 +251,9 @@ func TestChoreReminderRetriesOnlyFailedDevices(t *testing.T) {
 
 type partialReminderSender struct{ attempts map[string]int }
 
-func (sender *partialReminderSender) Send(ctx context.Context, device notifications.Device, summary notifications.ChoreReminderSummary, identifier string, expires time.Time) error {
-	sender.attempts[device.ID]++
-	if device.ID == "retry" && sender.attempts[device.ID] == 1 {
+func (p *partialReminderSender) Send(ctx context.Context, device notifications.Device, summary notifications.ChoreReminderSummary, identifier string, expires time.Time) error {
+	p.attempts[device.ID]++
+	if device.ID == "retry" && p.attempts[device.ID] == 1 {
 		return &notifications.PushError{Reason: "unavailable", Retry: true}
 	}
 	if device.ID == "invalid" {

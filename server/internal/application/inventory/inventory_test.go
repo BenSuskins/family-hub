@@ -14,32 +14,32 @@ type inventoryFake struct {
 	readError, writeError error
 }
 
-func (fake *inventoryFake) FindAllAreas(context.Context) ([]domain.Area, error) {
-	return []domain.Area{fake.area}, nil
+func (i *inventoryFake) FindAllAreas(context.Context) ([]domain.Area, error) {
+	return []domain.Area{i.area}, nil
 }
 
-func (fake *inventoryFake) FindAreaByID(context.Context, string) (domain.Area, error) {
-	return fake.area, fake.readError
+func (i *inventoryFake) FindAreaByID(context.Context, string) (domain.Area, error) {
+	return i.area, i.readError
 }
 
-func (fake *inventoryFake) CreateArea(context.Context, domain.Area) (domain.Area, error) {
+func (i *inventoryFake) CreateArea(context.Context, domain.Area) (domain.Area, error) {
 	return domain.Area{}, nil
 }
 
-func (fake *inventoryFake) UpdateArea(_ context.Context, area domain.Area) error {
-	fake.area = area
-	return fake.writeError
+func (i *inventoryFake) UpdateArea(_ context.Context, area domain.Area) error {
+	i.area = area
+	return i.writeError
 }
-func (fake *inventoryFake) DeleteArea(context.Context, string) error { return nil }
-func (fake *inventoryFake) FindItemByID(context.Context, string) (domain.Item, error) {
+func (i *inventoryFake) DeleteArea(context.Context, string) error { return nil }
+func (i *inventoryFake) FindItemByID(context.Context, string) (domain.Item, error) {
 	return domain.Item{}, nil
 }
 
-func (fake *inventoryFake) CreateItem(context.Context, domain.Item) (domain.Item, error) {
+func (i *inventoryFake) CreateItem(context.Context, domain.Item) (domain.Item, error) {
 	return domain.Item{}, nil
 }
-func (fake *inventoryFake) UpdateItem(context.Context, domain.Item) error { return nil }
-func (fake *inventoryFake) DeleteItem(context.Context, string) error      { return nil }
+func (i *inventoryFake) UpdateItem(context.Context, domain.Item) error { return nil }
+func (i *inventoryFake) DeleteItem(context.Context, string) error      { return nil }
 func TestAreaUpdatePreservesFallbackAndCopies(t *testing.T) {
 	store := &inventoryFake{area: domain.Area{ID: "pantry", Items: []domain.Item{{Name: "Milk"}}}}
 	service := app.New(store)

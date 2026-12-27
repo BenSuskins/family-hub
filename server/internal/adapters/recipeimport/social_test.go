@@ -53,7 +53,7 @@ func TestRecipeExtractor_OEmbedFallback(t *testing.T) {
 			defer server.Close()
 
 			host := hostOfTestServer(t, server.URL)
-			extractor := recipeimport.NewRecipeExtractorForTest(server.Client()).
+			extractor := recipeimport.NewExtractorForTest(server.Client()).
 				WithOEmbedProvider(host, server.URL+"/oembed")
 
 			videoURL := server.URL + "/@tacoguy/video/123"
@@ -87,7 +87,7 @@ func TestRecipeExtractor_TitleAndImageOnly(t *testing.T) {
 	}))
 	defer server.Close()
 
-	extractor := recipeimport.NewRecipeExtractorForTest(server.Client()).
+	extractor := recipeimport.NewExtractorForTest(server.Client()).
 		WithOEmbedProvider(hostOfTestServer(t, server.URL), server.URL+"/oembed")
 
 	got, err := recipeapp.New(extractor, extractor).Import(context.Background(), server.URL+"/@cook/video/9")
@@ -112,7 +112,7 @@ func TestRecipeExtractor_ResolvesRelativeImageURL(t *testing.T) {
 	}))
 	defer server.Close()
 
-	extractor := recipeimport.NewRecipeExtractorForTest(server.Client())
+	extractor := recipeimport.NewExtractorForTest(server.Client())
 	got, err := recipeapp.New(extractor, extractor).Import(context.Background(), server.URL+"/recipes/toad")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -160,7 +160,7 @@ func TestRecipeExtractor_InstagramEmbedFallback(t *testing.T) {
 	}))
 	defer server.Close()
 
-	extractor := recipeimport.NewRecipeExtractorForTest(server.Client()).
+	extractor := recipeimport.NewExtractorForTest(server.Client()).
 		WithCaptionEmbedOrigin(hostOfTestServer(t, server.URL), server.URL+"/")
 
 	got, err := recipeapp.New(extractor, extractor).Import(context.Background(), server.URL+"/reel/ABC123/")

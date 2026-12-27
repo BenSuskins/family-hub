@@ -50,7 +50,7 @@ func TestAPNsSendsSignedAlertAndClassifiesRejections(t *testing.T) {
 	server.EnableHTTP2 = true
 	server.StartTLS()
 	defer server.Close()
-	sender, err := NewAPNsSender("key-id", "team-id", "uk.co.suskins.familyhub", privateKey, server.Client())
+	sender, err := NewSender("key-id", "team-id", "uk.co.suskins.familyhub", privateKey, server.Client())
 	assert.NoError(t, err)
 	sender.endpoint = func(string) string { return server.URL }
 	device := notifications.Device{Token: "abcdef", Environment: "sandbox"}

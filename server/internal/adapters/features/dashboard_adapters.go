@@ -13,8 +13,8 @@ import (
 
 type DashboardCalendar struct{ Calendar *calendarapp.Service }
 
-func (adapter DashboardCalendar) Events(ctx context.Context, start, end time.Time) ([]dashboardapp.Event, error) {
-	events, err := adapter.Calendar.Events(ctx, start, end)
+func (d DashboardCalendar) Events(ctx context.Context, start, end time.Time) ([]dashboardapp.Event, error) {
+	events, err := d.Calendar.Events(ctx, start, end)
 	if err != nil {
 		return nil, err
 	}
@@ -31,8 +31,8 @@ func NewDashboardBins(service *binsapp.Service) *DashboardBins {
 	return &DashboardBins{service: service}
 }
 
-func (adapter *DashboardBins) Collections(ctx context.Context) ([]dashboardapp.BinCollection, error) {
-	schedule, err := adapter.service.Get(ctx)
+func (d *DashboardBins) Collections(ctx context.Context) ([]dashboardapp.BinCollection, error) {
+	schedule, err := d.service.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -43,14 +43,14 @@ func (adapter *DashboardBins) Collections(ctx context.Context) ([]dashboardapp.B
 	return result, nil
 }
 
-type DashboardChores struct{ service *choreapp.ChoreService }
+type DashboardChores struct{ service *choreapp.Service }
 
-func NewDashboardChores(service *choreapp.ChoreService) *DashboardChores {
+func NewDashboardChores(service *choreapp.Service) *DashboardChores {
 	return &DashboardChores{service: service}
 }
 
-func (adapter *DashboardChores) Due(ctx context.Context, now time.Time) ([]dashboardapp.Chore, []dashboardapp.Chore, error) {
-	today, overdue, err := adapter.service.DueTasks(ctx, now)
+func (d *DashboardChores) Due(ctx context.Context, now time.Time) ([]dashboardapp.Chore, []dashboardapp.Chore, error) {
+	today, overdue, err := d.service.DueTasks(ctx, now)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -74,8 +74,8 @@ func NewDashboardMeals(service *mealapp.Service) *DashboardMeals {
 	return &DashboardMeals{service: service}
 }
 
-func (adapter *DashboardMeals) Between(ctx context.Context, from, to string) ([]dashboardapp.Meal, error) {
-	meals, err := adapter.service.FindAll(ctx, mealapp.Filter{DateFrom: from, DateTo: to})
+func (d *DashboardMeals) Between(ctx context.Context, from, to string) ([]dashboardapp.Meal, error) {
+	meals, err := d.service.FindAll(ctx, mealapp.Filter{DateFrom: from, DateTo: to})
 	return dashboardMeals(meals), err
 }
 

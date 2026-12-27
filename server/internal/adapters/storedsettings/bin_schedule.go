@@ -19,15 +19,15 @@ type binScheduleRecord struct {
 	UploadedAt  string                `json:"uploaded_at"`
 }
 
-type BinScheduleAdapter struct{ settings Store }
+type BinSchedule struct{ settings Store }
 
-func NewBinScheduleAdapter(settings Store) *BinScheduleAdapter {
-	return &BinScheduleAdapter{settings: settings}
+func NewBinSchedule(settings Store) *BinSchedule {
+	return &BinSchedule{settings: settings}
 }
 
-func (adapter *BinScheduleAdapter) Load(ctx context.Context) (bins.Schedule, error) {
+func (b *BinSchedule) Load(ctx context.Context) (bins.Schedule, error) {
 	schedule := bins.Schedule{Collections: []bins.Collection{}}
-	value, found, err := adapter.settings.Load(ctx, binScheduleSetting)
+	value, found, err := b.settings.Load(ctx, binScheduleSetting)
 	if err != nil || !found {
 		return schedule, err
 	}
@@ -42,7 +42,7 @@ func (adapter *BinScheduleAdapter) Load(ctx context.Context) (bins.Schedule, err
 	return schedule, nil
 }
 
-func (adapter *BinScheduleAdapter) Save(ctx context.Context, schedule bins.Schedule) error {
+func (b *BinSchedule) Save(ctx context.Context, schedule bins.Schedule) error {
 	record := binScheduleRecord{Collections: make([]binCollectionRecord, len(schedule.Collections)), Enabled: schedule.Enabled, UploadedAt: schedule.UploadedAt}
 	for index, item := range schedule.Collections {
 		record.Collections[index] = binCollectionRecord(item)
@@ -51,5 +51,5 @@ func (adapter *BinScheduleAdapter) Save(ctx context.Context, schedule bins.Sched
 	if err != nil {
 		return err
 	}
-	return adapter.settings.Set(ctx, binScheduleSetting, string(value))
+	return b.settings.Set(ctx, binScheduleSetting, string(value))
 }

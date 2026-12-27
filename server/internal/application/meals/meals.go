@@ -46,28 +46,28 @@ type Store interface {
 type Service struct{ store Store }
 
 func New(store Store) *Service { return &Service{store: store} }
-func (service *Service) FindAll(ctx context.Context, filter Filter) ([]Meal, error) {
-	meals, err := service.store.FindAll(ctx, filter)
+func (s *Service) FindAll(ctx context.Context, filter Filter) ([]Meal, error) {
+	meals, err := s.store.FindAll(ctx, filter)
 	return copyMeals(meals), err
 }
 
-func (service *Service) Save(ctx context.Context, meal Meal) (Meal, error) {
-	if err := service.store.Upsert(ctx, copyMeal(meal)); err != nil {
+func (s *Service) Save(ctx context.Context, meal Meal) (Meal, error) {
+	if err := s.store.Upsert(ctx, copyMeal(meal)); err != nil {
 		return Meal{}, fmt.Errorf("%w: %w", ErrSave, err)
 	}
-	result, err := service.store.FindByDateAndType(ctx, meal.Date, meal.MealType)
+	result, err := s.store.FindByDateAndType(ctx, meal.Date, meal.MealType)
 	if err != nil {
 		return Meal{}, fmt.Errorf("%w: %w", ErrRead, err)
 	}
 	return copyMeal(result), nil
 }
 
-func (service *Service) Delete(ctx context.Context, date string, mealType Type) error {
-	return service.store.Delete(ctx, date, mealType)
+func (s *Service) Delete(ctx context.Context, date string, mealType Type) error {
+	return s.store.Delete(ctx, date, mealType)
 }
 
-func (service *Service) ClearRecipeID(ctx context.Context, id string) error {
-	return service.store.ClearRecipeID(ctx, id)
+func (s *Service) ClearRecipeID(ctx context.Context, id string) error {
+	return s.store.ClearRecipeID(ctx, id)
 }
 
 func copyMeal(meal Meal) Meal {

@@ -24,13 +24,13 @@ func TestHuxleyLive(t *testing.T) {
 	if baseURL == "" {
 		baseURL = "https://huxley2.azurewebsites.net"
 	}
-	client := huxley.NewHuxleyClient(baseURL, token, nil, nil)
+	client := huxley.NewClient(baseURL, token, nil, nil)
 	for _, route := range []huxleyLiveCase{{"KEL", "LST"}, {"LST", "KEL"}} {
 		t.Run(route.origin+"-"+route.destination, func(t *testing.T) { checkHuxleyLive(t, client, route) })
 	}
 }
 
-func checkHuxleyLive(t *testing.T, client *huxley.HuxleyClient, route huxleyLiveCase) {
+func checkHuxleyLive(t *testing.T, client *huxley.Client, route huxleyLiveCase) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	board, err := client.FetchTrains(ctx, route.origin, route.destination, 5)

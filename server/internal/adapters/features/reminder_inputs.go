@@ -17,8 +17,8 @@ type ReminderChores struct{ source storedReminderChores }
 
 func NewReminderChores(source storedReminderChores) ReminderChores { return ReminderChores{source} }
 
-func (adapter ReminderChores) ReminderChores(ctx context.Context) ([]notifications.ReminderChore, error) {
-	chores, err := adapter.source.ReminderChores(ctx)
+func (r ReminderChores) ReminderChores(ctx context.Context) ([]notifications.ReminderChore, error) {
+	chores, err := r.source.ReminderChores(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -40,8 +40,8 @@ type ReminderPeople struct{ source storedReminderPeople }
 
 func NewReminderPeople(source storedReminderPeople) ReminderPeople { return ReminderPeople{source} }
 
-func (adapter ReminderPeople) ReminderPeople(ctx context.Context) ([]notifications.ReminderPerson, error) {
-	people, err := adapter.source.List(ctx)
+func (r ReminderPeople) ReminderPeople(ctx context.Context) ([]notifications.ReminderPerson, error) {
+	people, err := r.source.List(ctx)
 	if err != nil {
 		return nil, err
 	}

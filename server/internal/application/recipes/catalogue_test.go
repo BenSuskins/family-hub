@@ -15,34 +15,34 @@ type catalogueFake struct {
 	findErr   error
 }
 
-func (f *catalogueFake) FindByID(context.Context, string) (app.SavedRecipe, error) {
-	return f.recipe, f.findErr
+func (c *catalogueFake) FindByID(context.Context, string) (app.SavedRecipe, error) {
+	return c.recipe, c.findErr
 }
 
-func (f *catalogueFake) FindAll(context.Context) ([]app.SavedRecipe, error) {
-	return []app.SavedRecipe{f.recipe}, nil
+func (c *catalogueFake) FindAll(context.Context) ([]app.SavedRecipe, error) {
+	return []app.SavedRecipe{c.recipe}, nil
 }
 
-func (f *catalogueFake) Create(_ context.Context, recipe app.SavedRecipe) (app.SavedRecipe, error) {
+func (c *catalogueFake) Create(_ context.Context, recipe app.SavedRecipe) (app.SavedRecipe, error) {
 	recipe.ID = "recipe"
-	f.recipe = recipe
+	c.recipe = recipe
 	return recipe, nil
 }
 
-func (f *catalogueFake) Update(_ context.Context, recipe app.SavedRecipe) error {
-	f.recipe = recipe
-	return f.updateErr
+func (c *catalogueFake) Update(_ context.Context, recipe app.SavedRecipe) error {
+	c.recipe = recipe
+	return c.updateErr
 }
-func (f *catalogueFake) Delete(context.Context, string) error { f.deleted = true; return nil }
+func (c *catalogueFake) Delete(context.Context, string) error { c.deleted = true; return nil }
 
 type imageFake struct{ err error }
 
-func (f imageFake) UpdateImage(context.Context, string, string) error { return f.err }
-func (f imageFake) ClearImage(context.Context, string) error          { return f.err }
+func (i imageFake) UpdateImage(context.Context, string, string) error { return i.err }
+func (i imageFake) ClearImage(context.Context, string) error          { return i.err }
 
 type mealLinksFake struct{ err error }
 
-func (f mealLinksFake) ClearRecipeID(context.Context, string) error { return f.err }
+func (m mealLinksFake) ClearRecipeID(context.Context, string) error { return m.err }
 func TestCreateRecipeKeepsSuccessWhenImageFails(t *testing.T) {
 	store := &catalogueFake{}
 	service := app.NewCatalogue(store, imageFake{err: errors.New("image failed")}, mealLinksFake{})

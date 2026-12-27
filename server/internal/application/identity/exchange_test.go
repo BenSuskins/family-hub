@@ -40,9 +40,9 @@ type tokensFake struct {
 	createErr error
 }
 
-func (s *tokensFake) FindByUserIDAndName(_ context.Context, user, name string) ([]app.TokenRecord, error) {
+func (t *tokensFake) FindByUserIDAndName(_ context.Context, user, name string) ([]app.TokenRecord, error) {
 	var result []app.TokenRecord
-	for _, token := range s.tokens {
+	for _, token := range t.tokens {
 		if token.CreatedByUserID == user && token.Name == name {
 			result = append(result, token)
 		}
@@ -50,22 +50,22 @@ func (s *tokensFake) FindByUserIDAndName(_ context.Context, user, name string) (
 	return result, nil
 }
 
-func (s *tokensFake) Delete(_ context.Context, id string) error {
-	for i, token := range s.tokens {
+func (t *tokensFake) Delete(_ context.Context, id string) error {
+	for i, token := range t.tokens {
 		if token.ID == id {
-			s.tokens = append(s.tokens[:i], s.tokens[i+1:]...)
+			t.tokens = append(t.tokens[:i], t.tokens[i+1:]...)
 			break
 		}
 	}
 	return nil
 }
 
-func (s *tokensFake) Create(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
-	if s.createErr != nil {
-		return app.TokenRecord{}, s.createErr
+func (t *tokensFake) Create(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
+	if t.createErr != nil {
+		return app.TokenRecord{}, t.createErr
 	}
 	token.ID = "new"
-	s.tokens = append(s.tokens, token)
+	t.tokens = append(t.tokens, token)
 	return token, nil
 }
 

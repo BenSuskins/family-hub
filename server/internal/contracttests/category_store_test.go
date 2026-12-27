@@ -20,61 +20,61 @@ type categoryStoreFake struct {
 	next  int
 }
 
-func (fake *categoryStoreFake) FindByID(ctx context.Context, id string) (app.Category, error) {
+func (c *categoryStoreFake) FindByID(ctx context.Context, id string) (app.Category, error) {
 	if err := ctx.Err(); err != nil {
 		return app.Category{}, err
 	}
-	item, ok := fake.items[id]
+	item, ok := c.items[id]
 	if !ok {
 		return app.Category{}, app.ErrNotFound
 	}
 	return item, nil
 }
 
-func (fake *categoryStoreFake) FindAll(ctx context.Context) ([]app.Category, error) {
+func (c *categoryStoreFake) FindAll(ctx context.Context) ([]app.Category, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var items []app.Category
-	for _, item := range fake.items {
+	for _, item := range c.items {
 		items = append(items, item)
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
 	return items, nil
 }
 
-func (fake *categoryStoreFake) Create(ctx context.Context, item app.Category) (app.Category, error) {
+func (c *categoryStoreFake) Create(ctx context.Context, item app.Category) (app.Category, error) {
 	if err := ctx.Err(); err != nil {
 		return app.Category{}, err
 	}
-	fake.next++
+	c.next++
 	if item.ID == "" {
-		item.ID = fmt.Sprint(fake.next)
+		item.ID = fmt.Sprint(c.next)
 	}
-	if _, exists := fake.items[item.ID]; exists {
+	if _, exists := c.items[item.ID]; exists {
 		return app.Category{}, errors.New("duplicate id")
 	}
 	item.CreatedAt = time.Now()
-	fake.items[item.ID] = item
+	c.items[item.ID] = item
 	return item, nil
 }
 
-func (fake *categoryStoreFake) Update(ctx context.Context, identifier, name string) error {
+func (c *categoryStoreFake) Update(ctx context.Context, identifier, name string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if item, ok := fake.items[identifier]; ok {
+	if item, ok := c.items[identifier]; ok {
 		item.Name = name
-		fake.items[identifier] = item
+		c.items[identifier] = item
 	}
 	return nil
 }
 
-func (fake *categoryStoreFake) Delete(ctx context.Context, id string) error {
+func (c *categoryStoreFake) Delete(ctx context.Context, id string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	delete(fake.items, id)
+	delete(c.items, id)
 	return nil
 }
 

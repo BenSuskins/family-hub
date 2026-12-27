@@ -14,25 +14,25 @@ type pairingStoreFake struct {
 	token                string
 }
 
-func (f *pairingStoreFake) CreateChallenge(_ context.Context, id, hash string, expires time.Time) error {
-	f.id = id
-	f.hash = hash
-	f.expires = expires
+func (p *pairingStoreFake) CreateChallenge(_ context.Context, id, hash string, expires time.Time) error {
+	p.id = id
+	p.hash = hash
+	p.expires = expires
 	return nil
 }
 
-func (f *pairingStoreFake) ApproveChallenge(_ context.Context, id, hash, name, user string) error {
-	f.id = id
-	f.hash = hash
-	f.name = name
-	f.user = user
+func (p *pairingStoreFake) ApproveChallenge(_ context.Context, id, hash, name, user string) error {
+	p.id = id
+	p.hash = hash
+	p.name = name
+	p.user = user
 	return nil
 }
 
-func (f *pairingStoreFake) ClaimChallenge(_ context.Context, id, hash string, token string) error {
-	f.id = id
-	f.hash = hash
-	f.token = token
+func (p *pairingStoreFake) ClaimChallenge(_ context.Context, id, hash string, token string) error {
+	p.id = id
+	p.hash = hash
+	p.token = token
 	return nil
 }
 

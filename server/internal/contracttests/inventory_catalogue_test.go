@@ -32,60 +32,60 @@ func copyCatalogueArea(area inventorydomain.Area) inventorydomain.Area {
 	return area
 }
 
-func (fake *inventoryCatalogueFake) FindAllAreas(ctx context.Context) ([]inventorydomain.Area, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) FindAllAreas(ctx context.Context) ([]inventorydomain.Area, error) {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var areas []inventorydomain.Area
-	for _, area := range fake.areas {
+	for _, area := range i.areas {
 		area.Items = []inventorydomain.Item{}
-		for _, item := range fake.items {
+		for _, item := range i.items {
 			if item.AreaID == area.ID {
 				area.Items = append(area.Items, item)
 			}
 		}
-		sort.Slice(area.Items, func(i, j int) bool { return area.Items[i].Name < area.Items[j].Name })
+		sort.Slice(area.Items, func(a, b int) bool { return area.Items[a].Name < area.Items[b].Name })
 		areas = append(areas, area)
 	}
-	sort.Slice(areas, func(i, j int) bool { return areas[i].Name < areas[j].Name })
+	sort.Slice(areas, func(a, b int) bool { return areas[a].Name < areas[b].Name })
 	return areas, nil
 }
 
-func (fake *inventoryCatalogueFake) FindAreaByID(ctx context.Context, identifier string) (inventorydomain.Area, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) FindAreaByID(ctx context.Context, identifier string) (inventorydomain.Area, error) {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return inventorydomain.Area{}, err
 	}
-	area, ok := fake.areas[identifier]
+	area, ok := i.areas[identifier]
 	if !ok {
 		return inventorydomain.Area{}, inventorydomain.ErrAreaNotFound
 	}
 	area.Items = []inventorydomain.Item{}
-	for _, item := range fake.items {
+	for _, item := range i.items {
 		if item.AreaID == identifier {
 			area.Items = append(area.Items, item)
 		}
 	}
-	sort.Slice(area.Items, func(i, j int) bool { return area.Items[i].Name < area.Items[j].Name })
+	sort.Slice(area.Items, func(a, b int) bool { return area.Items[a].Name < area.Items[b].Name })
 	return area, nil
 }
 
-func (fake *inventoryCatalogueFake) CreateArea(ctx context.Context, area inventorydomain.Area) (inventorydomain.Area, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) CreateArea(ctx context.Context, area inventorydomain.Area) (inventorydomain.Area, error) {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return inventorydomain.Area{}, err
 	}
 	if area.ID == "" {
 		area.ID = uuid.NewString()
 	}
-	if _, ok := fake.areas[area.ID]; ok {
+	if _, ok := i.areas[area.ID]; ok {
 		return inventorydomain.Area{}, errors.New("duplicate area")
 	}
-	if !fake.users[area.CreatedByUserID] {
+	if !i.users[area.CreatedByUserID] {
 		return inventorydomain.Area{}, errors.New("missing user")
 	}
 	if area.Icon == "" {
@@ -100,88 +100,88 @@ func (fake *inventoryCatalogueFake) CreateArea(ctx context.Context, area invento
 	if area.Items == nil {
 		area.Items = []inventorydomain.Item{}
 	}
-	fake.areas[area.ID] = copyCatalogueArea(area)
+	i.areas[area.ID] = copyCatalogueArea(area)
 	return copyCatalogueArea(area), nil
 }
 
-func (fake *inventoryCatalogueFake) UpdateArea(ctx context.Context, area inventorydomain.Area) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) UpdateArea(ctx context.Context, area inventorydomain.Area) error {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	existing, ok := fake.areas[area.ID]
+	existing, ok := i.areas[area.ID]
 	if ok {
 		existing.Name = area.Name
 		existing.Icon = area.Icon
 		existing.Tint = area.Tint
 		existing.UpdatedAt = time.Now()
-		fake.areas[area.ID] = existing
+		i.areas[area.ID] = existing
 	}
 	return nil
 }
 
-func (fake *inventoryCatalogueFake) DeleteArea(ctx context.Context, identifier string) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) DeleteArea(ctx context.Context, identifier string) error {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	delete(fake.areas, identifier)
-	for key, item := range fake.items {
+	delete(i.areas, identifier)
+	for key, item := range i.items {
 		if item.AreaID == identifier {
-			delete(fake.items, key)
+			delete(i.items, key)
 		}
 	}
 	return nil
 }
 
-func (fake *inventoryCatalogueFake) FindItemByID(ctx context.Context, identifier string) (inventorydomain.Item, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) FindItemByID(ctx context.Context, identifier string) (inventorydomain.Item, error) {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return inventorydomain.Item{}, err
 	}
-	item, ok := fake.items[identifier]
+	item, ok := i.items[identifier]
 	if !ok {
 		return inventorydomain.Item{}, inventorydomain.ErrItemNotFound
 	}
 	return item, nil
 }
 
-func (fake *inventoryCatalogueFake) CreateItem(ctx context.Context, item inventorydomain.Item) (inventorydomain.Item, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) CreateItem(ctx context.Context, item inventorydomain.Item) (inventorydomain.Item, error) {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return inventorydomain.Item{}, err
 	}
 	if item.ID == "" {
 		item.ID = uuid.NewString()
 	}
-	if _, ok := fake.items[item.ID]; ok {
+	if _, ok := i.items[item.ID]; ok {
 		return inventorydomain.Item{}, errors.New("duplicate item")
 	}
-	if _, ok := fake.areas[item.AreaID]; !ok {
+	if _, ok := i.areas[item.AreaID]; !ok {
 		return inventorydomain.Item{}, errors.New("missing area")
 	}
-	if !fake.users[item.CreatedByUserID] {
+	if !i.users[item.CreatedByUserID] {
 		return inventorydomain.Item{}, errors.New("missing user")
 	}
 	item = inventorydomain.NormalizeItem(item)
 	now := time.Now()
 	item.CreatedAt = now
 	item.UpdatedAt = now
-	fake.items[item.ID] = item
+	i.items[item.ID] = item
 	return item, nil
 }
 
-func (fake *inventoryCatalogueFake) UpdateItem(ctx context.Context, item inventorydomain.Item) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) UpdateItem(ctx context.Context, item inventorydomain.Item) error {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	existing, ok := fake.items[item.ID]
+	existing, ok := i.items[item.ID]
 	if ok {
 		item = inventorydomain.NormalizeItem(item)
 		existing.Name = item.Name
@@ -191,18 +191,18 @@ func (fake *inventoryCatalogueFake) UpdateItem(ctx context.Context, item invento
 		existing.Unit = item.Unit
 		existing.LowAt = item.LowAt
 		existing.UpdatedAt = time.Now()
-		fake.items[item.ID] = existing
+		i.items[item.ID] = existing
 	}
 	return nil
 }
 
-func (fake *inventoryCatalogueFake) DeleteItem(ctx context.Context, identifier string) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (i *inventoryCatalogueFake) DeleteItem(ctx context.Context, identifier string) error {
+	i.mutex.Lock()
+	defer i.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	delete(fake.items, identifier)
+	delete(i.items, identifier)
 	return nil
 }
 

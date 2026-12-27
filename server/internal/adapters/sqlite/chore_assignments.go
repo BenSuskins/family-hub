@@ -11,15 +11,15 @@ import (
 	"github.com/google/uuid"
 )
 
-type SQLiteChoreAssignmentRepository struct {
+type ChoreAssignmentRepository struct {
 	database queryConnection
 }
 
-func NewChoreAssignmentRepository(database *sql.DB) *SQLiteChoreAssignmentRepository {
-	return &SQLiteChoreAssignmentRepository{database: database}
+func NewChoreAssignmentRepository(database *sql.DB) *ChoreAssignmentRepository {
+	return &ChoreAssignmentRepository{database: database}
 }
 
-func (repository *SQLiteChoreAssignmentRepository) Create(ctx context.Context, assignment choreapp.ChoreAssignment) (choreapp.ChoreAssignment, error) {
+func (c *ChoreAssignmentRepository) Create(ctx context.Context, assignment choreapp.Assignment) (choreapp.Assignment, error) {
 	if assignment.ID == "" {
 		assignment.ID = uuid.New().String()
 	}
@@ -28,20 +28,20 @@ func (repository *SQLiteChoreAssignmentRepository) Create(ctx context.Context, a
 		assignment.Status = choreapp.AssignmentStatusAssigned
 	}
 
-	_, err := repository.database.ExecContext(ctx,
+	_, err := c.database.ExecContext(ctx,
 		`INSERT INTO chore_assignments (id, chore_id, user_id, assigned_at, completed_at, status)
 		VALUES (?, ?, ?, ?, ?, ?)`,
 		assignment.ID, assignment.ChoreID, assignment.UserID,
 		assignment.AssignedAt, assignment.CompletedAt, assignment.Status,
 	)
 	if err != nil {
-		return choreapp.ChoreAssignment{}, fmt.Errorf("creating chore assignment: %w", err)
+		return choreapp.Assignment{}, fmt.Errorf("creating chore assignment: %w", err)
 	}
 	return assignment, nil
 }
 
-func (repository *SQLiteChoreAssignmentRepository) FindByChoreID(ctx context.Context, choreID string) ([]choreapp.ChoreAssignment, error) {
-	rows, err := repository.database.QueryContext(ctx,
+func (c *ChoreAssignmentRepository) FindByChoreID(ctx context.Context, choreID string) ([]choreapp.Assignment, error) {
+	rows, err := c.database.QueryContext(ctx,
 		`SELECT id, chore_id, user_id, assigned_at, completed_at, status
 		FROM chore_assignments WHERE chore_id = ? ORDER BY assigned_at DESC`, choreID,
 	)
@@ -53,8 +53,8 @@ func (repository *SQLiteChoreAssignmentRepository) FindByChoreID(ctx context.Con
 	return scanChoreAssignments(rows)
 }
 
-func (repository *SQLiteChoreAssignmentRepository) MarkReassigned(ctx context.Context, choreID string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (c *ChoreAssignmentRepository) MarkReassigned(ctx context.Context, choreID string) error {
+	_, err := c.database.ExecContext(ctx,
 		`UPDATE chore_assignments SET status = ?
 		WHERE chore_id = ? AND status = 'assigned'`,
 		choreapp.AssignmentStatusReassigned, choreID,
@@ -65,10 +65,10 @@ func (repository *SQLiteChoreAssignmentRepository) MarkReassigned(ctx context.Co
 	return nil
 }
 
-func scanChoreAssignments(rows *sql.Rows) ([]choreapp.ChoreAssignment, error) {
-	var assignments []choreapp.ChoreAssignment
+func scanChoreAssignments(rows *sql.Rows) ([]choreapp.Assignment, error) {
+	var assignments []choreapp.Assignment
 	for rows.Next() {
-		var assignment choreapp.ChoreAssignment
+		var assignment choreapp.Assignment
 		if err := rows.Scan(
 			&assignment.ID, &assignment.ChoreID, &assignment.UserID,
 			&assignment.AssignedAt, &assignment.CompletedAt, &assignment.Status,

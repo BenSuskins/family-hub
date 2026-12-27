@@ -12,16 +12,16 @@ import (
 	"github.com/google/uuid"
 )
 
-type SQLiteICalSubscriptionRepository struct {
+type ICalSubscriptionRepository struct {
 	database *sql.DB
 }
 
-func NewICalSubscriptionRepository(database *sql.DB) *SQLiteICalSubscriptionRepository {
-	return &SQLiteICalSubscriptionRepository{database: database}
+func NewICalSubscriptionRepository(database *sql.DB) *ICalSubscriptionRepository {
+	return &ICalSubscriptionRepository{database: database}
 }
 
-func (repository *SQLiteICalSubscriptionRepository) FindAll(ctx context.Context) ([]calendarapp.Subscription, error) {
-	rows, err := repository.database.QueryContext(ctx,
+func (i *ICalSubscriptionRepository) FindAll(ctx context.Context) ([]calendarapp.Subscription, error) {
+	rows, err := i.database.QueryContext(ctx,
 		`SELECT id, name, url, color, cached_data, last_fetched_at, created_at
 		FROM ical_subscriptions ORDER BY created_at ASC`,
 	)
@@ -41,9 +41,9 @@ func (repository *SQLiteICalSubscriptionRepository) FindAll(ctx context.Context)
 	return subs, rows.Err()
 }
 
-func (repository *SQLiteICalSubscriptionRepository) FindByID(ctx context.Context, id string) (calendarapp.Subscription, error) {
+func (i *ICalSubscriptionRepository) FindByID(ctx context.Context, id string) (calendarapp.Subscription, error) {
 	var sub calendarapp.Subscription
-	err := repository.database.QueryRowContext(ctx,
+	err := i.database.QueryRowContext(ctx,
 		`SELECT id, name, url, color, cached_data, last_fetched_at, created_at
 		FROM ical_subscriptions WHERE id = ?`, id,
 	).Scan(&sub.ID, &sub.Name, &sub.URL, &sub.Color, &sub.CachedData, &sub.LastFetchedAt, &sub.CreatedAt)
@@ -56,14 +56,14 @@ func (repository *SQLiteICalSubscriptionRepository) FindByID(ctx context.Context
 	return sub, nil
 }
 
-func (repository *SQLiteICalSubscriptionRepository) Create(ctx context.Context, sub calendarapp.Subscription) error {
+func (i *ICalSubscriptionRepository) Create(ctx context.Context, sub calendarapp.Subscription) error {
 	if sub.ID == "" {
 		sub.ID = uuid.New().String()
 	}
 	if sub.Color == "" {
 		sub.Color = "indigo"
 	}
-	_, err := repository.database.ExecContext(ctx,
+	_, err := i.database.ExecContext(ctx,
 		`INSERT INTO ical_subscriptions (id, name, url, color, created_at) VALUES (?, ?, ?, ?, ?)`,
 		sub.ID, sub.Name, sub.URL, sub.Color, time.Now(),
 	)
@@ -73,8 +73,8 @@ func (repository *SQLiteICalSubscriptionRepository) Create(ctx context.Context, 
 	return nil
 }
 
-func (repository *SQLiteICalSubscriptionRepository) UpdateColor(ctx context.Context, id string, color string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (i *ICalSubscriptionRepository) UpdateColor(ctx context.Context, id string, color string) error {
+	_, err := i.database.ExecContext(ctx,
 		`UPDATE ical_subscriptions SET color = ? WHERE id = ?`,
 		color, id,
 	)
@@ -84,8 +84,8 @@ func (repository *SQLiteICalSubscriptionRepository) UpdateColor(ctx context.Cont
 	return nil
 }
 
-func (repository *SQLiteICalSubscriptionRepository) UpdateCache(ctx context.Context, id string, data string, fetchedAt time.Time) error {
-	_, err := repository.database.ExecContext(ctx,
+func (i *ICalSubscriptionRepository) UpdateCache(ctx context.Context, id string, data string, fetchedAt time.Time) error {
+	_, err := i.database.ExecContext(ctx,
 		`UPDATE ical_subscriptions SET cached_data = ?, last_fetched_at = ? WHERE id = ?`,
 		data, fetchedAt, id,
 	)
@@ -95,8 +95,8 @@ func (repository *SQLiteICalSubscriptionRepository) UpdateCache(ctx context.Cont
 	return nil
 }
 
-func (repository *SQLiteICalSubscriptionRepository) Delete(ctx context.Context, id string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (i *ICalSubscriptionRepository) Delete(ctx context.Context, id string) error {
+	_, err := i.database.ExecContext(ctx,
 		`DELETE FROM ical_subscriptions WHERE id = ?`, id,
 	)
 	if err != nil {

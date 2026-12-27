@@ -11,17 +11,17 @@ import (
 	"github.com/bensuskins/family-hub/internal/cleanup"
 )
 
-type SQLiteMealPlanRepository struct {
+type MealPlanRepository struct {
 	database *sql.DB
 }
 
-func NewMealPlanRepository(database *sql.DB) *SQLiteMealPlanRepository {
-	return &SQLiteMealPlanRepository{database: database}
+func NewMealPlanRepository(database *sql.DB) *MealPlanRepository {
+	return &MealPlanRepository{database: database}
 }
 
-func (repository *SQLiteMealPlanRepository) FindByDateAndType(ctx context.Context, date string, mealType mealapp.Type) (mealapp.Meal, error) {
+func (m *MealPlanRepository) FindByDateAndType(ctx context.Context, date string, mealType mealapp.Type) (mealapp.Meal, error) {
 	var meal mealRecord
-	err := repository.database.QueryRowContext(ctx,
+	err := m.database.QueryRowContext(ctx,
 		`SELECT date, meal_type, recipe_id, name, notes, COALESCE(created_by_user_id,''), created_at, updated_at
 		FROM meal_plans WHERE date = ? AND meal_type = ?`, date, mealType,
 	).Scan(
@@ -37,7 +37,7 @@ func (repository *SQLiteMealPlanRepository) FindByDateAndType(ctx context.Contex
 	return mealFromRecord(meal), nil
 }
 
-func (repository *SQLiteMealPlanRepository) FindAll(ctx context.Context, filter mealapp.Filter) ([]mealapp.Meal, error) {
+func (m *MealPlanRepository) FindAll(ctx context.Context, filter mealapp.Filter) ([]mealapp.Meal, error) {
 	query := `SELECT date, meal_type, recipe_id, name, notes, COALESCE(created_by_user_id,''), created_at, updated_at
 	FROM meal_plans WHERE 1=1`
 
@@ -54,7 +54,7 @@ func (repository *SQLiteMealPlanRepository) FindAll(ctx context.Context, filter 
 
 	query += " ORDER BY date ASC, CASE meal_type WHEN 'breakfast' THEN 1 WHEN 'lunch' THEN 2 WHEN 'dinner' THEN 3 END"
 
-	rows, err := repository.database.QueryContext(ctx, query, args...)
+	rows, err := m.database.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("finding meal plans: %w", err)
 	}
@@ -63,10 +63,10 @@ func (repository *SQLiteMealPlanRepository) FindAll(ctx context.Context, filter 
 	return scanMealPlans(rows)
 }
 
-func (repository *SQLiteMealPlanRepository) Upsert(ctx context.Context, input mealapp.Meal) error {
+func (m *MealPlanRepository) Upsert(ctx context.Context, input mealapp.Meal) error {
 	meal := mealToRecord(input)
 	now := time.Now()
-	_, err := repository.database.ExecContext(ctx,
+	_, err := m.database.ExecContext(ctx,
 		`INSERT INTO meal_plans (date, meal_type, recipe_id, name, notes, created_by_user_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?)
 		ON CONFLICT (date, meal_type) DO UPDATE SET
@@ -83,8 +83,8 @@ func (repository *SQLiteMealPlanRepository) Upsert(ctx context.Context, input me
 	return nil
 }
 
-func (repository *SQLiteMealPlanRepository) Delete(ctx context.Context, date string, mealType mealapp.Type) error {
-	_, err := repository.database.ExecContext(ctx,
+func (m *MealPlanRepository) Delete(ctx context.Context, date string, mealType mealapp.Type) error {
+	_, err := m.database.ExecContext(ctx,
 		"DELETE FROM meal_plans WHERE date = ? AND meal_type = ?", date, mealType,
 	)
 	if err != nil {
@@ -93,8 +93,8 @@ func (repository *SQLiteMealPlanRepository) Delete(ctx context.Context, date str
 	return nil
 }
 
-func (repository *SQLiteMealPlanRepository) ClearRecipeID(ctx context.Context, recipeID string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (m *MealPlanRepository) ClearRecipeID(ctx context.Context, recipeID string) error {
+	_, err := m.database.ExecContext(ctx,
 		"UPDATE meal_plans SET recipe_id = NULL, updated_at = ? WHERE recipe_id = ?",
 		time.Now(), recipeID,
 	)

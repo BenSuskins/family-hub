@@ -24,32 +24,32 @@ type fakeSources struct {
 	dueAt          time.Time
 }
 
-func (fake *fakeSources) fail(name string) error {
-	fake.mu.Lock()
-	defer fake.mu.Unlock()
-	fake.calls = append(fake.calls, name)
-	if fake.errAt == name || (fake.errAt == "all sections" && name != "location") {
+func (f *fakeSources) fail(name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, name)
+	if f.errAt == name || (f.errAt == "all sections" && name != "location") {
 		return errors.New(name)
 	}
 	return nil
 }
 
-func (fake *fakeSources) Home(context.Context) (household.Home, error) {
-	return household.Home{Timezone: fake.location.String()}, fake.fail("location")
+func (f *fakeSources) Home(context.Context) (household.Home, error) {
+	return household.Home{Timezone: f.location.String()}, f.fail("location")
 }
 
-func (fake *fakeSources) Collections(context.Context) ([]BinCollection, error) {
-	return fake.collections, fake.fail("bins")
+func (f *fakeSources) Collections(context.Context) ([]BinCollection, error) {
+	return f.collections, f.fail("bins")
 }
 
-func (fake *fakeSources) Due(_ context.Context, now time.Time) ([]Chore, []Chore, error) {
-	fake.dueAt = now
-	return fake.today, fake.overdue, fake.fail("chores")
+func (f *fakeSources) Due(_ context.Context, now time.Time) ([]Chore, []Chore, error) {
+	f.dueAt = now
+	return f.today, f.overdue, f.fail("chores")
 }
 
-func (fake *fakeSources) Between(_ context.Context, from, to string) ([]Meal, error) {
-	fake.from, fake.to = from, to
-	return fake.week, fake.fail("week")
+func (f *fakeSources) Between(_ context.Context, from, to string) ([]Meal, error) {
+	f.from, f.to = from, to
+	return f.week, f.fail("week")
 }
 
 func TestDashboardUsesOneHouseholdDate(t *testing.T) {

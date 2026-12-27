@@ -26,11 +26,11 @@ type fakeBroadcastSender struct {
 	attempts map[string]int
 }
 
-func (sender *fakeBroadcastSender) SendMessage(ctx context.Context, device notifications.Device, message notifications.PushMessage, id string, expires time.Time) error {
-	sender.messages = append(sender.messages, message)
-	sender.expires = append(sender.expires, expires)
-	sender.attempts[device.ID]++
-	if device.ID == "member" && sender.attempts[device.ID] == 1 {
+func (f *fakeBroadcastSender) SendMessage(ctx context.Context, device notifications.Device, message notifications.PushMessage, id string, expires time.Time) error {
+	f.messages = append(f.messages, message)
+	f.expires = append(f.expires, expires)
+	f.attempts[device.ID]++
+	if device.ID == "member" && f.attempts[device.ID] == 1 {
 		return &notifications.PushError{Reason: "unavailable", Retry: true}
 	}
 	return nil

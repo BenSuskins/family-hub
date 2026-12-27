@@ -23,7 +23,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/cleanup"
 )
 
-type APNsSender struct {
+type Sender struct {
 	key                  *ecdsa.PrivateKey
 	keyID, teamID, topic string
 	client               *http.Client
@@ -33,7 +33,7 @@ type APNsSender struct {
 	tokenCreated         time.Time
 }
 
-func NewAPNsSender(keyID, teamID, topic string, privateKey []byte, client *http.Client) (*APNsSender, error) {
+func NewSender(keyID, teamID, topic string, privateKey []byte, client *http.Client) (*Sender, error) {
 	block, _ := pem.Decode(privateKey)
 	if block == nil {
 		return nil, errors.New("APNs key must be a PEM private key")
@@ -52,7 +52,7 @@ func NewAPNsSender(keyID, teamID, topic string, privateKey []byte, client *http.
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
-	return &APNsSender{key: key, keyID: keyID, teamID: teamID, topic: topic, client: client, endpoint: func(environment string) string {
+	return &Sender{key: key, keyID: keyID, teamID: teamID, topic: topic, client: client, endpoint: func(environment string) string {
 		if environment == "sandbox" {
 			return "https://api.sandbox.push.apple.com"
 		}
@@ -60,43 +60,43 @@ func NewAPNsSender(keyID, teamID, topic string, privateKey []byte, client *http.
 	}}, nil
 }
 
-func (sender *APNsSender) authorization(now time.Time) (string, error) {
-	sender.mutex.Lock()
-	defer sender.mutex.Unlock()
-	if sender.providerToken != "" && now.Sub(sender.tokenCreated) < 50*time.Minute {
-		return sender.providerToken, nil
+func (s *Sender) authorization(now time.Time) (string, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.providerToken != "" && now.Sub(s.tokenCreated) < 50*time.Minute {
+		return s.providerToken, nil
 	}
-	header, err := json.Marshal(map[string]string{"alg": "ES256", "kid": sender.keyID})
+	header, err := json.Marshal(map[string]string{"alg": "ES256", "kid": s.keyID})
 	if err != nil {
 		return "", errors.New("failed to encode APNs token header")
 	}
-	claims, err := json.Marshal(map[string]any{"iss": sender.teamID, "iat": now.Unix()})
+	claims, err := json.Marshal(map[string]any{"iss": s.teamID, "iat": now.Unix()})
 	if err != nil {
 		return "", errors.New("failed to encode APNs token claims")
 	}
 	unsigned := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(claims)
 	digest := sha256.Sum256([]byte(unsigned))
-	first, second, err := ecdsa.Sign(rand.Reader, sender.key, digest[:])
+	first, second, err := ecdsa.Sign(rand.Reader, s.key, digest[:])
 	if err != nil {
 		return "", errors.New("failed to sign APNs provider token")
 	}
 	signature := make([]byte, 64)
 	first.FillBytes(signature[:32])
 	second.FillBytes(signature[32:])
-	sender.providerToken = unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)
-	sender.tokenCreated = now
-	return sender.providerToken, nil
+	s.providerToken = unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)
+	s.tokenCreated = now
+	return s.providerToken, nil
 }
 
-func (sender *APNsSender) Send(ctx context.Context, device notifications.Device, summary notifications.ChoreReminderSummary, deliveryID string, expires time.Time) error {
-	return sender.SendMessage(ctx, device, summary.Message(), deliveryID, expires)
+func (s *Sender) Send(ctx context.Context, device notifications.Device, summary notifications.ChoreReminderSummary, deliveryID string, expires time.Time) error {
+	return s.SendMessage(ctx, device, summary.Message(), deliveryID, expires)
 }
 
-func (sender *APNsSender) SendMessage(ctx context.Context, device notifications.Device, message notifications.PushMessage, deliveryID string, expires time.Time) error {
+func (s *Sender) SendMessage(ctx context.Context, device notifications.Device, message notifications.PushMessage, deliveryID string, expires time.Time) error {
 	if !time.Now().Before(expires) {
 		return &notifications.PushError{Reason: "notification expired"}
 	}
-	authorization, err := sender.authorization(time.Now())
+	authorization, err := s.authorization(time.Now())
 	if err != nil {
 		return err
 	}
@@ -107,19 +107,19 @@ func (sender *APNsSender) SendMessage(ctx context.Context, device notifications.
 	if err != nil {
 		return errors.New("failed to encode APNs payload")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, sender.endpoint(device.Environment)+"/3/device/"+device.Token, bytes.NewReader(payload))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint(device.Environment)+"/3/device/"+device.Token, bytes.NewReader(payload))
 	if err != nil {
 		return errors.New("failed to create APNs request")
 	}
 	request.Header.Set("authorization", "bearer "+authorization)
 	request.Header.Set("content-type", "application/json")
-	request.Header.Set("apns-topic", sender.topic)
+	request.Header.Set("apns-topic", s.topic)
 	request.Header.Set("apns-push-type", "alert")
 	request.Header.Set("apns-priority", "10")
 	request.Header.Set("apns-id", deliveryID)
 	request.Header.Set("apns-collapse-id", deliveryID)
 	request.Header.Set("apns-expiration", strconv.FormatInt(expires.Unix(), 10))
-	response, err := sender.client.Do(request)
+	response, err := s.client.Do(request)
 	if err != nil {
 		return &notifications.PushError{Reason: "transport failure", Retry: true}
 	}

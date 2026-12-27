@@ -11,15 +11,15 @@ import (
 
 const settingsKeyBillSplit = "bill_split"
 
-type SQLiteBillRepository struct{ database *sql.DB }
+type BillRepository struct{ database *sql.DB }
 
-func NewBillRepository(database *sql.DB) *SQLiteBillRepository {
-	return &SQLiteBillRepository{database: database}
+func NewBillRepository(database *sql.DB) *BillRepository {
+	return &BillRepository{database: database}
 }
 
-func (repository *SQLiteBillRepository) Book(ctx context.Context) (billdomain.Book, error) {
+func (b *BillRepository) Book(ctx context.Context) (billdomain.Book, error) {
 	book := billdomain.Book{Split: billdomain.Equal}
-	err := withTransaction(ctx, repository.database, func(connection queryConnection) error {
+	err := withTransaction(ctx, b.database, func(connection queryConnection) error {
 		var err error
 		if book.Bills, err = findBills(ctx, connection); err != nil {
 			return err
@@ -70,29 +70,29 @@ func findBillPeople(ctx context.Context, connection queryConnection) ([]billdoma
 	return people, rows.Err()
 }
 
-func (repository *SQLiteBillRepository) InsertBill(ctx context.Context, bill billdomain.Bill) error {
-	_, err := repository.database.ExecContext(ctx, `INSERT INTO bills (id,name,category,amount_pence,period,due,user_id) VALUES (?,?,?,?,?,?,NULLIF(?,''))`,
+func (b *BillRepository) InsertBill(ctx context.Context, bill billdomain.Bill) error {
+	_, err := b.database.ExecContext(ctx, `INSERT INTO bills (id,name,category,amount_pence,period,due,user_id) VALUES (?,?,?,?,?,?,NULLIF(?,''))`,
 		bill.ID, bill.Name, bill.Category, bill.AmountPence, bill.Period, bill.Due, bill.UserID)
 	return err
 }
 
-func (repository *SQLiteBillRepository) UpdateBill(ctx context.Context, bill billdomain.Bill) error {
-	return changeOne(ctx, repository.database, billdomain.ErrNotFound, `UPDATE bills SET name=?,category=?,amount_pence=?,period=?,due=?,user_id=NULLIF(?,'') WHERE id=?`,
+func (b *BillRepository) UpdateBill(ctx context.Context, bill billdomain.Bill) error {
+	return changeOne(ctx, b.database, billdomain.ErrNotFound, `UPDATE bills SET name=?,category=?,amount_pence=?,period=?,due=?,user_id=NULLIF(?,'') WHERE id=?`,
 		bill.Name, bill.Category, bill.AmountPence, bill.Period, bill.Due, bill.UserID, bill.ID)
 }
 
-func (repository *SQLiteBillRepository) DeleteBill(ctx context.Context, id string) error {
-	return changeOne(ctx, repository.database, billdomain.ErrNotFound, `DELETE FROM bills WHERE id=?`, id)
+func (b *BillRepository) DeleteBill(ctx context.Context, id string) error {
+	return changeOne(ctx, b.database, billdomain.ErrNotFound, `DELETE FROM bills WHERE id=?`, id)
 }
 
 // SavePerson keeps the person's saved share when only their pay changes.
-func (repository *SQLiteBillRepository) SavePerson(ctx context.Context, person billdomain.Person) error {
-	return changeOne(ctx, repository.database, billdomain.ErrPerson, `INSERT INTO bill_people (user_id,pay_pence,period) SELECT id,?,? FROM users WHERE id=?
+func (b *BillRepository) SavePerson(ctx context.Context, person billdomain.Person) error {
+	return changeOne(ctx, b.database, billdomain.ErrPerson, `INSERT INTO bill_people (user_id,pay_pence,period) SELECT id,?,? FROM users WHERE id=?
 		ON CONFLICT(user_id) DO UPDATE SET pay_pence=excluded.pay_pence, period=excluded.period`, person.PayPence, person.Period, person.UserID)
 }
 
-func (repository *SQLiteBillRepository) RemovePerson(ctx context.Context, userID string) error {
-	return withTransaction(ctx, repository.database, func(connection queryConnection) error {
+func (b *BillRepository) RemovePerson(ctx context.Context, userID string) error {
+	return withTransaction(ctx, b.database, func(connection queryConnection) error {
 		if err := changeOne(ctx, connection, billdomain.ErrPerson, `DELETE FROM bill_people WHERE user_id=?`, userID); err != nil {
 			return err
 		}
@@ -103,8 +103,8 @@ func (repository *SQLiteBillRepository) RemovePerson(ctx context.Context, userID
 	})
 }
 
-func (repository *SQLiteBillRepository) SaveSplit(ctx context.Context, split billdomain.Split, shares map[string]int) error {
-	return withTransaction(ctx, repository.database, func(connection queryConnection) error {
+func (b *BillRepository) SaveSplit(ctx context.Context, split billdomain.Split, shares map[string]int) error {
+	return withTransaction(ctx, b.database, func(connection queryConnection) error {
 		return saveBillSplit(ctx, connection, split, shares)
 	})
 }

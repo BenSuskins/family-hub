@@ -104,30 +104,30 @@ type captionSections struct {
 	titles, ingredients, steps []string
 }
 
-func (sections *captionSections) add(line string) {
+func (c *captionSections) add(line string) {
 	if remainder, matched := matchHeading(line, ingredientsHeading); matched {
-		sections.current = sectionIngredients
+		c.current = sectionIngredients
 		if remainder != "" {
-			sections.ingredients = append(sections.ingredients, splitInlineItems(remainder)...)
+			c.ingredients = append(c.ingredients, splitInlineItems(remainder)...)
 		}
 		return
 	}
 	if remainder, matched := matchHeading(line, methodHeading); matched {
-		sections.current = sectionSteps
+		c.current = sectionSteps
 		if remainder != "" {
-			sections.steps = append(sections.steps, splitNumberedSteps(remainder)...)
+			c.steps = append(c.steps, splitNumberedSteps(remainder)...)
 		}
 		return
 	}
 	text := cleanCaptionLine(line)
 	switch {
-	case sections.current == sectionSteps:
-		sections.steps = append(sections.steps, splitNumberedSteps(text)...)
+	case c.current == sectionSteps:
+		c.steps = append(c.steps, splitNumberedSteps(text)...)
 	case text == "":
-	case sections.current == sectionIngredients:
-		sections.ingredients = append(sections.ingredients, text)
+	case c.current == sectionIngredients:
+		c.ingredients = append(c.ingredients, text)
 	default:
-		sections.titles = append(sections.titles, text)
+		c.titles = append(c.titles, text)
 	}
 }
 

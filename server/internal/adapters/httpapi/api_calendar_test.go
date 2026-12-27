@@ -44,9 +44,9 @@ func TestCalendarIncludesTheLastDayAndOverlappingEvents(t *testing.T) {
 		assert.Must(chores.Create(ctx, choreapp.Chore{Name: value, DueDate: &due, CreatedByUserID: user.ID}))(t)
 		assert.NoError(t, meals.Upsert(ctx, mealapp.Meal{Date: due.Format(DateFormat), MealType: mealapp.Type("dinner"), Name: value, CreatedByUserID: user.ID}))
 	}
-	icalFetcher := calendarapp.New(context.Background(), subscriptions, ical.NewICalAdapter(nil), nil)
+	icalFetcher := calendarapp.New(context.Background(), subscriptions, ical.NewFeed(nil), nil)
 	handler := &APIHandler{
-		choreService: choreapp.NewChoreService(choreapp.Dependencies{
+		choreService: choreapp.New(choreapp.Dependencies{
 			Chores: chores, Assignments: sqlite.NewChoreAssignmentRepository(database), Users: sqlite.NewUserRepository(database), Series: sqlite.NewChoreSeriesRepository(database),
 			ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: time.Now, Timezone: testutil.HouseholdTimezone,
 		}),

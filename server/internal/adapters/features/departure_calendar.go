@@ -14,8 +14,8 @@ func NewDepartureCalendar(calendar *calendarapp.Service) *DepartureCalendar {
 	return &DepartureCalendar{calendar}
 }
 
-func (adapter *DepartureCalendar) FetchForRange(ctx context.Context, start, end time.Time) ([]commuteapp.Event, error) {
-	events, err := adapter.calendar.Events(ctx, start, end)
+func (d *DepartureCalendar) FetchForRange(ctx context.Context, start, end time.Time) ([]commuteapp.Event, error) {
+	events, err := d.calendar.Events(ctx, start, end)
 	if err != nil {
 		return nil, err
 	}

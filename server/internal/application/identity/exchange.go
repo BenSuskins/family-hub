@@ -53,17 +53,17 @@ func New(provider Provider, users Users, tokens Tokens, secret func() (string, e
 	return &Service{provider: provider, users: users, tokens: tokens, secret: secret, hash: hash}
 }
 
-func (service *Service) Exchange(ctx context.Context, oidcToken, client string) (Result, error) {
-	info, err := service.provider.UserInfo(ctx, oidcToken)
+func (s *Service) Exchange(ctx context.Context, oidcToken, client string) (Result, error) {
+	info, err := s.provider.UserInfo(ctx, oidcToken)
 	if err != nil {
 		return Result{}, err
 	}
-	user, exists, err := service.users.LookupIdentityUser(ctx, info.Subject)
+	user, exists, err := s.users.LookupIdentityUser(ctx, info.Subject)
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrLookup, err)
 	}
 	if !exists {
-		user, err = service.register(ctx, info)
+		user, err = s.register(ctx, info)
 		if err != nil {
 			return Result{}, err
 		}
@@ -72,22 +72,22 @@ func (service *Service) Exchange(ctx context.Context, oidcToken, client string) 
 	if client == "web" {
 		name = "Web App"
 	}
-	if err := service.revokeTokens(ctx, user.ID, name); err != nil {
+	if err := s.revokeTokens(ctx, user.ID, name); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrReplaceToken, err)
 	}
-	secret, err := service.secret()
+	secret, err := s.secret()
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrGenerateToken, err)
 	}
-	if _, err := service.tokens.Create(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
+	if _, err := s.tokens.Create(ctx, TokenRecord{Name: name, TokenHash: s.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}
 	return Result{Token: secret, User: user}, nil
 }
 
 // register creates an account. The first person becomes the admin.
-func (service *Service) register(ctx context.Context, info UserInfo) (User, error) {
-	count, err := service.users.Count(ctx)
+func (s *Service) register(ctx context.Context, info UserInfo) (User, error) {
+	count, err := s.users.Count(ctx)
 	if err != nil {
 		return User{}, fmt.Errorf("%w: %w", ErrCount, err)
 	}
@@ -96,20 +96,20 @@ func (service *Service) register(ctx context.Context, info UserInfo) (User, erro
 		role = RoleAdmin
 	}
 	name := cmp.Or(info.Name, info.PreferredUsername, info.Email)
-	user, err := service.users.CreateIdentityUser(ctx, User{OIDCSubject: info.Subject, Email: info.Email, Name: name, AvatarURL: info.Picture, Role: role})
+	user, err := s.users.CreateIdentityUser(ctx, User{OIDCSubject: info.Subject, Email: info.Email, Name: name, AvatarURL: info.Picture, Role: role})
 	if err != nil {
 		return User{}, fmt.Errorf("%w: %w", ErrCreateUser, err)
 	}
 	return user, nil
 }
 
-func (service *Service) revokeTokens(ctx context.Context, userID, name string) error {
-	existing, err := service.tokens.FindByUserIDAndName(ctx, userID, name)
+func (s *Service) revokeTokens(ctx context.Context, userID, name string) error {
+	existing, err := s.tokens.FindByUserIDAndName(ctx, userID, name)
 	if err != nil {
 		return err
 	}
 	for _, token := range existing {
-		if err := service.tokens.Delete(ctx, token.ID); err != nil {
+		if err := s.tokens.Delete(ctx, token.ID); err != nil {
 			return err
 		}
 	}

@@ -58,8 +58,8 @@ func checkValidateExternalURL(t *testing.T, testCase validateExternalURLCase) {
 
 type redirectTransport func(*http.Request) *http.Response
 
-func (transport redirectTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	return transport(request), nil
+func (r redirectTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return r(request), nil
 }
 
 func redirectResponse(location string) *http.Response {

@@ -14,14 +14,14 @@ type tokenFinderFake struct {
 	err   error
 }
 
-func (finder tokenFinderFake) FindByTokenHash(_ context.Context, hash string) (app.TokenRecord, error) {
-	if finder.err != nil {
-		return app.TokenRecord{}, finder.err
+func (t tokenFinderFake) FindByTokenHash(_ context.Context, hash string) (app.TokenRecord, error) {
+	if t.err != nil {
+		return app.TokenRecord{}, t.err
 	}
-	if hash != finder.token.TokenHash {
+	if hash != t.token.TokenHash {
 		return app.TokenRecord{}, app.ErrTokenNotFound
 	}
-	return finder.token, nil
+	return t.token, nil
 }
 
 func TestAuthenticateChecksSecretScopeAndExpiry(t *testing.T) {

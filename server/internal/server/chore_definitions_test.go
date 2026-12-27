@@ -40,7 +40,7 @@ func TestChoreDefinitionsSeparateSetupTasksAndHistory(t *testing.T) {
 	if got := strings.TrimSpace(string(call("GET", "/api/chores", "", 200))); got != "[]" {
 		t.Fatalf("empty chore list = %s, want []", got)
 	}
-	var definition choreapp.ChoreDefinition
+	var definition choreapp.Definition
 	created := call("POST", "/api/chore-definitions", `{"name":"Bins","dueDate":"2020-01-01","recurrenceType":"daily","recurrenceCount":2}`, 201)
 	assert.NoError(t, json.Unmarshal(created, &definition))
 	var definitionWire map[string]json.RawMessage
@@ -65,7 +65,7 @@ func TestChoreDefinitionsSeparateSetupTasksAndHistory(t *testing.T) {
 	checkDefinitionEdits(t, call, definition)
 }
 
-func checkDefinitionEdits(t *testing.T, call func(method string, path string, body string, status int) []byte, definition choreapp.ChoreDefinition) {
+func checkDefinitionEdits(t *testing.T, call func(method string, path string, body string, status int) []byte, definition choreapp.Definition) {
 	owner := *definition.CurrentTask.AssignedToUserID
 	call("PUT", "/api/chore-definitions/"+definition.ID, `{"name":"Empty bins","dueDate":"2030-01-01","recurrenceType":"daily","recurrenceCount":2}`, 200)
 	assert.NoError(t, json.Unmarshal(call("GET", "/api/chore-definitions/"+definition.ID, "", 200), &definition))
@@ -83,8 +83,8 @@ func checkDefinitionEdits(t *testing.T, call func(method string, path string, bo
 	checkFinishedDefinition(t, call, definition)
 }
 
-func checkFinishedDefinition(t *testing.T, call func(method string, path string, body string, status int) []byte, definition choreapp.ChoreDefinition) {
-	var active []choreapp.ChoreDefinition
+func checkFinishedDefinition(t *testing.T, call func(method string, path string, body string, status int) []byte, definition choreapp.Definition) {
+	var active []choreapp.Definition
 	assert.NoError(t, json.Unmarshal(call("GET", "/api/chore-definitions", "", 200), &active))
 	if len(active) != 0 {
 		t.Fatal("finished definition remains active")

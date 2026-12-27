@@ -13,25 +13,25 @@ type categoryFake struct {
 	reloadError error
 }
 
-func (fake *categoryFake) FindAll(context.Context) ([]Category, error) { return fake.items, nil }
-func (fake *categoryFake) FindByID(context.Context, string) (Category, error) {
-	return fake.item, fake.reloadError
+func (c *categoryFake) FindAll(context.Context) ([]Category, error) { return c.items, nil }
+func (c *categoryFake) FindByID(context.Context, string) (Category, error) {
+	return c.item, c.reloadError
 }
 
-func (fake *categoryFake) Create(_ context.Context, item Category) (Category, error) {
-	fake.item = item
+func (c *categoryFake) Create(_ context.Context, item Category) (Category, error) {
+	c.item = item
 	return item, nil
 }
 
-func (fake *categoryFake) Update(_ context.Context, id, name string) error {
-	if fake.updateError != nil {
-		return fake.updateError
+func (c *categoryFake) Update(_ context.Context, id, name string) error {
+	if c.updateError != nil {
+		return c.updateError
 	}
-	fake.item.ID = id
-	fake.item.Name = name
+	c.item.ID = id
+	c.item.Name = name
 	return nil
 }
-func (fake *categoryFake) Delete(context.Context, string) error { return nil }
+func (c *categoryFake) Delete(context.Context, string) error { return nil }
 
 func TestUpdateDistinguishesWriteAndReloadFailures(t *testing.T) {
 	failure := errors.New("storage failure")

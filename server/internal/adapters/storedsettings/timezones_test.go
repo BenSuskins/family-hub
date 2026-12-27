@@ -11,8 +11,8 @@ type displayTimezoneSettingsFake struct {
 	err   error
 }
 
-func (fake displayTimezoneSettingsFake) Load(context.Context, string) (string, bool, error) {
-	return fake.value, fake.err == nil, fake.err
+func (d displayTimezoneSettingsFake) Load(context.Context, string) (string, bool, error) {
+	return d.value, d.err == nil, d.err
 }
 func (displayTimezoneSettingsFake) Set(context.Context, string, string) error { return nil }
 func TestDisplayCommuteTimezoneAdapter(t *testing.T) {

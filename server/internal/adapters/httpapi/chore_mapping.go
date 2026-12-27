@@ -84,7 +84,7 @@ type choreDefinitionResponse struct {
 	DeletedAt   *time.Time
 }
 
-func mapChoreDefinition(value choreapp.ChoreDefinition) choreDefinitionResponse {
+func mapChoreDefinition(value choreapp.Definition) choreDefinitionResponse {
 	result := choreDefinitionResponse{
 		ID: value.ID, Chore: mapChore(value.Chore), Active: value.Active, DeletedAt: value.DeletedAt,
 	}
@@ -95,7 +95,7 @@ func mapChoreDefinition(value choreapp.ChoreDefinition) choreDefinitionResponse 
 	return result
 }
 
-func mapChoreDefinitions(items []choreapp.ChoreDefinition) []choreDefinitionResponse {
+func mapChoreDefinitions(items []choreapp.Definition) []choreDefinitionResponse {
 	result := make([]choreDefinitionResponse, len(items))
 	for i, item := range items {
 		result[i] = mapChoreDefinition(item)
@@ -108,6 +108,6 @@ type choreHistoryResponse struct {
 	NextCursor string
 }
 
-func mapChoreHistory(value choreapp.ChoreHistory) choreHistoryResponse {
+func mapChoreHistory(value choreapp.History) choreHistoryResponse {
 	return choreHistoryResponse{Items: mapChores(value.Items), NextCursor: value.NextCursor}
 }

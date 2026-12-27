@@ -48,17 +48,17 @@ func scanInventoryArea(row interface{ Scan(...any) error }) (inventorydomain.Are
 	return inventoryAreaFromRecord(record), err
 }
 
-type SQLiteInventoryRepository struct {
+type InventoryRepository struct {
 	database *sql.DB
 }
 
-func NewInventoryRepository(database *sql.DB) *SQLiteInventoryRepository {
-	return &SQLiteInventoryRepository{database: database}
+func NewInventoryRepository(database *sql.DB) *InventoryRepository {
+	return &InventoryRepository{database: database}
 }
 
 // Load items in one query to avoid an N+1.
-func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) ([]inventorydomain.Area, error) {
-	rows, err := repository.database.QueryContext(ctx,
+func (i *InventoryRepository) FindAllAreas(ctx context.Context) ([]inventorydomain.Area, error) {
+	rows, err := i.database.QueryContext(ctx,
 		`SELECT id, name, icon, tint, created_by_user_id, created_at, updated_at
 		FROM inventory_areas ORDER BY name ASC`,
 	)
@@ -86,7 +86,7 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 		return areas, nil
 	}
 
-	itemRows, err := repository.database.QueryContext(ctx,
+	itemRows, err := i.database.QueryContext(ctx,
 		`SELECT id, area_id, name, tracking_mode, quantity, level, unit, low_at, created_by_user_id, created_at, updated_at
 		FROM inventory_items ORDER BY name ASC`,
 	)
@@ -100,15 +100,15 @@ func (repository *SQLiteInventoryRepository) FindAllAreas(ctx context.Context) (
 		if err := scanItem(itemRows, &item); err != nil {
 			return nil, err
 		}
-		if i, ok := index[item.AreaID]; ok {
-			areas[i].Items = append(areas[i].Items, item)
+		if position, ok := index[item.AreaID]; ok {
+			areas[position].Items = append(areas[position].Items, item)
 		}
 	}
 	return areas, itemRows.Err()
 }
 
-func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, identifier string) (inventorydomain.Area, error) {
-	area, err := scanInventoryArea(repository.database.QueryRowContext(ctx,
+func (i *InventoryRepository) FindAreaByID(ctx context.Context, identifier string) (inventorydomain.Area, error) {
+	area, err := scanInventoryArea(i.database.QueryRowContext(ctx,
 		`SELECT id, name, icon, tint, created_by_user_id, created_at, updated_at
         FROM inventory_areas WHERE id = ?`, identifier,
 	))
@@ -119,7 +119,7 @@ func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, i
 		return inventorydomain.Area{}, fmt.Errorf("finding inventory area by id: %w", err)
 	}
 
-	items, err := repository.findItemsByArea(ctx, identifier)
+	items, err := i.findItemsByArea(ctx, identifier)
 	if err != nil {
 		return inventorydomain.Area{}, err
 	}
@@ -127,7 +127,7 @@ func (repository *SQLiteInventoryRepository) FindAreaByID(ctx context.Context, i
 	return area, nil
 }
 
-func (repository *SQLiteInventoryRepository) CreateArea(ctx context.Context, area inventorydomain.Area) (inventorydomain.Area, error) {
+func (i *InventoryRepository) CreateArea(ctx context.Context, area inventorydomain.Area) (inventorydomain.Area, error) {
 	if area.ID == "" {
 		area.ID = uuid.New().String()
 	}
@@ -142,7 +142,7 @@ func (repository *SQLiteInventoryRepository) CreateArea(ctx context.Context, are
 	area.UpdatedAt = now
 
 	record := inventoryAreaToRecord(area)
-	_, err := repository.database.ExecContext(ctx,
+	_, err := i.database.ExecContext(ctx,
 		`INSERT INTO inventory_areas (id, name, icon, tint, created_by_user_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		record.ID, record.Name, record.Icon, record.Tint, record.CreatedByUserID, record.CreatedAt, record.UpdatedAt,
@@ -156,10 +156,10 @@ func (repository *SQLiteInventoryRepository) CreateArea(ctx context.Context, are
 	return area, nil
 }
 
-func (repository *SQLiteInventoryRepository) UpdateArea(ctx context.Context, area inventorydomain.Area) error {
+func (i *InventoryRepository) UpdateArea(ctx context.Context, area inventorydomain.Area) error {
 	area.UpdatedAt = time.Now()
 	record := inventoryAreaToRecord(area)
-	_, err := repository.database.ExecContext(ctx,
+	_, err := i.database.ExecContext(ctx,
 		`UPDATE inventory_areas SET name = ?, icon = ?, tint = ?, updated_at = ? WHERE id = ?`,
 		record.Name, record.Icon, record.Tint, record.UpdatedAt, record.ID,
 	)
@@ -169,16 +169,16 @@ func (repository *SQLiteInventoryRepository) UpdateArea(ctx context.Context, are
 	return nil
 }
 
-func (repository *SQLiteInventoryRepository) DeleteArea(ctx context.Context, id string) error {
-	_, err := repository.database.ExecContext(ctx, "DELETE FROM inventory_areas WHERE id = ?", id)
+func (i *InventoryRepository) DeleteArea(ctx context.Context, id string) error {
+	_, err := i.database.ExecContext(ctx, "DELETE FROM inventory_areas WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("deleting inventory area: %w", err)
 	}
 	return nil
 }
 
-func (repository *SQLiteInventoryRepository) FindItemByID(ctx context.Context, id string) (inventorydomain.Item, error) {
-	item, err := readInventoryItem(repository.database.QueryRowContext(ctx,
+func (i *InventoryRepository) FindItemByID(ctx context.Context, id string) (inventorydomain.Item, error) {
+	item, err := readInventoryItem(i.database.QueryRowContext(ctx,
 		`SELECT id, area_id, name, tracking_mode, quantity, level, unit, low_at, created_by_user_id, created_at, updated_at
         FROM inventory_items WHERE id = ?`, id,
 	))
@@ -191,7 +191,7 @@ func (repository *SQLiteInventoryRepository) FindItemByID(ctx context.Context, i
 	return item, nil
 }
 
-func (repository *SQLiteInventoryRepository) CreateItem(ctx context.Context, item inventorydomain.Item) (inventorydomain.Item, error) {
+func (i *InventoryRepository) CreateItem(ctx context.Context, item inventorydomain.Item) (inventorydomain.Item, error) {
 	if item.ID == "" {
 		item.ID = uuid.New().String()
 	}
@@ -201,7 +201,7 @@ func (repository *SQLiteInventoryRepository) CreateItem(ctx context.Context, ite
 	item.UpdatedAt = now
 
 	record := inventoryItemToRecord(item)
-	_, err := repository.database.ExecContext(ctx,
+	_, err := i.database.ExecContext(ctx,
 		`INSERT INTO inventory_items (id, area_id, name, tracking_mode, quantity, level, unit, low_at, created_by_user_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		record.ID, record.AreaID, record.Name, record.TrackingMode, record.Quantity, record.Level, record.Unit, record.LowAt,
@@ -213,11 +213,11 @@ func (repository *SQLiteInventoryRepository) CreateItem(ctx context.Context, ite
 	return item, nil
 }
 
-func (repository *SQLiteInventoryRepository) UpdateItem(ctx context.Context, item inventorydomain.Item) error {
+func (i *InventoryRepository) UpdateItem(ctx context.Context, item inventorydomain.Item) error {
 	item = inventorydomain.NormalizeItem(item)
 	item.UpdatedAt = time.Now()
 	record := inventoryItemToRecord(item)
-	_, err := repository.database.ExecContext(ctx,
+	_, err := i.database.ExecContext(ctx,
 		`UPDATE inventory_items SET name = ?, tracking_mode = ?, quantity = ?, level = ?, unit = ?, low_at = ?, updated_at = ? WHERE id = ?`,
 		record.Name, record.TrackingMode, record.Quantity, record.Level, record.Unit, record.LowAt, record.UpdatedAt, record.ID,
 	)
@@ -227,16 +227,16 @@ func (repository *SQLiteInventoryRepository) UpdateItem(ctx context.Context, ite
 	return nil
 }
 
-func (repository *SQLiteInventoryRepository) DeleteItem(ctx context.Context, id string) error {
-	_, err := repository.database.ExecContext(ctx, "DELETE FROM inventory_items WHERE id = ?", id)
+func (i *InventoryRepository) DeleteItem(ctx context.Context, id string) error {
+	_, err := i.database.ExecContext(ctx, "DELETE FROM inventory_items WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("deleting inventory item: %w", err)
 	}
 	return nil
 }
 
-func (repository *SQLiteInventoryRepository) findItemsByArea(ctx context.Context, areaID string) ([]inventorydomain.Item, error) {
-	rows, err := repository.database.QueryContext(ctx,
+func (i *InventoryRepository) findItemsByArea(ctx context.Context, areaID string) ([]inventorydomain.Item, error) {
+	rows, err := i.database.QueryContext(ctx,
 		`SELECT id, area_id, name, tracking_mode, quantity, level, unit, low_at, created_by_user_id, created_at, updated_at
 		FROM inventory_items WHERE area_id = ? ORDER BY name ASC`, areaID,
 	)
@@ -271,12 +271,12 @@ func scanItem(rows interface{ Scan(...any) error }, item *inventorydomain.Item) 
 	return nil
 }
 
-func (repository *SQLiteInventoryRepository) ModifyStock(ctx context.Context, identifier string, change func(inventorydomain.Stock) (inventorydomain.Stock, error)) (inventorydomain.Item, error) {
+func (i *InventoryRepository) ModifyStock(ctx context.Context, identifier string, change func(inventorydomain.Stock) (inventorydomain.Stock, error)) (inventorydomain.Item, error) {
 	for {
 		if err := ctx.Err(); err != nil {
 			return inventorydomain.Item{}, err
 		}
-		current, err := repository.FindItemByID(ctx, identifier)
+		current, err := i.FindItemByID(ctx, identifier)
 		if err != nil {
 			return inventorydomain.Item{}, err
 		}
@@ -289,7 +289,7 @@ func (repository *SQLiteInventoryRepository) ModifyStock(ctx context.Context, id
 			return inventorydomain.Item{}, err
 		}
 		next := inventoryItemToRecord(updated.Snapshot())
-		row := repository.database.QueryRowContext(ctx,
+		row := i.database.QueryRowContext(ctx,
 			`UPDATE inventory_items SET quantity = ?, level = ?, updated_at = ?
     WHERE id = ? AND tracking_mode = ? AND quantity = ? AND level = ?
     RETURNING id, area_id, name, tracking_mode, quantity, level, unit, low_at, created_by_user_id, created_at, updated_at`,

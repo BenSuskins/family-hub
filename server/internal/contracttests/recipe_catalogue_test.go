@@ -73,17 +73,17 @@ func fakeRecipeNormalized(item app.SavedRecipe) app.SavedRecipe {
 	return item
 }
 
-func (fake *recipeStoreFake) FindByID(_ context.Context, id string) (app.SavedRecipe, error) {
-	item, ok := fake.items[id]
+func (r *recipeStoreFake) FindByID(_ context.Context, id string) (app.SavedRecipe, error) {
+	item, ok := r.items[id]
 	if !ok {
 		return app.SavedRecipe{}, app.ErrNotFound
 	}
 	return fakeRecipeCopy(item), nil
 }
 
-func (fake *recipeStoreFake) FindAll(context.Context) ([]app.SavedRecipe, error) {
+func (r *recipeStoreFake) FindAll(context.Context) ([]app.SavedRecipe, error) {
 	var items []app.SavedRecipe
-	for _, item := range fake.items {
+	for _, item := range r.items {
 		item = fakeRecipeCopy(item)
 		item.Steps = nil
 		item.Instructions = ""
@@ -94,27 +94,27 @@ func (fake *recipeStoreFake) FindAll(context.Context) ([]app.SavedRecipe, error)
 	return items, nil
 }
 
-func (fake *recipeStoreFake) Create(_ context.Context, item app.SavedRecipe) (app.SavedRecipe, error) {
-	fake.next++
+func (r *recipeStoreFake) Create(_ context.Context, item app.SavedRecipe) (app.SavedRecipe, error) {
+	r.next++
 	item = fakeRecipeCopy(item)
 	if item.ID == "" {
-		item.ID = fmt.Sprint(fake.next)
+		item.ID = fmt.Sprint(r.next)
 	}
-	if _, exists := fake.items[item.ID]; exists {
+	if _, exists := r.items[item.ID]; exists {
 		return app.SavedRecipe{}, errors.New("duplicate recipe ID")
 	}
 	stored := fakeRecipeNormalized(item)
 	stored.HasImage = false
 	stored.StepDurations = nil
-	fake.items[item.ID] = stored
+	r.items[item.ID] = stored
 	if item.Ingredients != nil {
 		item.Ingredients = fakeRecipeCopy(stored).Ingredients
 	}
 	return item, nil
 }
 
-func (fake *recipeStoreFake) Update(_ context.Context, item app.SavedRecipe) error {
-	old, exists := fake.items[item.ID]
+func (r *recipeStoreFake) Update(_ context.Context, item app.SavedRecipe) error {
+	old, exists := r.items[item.ID]
 	if !exists {
 		return nil
 	}
@@ -128,12 +128,12 @@ func (fake *recipeStoreFake) Update(_ context.Context, item app.SavedRecipe) err
 	old.SourceURL = item.SourceURL
 	old.CategoryID = item.CategoryID
 	old.MealType = item.MealType
-	fake.items[item.ID] = old
+	r.items[item.ID] = old
 	return nil
 }
 
-func (fake *recipeStoreFake) Delete(_ context.Context, id string) error {
-	delete(fake.items, id)
+func (r *recipeStoreFake) Delete(_ context.Context, id string) error {
+	delete(r.items, id)
 	return nil
 }
 

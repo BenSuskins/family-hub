@@ -59,11 +59,11 @@ func NewHTTPMetrics() *HTTPMetrics {
 	}
 }
 
-func (metrics *HTTPMetrics) Middleware(next http.Handler) http.Handler {
+func (h *HTTPMetrics) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		started := time.Now()
 		response := chimiddleware.NewWrapResponseWriter(writer, request.ProtoMajor)
-		request = request.WithContext(context.WithValue(request.Context(), dependencyContextKey{}, metrics))
+		request = request.WithContext(context.WithValue(request.Context(), dependencyContextKey{}, h))
 		next.ServeHTTP(response, request)
 
 		route := RoutePattern(request)
@@ -71,7 +71,7 @@ func (metrics *HTTPMetrics) Middleware(next http.Handler) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
-		metrics.observe(requestLabels{
+		h.observe(requestLabels{
 			method: metricMethod(request.Method),
 			route:  route,
 			status: status,
@@ -90,20 +90,20 @@ func RecordDependencyFailure(request *http.Request, dependency string) {
 	metrics.dependencyFailures[dependencyLabels{dependency: dependency, route: route}]++
 }
 
-func (metrics *HTTPMetrics) ServeHTTP(writer http.ResponseWriter, _ *http.Request) {
+func (h *HTTPMetrics) ServeHTTP(writer http.ResponseWriter, _ *http.Request) {
 	writer.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	writer.Header().Set("Cache-Control", "no-store")
-	metrics.writePrometheus(writer)
+	h.writePrometheus(writer)
 }
 
-func (metrics *HTTPMetrics) observe(labels requestLabels, duration float64) {
-	metrics.mutex.Lock()
-	defer metrics.mutex.Unlock()
+func (h *HTTPMetrics) observe(labels requestLabels, duration float64) {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
 
-	series := metrics.series[labels]
+	series := h.series[labels]
 	if series == nil {
 		series = &requestSeries{buckets: make([]uint64, len(durationBuckets))}
-		metrics.series[labels] = series
+		h.series[labels] = series
 	}
 	series.count++
 	series.sum += duration
@@ -114,22 +114,22 @@ func (metrics *HTTPMetrics) observe(labels requestLabels, duration float64) {
 	}
 }
 
-func (metrics *HTTPMetrics) writePrometheus(writer http.ResponseWriter) {
-	metrics.mutex.RLock()
-	labels := make([]requestLabels, 0, len(metrics.series))
-	seriesByLabels := make(map[requestLabels]requestSeries, len(metrics.series))
-	for key := range metrics.series {
+func (h *HTTPMetrics) writePrometheus(writer http.ResponseWriter) {
+	h.mutex.RLock()
+	labels := make([]requestLabels, 0, len(h.series))
+	seriesByLabels := make(map[requestLabels]requestSeries, len(h.series))
+	for key := range h.series {
 		labels = append(labels, key)
-		series := metrics.series[key]
+		series := h.series[key]
 		seriesByLabels[key] = requestSeries{count: series.count, sum: series.sum, buckets: append([]uint64(nil), series.buckets...)}
 	}
-	dependencyLabelsList := make([]dependencyLabels, 0, len(metrics.dependencyFailures))
-	dependencyFailures := make(map[dependencyLabels]uint64, len(metrics.dependencyFailures))
-	for key, count := range metrics.dependencyFailures {
+	dependencyLabelsList := make([]dependencyLabels, 0, len(h.dependencyFailures))
+	dependencyFailures := make(map[dependencyLabels]uint64, len(h.dependencyFailures))
+	for key, count := range h.dependencyFailures {
 		dependencyLabelsList = append(dependencyLabelsList, key)
 		dependencyFailures[key] = count
 	}
-	metrics.mutex.RUnlock()
+	h.mutex.RUnlock()
 
 	sort.Slice(labels, func(left, right int) bool {
 		if labels[left].route != labels[right].route {

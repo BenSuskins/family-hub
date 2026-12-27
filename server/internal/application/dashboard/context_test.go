@@ -19,23 +19,23 @@ type contextFake struct {
 	calendarErr error
 }
 
-func (f *contextFake) Home(context.Context) (household.Home, error) {
+func (c *contextFake) Home(context.Context) (household.Home, error) {
 	lat, lon := 51.5, -0.1
 	return household.Home{Timezone: "Europe/London", Latitude: &lat, Longitude: &lon}, nil
 }
 
-func (f *contextFake) Events(_ context.Context, start, end time.Time) ([]Event, error) {
-	f.start, f.end = start, end
-	return f.events, f.calendarErr
+func (c *contextFake) Events(_ context.Context, start, end time.Time) ([]Event, error) {
+	c.start, c.end = start, end
+	return c.events, c.calendarErr
 }
 
-func (f *contextFake) Forecast(ctx context.Context, _ weather.Location) (weather.Forecast, error) {
+func (c *contextFake) Forecast(ctx context.Context, _ weather.Location) (weather.Forecast, error) {
 	<-ctx.Done()
 	return weather.Forecast{}, ctx.Err()
 }
 
-func (f *contextFake) Estimate(_ context.Context, _ commute.Home, _, _ time.Time, trips []commute.Event) (commute.Departures, error) {
-	f.trips = trips
+func (c *contextFake) Estimate(_ context.Context, _ commute.Home, _, _ time.Time, trips []commute.Event) (commute.Departures, error) {
+	c.trips = trips
 	return commute.Departures{Status: "ok", Items: []commute.Departure{}}, nil
 }
 

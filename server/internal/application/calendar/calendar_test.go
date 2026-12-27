@@ -11,27 +11,27 @@ import (
 
 type storeFake struct{ subscriptions []calendar.Subscription }
 
-func (store *storeFake) FindAll(context.Context) ([]calendar.Subscription, error) {
-	return store.subscriptions, nil
+func (s *storeFake) FindAll(context.Context) ([]calendar.Subscription, error) {
+	return s.subscriptions, nil
 }
 
-func (store *storeFake) FindByID(context.Context, string) (calendar.Subscription, error) {
-	return store.subscriptions[0], nil
+func (s *storeFake) FindByID(context.Context, string) (calendar.Subscription, error) {
+	return s.subscriptions[0], nil
 }
-func (store *storeFake) UpdateCache(context.Context, string, string, time.Time) error { return nil }
+func (s *storeFake) UpdateCache(context.Context, string, string, time.Time) error { return nil }
 
 type feedFake struct {
 	fetched int
 	events  []calendar.Event
 }
 
-func (feed *feedFake) Fetch(context.Context, string) (string, error) {
-	feed.fetched++
+func (f *feedFake) Fetch(context.Context, string) (string, error) {
+	f.fetched++
 	return "", errors.New("offline")
 }
 
-func (feed *feedFake) Parse(string, string, string, time.Time, time.Time) ([]calendar.Event, error) {
-	return feed.events, nil
+func (f *feedFake) Parse(string, string, string, time.Time, time.Time) ([]calendar.Event, error) {
+	return f.events, nil
 }
 
 func TestStaleCacheRemainsAvailableWhenFeedFails(t *testing.T) {

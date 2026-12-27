@@ -28,7 +28,7 @@ func NewBroadcastHandler(service *notifications.BroadcastService, available bool
 	return &BroadcastHandler{service: service, available: available, now: now}
 }
 
-func (handler *BroadcastHandler) Send(writer http.ResponseWriter, request *http.Request) {
+func (b *BroadcastHandler) Send(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		RequestID string `json:"requestID"`
 		Message   string `json:"message"`
@@ -41,13 +41,13 @@ func (handler *BroadcastHandler) Send(writer http.ResponseWriter, request *http.
 		writeJSONError(writer, 400, "a request UUID and a message of 1 to 500 characters are required")
 		return
 	}
-	if !handler.available {
+	if !b.available {
 		writeJSONError(writer, 503, "push notifications are not configured on the server")
 		return
 	}
 	ctx, cancel := context.WithTimeout(request.Context(), 25*time.Second)
 	defer cancel()
-	result, err := handler.service.Send(ctx, body.RequestID, middleware.GetUser(request.Context()).ID, body.Message, handler.now())
+	result, err := b.service.Send(ctx, body.RequestID, middleware.User(request.Context()).ID, body.Message, b.now())
 	if err != nil {
 		if errors.Is(err, notifications.ErrBroadcastConflict) {
 			writeJSONError(writer, 409, "request identifier already used for another broadcast")

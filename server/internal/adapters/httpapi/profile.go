@@ -22,11 +22,11 @@ func NewProfileHandler(userRepo avatarReader) *ProfileHandler {
 	return &ProfileHandler{userRepo: userRepo}
 }
 
-func (handler *ProfileHandler) Serve(writer http.ResponseWriter, request *http.Request) {
+func (p *ProfileHandler) Serve(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	userID := chi.URLParam(request, "userID")
 
-	avatarData, err := handler.userRepo.FindAvatarData(ctx, userID)
+	avatarData, err := p.userRepo.FindAvatarData(ctx, userID)
 	if err != nil || avatarData == "" {
 		writeJSONError(writer, http.StatusNotFound, "avatar not found")
 		return

@@ -44,36 +44,36 @@ type Service struct {
 func New(store Store, parser Parser, pushAvailable bool, now func() time.Time) *Service {
 	return &Service{store: store, parser: parser, pushAvailable: pushAvailable, now: now}
 }
-func (service *Service) PushAvailable() bool { return service.pushAvailable }
-func (service *Service) Get(ctx context.Context) (Schedule, error) {
-	schedule, err := service.store.Load(ctx)
+func (s *Service) PushAvailable() bool { return s.pushAvailable }
+func (s *Service) Get(ctx context.Context) (Schedule, error) {
+	schedule, err := s.store.Load(ctx)
 	if err != nil {
 		return Schedule{}, fmt.Errorf("%w: %w", ErrLoad, err)
 	}
 	return copySchedule(schedule), nil
 }
 
-func (service *Service) Upload(ctx context.Context, data string) (Schedule, error) {
-	collections, err := service.parser.Parse(data, service.now())
+func (s *Service) Upload(ctx context.Context, data string) (Schedule, error) {
+	collections, err := s.parser.Parse(data, s.now())
 	if err != nil {
 		return Schedule{}, fmt.Errorf("%w: %w", ErrParse, err)
 	}
-	if err := service.store.Save(ctx, Schedule{Collections: append([]Collection(nil), collections...), Enabled: service.pushAvailable, UploadedAt: service.now().UTC().Format(time.RFC3339)}); err != nil {
+	if err := s.store.Save(ctx, Schedule{Collections: append([]Collection(nil), collections...), Enabled: s.pushAvailable, UploadedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
 		return Schedule{}, fmt.Errorf("%w: %w", ErrSave, err)
 	}
-	schedule, err := service.store.Load(ctx)
+	schedule, err := s.store.Load(ctx)
 	if err != nil {
 		return Schedule{}, fmt.Errorf("%w: %w", ErrLoadSaved, err)
 	}
 	return copySchedule(schedule), nil
 }
 
-func (service *Service) SetEnabled(ctx context.Context, enabled bool) (Schedule, error) {
-	if enabled && !service.pushAvailable {
+func (s *Service) SetEnabled(ctx context.Context, enabled bool) (Schedule, error) {
+	if enabled && !s.pushAvailable {
 		return Schedule{}, ErrPushUnavailable
 	}
 	if enabled {
-		schedule, err := service.store.Load(ctx)
+		schedule, err := s.store.Load(ctx)
 		if err != nil {
 			return Schedule{}, fmt.Errorf("%w: %w", ErrLoad, err)
 		}
@@ -81,12 +81,12 @@ func (service *Service) SetEnabled(ctx context.Context, enabled bool) (Schedule,
 			return Schedule{}, ErrNoCollections
 		}
 	}
-	schedule, err := service.store.Load(ctx)
+	schedule, err := s.store.Load(ctx)
 	if err != nil {
 		return Schedule{}, fmt.Errorf("%w: %w", ErrUpdate, err)
 	}
 	schedule.Enabled = enabled
-	if err := service.store.Save(ctx, schedule); err != nil {
+	if err := s.store.Save(ctx, schedule); err != nil {
 		return Schedule{}, fmt.Errorf("%w: %w", ErrUpdate, err)
 	}
 	return copySchedule(schedule), nil

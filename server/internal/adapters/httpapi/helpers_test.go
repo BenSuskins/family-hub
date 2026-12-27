@@ -34,13 +34,13 @@ import (
 type apiFixture struct {
 	user       userapp.User
 	router     *chi.Mux
-	categories *sqlite.SQLiteCategoryRepository
-	chores     *sqlite.SQLiteChoreRepository
-	series     *sqlite.SQLiteChoreSeriesRepository
-	inventory  *sqlite.SQLiteInventoryRepository
-	meals      *sqlite.SQLiteMealPlanRepository
-	recipes    *sqlite.SQLiteRecipeRepository
-	settings   *sqlite.SQLiteSettingsRepository
+	categories *sqlite.CategoryRepository
+	chores     *sqlite.ChoreRepository
+	series     *sqlite.ChoreSeriesRepository
+	inventory  *sqlite.InventoryRepository
+	meals      *sqlite.MealPlanRepository
+	recipes    *sqlite.RecipeRepository
+	settings   *sqlite.SettingsRepository
 }
 
 func newAPIFixture(t *testing.T) apiFixture {
@@ -59,7 +59,7 @@ func newAPIFixture(t *testing.T) apiFixture {
 		settings:   sqlite.NewSettingsRepository(database),
 	}
 
-	chores := choreapp.NewChoreService(choreapp.Dependencies{
+	chores := choreapp.New(choreapp.Dependencies{
 		Chores: fixture.chores, Assignments: sqlite.NewChoreAssignmentRepository(database), Users: users, Series: fixture.series,
 		ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: time.Now, Timezone: testutil.HouseholdTimezone,
 	})
@@ -75,7 +75,7 @@ func newAPIFixture(t *testing.T) apiFixture {
 		stockService:     inventoryapp.NewStockService(fixture.inventory),
 		dashboard: dashboardapp.New(dashboardapp.Sources{
 			Home:   householdapp.New(fixture.settings, fixture.settings),
-			Bins:   features.NewDashboardBins(binsapp.New(storedsettings.NewBinScheduleAdapter(fixture.settings), ical.BinCalendarParser{}, false, time.Now)),
+			Bins:   features.NewDashboardBins(binsapp.New(storedsettings.NewBinSchedule(fixture.settings), ical.BinCalendarParser{}, false, time.Now)),
 			Chores: features.NewDashboardChores(chores),
 			Meals:  features.NewDashboardMeals(meals),
 		}, time.Now),
@@ -102,16 +102,16 @@ func newAPIFixture(t *testing.T) apiFixture {
 }
 
 // request stops the test when the response has a different status.
-func (fixture apiFixture) request(t *testing.T, method, path, body string, status int) *httptest.ResponseRecorder {
+func (a apiFixture) request(t *testing.T, method, path, body string, status int) *httptest.ResponseRecorder {
 	t.Helper()
-	response := doRequest(t, fixture.router, method, path, body)
+	response := doRequest(t, a.router, method, path, body)
 	if response.Code != status {
 		t.Fatalf("%s %s: status %d, want %d: %s", method, path, response.Code, status, response.Body.String())
 	}
 	return response
 }
 
-func newTestUser(t *testing.T, users *sqlite.SQLiteUserRepository) userapp.User {
+func newTestUser(t *testing.T, users *sqlite.UserRepository) userapp.User {
 	t.Helper()
 	return assert.Must(users.Create(context.Background(), userapp.User{
 		OIDCSubject: "subject", Email: "member@example.com", Name: "Member", Role: userapp.RoleMember,

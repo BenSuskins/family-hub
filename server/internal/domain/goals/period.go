@@ -72,102 +72,102 @@ func startOfDay(day string, offset int, location *time.Location) time.Time {
 }
 
 // LastDay is the final calendar day of the period.
-func (period Period) LastDay() string {
-	return FormatDay(startOfDay(period.End, -1, time.UTC))
+func (p Period) LastDay() string {
+	return FormatDay(startOfDay(p.End, -1, time.UTC))
 }
 
-func (period Period) StartsAt(location *time.Location) time.Time {
-	return startOfDay(period.Start, 0, location)
+func (p Period) StartsAt(location *time.Location) time.Time {
+	return startOfDay(p.Start, 0, location)
 }
 
-func (period Period) EndsAt(location *time.Location) time.Time {
-	return startOfDay(period.End, 0, location)
+func (p Period) EndsAt(location *time.Location) time.Time {
+	return startOfDay(p.End, 0, location)
 }
 
 // ClosesAt is the end of the grace period, when the result becomes final.
-func (period Period) ClosesAt(location *time.Location) time.Time {
-	return startOfDay(period.End, GraceDays, location)
+func (p Period) ClosesAt(location *time.Location) time.Time {
+	return startOfDay(p.End, GraceDays, location)
 }
 
-func (period Period) Open(now time.Time, location *time.Location) bool {
-	return !now.Before(period.StartsAt(location)) && now.Before(period.ClosesAt(location))
+func (p Period) Open(now time.Time, location *time.Location) bool {
+	return !now.Before(p.StartsAt(location)) && now.Before(p.ClosesAt(location))
 }
 
-func (period Period) Current(now time.Time, location *time.Location) bool {
-	return !now.Before(period.StartsAt(location)) && now.Before(period.EndsAt(location))
+func (p Period) Current(now time.Time, location *time.Location) bool {
+	return !now.Before(p.StartsAt(location)) && now.Before(p.EndsAt(location))
 }
 
 // NewPeriod opens the period containing day.
-func (goal Goal) NewPeriod(identifier string, day time.Time) Period {
-	start, end := Bounds(goal.Cadence, day)
+func (g Goal) NewPeriod(identifier string, day time.Time) Period {
+	start, end := Bounds(g.Cadence, day)
 	state := Active
-	if goal.Paused {
+	if g.Paused {
 		state = Paused
 	}
-	return Period{ID: identifier, GoalID: goal.ID, Start: FormatDay(start), End: FormatDay(end), Target: goal.Target, StartValue: goal.StartValue, Progress: goal.StartValue, State: state}
+	return Period{ID: identifier, GoalID: g.ID, Start: FormatDay(start), End: FormatDay(end), Target: g.Target, StartValue: g.StartValue, Progress: g.StartValue, State: state}
 }
 
 // Recalculate derives progress and completion from the period's entries.
-func (period Period) Recalculate(measure Measure, now time.Time) Period {
-	progress := period.StartValue
+func (p Period) Recalculate(measure Measure, now time.Time) Period {
+	progress := p.StartValue
 	switch measure {
 	case Value:
-		if count := len(period.Entries); count > 0 {
-			progress = period.Entries[count-1].Amount
+		if count := len(p.Entries); count > 0 {
+			progress = p.Entries[count-1].Amount
 		}
 	case Count, Milestones, Done:
 		fallthrough
 	default:
 		progress = 0
-		for _, entry := range period.Entries {
+		for _, entry := range p.Entries {
 			progress += entry.Amount
 		}
 	}
 	// Remove noise from adding decimals, such as 0.1 + 0.2.
-	period.Progress = math.Round(progress*1e6) / 1e6
-	if period.reached() {
-		if period.State != Completed {
-			period.State = Completed
+	p.Progress = math.Round(progress*1e6) / 1e6
+	if p.reached() {
+		if p.State != Completed {
+			p.State = Completed
 			completed := now
-			period.CompletedAt = &completed
+			p.CompletedAt = &completed
 		}
-		return period
+		return p
 	}
-	if period.State == Completed {
-		period.State = Active
+	if p.State == Completed {
+		p.State = Active
 	}
-	period.CompletedAt = nil
-	return period
+	p.CompletedAt = nil
+	return p
 }
 
-func (period Period) reached() bool {
-	if period.Target < period.StartValue {
-		return period.Progress <= period.Target
+func (p Period) reached() bool {
+	if p.Target < p.StartValue {
+		return p.Progress <= p.Target
 	}
-	return period.Progress >= period.Target
+	return p.Progress >= p.Target
 }
 
 // Fraction is progress between 0 and 1, including for goals that count down.
-func (period Period) Fraction() float64 {
-	span := period.Target - period.StartValue
+func (p Period) Fraction() float64 {
+	span := p.Target - p.StartValue
 	if span == 0 {
 		return 0
 	}
-	return math.Max(0, math.Min(1, (period.Progress-period.StartValue)/span))
+	return math.Max(0, math.Min(1, (p.Progress-p.StartValue)/span))
 }
 
 // Advance closes periods whose grace period has passed and opens the ones that
 // have started since. It returns the goal and the periods that changed.
-func (goal Goal) Advance(now time.Time, location *time.Location, newID func() string) (Goal, []Period) {
-	if len(goal.Periods) == 0 || goal.Archived {
-		return goal, nil
+func (g Goal) Advance(now time.Time, location *time.Location, newID func() string) (Goal, []Period) {
+	if len(g.Periods) == 0 || g.Archived {
+		return g, nil
 	}
-	periods := append([]Period(nil), goal.Periods...)
+	periods := append([]Period(nil), g.Periods...)
 	changed := map[int]bool{}
-	if goal.Repeating {
+	if g.Repeating {
 		for !now.Before(periods[len(periods)-1].EndsAt(location)) {
 			next := parseDay(periods[len(periods)-1].End)
-			periods = append(periods, goal.NewPeriod(newID(), next))
+			periods = append(periods, g.NewPeriod(newID(), next))
 			changed[len(periods)-1] = true
 		}
 	}
@@ -177,21 +177,21 @@ func (goal Goal) Advance(now time.Time, location *time.Location, newID func() st
 			changed[index] = true
 		}
 	}
-	goal.Periods = periods
+	g.Periods = periods
 	result := make([]Period, 0, len(changed))
 	for index, period := range periods {
 		if changed[index] {
 			result = append(result, period)
 		}
 	}
-	return goal, result
+	return g, result
 }
 
 // Streak counts completed periods in a row. Paused periods and periods that are
 // still open do not break it.
-func (goal Goal) Streak() (current, best int) {
+func (g Goal) Streak() (current, best int) {
 	run := 0
-	for _, period := range goal.Periods {
+	for _, period := range g.Periods {
 		switch period.State {
 		case Completed:
 			run++
@@ -223,7 +223,7 @@ type Pace struct {
 
 // PaceAt compares progress with the time elapsed. Small differences count as on
 // track, so a goal of three runs a week does not nag on Tuesday.
-func (goal Goal) PaceAt(period Period, now time.Time, location *time.Location) Pace {
+func (g Goal) PaceAt(period Period, now time.Time, location *time.Location) Pace {
 	starts, ends := period.StartsAt(location), period.EndsAt(location)
 	pace := Pace{Status: PaceOnTrack, Remaining: math.Abs(period.Target - period.Progress)}
 	if now.Before(ends) {
@@ -232,7 +232,7 @@ func (goal Goal) PaceAt(period Period, now time.Time, location *time.Location) P
 	if period.reached() {
 		return Pace{Status: PaceComplete, DaysLeft: pace.DaysLeft}
 	}
-	if goal.Measure != Count && goal.Measure != Value || now.Before(starts) {
+	if g.Measure != Count && g.Measure != Value || now.Before(starts) {
 		return pace
 	}
 	elapsed := math.Min(1, float64(now.Sub(starts))/float64(ends.Sub(starts)))
@@ -243,7 +243,7 @@ func (goal Goal) PaceAt(period Period, now time.Time, location *time.Location) P
 	}
 	pace.Delta = achieved - elapsed*span
 	tolerance := span * 0.05
-	if goal.Measure == Count {
+	if g.Measure == Count {
 		tolerance = math.Max(1, tolerance)
 	}
 	if pace.Delta >= tolerance {
@@ -267,12 +267,12 @@ func DefaultPreferences() Preferences {
 	return Preferences{CheckInEnabled: true, CheckInWeekday: 1, CheckInTime: "18:00", NotifyWhenAssigned: true}
 }
 
-func (preferences Preferences) Validate() error {
-	parsed, err := time.Parse("15:04", preferences.CheckInTime)
-	if err != nil || parsed.Format("15:04") != preferences.CheckInTime {
+func (p Preferences) Validate() error {
+	parsed, err := time.Parse("15:04", p.CheckInTime)
+	if err != nil || parsed.Format("15:04") != p.CheckInTime {
 		return invalid("check-in time must use HH:mm")
 	}
-	if preferences.CheckInWeekday < 1 || preferences.CheckInWeekday > 7 {
+	if p.CheckInWeekday < 1 || p.CheckInWeekday > 7 {
 		return invalid("check-in weekday must be 1 to 7")
 	}
 	return nil

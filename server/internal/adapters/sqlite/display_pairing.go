@@ -16,22 +16,22 @@ import (
 
 var defaultDisplaySections = []string{"calendar", "meals", "chores", "weather", "departures", "trains", "bins", "shopping", "inventory"}
 
-type SQLiteDisplayPairingRepository struct{ database *sql.DB }
+type DisplayPairingRepository struct{ database *sql.DB }
 
-func NewDisplayPairingRepository(database *sql.DB) *SQLiteDisplayPairingRepository {
-	return &SQLiteDisplayPairingRepository{database: database}
+func NewDisplayPairingRepository(database *sql.DB) *DisplayPairingRepository {
+	return &DisplayPairingRepository{database: database}
 }
 
-func (repository *SQLiteDisplayPairingRepository) CreateChallenge(ctx context.Context, id, secretHash string, expiresAt time.Time) error {
-	_, err := repository.database.ExecContext(ctx, `INSERT INTO display_pairing_challenges (id,secret_hash,expires_at) VALUES (?,?,?)`, id, secretHash, expiresAt)
+func (d *DisplayPairingRepository) CreateChallenge(ctx context.Context, id, secretHash string, expiresAt time.Time) error {
+	_, err := d.database.ExecContext(ctx, `INSERT INTO display_pairing_challenges (id,secret_hash,expires_at) VALUES (?,?,?)`, id, secretHash, expiresAt)
 	if err != nil {
 		return fmt.Errorf("creating display pairing challenge: %w", err)
 	}
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) ApproveChallenge(ctx context.Context, id, secretHash, name, userID string) error {
-	result, err := repository.database.ExecContext(ctx, `UPDATE display_pairing_challenges SET status='approved',display_name=?,approved_by_user_id=? WHERE id=? AND secret_hash=? AND status='pending' AND expires_at>CURRENT_TIMESTAMP`, name, userID, id, secretHash)
+func (d *DisplayPairingRepository) ApproveChallenge(ctx context.Context, id, secretHash, name, userID string) error {
+	result, err := d.database.ExecContext(ctx, `UPDATE display_pairing_challenges SET status='approved',display_name=?,approved_by_user_id=? WHERE id=? AND secret_hash=? AND status='pending' AND expires_at>CURRENT_TIMESTAMP`, name, userID, id, secretHash)
 	if err != nil {
 		return fmt.Errorf("approving display pairing challenge: %w", err)
 	}
@@ -45,8 +45,8 @@ func (repository *SQLiteDisplayPairingRepository) ApproveChallenge(ctx context.C
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Context, identifier, secretHash string, tokenHash string) error {
-	transaction, err := repository.database.BeginTx(ctx, nil)
+func (d *DisplayPairingRepository) ClaimChallenge(ctx context.Context, identifier, secretHash string, tokenHash string) error {
+	transaction, err := d.database.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning display claim: %w", err)
 	}
@@ -84,8 +84,8 @@ func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Con
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) List(ctx context.Context) ([]displayapp.Display, error) {
-	rows, err := repository.database.QueryContext(ctx, `SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays ORDER BY created_at DESC`)
+func (d *DisplayPairingRepository) List(ctx context.Context) ([]displayapp.Display, error) {
+	rows, err := d.database.QueryContext(ctx, `SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("listing paired displays: %w", err)
 	}
@@ -116,8 +116,8 @@ func (repository *SQLiteDisplayPairingRepository) List(ctx context.Context) ([]d
 	return displays, nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) UpdateDetails(ctx context.Context, id, name string) error {
-	result, err := repository.database.ExecContext(ctx, `UPDATE paired_displays SET name=? WHERE id=?`, name, id)
+func (d *DisplayPairingRepository) UpdateDetails(ctx context.Context, id, name string) error {
+	result, err := d.database.ExecContext(ctx, `UPDATE paired_displays SET name=? WHERE id=?`, name, id)
 	if err != nil {
 		return fmt.Errorf("updating display name: %w", err)
 	}
@@ -131,12 +131,12 @@ func (repository *SQLiteDisplayPairingRepository) UpdateDetails(ctx context.Cont
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) UpdateCommutePreferences(ctx context.Context, id string, preferences displayapp.CommutePreferences) error {
+func (d *DisplayPairingRepository) UpdateCommutePreferences(ctx context.Context, id string, preferences displayapp.CommutePreferences) error {
 	encoded, err := json.Marshal(commuteRecordFor(preferences))
 	if err != nil {
 		return fmt.Errorf("encoding display commute settings: %w", err)
 	}
-	result, err := repository.database.ExecContext(ctx, `UPDATE paired_displays SET commute_preferences=? WHERE id=?`, string(encoded), id)
+	result, err := d.database.ExecContext(ctx, `UPDATE paired_displays SET commute_preferences=? WHERE id=?`, string(encoded), id)
 	if err != nil {
 		return fmt.Errorf("updating display commute settings: %w", err)
 	}
@@ -150,12 +150,12 @@ func (repository *SQLiteDisplayPairingRepository) UpdateCommutePreferences(ctx c
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) UpdateSections(ctx context.Context, id string, sections []string) error {
+func (d *DisplayPairingRepository) UpdateSections(ctx context.Context, id string, sections []string) error {
 	encoded, err := json.Marshal(sections)
 	if err != nil {
 		return fmt.Errorf("encoding display sections: %w", err)
 	}
-	result, err := repository.database.ExecContext(ctx, `UPDATE paired_displays SET enabled_sections=? WHERE id=?`, string(encoded), id)
+	result, err := d.database.ExecContext(ctx, `UPDATE paired_displays SET enabled_sections=? WHERE id=?`, string(encoded), id)
 	if err != nil {
 		return fmt.Errorf("updating display sections: %w", err)
 	}
@@ -169,19 +169,19 @@ func (repository *SQLiteDisplayPairingRepository) UpdateSections(ctx context.Con
 	return nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) FindByTokenID(ctx context.Context, tokenID string) (displayapp.Display, error) {
-	return repository.find(ctx, `WHERE api_token_id=?`, tokenID)
+func (d *DisplayPairingRepository) FindByTokenID(ctx context.Context, tokenID string) (displayapp.Display, error) {
+	return d.find(ctx, `WHERE api_token_id=?`, tokenID)
 }
 
-func (repository *SQLiteDisplayPairingRepository) FindByID(ctx context.Context, id string) (displayapp.Display, error) {
-	return repository.find(ctx, `WHERE id=?`, id)
+func (d *DisplayPairingRepository) FindByID(ctx context.Context, id string) (displayapp.Display, error) {
+	return d.find(ctx, `WHERE id=?`, id)
 }
 
-func (repository *SQLiteDisplayPairingRepository) find(ctx context.Context, where string, value string) (displayapp.Display, error) {
+func (d *DisplayPairingRepository) find(ctx context.Context, where string, value string) (displayapp.Display, error) {
 	var display displayapp.Display
 	var sections string
 	var commute string
-	err := repository.database.QueryRowContext(ctx, `SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays `+where, value).Scan(&display.ID, &display.Name, &display.PairedByUserID, &display.CreatedAt, &sections, &commute)
+	err := d.database.QueryRowContext(ctx, `SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays `+where, value).Scan(&display.ID, &display.Name, &display.PairedByUserID, &display.CreatedAt, &sections, &commute)
 	if errors.Is(err, sql.ErrNoRows) {
 		return displayapp.Display{}, displayapp.ErrDisplayNotFound
 	}
@@ -199,8 +199,8 @@ func (repository *SQLiteDisplayPairingRepository) find(ctx context.Context, wher
 	return display, nil
 }
 
-func (repository *SQLiteDisplayPairingRepository) Revoke(ctx context.Context, identifier string) error {
-	transaction, err := repository.database.BeginTx(ctx, nil)
+func (d *DisplayPairingRepository) Revoke(ctx context.Context, identifier string) error {
+	transaction, err := d.database.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning display revocation: %w", err)
 	}

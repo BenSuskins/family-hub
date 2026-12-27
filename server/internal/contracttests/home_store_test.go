@@ -23,19 +23,19 @@ type homeContractFake struct {
 	found bool
 }
 
-func (fake *homeContractFake) LoadHome(ctx context.Context, defaults domain.Home) (domain.Home, error) {
+func (h *homeContractFake) LoadHome(ctx context.Context, defaults domain.Home) (domain.Home, error) {
 	if err := ctx.Err(); err != nil {
 		return defaults, err
 	}
-	if !fake.found {
+	if !h.found {
 		return defaults, nil
 	}
 	record := homeContractRecord{defaults.Latitude, defaults.Longitude, defaults.Timezone, defaults.ArrivalMarginMinutes}
-	err := json.Unmarshal([]byte(fake.value), &record)
+	err := json.Unmarshal([]byte(h.value), &record)
 	return domain.Home{Latitude: record.Latitude, Longitude: record.Longitude, Timezone: record.Timezone, ArrivalMarginMinutes: record.ArrivalMarginMinutes}, err
 }
 
-func (fake *homeContractFake) SaveHome(ctx context.Context, home domain.Home) error {
+func (h *homeContractFake) SaveHome(ctx context.Context, home domain.Home) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -43,8 +43,8 @@ func (fake *homeContractFake) SaveHome(ctx context.Context, home domain.Home) er
 	if err != nil {
 		return err
 	}
-	fake.value = string(data)
-	fake.found = true
+	h.value = string(data)
+	h.found = true
 	return nil
 }
 

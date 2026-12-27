@@ -15,18 +15,18 @@ import (
 	"github.com/bensuskins/family-hub/internal/cleanup"
 )
 
-type ICalAdapter struct{ client *http.Client }
+type Feed struct{ client *http.Client }
 
-func NewICalAdapter(client *http.Client) *ICalAdapter {
+func NewFeed(client *http.Client) *Feed {
 	if client == nil {
 		client = safehttp.NewClient(10 * time.Second)
 	}
-	return &ICalAdapter{client: client}
+	return &Feed{client: client}
 }
 
 const maxICalBodyBytes = 10 * 1024 * 1024
 
-func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, error) {
+func (f *Feed) Fetch(ctx context.Context, rawURL string) (string, error) {
 	if err := safehttp.ValidateExternalURL(ctx, rawURL); err != nil {
 		return "", fmt.Errorf("blocked URL: %w", err)
 	}
@@ -35,7 +35,7 @@ func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, e
 	if err != nil {
 		return "", fmt.Errorf("http get: %w", err)
 	}
-	resp, err := fetcher.client.Do(request)
+	resp, err := f.client.Do(request)
 	if err != nil {
 		return "", fmt.Errorf("http get: %w", err)
 	}
@@ -54,7 +54,7 @@ func (fetcher *ICalAdapter) Fetch(ctx context.Context, rawURL string) (string, e
 
 // Parse returns the feed's events, with repeating events worked out for the
 // period from start to end. Other events are returned whatever their dates.
-func (fetcher *ICalAdapter) Parse(data string, subscriptionID string, subscriptionColor string, start, end time.Time) ([]calendarapp.Event, error) {
+func (f *Feed) Parse(data string, subscriptionID string, subscriptionColor string, start, end time.Time) ([]calendarapp.Event, error) {
 	cal, err := ical.ParseCalendar(strings.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("parsing ical: %w", err)

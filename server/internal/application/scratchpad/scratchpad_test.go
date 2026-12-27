@@ -11,10 +11,10 @@ import (
 
 type scratchpadFake struct{ value domain.Snapshot }
 
-func (fake *scratchpadFake) Get(context.Context) (domain.Snapshot, error) { return fake.value, nil }
-func (fake *scratchpadFake) Save(_ context.Context, strokes []domain.Stroke, _ string) (domain.Snapshot, error) {
-	fake.value.Strokes = strokes
-	return fake.value, nil
+func (s *scratchpadFake) Get(context.Context) (domain.Snapshot, error) { return s.value, nil }
+func (s *scratchpadFake) Save(_ context.Context, strokes []domain.Stroke, _ string) (domain.Snapshot, error) {
+	s.value.Strokes = strokes
+	return s.value, nil
 }
 
 func TestScratchpadSnapshotsDoNotShareMutablePoints(t *testing.T) {

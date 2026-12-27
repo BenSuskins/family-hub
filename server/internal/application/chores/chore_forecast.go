@@ -8,13 +8,13 @@ import (
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 )
 
-func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time) ([]Chore, error) {
+func (s *Service) Forecast(ctx context.Context, start, end time.Time) ([]Chore, error) {
 	result := []Chore{}
-	now, err := service.householdNow(ctx)
+	now, err := s.householdNow(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+	tasks, err := s.choreRepo.FindAll(ctx, Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 	if err != nil {
 		return nil, err
 	}
@@ -22,7 +22,7 @@ func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time)
 		if task.RecurOnComplete || task.RecurrenceType == choredomain.RecurrenceNone || task.DueDate == nil {
 			continue
 		}
-		forecasts, err := service.forecastTask(ctx, task, now, start, end)
+		forecasts, err := s.forecastTask(ctx, task, now, start, end)
 		if err != nil {
 			return nil, err
 		}
@@ -31,20 +31,20 @@ func (service *ChoreService) Forecast(ctx context.Context, start, end time.Time)
 	return result, nil
 }
 
-func (service *ChoreService) forecastTask(ctx context.Context, task Chore, now, start, end time.Time) ([]Chore, error) {
-	candidates, err := service.findCandidates(ctx, task.ID, service.loadSeries(ctx, task.SeriesID))
+func (s *Service) forecastTask(ctx context.Context, task Chore, now, start, end time.Time) ([]Chore, error) {
+	candidates, err := s.findCandidates(ctx, task.ID, s.loadSeries(ctx, task.SeriesID))
 	if err != nil {
 		return nil, err
 	}
-	remaining, err := service.remainingOccurrences(ctx, task)
+	remaining, err := s.remainingOccurrences(ctx, task)
 	if err != nil {
 		return nil, err
 	}
-	date, err := service.nextTaskDate(task, now)
+	date, err := s.nextTaskDate(task, now)
 	if err != nil {
 		return nil, err
 	}
-	config, err := service.parseRecurrence(task.RecurrenceValue)
+	config, err := s.parseRecurrence(task.RecurrenceValue)
 	if err != nil {
 		return nil, err
 	}
@@ -72,11 +72,11 @@ func (service *ChoreService) forecastTask(ctx context.Context, task Chore, now, 
 	return forecasts, nil
 }
 
-func (service *ChoreService) remainingOccurrences(ctx context.Context, task Chore) (int, error) {
+func (s *Service) remainingOccurrences(ctx context.Context, task Chore) (int, error) {
 	if task.RecurrenceCount == nil || task.SeriesID == nil {
 		return choredomain.MaxExpansionIterations, nil
 	}
-	count, err := service.choreRepo.CountBySeries(ctx, *task.SeriesID)
+	count, err := s.choreRepo.CountBySeries(ctx, *task.SeriesID)
 	if err != nil {
 		return 0, err
 	}
@@ -103,10 +103,10 @@ func forecastChore(task Chore, date *time.Time, owner *string) Chore {
 	return forecast
 }
 
-func (service *ChoreService) DueTasks(ctx context.Context, now time.Time) (today, overdue []Chore, err error) {
+func (s *Service) DueTasks(ctx context.Context, now time.Time) (today, overdue []Chore, err error) {
 	today = []Chore{}
 	overdue = []Chore{}
-	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+	tasks, err := s.choreRepo.FindAll(ctx, Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 	if err != nil {
 		return nil, nil, err
 	}

@@ -12,19 +12,19 @@ import (
 
 type householdSettingsFake struct{ values map[string]string }
 
-func (fake *householdSettingsFake) Load(ctx context.Context, key string) (string, bool, error) {
+func (h *householdSettingsFake) Load(ctx context.Context, key string) (string, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return "", false, err
 	}
-	value, found := fake.values[key]
+	value, found := h.values[key]
 	return value, found, nil
 }
 
-func (fake *householdSettingsFake) Set(ctx context.Context, key, value string) error {
+func (h *householdSettingsFake) Set(ctx context.Context, key, value string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	fake.values[key] = value
+	h.values[key] = value
 	return nil
 }
 

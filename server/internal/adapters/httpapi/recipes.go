@@ -12,8 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (handler *APIHandler) ListRecipes(writer http.ResponseWriter, request *http.Request) {
-	items, err := handler.recipes.List(request.Context())
+func (a *APIHandler) ListRecipes(writer http.ResponseWriter, request *http.Request) {
+	items, err := a.recipes.List(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load recipes", err)
 		return
@@ -25,8 +25,8 @@ func (handler *APIHandler) ListRecipes(writer http.ResponseWriter, request *http
 	writeJSON(writer, http.StatusOK, responses)
 }
 
-func (handler *APIHandler) GetRecipe(writer http.ResponseWriter, request *http.Request) {
-	item, err := handler.recipes.Detail(request.Context(), chi.URLParam(request, "id"))
+func (a *APIHandler) GetRecipe(writer http.ResponseWriter, request *http.Request) {
+	item, err := a.recipes.Detail(request.Context(), chi.URLParam(request, "id"))
 	if err != nil {
 		if errors.Is(err, recipeapp.ErrNotFound) {
 			writeJSONError(writer, http.StatusNotFound, "recipe not found")
@@ -38,9 +38,9 @@ func (handler *APIHandler) GetRecipe(writer http.ResponseWriter, request *http.R
 	writeJSON(writer, http.StatusOK, mapRecipeResponse(item))
 }
 
-func (handler *APIHandler) CreateRecipe(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) CreateRecipe(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	user := middleware.GetUser(ctx)
+	user := middleware.User(ctx)
 
 	var body recipeRequest
 	if !decodeJSONBody(writer, request, &body) {
@@ -52,7 +52,7 @@ func (handler *APIHandler) CreateRecipe(writer http.ResponseWriter, request *htt
 	}
 	recipe := body.recipe()
 	recipe.CreatedByUserID = user.ID
-	created, err := handler.recipes.Create(ctx, recipe, body.ImageData)
+	created, err := a.recipes.Create(ctx, recipe, body.ImageData)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to create recipe", err)
 		return
@@ -63,7 +63,7 @@ func (handler *APIHandler) CreateRecipe(writer http.ResponseWriter, request *htt
 	writeJSON(writer, http.StatusCreated, mapRecipeResponse(created.Recipe))
 }
 
-func (handler *APIHandler) ExtractRecipe(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ExtractRecipe(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		URL string `json:"url"`
 	}
@@ -75,7 +75,7 @@ func (handler *APIHandler) ExtractRecipe(writer http.ResponseWriter, request *ht
 		return
 	}
 
-	recipe, err := handler.recipeExtractor.Import(request.Context(), body.URL)
+	recipe, err := a.recipeExtractor.Import(request.Context(), body.URL)
 	if err != nil {
 		slog.Error("extracting recipe", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusUnprocessableEntity, "error_type", fmt.Sprintf("%T", err))
 		writeJSONError(writer, http.StatusUnprocessableEntity, "failed to extract recipe from URL")
@@ -93,10 +93,10 @@ func (handler *APIHandler) ExtractRecipe(writer http.ResponseWriter, request *ht
 	}{recipe.Title, recipe.Ingredients, recipe.Steps, recipe.PrepTime, recipe.CookTime, recipe.Servings, recipe.ImageURL})
 }
 
-func (handler *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	recipeID := chi.URLParam(request, "id")
-	existing, err := handler.recipes.PrepareUpdate(ctx, recipeID)
+	existing, err := a.recipes.PrepareUpdate(ctx, recipeID)
 	if err != nil {
 		if errors.Is(err, recipeapp.ErrNotFound) {
 			writeJSONError(writer, http.StatusNotFound, "recipe not found")
@@ -113,7 +113,7 @@ func (handler *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *htt
 		writeJSONError(writer, http.StatusBadRequest, "title is required")
 		return
 	}
-	updated, err := handler.recipes.Update(ctx, existing, body.recipe(), body.ImageData)
+	updated, err := a.recipes.Update(ctx, existing, body.recipe(), body.ImageData)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to update recipe", err)
 		return
@@ -132,8 +132,8 @@ func (handler *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *htt
 	writeJSON(writer, http.StatusOK, response)
 }
 
-func (handler *APIHandler) DeleteRecipe(writer http.ResponseWriter, request *http.Request) {
-	result, err := handler.recipes.Delete(request.Context(), chi.URLParam(request, "id"))
+func (a *APIHandler) DeleteRecipe(writer http.ResponseWriter, request *http.Request) {
+	result, err := a.recipes.Delete(request.Context(), chi.URLParam(request, "id"))
 	if result.MealUnlinkError != nil {
 		slog.Error("clearing recipe from meal plans via API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusNoContent, "error", result.MealUnlinkError)
 	}

@@ -130,7 +130,7 @@ func TestExchangeTokenForWebDoesNotRevokeIOSToken(t *testing.T) {
 		assert.Write(t, writer, `{"sub":"web-login-subject","email":"web@example.com","name":"Web User"}`)
 	}))
 	defer identity.Close()
-	handler := &APIHandler{users: userapp.New(userRepo), tokens: identityapp.NewTokenAdministration(tokenRepo, credentials.NewSecret, credentials.Hash), identity: identityapp.New(oidc.NewOIDCProvider(identity.URL, nil), userRepo, tokenRepo, credentials.NewSecret, credentials.Hash), clientID: "web-client", oidcIssuer: "https://identity.example"}
+	handler := &APIHandler{users: userapp.New(userRepo), tokens: identityapp.NewTokenAdministration(tokenRepo, credentials.NewSecret, credentials.Hash), identity: identityapp.New(oidc.NewProvider(identity.URL, nil), userRepo, tokenRepo, credentials.NewSecret, credentials.Hash), clientID: "web-client", oidcIssuer: "https://identity.example"}
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/exchange?client=web", nil)
 	request.Header.Set("Authorization", "Bearer oidc-token")
 	response := httptest.NewRecorder()

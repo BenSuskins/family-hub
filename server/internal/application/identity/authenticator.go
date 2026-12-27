@@ -28,8 +28,8 @@ func NewAuthenticator(tokens TokenFinder, hash func(string) string, now func() t
 	return &Authenticator{tokens: tokens, hash: hash, now: now}
 }
 
-func (authenticator *Authenticator) Authenticate(ctx context.Context, secret, scope string) (TokenRecord, error) {
-	token, err := authenticator.tokens.FindByTokenHash(ctx, authenticator.hash(secret))
+func (a *Authenticator) Authenticate(ctx context.Context, secret, scope string) (TokenRecord, error) {
+	token, err := a.tokens.FindByTokenHash(ctx, a.hash(secret))
 	if errors.Is(err, ErrTokenNotFound) {
 		return TokenRecord{}, ErrTokenRejected
 	}
@@ -39,7 +39,7 @@ func (authenticator *Authenticator) Authenticate(ctx context.Context, secret, sc
 	if token.Scope != scope {
 		return TokenRecord{}, ErrTokenRejected
 	}
-	if token.ExpiresAt != nil && token.ExpiresAt.Before(authenticator.now()) {
+	if token.ExpiresAt != nil && token.ExpiresAt.Before(a.now()) {
 		return TokenRecord{}, ErrTokenRejected
 	}
 	return token, nil

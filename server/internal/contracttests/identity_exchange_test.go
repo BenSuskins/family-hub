@@ -14,20 +14,20 @@ import (
 
 type identityProviderFake struct{ subject string }
 
-func (p *identityProviderFake) UserInfo(context.Context, string) (app.UserInfo, error) {
-	return app.UserInfo{Subject: p.subject, Email: p.subject + "@example.com", Name: p.subject}, nil
+func (i *identityProviderFake) UserInfo(context.Context, string) (app.UserInfo, error) {
+	return app.UserInfo{Subject: i.subject, Email: i.subject + "@example.com", Name: i.subject}, nil
 }
 
 type identityUsersFake struct{ users map[string]app.User }
 
-func (s *identityUsersFake) LookupIdentityUser(_ context.Context, subject string) (app.User, bool, error) {
-	user, ok := s.users[subject]
+func (i *identityUsersFake) LookupIdentityUser(_ context.Context, subject string) (app.User, bool, error) {
+	user, ok := i.users[subject]
 	return user, ok, nil
 }
-func (s *identityUsersFake) Count(context.Context) (int, error) { return len(s.users), nil }
-func (s *identityUsersFake) CreateIdentityUser(_ context.Context, user app.User) (app.User, error) {
+func (i *identityUsersFake) Count(context.Context) (int, error) { return len(i.users), nil }
+func (i *identityUsersFake) CreateIdentityUser(_ context.Context, user app.User) (app.User, error) {
 	user.ID = user.OIDCSubject
-	s.users[user.OIDCSubject] = user
+	i.users[user.OIDCSubject] = user
 	return user, nil
 }
 
@@ -36,9 +36,9 @@ type identityTokensFake struct {
 	next   int
 }
 
-func (s *identityTokensFake) FindByUserIDAndName(_ context.Context, user, name string) ([]app.TokenRecord, error) {
+func (i *identityTokensFake) FindByUserIDAndName(_ context.Context, user, name string) ([]app.TokenRecord, error) {
 	var result []app.TokenRecord
-	for _, token := range s.tokens {
+	for _, token := range i.tokens {
 		if token.CreatedByUserID == user && token.Name == name {
 			result = append(result, token)
 		}
@@ -46,20 +46,20 @@ func (s *identityTokensFake) FindByUserIDAndName(_ context.Context, user, name s
 	return result, nil
 }
 
-func (s *identityTokensFake) Delete(_ context.Context, id string) error {
-	for i, token := range s.tokens {
+func (i *identityTokensFake) Delete(_ context.Context, id string) error {
+	for index, token := range i.tokens {
 		if token.ID == id {
-			s.tokens = append(s.tokens[:i], s.tokens[i+1:]...)
+			i.tokens = append(i.tokens[:index], i.tokens[index+1:]...)
 			break
 		}
 	}
 	return nil
 }
 
-func (s *identityTokensFake) Create(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
-	s.next++
-	token.ID = fmt.Sprint(s.next)
-	s.tokens = append(s.tokens, token)
+func (i *identityTokensFake) Create(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
+	i.next++
+	token.ID = fmt.Sprint(i.next)
+	i.tokens = append(i.tokens, token)
 	return token, nil
 }
 

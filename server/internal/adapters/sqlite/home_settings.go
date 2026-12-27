@@ -18,12 +18,12 @@ func homeRecordFor(home domain.Home) homeRecord {
 	return homeRecord{home.Latitude, home.Longitude, home.Timezone, home.ArrivalMarginMinutes}
 }
 
-func (record homeRecord) home() domain.Home {
-	return domain.Home{Latitude: record.Latitude, Longitude: record.Longitude, Timezone: record.Timezone, ArrivalMarginMinutes: record.ArrivalMarginMinutes}
+func (h homeRecord) home() domain.Home {
+	return domain.Home{Latitude: h.Latitude, Longitude: h.Longitude, Timezone: h.Timezone, ArrivalMarginMinutes: h.ArrivalMarginMinutes}
 }
 
-func (repository *SQLiteSettingsRepository) LoadHome(ctx context.Context, defaults domain.Home) (domain.Home, error) {
-	value, found, err := repository.Load(ctx, "home_info")
+func (s *SettingsRepository) LoadHome(ctx context.Context, defaults domain.Home) (domain.Home, error) {
+	value, found, err := s.Load(ctx, "home_info")
 	if err != nil || !found {
 		return defaults, err
 	}
@@ -32,10 +32,10 @@ func (repository *SQLiteSettingsRepository) LoadHome(ctx context.Context, defaul
 	return record.home(), err
 }
 
-func (repository *SQLiteSettingsRepository) SaveHome(ctx context.Context, home domain.Home) error {
+func (s *SettingsRepository) SaveHome(ctx context.Context, home domain.Home) error {
 	value, err := json.Marshal(homeRecordFor(home))
 	if err != nil {
 		return err
 	}
-	return repository.Set(ctx, "home_info", string(value))
+	return s.Set(ctx, "home_info", string(value))
 }

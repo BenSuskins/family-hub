@@ -37,8 +37,8 @@ func New(store Store, newID func() string, now func() time.Time) *Service {
 	return &Service{store: store, newID: newID, now: now}
 }
 
-func (service *Service) List(ctx context.Context) ([]domain.Item, error) {
-	items, err := service.store.FindAll(ctx)
+func (s *Service) List(ctx context.Context) ([]domain.Item, error) {
+	items, err := s.store.FindAll(ctx)
 	if err != nil || items == nil {
 		return items, err
 	}
@@ -49,14 +49,14 @@ func (service *Service) List(ctx context.Context) ([]domain.Item, error) {
 	return result, nil
 }
 
-func (service *Service) Create(ctx context.Context, name string, inventoryID *string) (domain.Item, error) {
+func (s *Service) Create(ctx context.Context, name string, inventoryID *string) (domain.Item, error) {
 	inventoryID = copyString(inventoryID)
 	normalized, err := domain.NormalizeName(name)
 	if err != nil {
 		return domain.Item{}, err
 	}
 	var item domain.Item
-	err = service.store.Transact(ctx, func(transaction Transaction) (bool, error) {
+	err = s.store.Transact(ctx, func(transaction Transaction) (bool, error) {
 		existing, found, err := findActive(ctx, transaction, inventoryID)
 		if err != nil {
 			return false, err
@@ -65,7 +65,7 @@ func (service *Service) Create(ctx context.Context, name string, inventoryID *st
 			item = copyItem(existing)
 			return false, nil
 		}
-		aggregate, err := domain.New(service.newID(), normalized, inventoryID)
+		aggregate, err := domain.New(s.newID(), normalized, inventoryID)
 		if err != nil {
 			return false, err
 		}
@@ -85,9 +85,9 @@ func findActive(ctx context.Context, transaction Transaction, inventoryID *strin
 	return transaction.FindActive(ctx, *inventoryID)
 }
 
-func (service *Service) Update(ctx context.Context, identifier string, change domain.Change) (domain.Item, error) {
+func (s *Service) Update(ctx context.Context, identifier string, change domain.Change) (domain.Item, error) {
 	var item domain.Item
-	err := service.store.Transact(ctx, func(transaction Transaction) (bool, error) {
+	err := s.store.Transact(ctx, func(transaction Transaction) (bool, error) {
 		var err error
 		aggregate, err := transaction.Find(ctx, identifier)
 		item = aggregate.Snapshot()
@@ -95,7 +95,7 @@ func (service *Service) Update(ctx context.Context, identifier string, change do
 			return false, err
 		}
 		var createPurchase bool
-		aggregate, createPurchase, err = aggregate.Change(change, service.newID())
+		aggregate, createPurchase, err = aggregate.Change(change, s.newID())
 		item = aggregate.Snapshot()
 		if err != nil {
 			return false, err
@@ -114,19 +114,19 @@ func (service *Service) Update(ctx context.Context, identifier string, change do
 	return copyItem(item), err
 }
 
-func (service *Service) Delete(ctx context.Context, id string) error {
-	return service.store.Delete(ctx, id)
+func (s *Service) Delete(ctx context.Context, id string) error {
+	return s.store.Delete(ctx, id)
 }
 
-func (service *Service) ClearPurchased(ctx context.Context) error {
-	return service.store.ClearPurchased(ctx)
+func (s *Service) ClearPurchased(ctx context.Context) error {
+	return s.store.ClearPurchased(ctx)
 }
 
-func (service *Service) Restock(ctx context.Context, identifier string, request domain.Restock) (domain.Item, error) {
+func (s *Service) Restock(ctx context.Context, identifier string, request domain.Restock) (domain.Item, error) {
 	request.Quantity = copyInt(request.Quantity)
 	request.Level = copyInt(request.Level)
 	var item domain.Item
-	err := service.store.Transact(ctx, func(transaction Transaction) (bool, error) {
+	err := s.store.Transact(ctx, func(transaction Transaction) (bool, error) {
 		var err error
 		aggregate, err := transaction.Find(ctx, identifier)
 		item = aggregate.Snapshot()
@@ -137,7 +137,7 @@ func (service *Service) Restock(ctx context.Context, identifier string, request 
 		if err != nil || already {
 			return false, err
 		}
-		if err = service.applyRestock(ctx, transaction, item, request); err != nil {
+		if err = s.applyRestock(ctx, transaction, item, request); err != nil {
 			return false, err
 		}
 		aggregate, err = aggregate.Restocked(request)
@@ -150,7 +150,7 @@ func (service *Service) Restock(ctx context.Context, identifier string, request 
 	return copyItem(item), err
 }
 
-func (service *Service) applyRestock(ctx context.Context, transaction Transaction, item domain.Item, request domain.Restock) error {
+func (s *Service) applyRestock(ctx context.Context, transaction Transaction, item domain.Item, request domain.Restock) error {
 	mode, err := transaction.Inventory().TrackingMode(ctx, *item.InventoryItemID)
 	if err != nil {
 		return err
@@ -158,10 +158,10 @@ func (service *Service) applyRestock(ctx context.Context, transaction Transactio
 	if err := domain.ValidateRestock(mode, request); err != nil {
 		return err
 	}
-	if err := transaction.Inventory().ApplyRestock(ctx, *item.InventoryItemID, mode, request.Quantity, request.Level, service.now()); err != nil {
+	if err := transaction.Inventory().ApplyRestock(ctx, *item.InventoryItemID, mode, request.Quantity, request.Level, s.now()); err != nil {
 		return err
 	}
-	claimed, err := transaction.Claim(ctx, request.PurchaseID, service.now())
+	claimed, err := transaction.Claim(ctx, request.PurchaseID, s.now())
 	if err != nil {
 		return err
 	}

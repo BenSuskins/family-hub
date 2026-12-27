@@ -16,8 +16,8 @@ func NewCalendarLocation(settings Store) CalendarLocation {
 	return CalendarLocation{settings: settings}
 }
 
-func (adapter CalendarLocation) Location(ctx context.Context) (*time.Location, error) {
-	name, err := homeTimezone(ctx, adapter.settings)
+func (c CalendarLocation) Location(ctx context.Context) (*time.Location, error) {
+	name, err := homeTimezone(ctx, c.settings)
 	if errors.Is(err, errHomeRecord) {
 		return nil, fmt.Errorf("%w: %w", calendar.ErrViewLocationDecode, err)
 	}
@@ -34,8 +34,8 @@ func NewDisplayCommuteTimezone(settings Store) *DisplayCommuteTimezone {
 	return &DisplayCommuteTimezone{settings}
 }
 
-func (adapter *DisplayCommuteTimezone) Timezone(ctx context.Context) commute.DisplayTimezone {
-	name, err := homeTimezone(ctx, adapter.settings)
+func (d *DisplayCommuteTimezone) Timezone(ctx context.Context) commute.DisplayTimezone {
+	name, err := homeTimezone(ctx, d.settings)
 	if errors.Is(err, errHomeRecord) {
 		return commute.DisplayTimezone{DecodeError: err}
 	}

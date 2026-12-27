@@ -29,8 +29,8 @@ func withTransaction(ctx context.Context, connection queryConnection, operation 
 	return transaction.Commit()
 }
 
-func (repository *SQLiteChoreRepository) Transact(ctx context.Context, operation func(choreapp.ChoreRepository, choreapp.ChoreAssignmentRepository, choreapp.UserRepository, choreapp.ChoreSeriesRepository) error) error {
-	return withTransaction(ctx, repository.database, func(connection queryConnection) error {
-		return operation(&SQLiteChoreRepository{connection}, &SQLiteChoreAssignmentRepository{connection}, &SQLiteUserRepository{connection}, &SQLiteChoreSeriesRepository{connection})
+func (c *ChoreRepository) Transact(ctx context.Context, operation func(choreapp.Repository, choreapp.AssignmentRepository, choreapp.UserRepository, choreapp.SeriesRepository) error) error {
+	return withTransaction(ctx, c.database, func(connection queryConnection) error {
+		return operation(&ChoreRepository{connection}, &ChoreAssignmentRepository{connection}, &UserRepository{connection}, &ChoreSeriesRepository{connection})
 	})
 }

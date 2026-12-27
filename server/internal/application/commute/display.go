@@ -62,9 +62,9 @@ func NewDisplayCommute(preferences DisplayPreferencesSource, timezone DisplayTim
 	return &DisplayCommute{preferences, timezone, rail, now}
 }
 
-func (service *DisplayCommute) Trains(ctx context.Context, token string, observer DisplayObserver) (DisplayResult, error) {
+func (d *DisplayCommute) Trains(ctx context.Context, token string, observer DisplayObserver) (DisplayResult, error) {
 	result := DisplayResult{Boards: []DisplayBoard{}}
-	preferences, err := service.preferences.Preferences(ctx, token)
+	preferences, err := d.preferences.Preferences(ctx, token)
 	if err != nil {
 		return result, err
 	}
@@ -72,9 +72,9 @@ func (service *DisplayCommute) Trains(ctx context.Context, token string, observe
 		result.Status = "setup_required"
 		return result, nil
 	}
-	location := service.location(ctx, observer, &result)
+	location := d.location(ctx, observer, &result)
 	result.Timezone = location.String()
-	now := service.now().In(location)
+	now := d.now().In(location)
 	routes := []struct {
 		schedule            DisplaySchedule
 		origin, destination string
@@ -83,7 +83,7 @@ func (service *DisplayCommute) Trains(ctx context.Context, token string, observe
 		if !activeDisplayWindow(route.schedule, now) {
 			continue
 		}
-		board, err := service.rail.Fetch(ctx, route.origin, route.destination, preferences.Count)
+		board, err := d.rail.Fetch(ctx, route.origin, route.destination, preferences.Count)
 		if err != nil {
 			result.Failures = append(result.Failures, err)
 			notify(observer.RailFailure, err)
@@ -97,8 +97,8 @@ func (service *DisplayCommute) Trains(ctx context.Context, token string, observe
 
 // location falls back to London when no timezone is set, and to UTC when the
 // one that is set does not exist.
-func (service *DisplayCommute) location(ctx context.Context, observer DisplayObserver, result *DisplayResult) *time.Location {
-	timezone := service.timezone.Timezone(ctx)
+func (d *DisplayCommute) location(ctx context.Context, observer DisplayObserver, result *DisplayResult) *time.Location {
+	timezone := d.timezone.Timezone(ctx)
 	result.TimezoneReadError = timezone.ReadError
 	result.TimezoneDecodeError = timezone.DecodeError
 	notify(observer.TimezoneReadError, timezone.ReadError)

@@ -20,39 +20,39 @@ type inventoryReloadStore struct {
 	reads int
 }
 
-func (store *inventoryReloadStore) FindAllAreas(context.Context) ([]inventorydomain.Area, error) {
+func (i *inventoryReloadStore) FindAllAreas(context.Context) ([]inventorydomain.Area, error) {
 	return nil, nil
 }
 
-func (store *inventoryReloadStore) FindAreaByID(context.Context, string) (inventorydomain.Area, error) {
+func (i *inventoryReloadStore) FindAreaByID(context.Context, string) (inventorydomain.Area, error) {
 	return inventorydomain.Area{}, nil
 }
 
-func (store *inventoryReloadStore) CreateArea(context.Context, inventorydomain.Area) (inventorydomain.Area, error) {
+func (i *inventoryReloadStore) CreateArea(context.Context, inventorydomain.Area) (inventorydomain.Area, error) {
 	return inventorydomain.Area{}, nil
 }
 
-func (store *inventoryReloadStore) UpdateArea(context.Context, inventorydomain.Area) error {
+func (i *inventoryReloadStore) UpdateArea(context.Context, inventorydomain.Area) error {
 	return nil
 }
-func (store *inventoryReloadStore) DeleteArea(context.Context, string) error { return nil }
-func (store *inventoryReloadStore) FindItemByID(context.Context, string) (inventorydomain.Item, error) {
-	store.reads++
-	if store.reads > 1 {
+func (i *inventoryReloadStore) DeleteArea(context.Context, string) error { return nil }
+func (i *inventoryReloadStore) FindItemByID(context.Context, string) (inventorydomain.Item, error) {
+	i.reads++
+	if i.reads > 1 {
 		return inventorydomain.Item{}, errors.New("injected reload failure")
 	}
-	return store.item, nil
+	return i.item, nil
 }
 
-func (store *inventoryReloadStore) CreateItem(context.Context, inventorydomain.Item) (inventorydomain.Item, error) {
+func (i *inventoryReloadStore) CreateItem(context.Context, inventorydomain.Item) (inventorydomain.Item, error) {
 	return inventorydomain.Item{}, nil
 }
 
-func (store *inventoryReloadStore) UpdateItem(_ context.Context, item inventorydomain.Item) error {
-	store.saved = item
+func (i *inventoryReloadStore) UpdateItem(_ context.Context, item inventorydomain.Item) error {
+	i.saved = item
 	return nil
 }
-func (store *inventoryReloadStore) DeleteItem(context.Context, string) error { return nil }
+func (i *inventoryReloadStore) DeleteItem(context.Context, string) error { return nil }
 
 func TestUpdateInventoryItemReloadFailureReturnsUnnormalizedInput(t *testing.T) {
 	store := &inventoryReloadStore{item: inventorydomain.Item{ID: "item", AreaID: "area", Name: "Old", TrackingMode: "count"}}

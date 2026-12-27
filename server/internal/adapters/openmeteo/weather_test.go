@@ -31,7 +31,7 @@ func TestWeatherForecastAdviceAndExpiry(t *testing.T) {
 	}))
 	defer server.Close()
 	now := time.Unix(1792324800, 0)
-	provider := weatherapp.New(NewOpenMeteo(server.Client(), server.URL, func() time.Time { return now }), func() time.Time { return now })
+	provider := weatherapp.New(NewClient(server.Client(), server.URL, func() time.Time { return now }), func() time.Time { return now })
 	latitude, longitude := 51.8, 0.7
 	home := householddomain.Home{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}
 	forecast, err := provider.Forecast(context.Background(), weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
@@ -80,7 +80,7 @@ func TestWeatherRejectsShortAndOldForecasts(t *testing.T) {
 	for _, body := range []string{weatherFixture(t, now, 2), weatherFixture(t, now.Add(-48*time.Hour), 24), `{"current":null}`} {
 		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { assert.Write(t, writer, body) }))
 		latitude, longitude := 51.8, 0.7
-		provider := NewOpenMeteo(server.Client(), server.URL, func() time.Time { return now })
+		provider := NewClient(server.Client(), server.URL, func() time.Time { return now })
 		if _, err := provider.Forecast(context.Background(), weatherapp.Location{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}); err == nil {
 			t.Error("incomplete forecast must be unavailable")
 		}
@@ -93,7 +93,7 @@ func TestWeatherLive(t *testing.T) {
 		t.Skip("set RUN_HOUSEHOLD_PROVIDER_CHECK=1 for the public-location provider check")
 	}
 	latitude, longitude := 51.5074, -0.1278
-	weather := NewOpenMeteo(safehttp.NewClient(10*time.Second), "https://api.open-meteo.com/v1/forecast", time.Now)
+	weather := NewClient(safehttp.NewClient(10*time.Second), "https://api.open-meteo.com/v1/forecast", time.Now)
 	forecast, err := weather.Forecast(context.Background(), weatherapp.Location{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"})
 	if err != nil {
 		t.Fatal(err)

@@ -15,9 +15,9 @@ func RestoreStock(item Item) (Stock, error) {
 
 // RestoreLegacyStock retains stored values that do not meet current invariants.
 func RestoreLegacyStock(item Item) Stock { return Stock{item: item} }
-func (stock Stock) Snapshot() Item       { return stock.item }
-func (stock Stock) Change(change StockChange) (Stock, error) {
-	item, err := ApplyStock(stock.item, change)
+func (s Stock) Snapshot() Item           { return s.item }
+func (s Stock) Change(change StockChange) (Stock, error) {
+	item, err := ApplyStock(s.item, change)
 	if err != nil {
 		return Stock{}, err
 	}

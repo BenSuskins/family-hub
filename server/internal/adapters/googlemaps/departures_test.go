@@ -44,7 +44,7 @@ func TestGoogleDrivingContract(t *testing.T) {
 func checkGoogleDrivingContract(t *testing.T, home commuteapp.Home, example googleDrivingContractCase) {
 	server := httptest.NewServer(googleStub(t, example))
 	defer server.Close()
-	provider := NewGoogleDriving(server.Client(), "do-not-expose-key", server.URL+"/geocode", server.URL+"/routes")
+	provider := NewDriving(server.Client(), "do-not-expose-key", server.URL+"/geocode", server.URL+"/routes")
 	seconds, err := provider.DrivingSeconds(context.Background(), home, "10 High Street")
 	if example.seconds > 0 {
 		if err != nil || seconds != example.seconds {
@@ -91,7 +91,7 @@ func TestGoogleDrivingLive(t *testing.T) {
 	}
 	latitude, longitude := 51.5074, -0.1278
 	home := commuteapp.Home{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London", ArrivalMarginMinutes: 10}
-	provider := NewGoogleDriving(safehttp.NewClient(10*time.Second), key, "https://maps.googleapis.com/maps/api/geocode/json", "https://routes.googleapis.com/directions/v2:computeRoutes")
+	provider := NewDriving(safehttp.NewClient(10*time.Second), key, "https://maps.googleapis.com/maps/api/geocode/json", "https://routes.googleapis.com/directions/v2:computeRoutes")
 	seconds, err := provider.DrivingSeconds(context.Background(), home, "10 Downing Street, London SW1A 2AA, UK")
 	if err != nil || seconds <= 0 {
 		t.Fatalf("live route unavailable: %v", err)

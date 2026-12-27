@@ -83,20 +83,20 @@ type thumbnail struct {
 
 var thumbnails = &thumbnailCache{entries: map[string]thumbnail{}, limit: 128}
 
-func (cache *thumbnailCache) get(key string) (thumbnail, bool) {
-	cache.mutex.Lock()
-	defer cache.mutex.Unlock()
-	entry, ok := cache.entries[key]
+func (t *thumbnailCache) get(key string) (thumbnail, bool) {
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
+	entry, ok := t.entries[key]
 	return entry, ok
 }
 
-func (cache *thumbnailCache) put(key string, entry thumbnail) {
-	cache.mutex.Lock()
-	defer cache.mutex.Unlock()
-	if len(cache.entries) >= cache.limit {
-		clear(cache.entries)
+func (t *thumbnailCache) put(key string, entry thumbnail) {
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
+	if len(t.entries) >= t.limit {
+		clear(t.entries)
 	}
-	cache.entries[key] = entry
+	t.entries[key] = entry
 }
 
 // On decode failure, callers should serve the original image.

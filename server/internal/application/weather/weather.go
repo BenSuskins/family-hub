@@ -26,21 +26,21 @@ func New(provider Provider, now func() time.Time) *Service {
 	return &Service{provider: provider, now: now}
 }
 
-func (service *Service) Forecast(ctx context.Context, home Location) (Forecast, error) {
-	service.mutex.Lock()
-	defer service.mutex.Unlock()
+func (s *Service) Forecast(ctx context.Context, home Location) (Forecast, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if home.Latitude == nil || home.Longitude == nil {
 		return Forecast{}, errors.New("home location missing")
 	}
 	key := fmt.Sprintf("%f:%f:%s", *home.Latitude, *home.Longitude, home.Timezone)
-	if key == service.cacheKey && service.now().Sub(service.cached.FetchedAt) < 15*time.Minute {
-		return copyWeather(service.cached), nil
+	if key == s.cacheKey && s.now().Sub(s.cached.FetchedAt) < 15*time.Minute {
+		return copyWeather(s.cached), nil
 	}
-	result, err := service.provider.Forecast(ctx, home)
+	result, err := s.provider.Forecast(ctx, home)
 	if err != nil {
 		return Forecast{}, err
 	}
-	service.cached, service.cacheKey = copyWeather(result), key
+	s.cached, s.cacheKey = copyWeather(result), key
 	return copyWeather(result), nil
 }
 

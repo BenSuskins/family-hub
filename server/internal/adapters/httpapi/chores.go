@@ -11,9 +11,9 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (handler *APIHandler) ListChores(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ListChores(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	filter := choreapp.ChoreFilter{}
+	filter := choreapp.Filter{}
 
 	if status := request.URL.Query().Get("status"); status != "" {
 		s := choredomain.Status(status)
@@ -23,7 +23,7 @@ func (handler *APIHandler) ListChores(writer http.ResponseWriter, request *http.
 		filter.AssignedToUser = &assignedTo
 	}
 
-	chores, err := handler.choreService.FindChores(ctx, filter)
+	chores, err := a.choreService.FindChores(ctx, filter)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chores", err)
 		return
@@ -31,9 +31,9 @@ func (handler *APIHandler) ListChores(writer http.ResponseWriter, request *http.
 	writeJSON(writer, http.StatusOK, mapChores(chores))
 }
 
-func (handler *APIHandler) GetChore(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) GetChore(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	chore, err := handler.choreService.FindChore(ctx, chi.URLParam(request, "id"))
+	chore, err := a.choreService.FindChore(ctx, chi.URLParam(request, "id"))
 	if err != nil {
 		writeJSONError(writer, http.StatusNotFound, "chore not found")
 		return
@@ -45,16 +45,16 @@ func (handler *APIHandler) GetChore(writer http.ResponseWriter, request *http.Re
 	writeJSON(writer, http.StatusOK, mapChore(chore))
 }
 
-func (handler *APIHandler) CompleteChore(writer http.ResponseWriter, request *http.Request) {
-	handler.completeChore(writer, request, middleware.GetUser(request.Context()).ID)
+func (a *APIHandler) CompleteChore(writer http.ResponseWriter, request *http.Request) {
+	a.completeChore(writer, request, middleware.User(request.Context()).ID)
 }
 
-func (handler *APIHandler) completeChore(writer http.ResponseWriter, request *http.Request, userID string) {
-	err := handler.choreService.CompleteChore(request.Context(), chi.URLParam(request, "id"), userID)
+func (a *APIHandler) completeChore(writer http.ResponseWriter, request *http.Request, userID string) {
+	err := a.choreService.Complete(request.Context(), chi.URLParam(request, "id"), userID)
 	switch {
 	case err == nil:
 		writer.WriteHeader(http.StatusNoContent)
-	case errors.Is(err, choreapp.ErrChoreAlreadyComplete):
+	case errors.Is(err, choreapp.ErrAlreadyComplete):
 		writeJSONError(writer, http.StatusConflict, "chore is already complete")
 	case errors.Is(err, choreapp.ErrChoreNotFound):
 		writeJSONError(writer, http.StatusNotFound, "chore not found")
@@ -64,8 +64,8 @@ func (handler *APIHandler) completeChore(writer http.ResponseWriter, request *ht
 }
 
 // findChore loads the chore in the path, or writes the error and reports false.
-func (handler *APIHandler) findChore(writer http.ResponseWriter, request *http.Request) (choreapp.Chore, bool) {
-	chore, err := handler.choreService.FindChore(request.Context(), chi.URLParam(request, "id"))
+func (a *APIHandler) findChore(writer http.ResponseWriter, request *http.Request) (choreapp.Chore, bool) {
+	chore, err := a.choreService.FindChore(request.Context(), chi.URLParam(request, "id"))
 	if errors.Is(err, choreapp.ErrChoreNotFound) {
 		writeJSONError(writer, http.StatusNotFound, "chore not found")
 	} else if err != nil {
@@ -92,24 +92,24 @@ type choreAPIBody struct {
 }
 
 // Absent optional fields clear their target so an edit can remove a value.
-func (b choreAPIBody) applyTo(chore *choreapp.Chore) {
+func (c choreAPIBody) applyTo(chore *choreapp.Chore) {
 	recurrenceType := choredomain.RecurrenceNone
-	if b.RecurrenceType != "" {
-		recurrenceType = choredomain.RecurrenceType(b.RecurrenceType)
+	if c.RecurrenceType != "" {
+		recurrenceType = choredomain.RecurrenceType(c.RecurrenceType)
 	}
 	chore.RecurrenceType = recurrenceType
 	chore.RecurrenceValue = buildRecurrenceValueFrom(
-		recurrenceType, b.RecurrenceInterval, b.RecurrenceDays, b.RecurrenceDayOfMonth, b.RecurrenceUnit,
+		recurrenceType, c.RecurrenceInterval, c.RecurrenceDays, c.RecurrenceDayOfMonth, c.RecurrenceUnit,
 	)
-	chore.RecurOnComplete = b.RecurOnComplete
+	chore.RecurOnComplete = c.RecurOnComplete
 
-	chore.CategoryID = nonEmpty(b.CategoryID)
-	chore.DueTime = nonEmpty(b.DueTime)
-	chore.DueDate = editedDate(b.DueDate, chore.DueDate)
-	chore.RecurrenceUntil = editedDate(b.RecurrenceUntil, chore.RecurrenceUntil)
+	chore.CategoryID = nonEmpty(c.CategoryID)
+	chore.DueTime = nonEmpty(c.DueTime)
+	chore.DueDate = editedDate(c.DueDate, chore.DueDate)
+	chore.RecurrenceUntil = editedDate(c.RecurrenceUntil, chore.RecurrenceUntil)
 	chore.RecurrenceCount = nil
-	if b.RecurrenceCount != nil && *b.RecurrenceCount > 0 {
-		chore.RecurrenceCount = b.RecurrenceCount
+	if c.RecurrenceCount != nil && *c.RecurrenceCount > 0 {
+		chore.RecurrenceCount = c.RecurrenceCount
 	}
 }
 
@@ -132,9 +132,9 @@ func editedDate(value *string, current *time.Time) *time.Time {
 	return &date
 }
 
-func (handler *APIHandler) CreateChore(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) CreateChore(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	user := middleware.GetUser(ctx)
+	user := middleware.User(ctx)
 
 	var body choreAPIBody
 	if !decodeJSONBody(writer, request, &body) {
@@ -152,7 +152,7 @@ func (handler *APIHandler) CreateChore(writer http.ResponseWriter, request *http
 	}
 	body.applyTo(&chore)
 
-	created, err := handler.choreService.CreateChore(ctx, chore, body.Assignees)
+	created, err := a.choreService.Create(ctx, chore, body.Assignees)
 	if err != nil {
 		writeAPIError(writer, request, 500, "failed to create chore", err)
 		return
@@ -160,9 +160,9 @@ func (handler *APIHandler) CreateChore(writer http.ResponseWriter, request *http
 	writeJSON(writer, http.StatusCreated, mapChore(created))
 }
 
-func (handler *APIHandler) UpdateChore(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) UpdateChore(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	chore, found := handler.findChore(writer, request)
+	chore, found := a.findChore(writer, request)
 	if !found {
 		return
 	}
@@ -183,9 +183,9 @@ func (handler *APIHandler) UpdateChore(writer http.ResponseWriter, request *http
 	chore.Name = body.Name
 	chore.Description = body.Description
 	body.applyTo(&chore)
-	updated, err := handler.choreService.UpdateExistingChore(ctx, chore, body.Assignees)
+	updated, err := a.choreService.UpdateExistingChore(ctx, chore, body.Assignees)
 	if err != nil {
-		if errors.Is(err, choreapp.ErrChoreAlreadyComplete) {
+		if errors.Is(err, choreapp.ErrAlreadyComplete) {
 			writeJSONError(writer, http.StatusConflict, "chore is no longer outstanding")
 			return
 		}
@@ -195,13 +195,13 @@ func (handler *APIHandler) UpdateChore(writer http.ResponseWriter, request *http
 	writeJSON(writer, http.StatusOK, mapChore(updated))
 }
 
-func (handler *APIHandler) DeleteChore(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) DeleteChore(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	task, found := handler.findChore(writer, request)
+	task, found := a.findChore(writer, request)
 	if !found {
 		return
 	}
-	if err := handler.choreService.DeleteExistingChore(ctx, task); err != nil {
+	if err := a.choreService.DeleteExistingChore(ctx, task); err != nil {
 		choreDefinitionError(writer, request, err)
 		return
 	}

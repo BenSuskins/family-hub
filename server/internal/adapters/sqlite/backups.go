@@ -26,11 +26,11 @@ func NewBackupStore(database *sql.DB, path string) *BackupStore {
 
 type snapshot struct{ *os.File }
 
-func (copied snapshot) Close() error {
-	return errors.Join(copied.File.Close(), os.Remove(copied.Name()))
+func (s snapshot) Close() error {
+	return errors.Join(s.File.Close(), os.Remove(s.Name()))
 }
 
-func (store *BackupStore) Snapshot(ctx context.Context) (io.ReadCloser, error) {
+func (b *BackupStore) Snapshot(ctx context.Context) (io.ReadCloser, error) {
 	file, err := os.CreateTemp("", "family-hub-backup-*.db")
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func (store *BackupStore) Snapshot(ctx context.Context) (io.ReadCloser, error) {
 	cleanup.Close(file)
 	cleanup.Remove(path) // VACUUM INTO requires destination to not exist
 
-	if _, err := store.database.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
+	if _, err := b.database.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
 		cleanup.Remove(path)
 		return nil, fmt.Errorf("copying database: %w", err)
 	}
@@ -51,7 +51,7 @@ func (store *BackupStore) Snapshot(ctx context.Context) (io.ReadCloser, error) {
 	return snapshot{copied}, nil
 }
 
-func (store *BackupStore) Replace(copied io.Reader) error {
+func (b *BackupStore) Replace(copied io.Reader) error {
 	file, err := os.CreateTemp("", "family-hub-restore-*.db")
 	if err != nil {
 		return err
@@ -74,12 +74,12 @@ func (store *BackupStore) Replace(copied io.Reader) error {
 	if err := restored.Close(); err != nil {
 		return fmt.Errorf("closing validated database: %w", err)
 	}
-	return replaceFile(path, store.path)
+	return replaceFile(path, b.path)
 }
 
-func (store *BackupStore) DiscardLog() {
-	cleanup.Remove(store.path + "-wal")
-	cleanup.Remove(store.path + "-shm")
+func (b *BackupStore) DiscardLog() {
+	cleanup.Remove(b.path + "-wal")
+	cleanup.Remove(b.path + "-shm")
 }
 
 func copyLimited(destination io.Writer, source io.Reader, maximumBytes int64) error {

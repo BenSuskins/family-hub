@@ -18,12 +18,12 @@ func NewUpkeepReminders(upkeep *upkeepapp.Service, location func(context.Context
 	return UpkeepReminders{upkeep: upkeep, location: location}
 }
 
-func (adapter UpkeepReminders) HouseholdLocation(ctx context.Context) (*time.Location, error) {
-	return adapter.location(ctx)
+func (u UpkeepReminders) HouseholdLocation(ctx context.Context) (*time.Location, error) {
+	return u.location(ctx)
 }
 
-func (adapter UpkeepReminders) UpkeepSchedule(ctx context.Context) (notifications.UpkeepSchedule, error) {
-	book, err := adapter.upkeep.Book(ctx)
+func (u UpkeepReminders) UpkeepSchedule(ctx context.Context) (notifications.UpkeepSchedule, error) {
+	book, err := u.upkeep.Book(ctx)
 	schedule := notifications.UpkeepSchedule{Enabled: book.Reminders.Enabled, LeadDays: book.Reminders.LeadDays}
 	for _, job := range book.Jobs {
 		schedule.Jobs = append(schedule.Jobs, notifications.UpkeepJob{Name: job.Name, Due: job.Due})

@@ -95,7 +95,7 @@ func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
 	checkLevelStock(t, repo, user, area, router, saved)
 }
 
-func checkLevelStock(t *testing.T, repo *sqlite.SQLiteInventoryRepository, user userapp.User, area inventorydomain.Area, router *chi.Mux, saved inventorydomain.Item) {
+func checkLevelStock(t *testing.T, repo *sqlite.InventoryRepository, user userapp.User, area inventorydomain.Area, router *chi.Mux, saved inventorydomain.Item) {
 	level, err := repo.CreateItem(context.Background(), inventorydomain.Item{AreaID: area.ID, Name: "Soap", TrackingMode: inventorydomain.TrackingModeLevel, Level: 50, CreatedByUserID: user.ID})
 	assert.NoError(t, err)
 	path := "/api/inventory/items/" + level.ID + "/stock"

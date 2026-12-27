@@ -14,7 +14,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
-func createTestUser(t *testing.T, repo *sqlite.SQLiteUserRepository) userapp.User {
+func createTestUser(t *testing.T, repo *sqlite.UserRepository) userapp.User {
 	t.Helper()
 	user, err := repo.Create(context.Background(), userapp.User{
 		OIDCSubject: "sub-" + time.Now().String(),
@@ -28,7 +28,7 @@ func createTestUser(t *testing.T, repo *sqlite.SQLiteUserRepository) userapp.Use
 	return user
 }
 
-func makeChoreSeries(t *testing.T, db *sql.DB, createdBy string, rule choreapp.ChoreSeries) string {
+func makeChoreSeries(t *testing.T, db *sql.DB, createdBy string, rule choreapp.Series) string {
 	t.Helper()
 	rule.CreatedByUserID = createdBy
 	created, err := sqlite.NewChoreSeriesRepository(db).Create(context.Background(), rule)
@@ -47,7 +47,7 @@ func TestChoreRepository_CreateAndFindByID(t *testing.T) {
 	user := createTestUser(t, userRepo)
 
 	// The recurrence rule lives on the series; FindByID projects it back.
-	seriesID := makeChoreSeries(t, database, user.ID, choreapp.ChoreSeries{
+	seriesID := makeChoreSeries(t, database, user.ID, choreapp.Series{
 		Name: "Clean kitchen", RecurrenceType: choredomain.RecurrenceWeekly, RecurrenceValue: `{"interval": 1}`,
 	})
 
@@ -97,7 +97,7 @@ func TestChoreRepository_CountBySeries(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	seriesID := makeChoreSeries(t, database, user.ID, choreapp.ChoreSeries{Name: "S", RecurrenceType: choredomain.RecurrenceDaily})
+	seriesID := makeChoreSeries(t, database, user.ID, choreapp.Series{Name: "S", RecurrenceType: choredomain.RecurrenceDaily})
 	for _, status := range []choredomain.Status{choredomain.StatusCompleted, choredomain.StatusSkipped, choredomain.StatusPending, choredomain.StatusSuperseded} {
 		if _, err := choreRepo.Create(ctx, choreapp.Chore{Name: "S", CreatedByUserID: user.ID, SeriesID: &seriesID, Status: status}); err != nil {
 			t.Fatal(err)
@@ -136,7 +136,7 @@ func TestChoreRepository_FindAll_WithFilters(t *testing.T) {
 	assert.NoError(t, choreRepo.Update(ctx, created))
 
 	pending := choredomain.StatusPending
-	chores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{Status: &pending})
+	chores, err := choreRepo.FindAll(ctx, choreapp.Filter{Status: &pending})
 	if err != nil {
 		t.Fatalf("finding chores: %v", err)
 	}
@@ -198,7 +198,7 @@ func TestChoreRepository_FindAll_WithStatuses(t *testing.T) {
 	createdCompleted.CompletedAt = &now
 	assert.NoError(t, choreRepo.Update(ctx, createdCompleted))
 
-	chores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{
+	chores, err := choreRepo.FindAll(ctx, choreapp.Filter{
 		Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue},
 	})
 	if err != nil {
@@ -239,7 +239,7 @@ func TestChoreRepository_FindAll_WithOrderBy(t *testing.T) {
 	second.CompletedAt = &later
 	assert.NoError(t, choreRepo.Update(ctx, second))
 
-	chores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{
+	chores, err := choreRepo.FindAll(ctx, choreapp.Filter{
 		Statuses: []choredomain.Status{choredomain.StatusCompleted},
 		OrderBy:  choreapp.OrderCompleted,
 	})
@@ -273,7 +273,7 @@ func TestChoreRepository_FindAll_WithLimit(t *testing.T) {
 		}))(t)
 	}
 
-	chores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{Limit: 3})
+	chores, err := choreRepo.FindAll(ctx, choreapp.Filter{Limit: 3})
 	if err != nil {
 		t.Fatalf("finding chores with limit: %v", err)
 	}
@@ -281,7 +281,7 @@ func TestChoreRepository_FindAll_WithLimit(t *testing.T) {
 		t.Errorf("expected 3 chores with limit, got %d", len(chores))
 	}
 
-	allChores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{})
+	allChores, err := choreRepo.FindAll(ctx, choreapp.Filter{})
 	if err != nil {
 		t.Fatalf("finding all chores: %v", err)
 	}
@@ -292,7 +292,7 @@ func TestChoreRepository_FindAll_WithLimit(t *testing.T) {
 
 type choreRepositoryFindAllOnlyNextPerSeriesCase struct {
 	name             string
-	setup            func(t *testing.T, repo *sqlite.SQLiteChoreRepository, userID string)
+	setup            func(t *testing.T, repo *sqlite.ChoreRepository, userID string)
 	wantCount        int
 	wantEarliestDate *time.Time
 }
@@ -308,7 +308,7 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 	day3 := time.Date(2025, 1, 15, 0, 0, 0, 0, time.UTC)
 	day4 := time.Date(2025, 1, 22, 0, 0, 0, 0, time.UTC)
 
-	mustCreate := func(t *testing.T, repo *sqlite.SQLiteChoreRepository, chore choreapp.Chore) {
+	mustCreate := func(t *testing.T, repo *sqlite.ChoreRepository, chore choreapp.Chore) {
 		t.Helper()
 		assert.Must(repo.Create(ctx, chore))(t)
 	}
@@ -316,7 +316,7 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 	tests := []choreRepositoryFindAllOnlyNextPerSeriesCase{
 		{
 			name: "multiple occurrences in one series returns only earliest",
-			setup: func(t *testing.T, repo *sqlite.SQLiteChoreRepository, userID string) {
+			setup: func(t *testing.T, repo *sqlite.ChoreRepository, userID string) {
 				mustCreate(t, repo, choreapp.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
 				mustCreate(t, repo, choreapp.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceWeekly})
 				mustCreate(t, repo, choreapp.Chore{Name: "Vacuum", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day3, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
@@ -326,7 +326,7 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 		},
 		{
 			name: "two separate series each return one row",
-			setup: func(t *testing.T, repo *sqlite.SQLiteChoreRepository, userID string) {
+			setup: func(t *testing.T, repo *sqlite.ChoreRepository, userID string) {
 				mustCreate(t, repo, choreapp.Chore{Name: "Dishes", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceWeekly})
 				mustCreate(t, repo, choreapp.Chore{Name: "Dishes", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
 				mustCreate(t, repo, choreapp.Chore{Name: "Laundry", CreatedByUserID: userID, SeriesID: &seriesB, DueDate: &day3, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceWeekly})
@@ -336,7 +336,7 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 		},
 		{
 			name: "non-recurring chores each appear independently",
-			setup: func(t *testing.T, repo *sqlite.SQLiteChoreRepository, userID string) {
+			setup: func(t *testing.T, repo *sqlite.ChoreRepository, userID string) {
 				mustCreate(t, repo, choreapp.Chore{Name: "One-off A", CreatedByUserID: userID, DueDate: &day1, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceNone})
 				mustCreate(t, repo, choreapp.Chore{Name: "One-off B", CreatedByUserID: userID, DueDate: &day2, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceNone})
 			},
@@ -344,7 +344,7 @@ func TestChoreRepository_FindAll_OnlyNextPerSeries(t *testing.T) {
 		},
 		{
 			name: "mixed recurring and non-recurring correct deduplication",
-			setup: func(t *testing.T, repo *sqlite.SQLiteChoreRepository, userID string) {
+			setup: func(t *testing.T, repo *sqlite.ChoreRepository, userID string) {
 				mustCreate(t, repo, choreapp.Chore{Name: "Weekly clean", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day1, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceWeekly})
 				mustCreate(t, repo, choreapp.Chore{Name: "Weekly clean", CreatedByUserID: userID, SeriesID: &seriesA, DueDate: &day2, Status: choredomain.StatusCompleted, RecurrenceType: choredomain.RecurrenceWeekly})
 				mustCreate(t, repo, choreapp.Chore{Name: "Take out trash", CreatedByUserID: userID, DueDate: &day3, Status: choredomain.StatusPending, RecurrenceType: choredomain.RecurrenceNone})
@@ -372,14 +372,14 @@ func checkChoreRepositoryFindAllOnlyNextPerSeries(t *testing.T, ctx context.Cont
 
 	seriesRepo := sqlite.NewChoreSeriesRepository(database)
 	for _, sid := range []string{seriesA, seriesB} {
-		if _, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{ID: sid, Name: "S", CreatedByUserID: user.ID, RecurrenceType: choredomain.RecurrenceWeekly}); err != nil {
+		if _, err := seriesRepo.Create(ctx, choreapp.Series{ID: sid, Name: "S", CreatedByUserID: user.ID, RecurrenceType: choredomain.RecurrenceWeekly}); err != nil {
 			t.Fatalf("creating series %s: %v", sid, err)
 		}
 	}
 
 	testCase.setup(t, repo, user.ID)
 
-	results, err := repo.FindAll(ctx, choreapp.ChoreFilter{OnlyNextPerSeries: true, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+	results, err := repo.FindAll(ctx, choreapp.Filter{OnlyNextPerSeries: true, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
 	assert.NoError(t, err, "FindAll")
 	if len(results) != testCase.wantCount {
 		t.Errorf("want %d chores, got %d", testCase.wantCount, len(results))
@@ -393,7 +393,7 @@ func checkChoreRepositoryFindAllOnlyNextPerSeries(t *testing.T, ctx context.Cont
 
 func TestChoreRepositoryRejectsUnknownOrder(t *testing.T) {
 	repo := sqlite.NewChoreRepository(testutil.NewTestDatabase(t))
-	_, err := repo.FindAll(context.Background(), choreapp.ChoreFilter{OrderBy: choreapp.ChoreOrder("unknown")})
+	_, err := repo.FindAll(context.Background(), choreapp.Filter{OrderBy: choreapp.Order("unknown")})
 	if err == nil {
 		t.Fatal("expected unknown order to be rejected")
 	}

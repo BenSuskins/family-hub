@@ -22,29 +22,29 @@ func (reminderChoresFake) ReminderChores(context.Context) ([]app.ReminderChore, 
 
 type reminderDevicesFake struct{ events []string }
 
-func (f *reminderDevicesFake) Devices(context.Context) ([]app.Device, error) {
+func (r *reminderDevicesFake) Devices(context.Context) ([]app.Device, error) {
 	return []app.Device{{ID: "device"}}, nil
 }
 
-func (f *reminderDevicesFake) Claim(context.Context, string, string, int, time.Time) (string, error) {
-	f.events = append(f.events, "claim")
+func (r *reminderDevicesFake) Claim(context.Context, string, string, int, time.Time) (string, error) {
+	r.events = append(r.events, "claim")
 	return "delivery", nil
 }
 
-func (f *reminderDevicesFake) Finish(context.Context, string, bool) error {
-	f.events = append(f.events, "finish")
+func (r *reminderDevicesFake) Finish(context.Context, string, bool) error {
+	r.events = append(r.events, "finish")
 	return nil
 }
 
-func (f *reminderDevicesFake) Invalidate(context.Context, app.Device) error {
+func (r *reminderDevicesFake) Invalidate(context.Context, app.Device) error {
 	return nil
 }
-func (f *reminderDevicesFake) Prune(context.Context, string) error { return nil }
+func (r *reminderDevicesFake) Prune(context.Context, string) error { return nil }
 
 type reminderSenderFake struct{ devices *reminderDevicesFake }
 
-func (f reminderSenderFake) Send(_ context.Context, _ app.Device, _ app.ChoreReminderSummary, _ string, _ time.Time) error {
-	f.devices.events = append(f.devices.events, "send")
+func (r reminderSenderFake) Send(_ context.Context, _ app.Device, _ app.ChoreReminderSummary, _ string, _ time.Time) error {
+	r.devices.events = append(r.devices.events, "send")
 	return nil
 }
 

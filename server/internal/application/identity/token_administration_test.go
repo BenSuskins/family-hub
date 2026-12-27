@@ -14,23 +14,23 @@ type administrationStoreFake struct {
 	createError error
 }
 
-func (store *administrationStoreFake) Create(_ context.Context, record app.TokenRecord) (app.TokenRecord, error) {
-	if store.createError != nil {
-		return app.TokenRecord{}, store.createError
+func (a *administrationStoreFake) Create(_ context.Context, record app.TokenRecord) (app.TokenRecord, error) {
+	if a.createError != nil {
+		return app.TokenRecord{}, a.createError
 	}
 	record.ID = "token-id"
-	store.records = append(store.records, record)
+	a.records = append(a.records, record)
 	return record, nil
 }
 
-func (store *administrationStoreFake) FindAll(context.Context) ([]app.TokenRecord, error) {
-	return store.records, nil
+func (a *administrationStoreFake) FindAll(context.Context) ([]app.TokenRecord, error) {
+	return a.records, nil
 }
 
-func (store *administrationStoreFake) Delete(_ context.Context, id string) error {
-	for index, record := range store.records {
+func (a *administrationStoreFake) Delete(_ context.Context, id string) error {
+	for index, record := range a.records {
 		if record.ID == id {
-			store.records = append(store.records[:index], store.records[index+1:]...)
+			a.records = append(a.records[:index], a.records[index+1:]...)
 			break
 		}
 	}

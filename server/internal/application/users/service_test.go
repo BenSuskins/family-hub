@@ -12,16 +12,16 @@ type fakeStore struct {
 	updateErr, findErr error
 }
 
-func (store *fakeStore) List(context.Context) ([]User, error) { return []User{store.user}, nil }
+func (f *fakeStore) List(context.Context) ([]User, error) { return []User{f.user}, nil }
 
-func (store *fakeStore) Find(context.Context, string) (User, error) { return store.user, store.findErr }
+func (f *fakeStore) Find(context.Context, string) (User, error) { return f.user, f.findErr }
 
-func (store *fakeStore) SetRole(_ context.Context, _ string, role Role) error {
-	store.user.Role = role
-	return store.updateErr
+func (f *fakeStore) SetRole(_ context.Context, _ string, role Role) error {
+	f.user.Role = role
+	return f.updateErr
 }
-func (store *fakeStore) SetAvatar(context.Context, string, string) error { return store.updateErr }
-func (store *fakeStore) ClearAvatar(context.Context, string) error       { return store.updateErr }
+func (f *fakeStore) SetAvatar(context.Context, string, string) error { return f.updateErr }
+func (f *fakeStore) ClearAvatar(context.Context, string) error       { return f.updateErr }
 func TestChangeRoleReportsReloadFailure(t *testing.T) {
 	store := &fakeStore{findErr: errors.New("read failed")}
 	_, err := New(store).ChangeRole(context.Background(), "user", RoleAdmin)

@@ -78,9 +78,9 @@ func newContractFixture(t *testing.T) *contractFixture {
 }
 
 // expect stops the test when the response has a different status.
-func (fixture *contractFixture) expect(t *testing.T, status int, method, path, token, body string, validateRequest bool) *httptest.ResponseRecorder {
+func (c *contractFixture) expect(t *testing.T, status int, method, path, token, body string, validateRequest bool) *httptest.ResponseRecorder {
 	t.Helper()
-	response := fixture.request(t, method, path, token, body, validateRequest)
+	response := c.request(t, method, path, token, body, validateRequest)
 	if response.Code != status {
 		t.Fatalf("%s %s with token %q: got %d, want %d: %s", method, path, token, response.Code, status, response.Body.String())
 	}
@@ -95,7 +95,7 @@ func assertFields(t *testing.T, object map[string]json.RawMessage, fields ...str
 	}
 }
 
-func (fixture *contractFixture) request(t *testing.T, method, path, token, body string, validateRequest bool, headers ...http.Header) *httptest.ResponseRecorder {
+func (c *contractFixture) request(t *testing.T, method, path, token, body string, validateRequest bool, headers ...http.Header) *httptest.ResponseRecorder {
 	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	for _, header := range headers {
@@ -103,15 +103,15 @@ func (fixture *contractFixture) request(t *testing.T, method, path, token, body 
 			request.Header[name] = append([]string(nil), values...)
 		}
 	}
-	fixture.requests++
-	request.RemoteAddr = fmt.Sprintf("198.18.%d.%d:1234", fixture.requests/250, fixture.requests%250+1)
+	c.requests++
+	request.RemoteAddr = fmt.Sprintf("198.18.%d.%d:1234", c.requests/250, c.requests%250+1)
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
 	if body != "" {
 		request.Header.Set("Content-Type", "application/json")
 	}
-	route, parameters, err := fixture.router.FindRoute(request)
+	route, parameters, err := c.router.FindRoute(request)
 	assert.NoError(t, err)
 	input := &openapi3filter.RequestValidationInput{Request: request, PathParams: parameters, Route: route, Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc}}
 	if validateRequest {
@@ -120,7 +120,7 @@ func (fixture *contractFixture) request(t *testing.T, method, path, token, body 
 		}
 	}
 	response := httptest.NewRecorder()
-	fixture.application.router.ServeHTTP(response, request)
+	c.application.router.ServeHTTP(response, request)
 	validation := &openapi3filter.ResponseValidationInput{RequestValidationInput: input, Status: response.Code, Header: response.Header(), Options: &openapi3filter.Options{IncludeResponseStatus: true}}
 	validation.SetBodyBytes(response.Body.Bytes())
 	if response.Code >= 400 || strings.HasPrefix(response.Header().Get("Content-Type"), "application/json") {

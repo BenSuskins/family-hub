@@ -17,54 +17,54 @@ type shoppingFake struct {
 	insertedPurchase bool
 }
 
-func (fake *shoppingFake) FindAll(context.Context) ([]domain.Item, error) {
-	return []domain.Item{fake.item}, nil
+func (s *shoppingFake) FindAll(context.Context) ([]domain.Item, error) {
+	return []domain.Item{s.item}, nil
 }
-func (fake *shoppingFake) Delete(context.Context, string) error { return nil }
-func (fake *shoppingFake) ClearPurchased(context.Context) error { return nil }
-func (fake *shoppingFake) Transact(_ context.Context, operation func(app.Transaction) (bool, error)) error {
-	_, err := operation(fake)
+func (s *shoppingFake) Delete(context.Context, string) error { return nil }
+func (s *shoppingFake) ClearPurchased(context.Context) error { return nil }
+func (s *shoppingFake) Transact(_ context.Context, operation func(app.Transaction) (bool, error)) error {
+	_, err := operation(s)
 	return err
 }
 
-func (fake *shoppingFake) Find(context.Context, string) (domain.Aggregate, error) {
-	aggregate, err := domain.Restore(fake.item)
+func (s *shoppingFake) Find(context.Context, string) (domain.Aggregate, error) {
+	aggregate, err := domain.Restore(s.item)
 	if err != nil {
-		aggregate = domain.RestoreLegacy(fake.item)
+		aggregate = domain.RestoreLegacy(s.item)
 	}
 	return aggregate, nil
 }
 
-func (fake *shoppingFake) FindActive(context.Context, string) (domain.Item, bool, error) {
+func (s *shoppingFake) FindActive(context.Context, string) (domain.Item, bool, error) {
 	return domain.Item{}, false, nil
 }
 
-func (fake *shoppingFake) Insert(_ context.Context, item domain.Item) (domain.Item, error) {
-	fake.calls++
-	fake.item = item
+func (s *shoppingFake) Insert(_ context.Context, item domain.Item) (domain.Item, error) {
+	s.calls++
+	s.item = item
 	return item, nil
 }
 
-func (fake *shoppingFake) InsertPurchase(context.Context, string, string) error {
-	fake.insertedPurchase = true
+func (s *shoppingFake) InsertPurchase(context.Context, string, string) error {
+	s.insertedPurchase = true
 	return nil
 }
 
-func (fake *shoppingFake) Save(_ context.Context, item domain.Item) error {
-	if item.PurchaseID != nil && !fake.insertedPurchase {
+func (s *shoppingFake) Save(_ context.Context, item domain.Item) error {
+	if item.PurchaseID != nil && !s.insertedPurchase {
 		return errors.New("purchase was not inserted before item save")
 	}
-	fake.saved = true
-	fake.item = item
+	s.saved = true
+	s.item = item
 	return nil
 }
 
-func (fake *shoppingFake) Claim(context.Context, string, time.Time) (bool, error) { return true, nil }
-func (fake *shoppingFake) MarkRestocked(context.Context, string) error            { return nil }
-func (fake *shoppingFake) Inventory() app.Inventory                               { return fake }
-func (fake *shoppingFake) TrackingMode(context.Context, string) (string, error)   { return "count", nil }
+func (s *shoppingFake) Claim(context.Context, string, time.Time) (bool, error) { return true, nil }
+func (s *shoppingFake) MarkRestocked(context.Context, string) error            { return nil }
+func (s *shoppingFake) Inventory() app.Inventory                               { return s }
+func (s *shoppingFake) TrackingMode(context.Context, string) (string, error)   { return "count", nil }
 
-func (fake *shoppingFake) ApplyRestock(context.Context, string, string, *int, *int, time.Time) error {
+func (s *shoppingFake) ApplyRestock(context.Context, string, string, *int, *int, time.Time) error {
 	return nil
 }
 

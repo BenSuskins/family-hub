@@ -26,8 +26,8 @@ type upkeepJobBody struct {
 	Contact      string `json:"contact"`
 }
 
-func (body upkeepJobBody) job(id string) upkeepdomain.Job {
-	return upkeepdomain.Job{ID: id, Name: body.Name, Due: body.DueDate, RepeatMonths: body.RepeatMonths, CostPence: body.CostPence, Contact: body.Contact}
+func (u upkeepJobBody) job(id string) upkeepdomain.Job {
+	return upkeepdomain.Job{ID: id, Name: u.Name, Due: u.DueDate, RepeatMonths: u.RepeatMonths, CostPence: u.CostPence, Contact: u.Contact}
 }
 
 type upkeepJobResponse struct {
@@ -59,15 +59,15 @@ type upkeepBookResponse struct {
 	Reminders upkeepRemindersResponse `json:"reminders"`
 }
 
-func (handler *UpkeepHandler) List(writer http.ResponseWriter, request *http.Request) {
-	book, err := handler.service.Book(request.Context())
+func (u *UpkeepHandler) List(writer http.ResponseWriter, request *http.Request) {
+	book, err := u.service.Book(request.Context())
 	if err != nil {
 		upkeepFailure(writer, request, err)
 		return
 	}
 	response := upkeepBookResponse{
 		Jobs: make([]upkeepJobResponse, len(book.Jobs)), History: make([]upkeepEntryResponse, len(book.History)),
-		Reminders: upkeepRemindersResponse{Enabled: book.Reminders.Enabled, LeadDays: book.Reminders.LeadDays, PushAvailable: handler.pushAvailable},
+		Reminders: upkeepRemindersResponse{Enabled: book.Reminders.Enabled, LeadDays: book.Reminders.LeadDays, PushAvailable: u.pushAvailable},
 	}
 	for index, job := range book.Jobs {
 		response.Jobs[index] = upkeepJobResponseFor(job)
@@ -81,12 +81,12 @@ func (handler *UpkeepHandler) List(writer http.ResponseWriter, request *http.Req
 	writeJSON(writer, http.StatusOK, response)
 }
 
-func (handler *UpkeepHandler) Create(writer http.ResponseWriter, request *http.Request) {
+func (u *UpkeepHandler) Create(writer http.ResponseWriter, request *http.Request) {
 	var body upkeepJobBody
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	job, err := handler.service.Create(request.Context(), body.job(""))
+	job, err := u.service.Create(request.Context(), body.job(""))
 	if err != nil {
 		upkeepFailure(writer, request, err)
 		return
@@ -94,12 +94,12 @@ func (handler *UpkeepHandler) Create(writer http.ResponseWriter, request *http.R
 	writeJSON(writer, http.StatusCreated, upkeepJobResponseFor(job))
 }
 
-func (handler *UpkeepHandler) Update(writer http.ResponseWriter, request *http.Request) {
+func (u *UpkeepHandler) Update(writer http.ResponseWriter, request *http.Request) {
 	var body upkeepJobBody
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	job, err := handler.service.Update(request.Context(), body.job(chi.URLParam(request, "id")))
+	job, err := u.service.Update(request.Context(), body.job(chi.URLParam(request, "id")))
 	if err != nil {
 		upkeepFailure(writer, request, err)
 		return
@@ -107,11 +107,11 @@ func (handler *UpkeepHandler) Update(writer http.ResponseWriter, request *http.R
 	writeJSON(writer, http.StatusOK, upkeepJobResponseFor(job))
 }
 
-func (handler *UpkeepHandler) Delete(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, handler.service.Delete(request.Context(), chi.URLParam(request, "id")), upkeepFailure)
+func (u *UpkeepHandler) Delete(writer http.ResponseWriter, request *http.Request) {
+	finishChange(writer, request, u.service.Delete(request.Context(), chi.URLParam(request, "id")), upkeepFailure)
 }
 
-func (handler *UpkeepHandler) Complete(writer http.ResponseWriter, request *http.Request) {
+func (u *UpkeepHandler) Complete(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		ID        string `json:"id"`
 		DoneOn    string `json:"doneOn"`
@@ -120,14 +120,14 @@ func (handler *UpkeepHandler) Complete(writer http.ResponseWriter, request *http
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishChange(writer, request, handler.service.Complete(request.Context(), upkeepdomain.Entry{ID: body.ID, JobID: chi.URLParam(request, "id"), DoneOn: body.DoneOn, CostPence: body.CostPence}), upkeepFailure)
+	finishChange(writer, request, u.service.Complete(request.Context(), upkeepdomain.Entry{ID: body.ID, JobID: chi.URLParam(request, "id"), DoneOn: body.DoneOn, CostPence: body.CostPence}), upkeepFailure)
 }
 
-func (handler *UpkeepHandler) Undo(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, handler.service.Undo(request.Context(), chi.URLParam(request, "id")), upkeepFailure)
+func (u *UpkeepHandler) Undo(writer http.ResponseWriter, request *http.Request) {
+	finishChange(writer, request, u.service.Undo(request.Context(), chi.URLParam(request, "id")), upkeepFailure)
 }
 
-func (handler *UpkeepHandler) SaveReminders(writer http.ResponseWriter, request *http.Request) {
+func (u *UpkeepHandler) SaveReminders(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Enabled  bool `json:"enabled"`
 		LeadDays int  `json:"leadDays"`
@@ -135,7 +135,7 @@ func (handler *UpkeepHandler) SaveReminders(writer http.ResponseWriter, request 
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishChange(writer, request, handler.service.SaveReminders(request.Context(), upkeepdomain.Reminders{Enabled: body.Enabled, LeadDays: body.LeadDays}), upkeepFailure)
+	finishChange(writer, request, u.service.SaveReminders(request.Context(), upkeepdomain.Reminders{Enabled: body.Enabled, LeadDays: body.LeadDays}), upkeepFailure)
 }
 
 func upkeepFailure(writer http.ResponseWriter, request *http.Request, err error) {

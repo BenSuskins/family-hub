@@ -20,7 +20,7 @@ import (
 type shoppingRollbackFixture struct {
 	database  *sql.DB
 	shopping  *app.Service
-	inventory *sqlite.SQLiteInventoryRepository
+	inventory *sqlite.InventoryRepository
 	item      domain.Item
 	stock     inventorydomain.Item
 }
@@ -50,9 +50,9 @@ func newShoppingRollbackFixture(t *testing.T) shoppingRollbackFixture {
 	return shoppingRollbackFixture{database: database, shopping: shopping, inventory: inventory, item: item, stock: stock}
 }
 
-func (fixture shoppingRollbackFixture) assertItem(t *testing.T, want domain.Item) {
+func (s shoppingRollbackFixture) assertItem(t *testing.T, want domain.Item) {
 	t.Helper()
-	items, err := fixture.shopping.List(context.Background())
+	items, err := s.shopping.List(context.Background())
 	if err != nil || len(items) != 1 {
 		t.Fatalf("shopping items = %+v, %v", items, err)
 	}

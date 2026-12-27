@@ -12,23 +12,23 @@ type viewFake struct {
 	forecastErr, eventsErr, mealsErr error
 }
 
-func (fake *viewFake) Location(context.Context) (*time.Location, error) { return time.UTC, nil }
-func (fake *viewFake) Chores(_ context.Context, start, end time.Time) ([]ViewChore, error) {
-	fake.start = start
-	fake.end = end
+func (v *viewFake) Location(context.Context) (*time.Location, error) { return time.UTC, nil }
+func (v *viewFake) Chores(_ context.Context, start, end time.Time) ([]ViewChore, error) {
+	v.start = start
+	v.end = end
 	return nil, nil
 }
 
-func (fake *viewFake) Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error) {
-	return nil, fake.forecastErr
+func (v *viewFake) Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error) {
+	return nil, v.forecastErr
 }
 
-func (fake *viewFake) Events(context.Context, time.Time, time.Time) ([]Event, error) {
-	return nil, fake.eventsErr
+func (v *viewFake) Events(context.Context, time.Time, time.Time) ([]Event, error) {
+	return nil, v.eventsErr
 }
 
-func (fake *viewFake) Meals(context.Context, string, string) ([]ViewMeal, error) {
-	return nil, fake.mealsErr
+func (v *viewFake) Meals(context.Context, string, string) ([]ViewMeal, error) {
+	return nil, v.mealsErr
 }
 
 func TestViewRetainsPartialFailuresAndDayRange(t *testing.T) {
@@ -57,20 +57,20 @@ type viewCopies struct {
 	meal  ViewMeal
 }
 
-func (fake *viewCopies) Chores(context.Context, time.Time, time.Time) ([]ViewChore, error) {
-	return []ViewChore{fake.chore}, nil
+func (v *viewCopies) Chores(context.Context, time.Time, time.Time) ([]ViewChore, error) {
+	return []ViewChore{v.chore}, nil
 }
 
-func (fake *viewCopies) Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error) {
+func (v *viewCopies) Forecast(context.Context, time.Time, time.Time) ([]ViewChore, error) {
 	return nil, nil
 }
 
-func (fake *viewCopies) Events(context.Context, time.Time, time.Time) ([]Event, error) {
-	return []Event{fake.event}, nil
+func (v *viewCopies) Events(context.Context, time.Time, time.Time) ([]Event, error) {
+	return []Event{v.event}, nil
 }
 
-func (fake *viewCopies) Meals(context.Context, string, string) ([]ViewMeal, error) {
-	return []ViewMeal{fake.meal}, nil
+func (v *viewCopies) Meals(context.Context, string, string) ([]ViewMeal, error) {
+	return []ViewMeal{v.meal}, nil
 }
 
 func TestViewDefensivelyCopiesResults(t *testing.T) {
@@ -95,8 +95,8 @@ type viewYear struct {
 	eventsStart, eventsEnd time.Time
 }
 
-func (fake *viewYear) Events(_ context.Context, start, end time.Time) ([]Event, error) {
-	fake.eventsStart, fake.eventsEnd = start, end
+func (v *viewYear) Events(_ context.Context, start, end time.Time) ([]Event, error) {
+	v.eventsStart, v.eventsEnd = start, end
 	return []Event{{ID: "event"}}, nil
 }
 
@@ -155,8 +155,8 @@ func TestViewRangeAndInvalidInputs(t *testing.T) {
 
 type viewFixedLocation struct{ location *time.Location }
 
-func (fixed viewFixedLocation) Location(context.Context) (*time.Location, error) {
-	return fixed.location, nil
+func (v viewFixedLocation) Location(context.Context) (*time.Location, error) {
+	return v.location, nil
 }
 
 type viewBlockingMeals struct {
@@ -164,9 +164,9 @@ type viewBlockingMeals struct {
 	release chan struct{}
 }
 
-func (blocked viewBlockingMeals) Meals(context.Context, string, string) ([]ViewMeal, error) {
-	close(blocked.entered)
-	<-blocked.release
+func (v viewBlockingMeals) Meals(context.Context, string, string) ([]ViewMeal, error) {
+	close(v.entered)
+	<-v.release
 	return nil, nil
 }
 

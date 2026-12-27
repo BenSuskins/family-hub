@@ -31,7 +31,7 @@ type Users interface {
 
 var errInvalidBearerToken = errors.New("invalid bearer token")
 
-func GetDisplayTokenID(ctx context.Context) string {
+func DisplayTokenID(ctx context.Context) string {
 	id, _ := ctx.Value(DisplayTokenIDContextKey).(string)
 	return id
 }
@@ -93,7 +93,7 @@ func findTokenOwner(ctx context.Context, secret string, authenticator Authentica
 
 func RequireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		user := GetUser(request.Context())
+		user := User(request.Context())
 		if user.Role != userapp.RoleAdmin {
 			httpresponse.Error(writer, http.StatusForbidden, "admin access required")
 			return
@@ -102,7 +102,7 @@ func RequireAdmin(next http.Handler) http.Handler {
 	})
 }
 
-func GetUser(ctx context.Context) userapp.User {
+func User(ctx context.Context) userapp.User {
 	user, _ := ctx.Value(UserContextKey).(userapp.User)
 	return user
 }

@@ -39,7 +39,7 @@ func ChoreTimezone(settings Store) func(context.Context) (string, error) {
 }
 
 // SaveChoreSettings stores when chore reminders are sent. The time zone belongs to the home.
-func (config *ReminderConfig) SaveChoreSettings(ctx context.Context, enabled bool, times []string) error {
+func (r *ReminderConfig) SaveChoreSettings(ctx context.Context, enabled bool, times []string) error {
 	value, err := json.Marshal(struct {
 		Enabled bool     `json:"enabled"`
 		Times   []string `json:"times"`
@@ -47,5 +47,5 @@ func (config *ReminderConfig) SaveChoreSettings(ctx context.Context, enabled boo
 	if err != nil {
 		return err
 	}
-	return config.settings.Set(ctx, choreRemindersSetting, string(value))
+	return r.settings.Set(ctx, choreRemindersSetting, string(value))
 }

@@ -54,7 +54,7 @@ func TestCreateChore_API_FullOptions(t *testing.T) {
 	checkFullChoreOptions(t, api.series, ctx, category, decodeResponse[choreapp.Chore](t, response))
 }
 
-func checkFullChoreOptions(t *testing.T, seriesRepo *sqlite.SQLiteChoreSeriesRepository, ctx context.Context, category categoryapp.Category, created choreapp.Chore) {
+func checkFullChoreOptions(t *testing.T, seriesRepo *sqlite.ChoreSeriesRepository, ctx context.Context, category categoryapp.Category, created choreapp.Chore) {
 	if created.RecurrenceType != choredomain.RecurrenceWeekly {
 		t.Errorf("expected weekly recurrence, got %q", created.RecurrenceType)
 	}

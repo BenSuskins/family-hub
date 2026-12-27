@@ -21,13 +21,13 @@ type scratchpadContractFake struct {
 	userID string
 }
 
-func (fake *scratchpadContractFake) Get(ctx context.Context) (domain.Snapshot, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (s *scratchpadContractFake) Get(ctx context.Context) (domain.Snapshot, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return domain.Snapshot{}, err
 	}
-	result := fake.value
+	result := s.value
 	result.Strokes = domain.CopyStrokes(result.Strokes)
 	if result.Strokes == nil {
 		result.Strokes = []domain.Stroke{}
@@ -35,17 +35,17 @@ func (fake *scratchpadContractFake) Get(ctx context.Context) (domain.Snapshot, e
 	return result, nil
 }
 
-func (fake *scratchpadContractFake) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (s *scratchpadContractFake) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return domain.Snapshot{}, err
 	}
-	if userID != fake.userID {
+	if userID != s.userID {
 		return domain.Snapshot{}, errors.New("foreign key")
 	}
-	fake.value = domain.Snapshot{Strokes: domain.CopyStrokes(strokes), UpdatedAt: time.Now().UTC()}
-	result := fake.value
+	s.value = domain.Snapshot{Strokes: domain.CopyStrokes(strokes), UpdatedAt: time.Now().UTC()}
+	result := s.value
 	result.Strokes = domain.CopyStrokes(result.Strokes)
 	return result, nil
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
-func createTestUserNamed(t *testing.T, repo *sqlite.SQLiteUserRepository, name string) userapp.User {
+func createTestUserNamed(t *testing.T, repo *sqlite.UserRepository, name string) userapp.User {
 	t.Helper()
 	user, err := repo.Create(context.Background(), userapp.User{
 		OIDCSubject: "sub-" + name,
@@ -38,7 +38,7 @@ func TestChoreSeriesRepository_CreateAndFindByID(t *testing.T) {
 	until := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
 	count := 12
 	cursor := user.ID
-	created, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{
+	created, err := seriesRepo.Create(ctx, choreapp.Series{
 		Name:                 "Bins",
 		Description:          "Take the bins out",
 		CreatedByUserID:      user.ID,
@@ -99,7 +99,7 @@ func TestChoreSeriesRepository_RotationCursorAndEligible(t *testing.T) {
 	firstUser := createTestUserNamed(t, userRepo, "Ada")
 	secondUser := createTestUserNamed(t, userRepo, "Bea")
 
-	series, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{
+	series, err := seriesRepo.Create(ctx, choreapp.Series{
 		Name:            "Dishes",
 		CreatedByUserID: firstUser.ID,
 		RecurrenceType:  choredomain.RecurrenceDaily,

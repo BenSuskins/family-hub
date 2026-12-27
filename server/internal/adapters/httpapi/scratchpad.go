@@ -19,8 +19,8 @@ func NewScratchpadHandler(service *scratchapp.Service) *ScratchpadHandler {
 	return &ScratchpadHandler{service: service}
 }
 
-func (handler *ScratchpadHandler) Get(writer http.ResponseWriter, request *http.Request) {
-	scratchpad, err := handler.service.Get(request.Context())
+func (s *ScratchpadHandler) Get(writer http.ResponseWriter, request *http.Request) {
+	scratchpad, err := s.service.Get(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "could not load scratchpad", err)
 		return
@@ -28,7 +28,7 @@ func (handler *ScratchpadHandler) Get(writer http.ResponseWriter, request *http.
 	writeJSON(writer, http.StatusOK, scratchpadResponseFor(scratchpad))
 }
 
-func (handler *ScratchpadHandler) Save(writer http.ResponseWriter, request *http.Request) {
+func (s *ScratchpadHandler) Save(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Strokes []scratchpadStrokeBody `json:"strokes"`
 	}
@@ -36,8 +36,8 @@ func (handler *ScratchpadHandler) Save(writer http.ResponseWriter, request *http
 		writeJSONError(writer, http.StatusBadRequest, "scratchpad drawing is invalid or too large")
 		return
 	}
-	user := middleware.GetUser(request.Context())
-	scratchpad, err := handler.service.Save(request.Context(), scratchpadDomainStrokes(body.Strokes), user.ID)
+	user := middleware.User(request.Context())
+	scratchpad, err := s.service.Save(request.Context(), scratchpadDomainStrokes(body.Strokes), user.ID)
 	if err != nil {
 		if errors.Is(err, scratchdomain.ErrTooManyStrokes) || errors.Is(err, scratchdomain.ErrInvalidStroke) || errors.Is(err, scratchdomain.ErrInvalidPoint) {
 			writeJSONError(writer, http.StatusBadRequest, err.Error())

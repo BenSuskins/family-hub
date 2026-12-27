@@ -13,8 +13,8 @@ func NewDisplayCommutePreferences(settings *displayapp.Settings) *DisplayCommute
 	return &DisplayCommutePreferences{settings}
 }
 
-func (adapter *DisplayCommutePreferences) Preferences(ctx context.Context, token string) (commuteapp.DisplayPreferences, error) {
-	display, err := adapter.settings.FindByTokenID(ctx, token)
+func (d *DisplayCommutePreferences) Preferences(ctx context.Context, token string) (commuteapp.DisplayPreferences, error) {
+	display, err := d.settings.FindByTokenID(ctx, token)
 	if err != nil {
 		return commuteapp.DisplayPreferences{}, err
 	}
@@ -25,14 +25,14 @@ func (adapter *DisplayCommutePreferences) Preferences(ctx context.Context, token
 	return commuteapp.DisplayPreferences{Home: p.HomeStationCode, Work: p.WorkStationCode, Count: p.TrainCount, ToWork: convert(p.ToWork), ToHome: convert(p.ToHome)}, nil
 }
 
-type DisplayCommuteRail struct{ service *commuteapp.CommuteService }
+type DisplayCommuteRail struct{ service *commuteapp.Service }
 
-func NewDisplayCommuteRail(service *commuteapp.CommuteService) *DisplayCommuteRail {
+func NewDisplayCommuteRail(service *commuteapp.Service) *DisplayCommuteRail {
 	return &DisplayCommuteRail{service}
 }
 
-func (adapter *DisplayCommuteRail) Fetch(ctx context.Context, origin, destination string, count int) (commuteapp.DisplayBoard, error) {
-	board, err := adapter.service.FetchTrains(ctx, origin, destination, count)
+func (d *DisplayCommuteRail) Fetch(ctx context.Context, origin, destination string, count int) (commuteapp.DisplayBoard, error) {
+	board, err := d.service.FetchTrains(ctx, origin, destination, count)
 	if err != nil {
 		return commuteapp.DisplayBoard{}, err
 	}

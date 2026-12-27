@@ -33,8 +33,8 @@ type fakeBinMessageSender struct {
 	messages []notifications.PushMessage
 }
 
-func (sender *fakeBinMessageSender) SendMessage(_ context.Context, _ notifications.Device, message notifications.PushMessage, _ string, _ time.Time) error {
-	sender.messages = append(sender.messages, message)
+func (f *fakeBinMessageSender) SendMessage(_ context.Context, _ notifications.Device, message notifications.PushMessage, _ string, _ time.Time) error {
+	f.messages = append(f.messages, message)
 	return nil
 }
 
@@ -47,7 +47,7 @@ func TestBinReminderSendsOnceAtSevenToRegisteredDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	settings := sqlite.NewSettingsRepository(database)
-	if err := storedsettings.NewBinScheduleAdapter(settings).Save(ctx, bins.Schedule{Collections: []bins.Collection{
+	if err := storedsettings.NewBinSchedule(settings).Save(ctx, bins.Schedule{Collections: []bins.Collection{
 		{Date: "2026-10-28", Type: "food_caddy", Name: "Food caddy"},
 		{Date: "2026-10-28", Type: "garden", Name: "Garden bin"},
 	}, Enabled: true, UploadedAt: time.Now().UTC().Format(time.RFC3339)}); err != nil {

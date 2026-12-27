@@ -22,15 +22,15 @@ type recipeRequest struct {
 	ImageData   *string                 `json:"imageData,omitempty"`
 }
 
-func (body recipeRequest) recipe() app.SavedRecipe {
-	result := app.SavedRecipe{Title: body.Title, Steps: body.Steps, Servings: body.Servings, PrepTime: body.PrepTime, CookTime: body.CookTime, SourceURL: body.SourceURL}
-	if body.MealType != "" {
-		value := body.MealType
+func (r recipeRequest) recipe() app.SavedRecipe {
+	result := app.SavedRecipe{Title: r.Title, Steps: r.Steps, Servings: r.Servings, PrepTime: r.PrepTime, CookTime: r.CookTime, SourceURL: r.SourceURL}
+	if r.MealType != "" {
+		value := r.MealType
 		result.MealType = &value
 	}
-	if body.Ingredients != nil {
-		result.Ingredients = make([]app.IngredientGroup, len(body.Ingredients))
-		for i, group := range body.Ingredients {
+	if r.Ingredients != nil {
+		result.Ingredients = make([]app.IngredientGroup, len(r.Ingredients))
+		for i, group := range r.Ingredients {
 			result.Ingredients[i] = app.IngredientGroup{Name: group.Name, Items: group.Items}
 		}
 	}

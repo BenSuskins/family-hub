@@ -9,8 +9,8 @@ import (
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 )
 
-func (handler *APIHandler) DashboardStats(writer http.ResponseWriter, request *http.Request) {
-	stats, err := handler.dashboard.Stats(request.Context(), request.URL.Query().Get("departures") == "true")
+func (a *APIHandler) DashboardStats(writer http.ResponseWriter, request *http.Request) {
+	stats, err := a.dashboard.Stats(request.Context(), request.URL.Query().Get("departures") == "true")
 	if err != nil {
 		if len(stats.Unavailable) == 0 {
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load household dashboard", err)
@@ -21,7 +21,7 @@ func (handler *APIHandler) DashboardStats(writer http.ResponseWriter, request *h
 	writeJSON(writer, http.StatusOK, mapDashboard(stats))
 }
 
-func (handler *APIHandler) ListCalendar(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ListCalendar(writer http.ResponseWriter, request *http.Request) {
 	query := calendarapp.ViewQuery{View: request.URL.Query().Get("view"), Date: request.URL.Query().Get("date"), Month: request.URL.Query().Get("month"), Year: request.URL.Query().Get("year")}
 	query.OnFailure = func(source calendarapp.ViewFailureSource, failure error) {
 		switch source {
@@ -38,7 +38,7 @@ func (handler *APIHandler) ListCalendar(writer http.ResponseWriter, request *htt
 			slog.Error("fetching meals for calendar API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", failure)
 		}
 	}
-	result, err := handler.calendarView.List(request.Context(), query)
+	result, err := a.calendarView.List(request.Context(), query)
 	if err != nil {
 		switch {
 		case errors.Is(err, calendarapp.ErrViewDate):

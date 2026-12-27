@@ -16,7 +16,7 @@ func NewDisplayCommuteHandler(service *commuteapp.DisplayCommute) *DisplayCommut
 	return &DisplayCommuteHandler{service}
 }
 
-func (handler *DisplayCommuteHandler) Trains(writer http.ResponseWriter, request *http.Request) {
+func (d *DisplayCommuteHandler) Trains(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
 
 	logTimezone := func(message string, err error) {
@@ -31,7 +31,7 @@ func (handler *DisplayCommuteHandler) Trains(writer http.ResponseWriter, request
 		TimezoneDecodeError:   func(err error) { logTimezone("decoding household timezone for display commute", err) },
 		TimezoneLocationError: func(err error) { logTimezone("loading household timezone for display commute", err) },
 	}
-	result, err := handler.service.Trains(request.Context(), middleware.GetDisplayTokenID(request.Context()), observer)
+	result, err := d.service.Trains(request.Context(), middleware.DisplayTokenID(request.Context()), observer)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "could not load display settings", err)
 		return

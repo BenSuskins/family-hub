@@ -37,7 +37,7 @@ func TestOIDCProviderClassifiesResponsesAndLimitsBody(t *testing.T) {
 				assert.Write(t, writer, test.body)
 			}))
 			defer server.Close()
-			provider := oidc.NewOIDCProvider(server.URL, server.Client())
+			provider := oidc.NewProvider(server.URL, server.Client())
 			info, err := provider.UserInfo(context.Background(), "oidc")
 			if !errors.Is(err, test.want) || test.want == nil && info.Subject != "subject" {
 				t.Fatalf("info=%+v err=%v", info, err)
@@ -49,7 +49,7 @@ func TestOIDCProviderClassifiesResponsesAndLimitsBody(t *testing.T) {
 func TestOIDCProviderHonorsTimeout(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) { <-request.Context().Done() }))
 	defer server.Close()
-	provider := oidc.NewOIDCProvider(server.URL, &http.Client{Timeout: 10 * time.Millisecond})
+	provider := oidc.NewProvider(server.URL, &http.Client{Timeout: 10 * time.Millisecond})
 	if _, err := provider.UserInfo(context.Background(), "oidc"); !errors.Is(err, app.ErrProviderUnavailable) {
 		t.Fatalf("error=%v", err)
 	}

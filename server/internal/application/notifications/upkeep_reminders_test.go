@@ -14,12 +14,12 @@ type upkeepFake struct {
 	location *time.Location
 }
 
-func (fake upkeepFake) UpkeepSchedule(context.Context) (app.UpkeepSchedule, error) {
-	return fake.schedule, nil
+func (u upkeepFake) UpkeepSchedule(context.Context) (app.UpkeepSchedule, error) {
+	return u.schedule, nil
 }
 
-func (fake upkeepFake) HouseholdLocation(context.Context) (*time.Location, error) {
-	return fake.location, nil
+func (u upkeepFake) HouseholdLocation(context.Context) (*time.Location, error) {
+	return u.location, nil
 }
 
 type upkeepDevicesFake struct {
@@ -27,9 +27,9 @@ type upkeepDevicesFake struct {
 	slot int
 }
 
-func (fake *upkeepDevicesFake) Claim(ctx context.Context, device, date string, slot int, now time.Time) (string, error) {
-	fake.slot = slot
-	return fake.checkInDevicesFake.Claim(ctx, device, date, 3, now)
+func (u *upkeepDevicesFake) Claim(ctx context.Context, device, date string, slot int, now time.Time) (string, error) {
+	u.slot = slot
+	return u.checkInDevicesFake.Claim(ctx, device, date, 3, now)
 }
 
 func TestUpkeepRemindersNameWhatIsDueNowAndWhatIsComing(t *testing.T) {

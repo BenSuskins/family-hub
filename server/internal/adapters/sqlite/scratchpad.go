@@ -10,10 +10,10 @@ import (
 	domain "github.com/bensuskins/family-hub/internal/domain/scratchpad"
 )
 
-type SQLiteScratchpadRepository struct{ database *sql.DB }
+type ScratchpadRepository struct{ database *sql.DB }
 
-func NewScratchpadRepository(database *sql.DB) *SQLiteScratchpadRepository {
-	return &SQLiteScratchpadRepository{database: database}
+func NewScratchpadRepository(database *sql.DB) *ScratchpadRepository {
+	return &ScratchpadRepository{database: database}
 }
 
 type scratchpadPointRecord struct {
@@ -59,10 +59,10 @@ func toScratchpadRecords(strokes []domain.Stroke) []scratchpadStrokeRecord {
 	return records
 }
 
-func (repository *SQLiteScratchpadRepository) Get(ctx context.Context) (domain.Snapshot, error) {
+func (s *ScratchpadRepository) Get(ctx context.Context) (domain.Snapshot, error) {
 	var encoded string
 	var updatedAt time.Time
-	if err := repository.database.QueryRowContext(ctx, `SELECT strokes_json,updated_at FROM household_scratchpad WHERE id=1`).Scan(&encoded, &updatedAt); err != nil {
+	if err := s.database.QueryRowContext(ctx, `SELECT strokes_json,updated_at FROM household_scratchpad WHERE id=1`).Scan(&encoded, &updatedAt); err != nil {
 		return domain.Snapshot{}, fmt.Errorf("reading scratchpad: %w", err)
 	}
 	var records []scratchpadStrokeRecord
@@ -76,13 +76,13 @@ func (repository *SQLiteScratchpadRepository) Get(ctx context.Context) (domain.S
 	return domain.Snapshot{Strokes: strokes, UpdatedAt: updatedAt}, nil
 }
 
-func (repository *SQLiteScratchpadRepository) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
+func (s *ScratchpadRepository) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
 	encoded, err := json.Marshal(toScratchpadRecords(strokes))
 	if err != nil {
 		return domain.Snapshot{}, fmt.Errorf("encoding scratchpad: %w", err)
 	}
 	now := time.Now().UTC()
-	_, err = repository.database.ExecContext(ctx, `INSERT INTO household_scratchpad (id,strokes_json,updated_by_user_id,updated_at) VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET strokes_json=excluded.strokes_json,updated_by_user_id=excluded.updated_by_user_id,updated_at=excluded.updated_at`, string(encoded), userID, now)
+	_, err = s.database.ExecContext(ctx, `INSERT INTO household_scratchpad (id,strokes_json,updated_by_user_id,updated_at) VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET strokes_json=excluded.strokes_json,updated_by_user_id=excluded.updated_by_user_id,updated_at=excluded.updated_at`, string(encoded), userID, now)
 	if err != nil {
 		return domain.Snapshot{}, fmt.Errorf("saving scratchpad: %w", err)
 	}

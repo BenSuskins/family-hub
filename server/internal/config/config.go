@@ -100,6 +100,6 @@ func envOrDefault(key, defaultValue string) string {
 	return defaultValue
 }
 
-func (config Config) PushConfigured() bool {
-	return config.APNsKeyID != "" && config.APNsTeamID != "" && config.APNsTopic != "" && config.APNsKeyPath != ""
+func (c Config) PushConfigured() bool {
+	return c.APNsKeyID != "" && c.APNsTeamID != "" && c.APNsTopic != "" && c.APNsKeyPath != ""
 }

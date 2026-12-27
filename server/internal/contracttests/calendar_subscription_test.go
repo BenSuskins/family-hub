@@ -16,47 +16,47 @@ type subscriptionFake struct {
 	items map[string]calendarapp.Subscription
 }
 
-func (fake *subscriptionFake) FindAll(context.Context) ([]calendarapp.Subscription, error) {
+func (s *subscriptionFake) FindAll(context.Context) ([]calendarapp.Subscription, error) {
 	var result []calendarapp.Subscription
-	for _, item := range fake.items {
+	for _, item := range s.items {
 		result = append(result, item)
 	}
 	return result, nil
 }
 
-func (fake *subscriptionFake) FindByID(_ context.Context, id string) (calendarapp.Subscription, error) {
-	item, ok := fake.items[id]
+func (s *subscriptionFake) FindByID(_ context.Context, id string) (calendarapp.Subscription, error) {
+	item, ok := s.items[id]
 	if !ok {
 		return calendarapp.Subscription{}, calendarapp.ErrNotFound
 	}
 	return item, nil
 }
 
-func (fake *subscriptionFake) Create(_ context.Context, item calendarapp.Subscription) error {
-	fake.items[item.ID] = item
+func (s *subscriptionFake) Create(_ context.Context, item calendarapp.Subscription) error {
+	s.items[item.ID] = item
 	return nil
 }
 
-func (fake *subscriptionFake) UpdateColor(_ context.Context, id, color string) error {
-	item, ok := fake.items[id]
+func (s *subscriptionFake) UpdateColor(_ context.Context, id, color string) error {
+	item, ok := s.items[id]
 	if ok {
 		item.Color = color
-		fake.items[id] = item
+		s.items[id] = item
 	}
 	return nil
 }
 
-func (fake *subscriptionFake) Delete(_ context.Context, id string) error {
-	delete(fake.items, id)
+func (s *subscriptionFake) Delete(_ context.Context, id string) error {
+	delete(s.items, id)
 	return nil
 }
 
-func (fake *subscriptionFake) UpdateCache(_ context.Context, id, data string, at time.Time) error {
-	item, ok := fake.items[id]
+func (s *subscriptionFake) UpdateCache(_ context.Context, id, data string, at time.Time) error {
+	item, ok := s.items[id]
 	if ok {
 		item.CachedData = &data
 		item.LastFetchedAt = &at
-		fake.items[id] = item
+		s.items[id] = item
 	}
 	return nil
 }

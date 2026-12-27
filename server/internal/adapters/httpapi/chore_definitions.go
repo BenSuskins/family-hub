@@ -10,8 +10,8 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (handler *APIHandler) ListChoreDefinitions(writer http.ResponseWriter, request *http.Request) {
-	result, err := handler.choreService.Definitions(request.Context(), request.URL.Query().Get("include_inactive") == "true")
+func (a *APIHandler) ListChoreDefinitions(writer http.ResponseWriter, request *http.Request) {
+	result, err := a.choreService.Definitions(request.Context(), request.URL.Query().Get("include_inactive") == "true")
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chore definitions", err)
 		return
@@ -19,8 +19,8 @@ func (handler *APIHandler) ListChoreDefinitions(writer http.ResponseWriter, requ
 	writeJSON(writer, http.StatusOK, mapChoreDefinitions(result))
 }
 
-func (handler *APIHandler) GetChoreDefinition(writer http.ResponseWriter, request *http.Request) {
-	detail, err := handler.choreService.Definition(request.Context(), chi.URLParam(request, "id"))
+func (a *APIHandler) GetChoreDefinition(writer http.ResponseWriter, request *http.Request) {
+	detail, err := a.choreService.Definition(request.Context(), chi.URLParam(request, "id"))
 	if err != nil {
 		choreDefinitionError(writer, request, err)
 		return
@@ -36,7 +36,7 @@ func choreDefinitionError(writer http.ResponseWriter, request *http.Request, err
 	}
 }
 
-func (handler *APIHandler) CreateChoreDefinition(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) CreateChoreDefinition(writer http.ResponseWriter, request *http.Request) {
 	var body choreAPIBody
 	if !decodeJSONBody(writer, request, &body) {
 		return
@@ -45,14 +45,14 @@ func (handler *APIHandler) CreateChoreDefinition(writer http.ResponseWriter, req
 		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
-	task := choreapp.Chore{Name: body.Name, Description: body.Description, CreatedByUserID: middleware.GetUser(request.Context()).ID}
+	task := choreapp.Chore{Name: body.Name, Description: body.Description, CreatedByUserID: middleware.User(request.Context()).ID}
 	body.applyTo(&task)
-	created, err := handler.choreService.CreateChore(request.Context(), task, body.Assignees)
+	created, err := a.choreService.Create(request.Context(), task, body.Assignees)
 	if err != nil {
 		choreDefinitionError(writer, request, err)
 		return
 	}
-	detail, err := handler.choreService.Definition(request.Context(), *created.SeriesID)
+	detail, err := a.choreService.Definition(request.Context(), *created.SeriesID)
 	if err != nil {
 		choreDefinitionError(writer, request, err)
 		return
@@ -60,8 +60,8 @@ func (handler *APIHandler) CreateChoreDefinition(writer http.ResponseWriter, req
 	writeJSON(writer, http.StatusCreated, mapChoreDefinition(detail))
 }
 
-func (handler *APIHandler) UpdateChoreDefinition(writer http.ResponseWriter, request *http.Request) {
-	detail, err := handler.choreService.Definition(request.Context(), chi.URLParam(request, "id"))
+func (a *APIHandler) UpdateChoreDefinition(writer http.ResponseWriter, request *http.Request) {
+	detail, err := a.choreService.Definition(request.Context(), chi.URLParam(request, "id"))
 	if err != nil {
 		choreDefinitionError(writer, request, err)
 		return
@@ -86,11 +86,11 @@ func (handler *APIHandler) UpdateChoreDefinition(writer http.ResponseWriter, req
 	if eligible == nil {
 		eligible = detail.Chore.EligibleAssignees
 	}
-	if err := handler.choreService.UpdateDefinition(request.Context(), task, eligible); err != nil {
+	if err := a.choreService.UpdateDefinition(request.Context(), task, eligible); err != nil {
 		choreDefinitionError(writer, request, err)
 		return
 	}
-	updated, err := handler.choreService.Definition(request.Context(), detail.ID)
+	updated, err := a.choreService.Definition(request.Context(), detail.ID)
 	if err != nil {
 		choreDefinitionError(writer, request, err)
 		return
@@ -98,22 +98,22 @@ func (handler *APIHandler) UpdateChoreDefinition(writer http.ResponseWriter, req
 	writeJSON(writer, http.StatusOK, mapChoreDefinition(updated))
 }
 
-func (handler *APIHandler) DeleteChoreDefinition(writer http.ResponseWriter, request *http.Request) {
-	detail, err := handler.choreService.Definition(request.Context(), chi.URLParam(request, "id"))
+func (a *APIHandler) DeleteChoreDefinition(writer http.ResponseWriter, request *http.Request) {
+	detail, err := a.choreService.Definition(request.Context(), chi.URLParam(request, "id"))
 	if err != nil {
 		choreDefinitionError(writer, request, err)
 		return
 	}
-	if err := handler.choreService.DeleteSeriesDefinition(request.Context(), detail.ID); err != nil {
+	if err := a.choreService.DeleteSeriesDefinition(request.Context(), detail.ID); err != nil {
 		choreDefinitionError(writer, request, err)
 		return
 	}
 	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) SkipChore(writer http.ResponseWriter, request *http.Request) {
-	err := handler.choreService.SkipChore(request.Context(), chi.URLParam(request, "id"), middleware.GetUser(request.Context()).ID)
-	if errors.Is(err, choreapp.ErrChoreAlreadyComplete) {
+func (a *APIHandler) SkipChore(writer http.ResponseWriter, request *http.Request) {
+	err := a.choreService.Skip(request.Context(), chi.URLParam(request, "id"), middleware.User(request.Context()).ID)
+	if errors.Is(err, choreapp.ErrAlreadyComplete) {
 		writeJSONError(writer, http.StatusConflict, "chore is no longer outstanding")
 		return
 	}
@@ -124,7 +124,7 @@ func (handler *APIHandler) SkipChore(writer http.ResponseWriter, request *http.R
 	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) ChoreHistory(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ChoreHistory(writer http.ResponseWriter, request *http.Request) {
 	limit := 50
 	if value := request.URL.Query().Get("limit"); value != "" {
 		parsed, err := strconv.Atoi(value)
@@ -134,7 +134,7 @@ func (handler *APIHandler) ChoreHistory(writer http.ResponseWriter, request *htt
 		}
 		limit = parsed
 	}
-	history, err := handler.choreService.History(request.Context(), limit, request.URL.Query().Get("cursor"), request.URL.Query().Get("definition_id"))
+	history, err := a.choreService.History(request.Context(), limit, request.URL.Query().Get("cursor"), request.URL.Query().Get("definition_id"))
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chore history", err)
 		return

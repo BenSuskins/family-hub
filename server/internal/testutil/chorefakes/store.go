@@ -18,8 +18,8 @@ import (
 
 type state struct {
 	Chores      map[string]app.Chore
-	Series      map[string]app.ChoreSeries
-	Assignments map[string]app.ChoreAssignment
+	Series      map[string]app.Series
+	Assignments map[string]app.Assignment
 	Eligible    map[string][]string
 	Users       []userapp.User
 }
@@ -43,11 +43,11 @@ type (
 )
 
 func New(users []userapp.User) *Store {
-	return &Store{root: &root{state: state{Chores: map[string]app.Chore{}, Series: map[string]app.ChoreSeries{}, Assignments: map[string]app.ChoreAssignment{}, Eligible: map[string][]string{}, Users: clone(users)}}}
+	return &Store{root: &root{state: state{Chores: map[string]app.Chore{}, Series: map[string]app.Series{}, Assignments: map[string]app.Assignment{}, Eligible: map[string][]string{}, Users: clone(users)}}}
 }
-func (store *Store) Assignments() *Assignments { return &Assignments{store} }
-func (store *Store) Series() *Series           { return &Series{store} }
-func (store *Store) Users() *Users             { return &Users{store} }
+func (s *Store) Assignments() *Assignments { return &Assignments{s} }
+func (s *Store) Series() *Series           { return &Series{s} }
+func (s *Store) Users() *Users             { return &Users{s} }
 func clone[T any](value T) T {
 	data, err := json.Marshal(value)
 	if err != nil {
@@ -60,34 +60,34 @@ func clone[T any](value T) T {
 	return copied
 }
 
-func (store *Store) access(ctx context.Context, operation func(*state) error) error {
+func (s *Store) access(ctx context.Context, operation func(*state) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if store.transaction != nil {
-		store.guard.mutex.Lock()
-		defer store.guard.mutex.Unlock()
-		if store.guard.closed {
+	if s.transaction != nil {
+		s.guard.mutex.Lock()
+		defer s.guard.mutex.Unlock()
+		if s.guard.closed {
 			return errors.New("transaction is closed")
 		}
-		return operation(store.transaction)
+		return operation(s.transaction)
 	}
-	store.root.mutex.Lock()
-	defer store.root.mutex.Unlock()
+	s.root.mutex.Lock()
+	defer s.root.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return operation(&store.root.state)
+	return operation(&s.root.state)
 }
 
-func (store *Store) Transact(ctx context.Context, operation func(app.ChoreRepository, app.ChoreAssignmentRepository, app.UserRepository, app.ChoreSeriesRepository) error) error {
-	if store.transaction != nil {
-		return operation(store, store.Assignments(), store.Users(), store.Series())
+func (s *Store) Transact(ctx context.Context, operation func(app.Repository, app.AssignmentRepository, app.UserRepository, app.SeriesRepository) error) error {
+	if s.transaction != nil {
+		return operation(s, s.Assignments(), s.Users(), s.Series())
 	}
-	return store.access(ctx, func(current *state) error {
+	return s.access(ctx, func(current *state) error {
 		snapshot := clone(*current)
 		guard := &transactionGuard{}
-		scoped := &Store{root: store.root, transaction: &snapshot, guard: guard}
+		scoped := &Store{root: s.root, transaction: &snapshot, guard: guard}
 		defer func() { guard.mutex.Lock(); guard.closed = true; guard.mutex.Unlock() }()
 		if err := operation(scoped, scoped.Assignments(), scoped.Users(), scoped.Series()); err != nil {
 			return err
@@ -103,9 +103,9 @@ func (store *Store) Transact(ctx context.Context, operation func(app.ChoreReposi
 	})
 }
 
-func (store *Store) FindByID(ctx context.Context, id string) (app.Chore, error) {
+func (s *Store) FindByID(ctx context.Context, id string) (app.Chore, error) {
 	var result app.Chore
-	err := store.access(ctx, func(current *state) error {
+	err := s.access(ctx, func(current *state) error {
 		task, ok := current.Chores[id]
 		if !ok {
 			return app.ErrChoreNotFound
@@ -197,8 +197,8 @@ func checkReferences(current *state, task app.Chore) error {
 	return checkOutstanding(current, task)
 }
 
-func (store *Store) Create(ctx context.Context, task app.Chore) (app.Chore, error) {
-	err := store.access(ctx, func(current *state) error {
+func (s *Store) Create(ctx context.Context, task app.Chore) (app.Chore, error) {
+	err := s.access(ctx, func(current *state) error {
 		if !hasUser(current, task.CreatedByUserID) {
 			return errors.New("creator does not exist")
 		}
@@ -231,8 +231,8 @@ func (store *Store) Create(ctx context.Context, task app.Chore) (app.Chore, erro
 	return clone(task), nil
 }
 
-func (store *Store) Update(ctx context.Context, task app.Chore) error {
-	return store.access(ctx, func(current *state) error {
+func (s *Store) Update(ctx context.Context, task app.Chore) error {
+	return s.access(ctx, func(current *state) error {
 		old, ok := current.Chores[task.ID]
 		if !ok {
 			return nil
@@ -251,9 +251,9 @@ func (store *Store) Update(ctx context.Context, task app.Chore) error {
 	})
 }
 
-func (store *Store) FindAll(ctx context.Context, filter app.ChoreFilter) ([]app.Chore, error) {
+func (s *Store) FindAll(ctx context.Context, filter app.Filter) ([]app.Chore, error) {
 	var result []app.Chore
-	err := store.access(ctx, func(current *state) error {
+	err := s.access(ctx, func(current *state) error {
 		if filter.OrderBy != "" && filter.OrderBy != app.OrderDueDate && filter.OrderBy != app.OrderCompleted && filter.OrderBy != app.OrderHistory {
 			return fmt.Errorf("unknown chore ordering: %q", filter.OrderBy)
 		}
@@ -275,7 +275,7 @@ func (store *Store) FindAll(ctx context.Context, filter app.ChoreFilter) ([]app.
 	return clone(result), err
 }
 
-func visible(current *state, task app.Chore, filter app.ChoreFilter) bool {
+func visible(current *state, task app.Chore, filter app.Filter) bool {
 	deleted := false
 	if task.SeriesID != nil {
 		series, ok := current.Series[*task.SeriesID]
@@ -289,7 +289,7 @@ func visible(current *state, task app.Chore, filter app.ChoreFilter) bool {
 	return !filter.HistoryOnly || deleted || contains(finished, task.Status)
 }
 
-func matches(task app.Chore, filter app.ChoreFilter) bool {
+func matches(task app.Chore, filter app.Filter) bool {
 	switch {
 	case !matchesValue(filter.SeriesID, task.SeriesID),
 		!matchesValue(filter.Status, &task.Status),
@@ -339,7 +339,7 @@ func nextPerSeries(tasks []app.Chore) []app.Chore {
 	return result
 }
 
-func before(first, second app.Chore, filter app.ChoreFilter) bool {
+func before(first, second app.Chore, filter app.Filter) bool {
 	if filter.OrderBy == app.OrderHistory {
 		left, right := historyDate(first), historyDate(second)
 		if left.Equal(right) {
@@ -380,8 +380,8 @@ func historyDate(task app.Chore) time.Time {
 	return task.CreatedAt
 }
 
-func (store *Store) FindOverdueChores(ctx context.Context, now time.Time) ([]app.Chore, error) {
-	tasks, err := store.FindAll(ctx, app.ChoreFilter{Statuses: []domain.Status{domain.StatusPending, domain.StatusOverdue}})
+func (s *Store) FindOverdue(ctx context.Context, now time.Time) ([]app.Chore, error) {
+	tasks, err := s.FindAll(ctx, app.Filter{Statuses: []domain.Status{domain.StatusPending, domain.StatusOverdue}})
 	if err != nil {
 		return nil, err
 	}
@@ -394,8 +394,8 @@ func (store *Store) FindOverdueChores(ctx context.Context, now time.Time) ([]app
 	return result, nil
 }
 
-func (store *Store) MarkOverdue(ctx context.Context, identifier string) error {
-	return store.access(ctx, func(current *state) error {
+func (s *Store) MarkOverdue(ctx context.Context, identifier string) error {
+	return s.access(ctx, func(current *state) error {
 		task, ok := current.Chores[identifier]
 		if ok && task.Status == domain.StatusPending {
 			task.Status = domain.StatusOverdue
@@ -406,8 +406,8 @@ func (store *Store) MarkOverdue(ctx context.Context, identifier string) error {
 	})
 }
 
-func (store *Store) SetEligibleAssignees(ctx context.Context, identifier string, users []string) error {
-	return store.access(ctx, func(current *state) error {
+func (s *Store) SetEligibleAssignees(ctx context.Context, identifier string, users []string) error {
+	return s.access(ctx, func(current *state) error {
 		if len(users) > 0 {
 			if _, ok := current.Chores[identifier]; !ok {
 				return errors.New("chore does not exist")
@@ -421,15 +421,15 @@ func (store *Store) SetEligibleAssignees(ctx context.Context, identifier string,
 	})
 }
 
-func (store *Store) GetEligibleAssignees(ctx context.Context, id string) ([]string, error) {
+func (s *Store) EligibleAssignees(ctx context.Context, id string) ([]string, error) {
 	var result []string
-	err := store.access(ctx, func(current *state) error { result = clone(current.Eligible[id]); sort.Strings(result); return nil })
+	err := s.access(ctx, func(current *state) error { result = clone(current.Eligible[id]); sort.Strings(result); return nil })
 	return result, err
 }
 
-func (store *Store) CountBySeries(ctx context.Context, id string) (int, error) {
+func (s *Store) CountBySeries(ctx context.Context, id string) (int, error) {
 	count := 0
-	err := store.access(ctx, func(current *state) error {
+	err := s.access(ctx, func(current *state) error {
 		for _, task := range current.Chores {
 			if task.SeriesID != nil && *task.SeriesID == id && task.Status != domain.StatusSuperseded {
 				count++
@@ -440,9 +440,9 @@ func (store *Store) CountBySeries(ctx context.Context, id string) (int, error) {
 	return count, err
 }
 
-func (users *Users) FindCandidateIDs(ctx context.Context) ([]string, error) {
+func (u *Users) FindCandidateIDs(ctx context.Context) ([]string, error) {
 	var result []string
-	err := users.store.access(ctx, func(current *state) error {
+	err := u.store.access(ctx, func(current *state) error {
 		for _, user := range current.Users {
 			result = append(result, user.ID)
 		}
@@ -451,8 +451,8 @@ func (users *Users) FindCandidateIDs(ctx context.Context) ([]string, error) {
 	return result, err
 }
 
-func (assignments *Assignments) Create(ctx context.Context, assignment app.ChoreAssignment) (app.ChoreAssignment, error) {
-	err := assignments.store.access(ctx, func(current *state) error {
+func (a *Assignments) Create(ctx context.Context, assignment app.Assignment) (app.Assignment, error) {
+	err := a.store.access(ctx, func(current *state) error {
 		if _, ok := current.Chores[assignment.ChoreID]; !ok {
 			return errors.New("chore does not exist")
 		}
@@ -476,14 +476,14 @@ func (assignments *Assignments) Create(ctx context.Context, assignment app.Chore
 		return nil
 	})
 	if err != nil {
-		return app.ChoreAssignment{}, err
+		return app.Assignment{}, err
 	}
 	return clone(assignment), nil
 }
 
-func (assignments *Assignments) FindByChoreID(ctx context.Context, id string) ([]app.ChoreAssignment, error) {
-	var result []app.ChoreAssignment
-	err := assignments.store.access(ctx, func(current *state) error {
+func (a *Assignments) FindByChoreID(ctx context.Context, id string) ([]app.Assignment, error) {
+	var result []app.Assignment
+	err := a.store.access(ctx, func(current *state) error {
 		for _, assignment := range current.Assignments {
 			if assignment.ChoreID == id {
 				result = append(result, clone(assignment))
@@ -495,8 +495,8 @@ func (assignments *Assignments) FindByChoreID(ctx context.Context, id string) ([
 	return result, err
 }
 
-func (assignments *Assignments) MarkReassigned(ctx context.Context, id string) error {
-	return assignments.store.access(ctx, func(current *state) error {
+func (a *Assignments) MarkReassigned(ctx context.Context, id string) error {
+	return a.store.access(ctx, func(current *state) error {
 		for key, assignment := range current.Assignments {
 			if assignment.ChoreID == id && assignment.Status == app.AssignmentStatusAssigned {
 				assignment.Status = app.AssignmentStatusReassigned
@@ -507,9 +507,9 @@ func (assignments *Assignments) MarkReassigned(ctx context.Context, id string) e
 	})
 }
 
-func (series *Series) FindByID(ctx context.Context, id string) (*app.ChoreSeries, error) {
-	var result *app.ChoreSeries
-	err := series.store.access(ctx, func(current *state) error {
+func (s *Series) FindByID(ctx context.Context, id string) (*app.Series, error) {
+	var result *app.Series
+	err := s.store.access(ctx, func(current *state) error {
 		definition, ok := current.Series[id]
 		if ok {
 			copied := clone(definition)
@@ -520,9 +520,9 @@ func (series *Series) FindByID(ctx context.Context, id string) (*app.ChoreSeries
 	return result, err
 }
 
-func (series *Series) FindAll(ctx context.Context) ([]app.ChoreSeries, error) {
-	result := []app.ChoreSeries{}
-	err := series.store.access(ctx, func(current *state) error {
+func (s *Series) FindAll(ctx context.Context) ([]app.Series, error) {
+	result := []app.Series{}
+	err := s.store.access(ctx, func(current *state) error {
 		for _, definition := range current.Series {
 			result = append(result, clone(definition))
 		}
@@ -538,8 +538,8 @@ func (series *Series) FindAll(ctx context.Context) ([]app.ChoreSeries, error) {
 	return result, err
 }
 
-func (series *Series) Create(ctx context.Context, definition app.ChoreSeries) (app.ChoreSeries, error) {
-	err := series.store.access(ctx, func(current *state) error {
+func (s *Series) Create(ctx context.Context, definition app.Series) (app.Series, error) {
+	err := s.store.access(ctx, func(current *state) error {
 		if !hasUser(current, definition.CreatedByUserID) {
 			return errors.New("creator does not exist")
 		}
@@ -563,13 +563,13 @@ func (series *Series) Create(ctx context.Context, definition app.ChoreSeries) (a
 		return nil
 	})
 	if err != nil {
-		return app.ChoreSeries{}, err
+		return app.Series{}, err
 	}
 	return clone(definition), nil
 }
 
-func (series *Series) Update(ctx context.Context, definition app.ChoreSeries) error {
-	return series.store.access(ctx, func(current *state) error {
+func (s *Series) Update(ctx context.Context, definition app.Series) error {
+	return s.store.access(ctx, func(current *state) error {
 		old, ok := current.Series[definition.ID]
 		if !ok {
 			return nil
@@ -586,8 +586,8 @@ func (series *Series) Update(ctx context.Context, definition app.ChoreSeries) er
 	})
 }
 
-func (series *Series) SetRotationCursor(ctx context.Context, identifier, userID string) error {
-	return series.store.access(ctx, func(current *state) error {
+func (s *Series) SetRotationCursor(ctx context.Context, identifier, userID string) error {
+	return s.store.access(ctx, func(current *state) error {
 		definition, ok := current.Series[identifier]
 		if ok && !hasUser(current, userID) {
 			return errors.New("user does not exist")
@@ -600,8 +600,8 @@ func (series *Series) SetRotationCursor(ctx context.Context, identifier, userID 
 	})
 }
 
-func (series *Series) MarkDeleted(ctx context.Context, identifier string) error {
-	return series.store.access(ctx, func(current *state) error {
+func (s *Series) MarkDeleted(ctx context.Context, identifier string) error {
+	return s.store.access(ctx, func(current *state) error {
 		definition, ok := current.Series[identifier]
 		if ok && definition.DeletedAt == nil {
 			now := time.Now()
@@ -612,8 +612,8 @@ func (series *Series) MarkDeleted(ctx context.Context, identifier string) error 
 	})
 }
 
-func (series *Series) SetEligibleAssignees(ctx context.Context, identifier string, users []string) error {
-	return series.store.access(ctx, func(current *state) error {
+func (s *Series) SetEligibleAssignees(ctx context.Context, identifier string, users []string) error {
+	return s.store.access(ctx, func(current *state) error {
 		definition, found := current.Series[identifier]
 		if len(users) > 0 {
 			if !found {

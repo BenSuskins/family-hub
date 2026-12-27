@@ -19,28 +19,28 @@ type managedTokenFake struct {
 	next    int
 }
 
-func (store *managedTokenFake) Create(_ context.Context, record app.TokenRecord) (app.TokenRecord, error) {
-	for _, existing := range store.records {
+func (m *managedTokenFake) Create(_ context.Context, record app.TokenRecord) (app.TokenRecord, error) {
+	for _, existing := range m.records {
 		if existing.TokenHash == record.TokenHash || (record.ID != "" && existing.ID == record.ID) {
 			return app.TokenRecord{}, errors.New("duplicate token")
 		}
 	}
 	if record.ID == "" {
-		store.next++
-		record.ID = fmt.Sprint(store.next)
+		m.next++
+		record.ID = fmt.Sprint(m.next)
 	}
 	record.CreatedAt = time.Now()
 	if record.ExpiresAt != nil {
 		expiry := *record.ExpiresAt
 		record.ExpiresAt = &expiry
 	}
-	store.records = append([]app.TokenRecord{record}, store.records...)
+	m.records = append([]app.TokenRecord{record}, m.records...)
 	return record, nil
 }
 
-func (store *managedTokenFake) FindAll(context.Context) ([]app.TokenRecord, error) {
-	result := make([]app.TokenRecord, len(store.records))
-	copy(result, store.records)
+func (m *managedTokenFake) FindAll(context.Context) ([]app.TokenRecord, error) {
+	result := make([]app.TokenRecord, len(m.records))
+	copy(result, m.records)
 	for index, record := range result {
 		if record.ExpiresAt != nil {
 			expiry := *record.ExpiresAt
@@ -50,10 +50,10 @@ func (store *managedTokenFake) FindAll(context.Context) ([]app.TokenRecord, erro
 	return result, nil
 }
 
-func (store *managedTokenFake) Delete(_ context.Context, id string) error {
-	for index, record := range store.records {
+func (m *managedTokenFake) Delete(_ context.Context, id string) error {
+	for index, record := range m.records {
 		if record.ID == id {
-			store.records = append(store.records[:index], store.records[index+1:]...)
+			m.records = append(m.records[:index], m.records[index+1:]...)
 			break
 		}
 	}

@@ -31,8 +31,8 @@ func NewBackupHandler(store backups.Store) *BackupHandler {
 	}
 }
 
-func (handler *BackupHandler) Backup(writer http.ResponseWriter, request *http.Request) {
-	source, err := handler.store.Snapshot(request.Context())
+func (b *BackupHandler) Backup(writer http.ResponseWriter, request *http.Request) {
+	source, err := b.store.Snapshot(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "backup failed", err)
 		return
@@ -56,7 +56,7 @@ func (handler *BackupHandler) Backup(writer http.ResponseWriter, request *http.R
 	}
 }
 
-func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.Request) {
+func (b *BackupHandler) Restore(writer http.ResponseWriter, request *http.Request) {
 	if err := parseRestoreMultipartForm(writer, request, maxRestoreRequestBytes); err != nil {
 		var maxBytesError *http.MaxBytesError
 		if errors.As(err, &maxBytesError) {
@@ -89,7 +89,7 @@ func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.
 	}
 	defer cleanup.Close(gzReader)
 
-	if err := handler.store.Replace(gzReader); err != nil {
+	if err := b.store.Replace(gzReader); err != nil {
 		writeRestoreError(writer, request, err)
 		return
 	}
@@ -103,8 +103,8 @@ func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.
 	}
 	go func() {
 		time.Sleep(100 * time.Millisecond)
-		handler.store.DiscardLog()
-		handler.exitFunc(0)
+		b.store.DiscardLog()
+		b.exitFunc(0)
 	}()
 }
 

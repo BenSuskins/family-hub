@@ -34,19 +34,19 @@ func newBillFixture(t *testing.T) *billFixture {
 	return fixture
 }
 
-func (fixture *billFixture) book(t *testing.T) domain.Book {
+func (b *billFixture) book(t *testing.T) domain.Book {
 	t.Helper()
-	book, err := fixture.service.Book(context.Background())
+	book, err := b.service.Book(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	return book
 }
 
-func (fixture *billFixture) addPeople(t *testing.T) {
+func (b *billFixture) addPeople(t *testing.T) {
 	t.Helper()
-	for _, person := range []domain.Person{{UserID: fixture.ben, PayPence: 265000, Period: domain.Monthly}, {UserID: fixture.alex, PayPence: 2820000, Period: domain.Yearly}} {
-		if err := fixture.service.SavePay(context.Background(), person); err != nil {
+	for _, person := range []domain.Person{{UserID: b.ben, PayPence: 265000, Period: domain.Monthly}, {UserID: b.alex, PayPence: 2820000, Period: domain.Yearly}} {
+		if err := b.service.SavePay(context.Background(), person); err != nil {
 			t.Fatal(err)
 		}
 	}

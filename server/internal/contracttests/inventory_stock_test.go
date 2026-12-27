@@ -20,28 +20,28 @@ type stockFake struct {
 	item  domain.Item
 }
 
-func (fake *stockFake) ModifyStock(ctx context.Context, identifier string, change func(domain.Stock) (domain.Stock, error)) (domain.Item, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (s *stockFake) ModifyStock(ctx context.Context, identifier string, change func(domain.Stock) (domain.Stock, error)) (domain.Item, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return domain.Item{}, err
 	}
-	if identifier != fake.item.ID {
+	if identifier != s.item.ID {
 		return domain.Item{}, domain.ErrItemNotFound
 	}
-	stock, err := domain.RestoreStock(fake.item)
+	stock, err := domain.RestoreStock(s.item)
 	if err != nil {
-		stock = domain.RestoreLegacyStock(fake.item)
+		stock = domain.RestoreLegacyStock(s.item)
 	}
 	updated, err := change(stock)
 	if err != nil {
 		return domain.Item{}, err
 	}
 	snapshot := updated.Snapshot()
-	fake.item.Quantity = snapshot.Quantity
-	fake.item.Level = snapshot.Level
-	fake.item.UpdatedAt = time.Now()
-	return fake.item, nil
+	s.item.Quantity = snapshot.Quantity
+	s.item.Level = snapshot.Level
+	s.item.UpdatedAt = time.Now()
+	return s.item, nil
 }
 
 func TestStockOperationContract(t *testing.T) {

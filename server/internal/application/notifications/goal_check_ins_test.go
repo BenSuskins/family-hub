@@ -18,16 +18,16 @@ type checkInsFake struct {
 	location  *time.Location
 }
 
-func (fake checkInsFake) CheckInSchedule(_ context.Context, id string) (app.GoalCheckInSchedule, error) {
-	return fake.schedules[id], nil
+func (c checkInsFake) CheckInSchedule(_ context.Context, id string) (app.GoalCheckInSchedule, error) {
+	return c.schedules[id], nil
 }
 
-func (fake checkInsFake) CheckInGoals(_ context.Context, id string) ([]app.CheckInGoal, error) {
-	return fake.goals[id], nil
+func (c checkInsFake) CheckInGoals(_ context.Context, id string) ([]app.CheckInGoal, error) {
+	return c.goals[id], nil
 }
 
-func (fake checkInsFake) HouseholdLocation(context.Context) (*time.Location, error) {
-	return fake.location, nil
+func (c checkInsFake) HouseholdLocation(context.Context) (*time.Location, error) {
+	return c.location, nil
 }
 
 type checkInDevicesFake struct {
@@ -36,26 +36,26 @@ type checkInDevicesFake struct {
 	invalidated []string
 }
 
-func (fake *checkInDevicesFake) Devices(context.Context) ([]app.Device, error) {
-	return fake.devices, nil
+func (c *checkInDevicesFake) Devices(context.Context) ([]app.Device, error) {
+	return c.devices, nil
 }
 
-func (fake *checkInDevicesFake) Claim(_ context.Context, device, date string, slot int, _ time.Time) (string, error) {
+func (c *checkInDevicesFake) Claim(_ context.Context, device, date string, slot int, _ time.Time) (string, error) {
 	key := device + "|" + date
-	if slot != 3 || fake.states[key] == "finished" {
+	if slot != 3 || c.states[key] == "finished" {
 		return "", nil
 	}
-	fake.states[key] = "sending"
+	c.states[key] = "sending"
 	return key, nil
 }
 
-func (fake *checkInDevicesFake) Finish(_ context.Context, id string, retry bool) error {
-	fake.states[id] = map[bool]string{true: "retry", false: "finished"}[retry]
+func (c *checkInDevicesFake) Finish(_ context.Context, id string, retry bool) error {
+	c.states[id] = map[bool]string{true: "retry", false: "finished"}[retry]
 	return nil
 }
 
-func (fake *checkInDevicesFake) Invalidate(_ context.Context, device app.Device) error {
-	fake.invalidated = append(fake.invalidated, device.ID)
+func (c *checkInDevicesFake) Invalidate(_ context.Context, device app.Device) error {
+	c.invalidated = append(c.invalidated, device.ID)
 	return nil
 }
 func (*checkInDevicesFake) Prune(context.Context, string) error { return nil }
@@ -66,10 +66,10 @@ type checkInSenderFake struct {
 	err    error
 }
 
-func (fake *checkInSenderFake) SendMessage(_ context.Context, device app.Device, message app.PushMessage, _ string, _ time.Time) error {
-	fake.sent = append(fake.sent, device.ID)
-	fake.bodies[device.ID] = message.Body
-	return fake.err
+func (c *checkInSenderFake) SendMessage(_ context.Context, device app.Device, message app.PushMessage, _ string, _ time.Time) error {
+	c.sent = append(c.sent, device.ID)
+	c.bodies[device.ID] = message.Body
+	return c.err
 }
 
 func TestGoalCheckInsReachOnlyTheRightPerson(t *testing.T) {

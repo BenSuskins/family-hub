@@ -17,24 +17,24 @@ type refreshStore struct {
 	updated chan struct{}
 }
 
-func (s *refreshStore) FindAll(context.Context) ([]calendar.Subscription, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return []calendar.Subscription{s.sub}, nil
+func (r *refreshStore) FindAll(context.Context) ([]calendar.Subscription, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return []calendar.Subscription{r.sub}, nil
 }
 
-func (s *refreshStore) FindByID(context.Context, string) (calendar.Subscription, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.sub, nil
+func (r *refreshStore) FindByID(context.Context, string) (calendar.Subscription, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.sub, nil
 }
 
-func (s *refreshStore) UpdateCache(_ context.Context, _ string, data string, at time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.sub.CachedData = &data
-	s.sub.LastFetchedAt = &at
-	s.updated <- struct{}{}
+func (r *refreshStore) UpdateCache(_ context.Context, _ string, data string, at time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sub.CachedData = &data
+	r.sub.LastFetchedAt = &at
+	r.updated <- struct{}{}
 	return nil
 }
 
@@ -46,23 +46,23 @@ type refreshFeed struct {
 	now     time.Time
 }
 
-func (f *refreshFeed) Fetch(ctx context.Context, _ string) (string, error) {
-	f.mu.Lock()
-	f.calls++
-	if f.calls == 1 {
-		close(f.started)
+func (r *refreshFeed) Fetch(ctx context.Context, _ string) (string, error) {
+	r.mu.Lock()
+	r.calls++
+	if r.calls == 1 {
+		close(r.started)
 	}
-	f.mu.Unlock()
+	r.mu.Unlock()
 	select {
-	case <-f.release:
+	case <-r.release:
 		return "new", nil
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
 }
 
-func (f *refreshFeed) Parse(data, _, _ string, _, _ time.Time) ([]calendar.Event, error) {
-	return []calendar.Event{{ID: data, StartTime: f.now}}, nil
+func (r *refreshFeed) Parse(data, _, _ string, _, _ time.Time) ([]calendar.Event, error) {
+	return []calendar.Event{{ID: data, StartTime: r.now}}, nil
 }
 
 func TestStaleFeedReturnsImmediatelyAndRefreshesOnce(t *testing.T) {

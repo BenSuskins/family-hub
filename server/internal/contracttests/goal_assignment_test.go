@@ -11,28 +11,28 @@ import (
 	domain "github.com/bensuskins/family-hub/internal/domain/goals"
 )
 
-func (fixture *goalFixture) addDevices(t *testing.T) {
+func (g *goalFixture) addDevices(t *testing.T) {
 	t.Helper()
-	for id, user := range map[string]string{"ben-phone": fixture.ben, "alex-phone": fixture.alex, "alex-pad": fixture.alex} {
-		if err := fixture.devices.Register(context.Background(), notifications.Device{ID: id, UserID: user, Token: id, Environment: "production"}); err != nil {
+	for id, user := range map[string]string{"ben-phone": g.ben, "alex-phone": g.alex, "alex-pad": g.alex} {
+		if err := g.devices.Register(context.Background(), notifications.Device{ID: id, UserID: user, Token: id, Environment: "production"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
-func (fixture *goalFixture) pending(t *testing.T) []notifications.GoalAssignment {
+func (g *goalFixture) pending(t *testing.T) []notifications.GoalAssignment {
 	t.Helper()
-	pending, err := fixture.notices.Pending(context.Background(), fixture.now)
+	pending, err := g.notices.Pending(context.Background(), g.now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return pending
 }
 
-func (fixture *goalFixture) pendingDevices(t *testing.T) []string {
+func (g *goalFixture) pendingDevices(t *testing.T) []string {
 	t.Helper()
 	devices := []string{}
-	for _, item := range fixture.pending(t) {
+	for _, item := range g.pending(t) {
 		devices = append(devices, item.Device.ID)
 	}
 	slices.Sort(devices)

@@ -34,13 +34,13 @@ func NewHouseholdHandler(home *householdapp.Service, weather WeatherProvider, de
 	return &HouseholdHandler{home: home, weather: weather, departures: departures, shopping: shopping}
 }
 
-func (handler *HouseholdHandler) HomeInfo(writer http.ResponseWriter, request *http.Request) {
-	home, err := handler.home.Home(request.Context())
+func (h *HouseholdHandler) HomeInfo(writer http.ResponseWriter, request *http.Request) {
+	home, err := h.home.Home(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load home information", err)
 		return
 	}
-	familyName := handler.home.FamilyName(request.Context())
+	familyName := h.home.FamilyName(request.Context())
 	writeJSON(writer, http.StatusOK, map[string]any{
 		"latitude":             home.Latitude,
 		"longitude":            home.Longitude,
@@ -50,12 +50,12 @@ func (handler *HouseholdHandler) HomeInfo(writer http.ResponseWriter, request *h
 	})
 }
 
-func (handler *HouseholdHandler) UpdateHomeInfo(writer http.ResponseWriter, request *http.Request) {
-	if middleware.GetUser(request.Context()).Role != userapp.RoleAdmin {
+func (h *HouseholdHandler) UpdateHomeInfo(writer http.ResponseWriter, request *http.Request) {
+	if middleware.User(request.Context()).Role != userapp.RoleAdmin {
 		writeJSONError(writer, http.StatusForbidden, "admin access required")
 		return
 	}
-	home, err := handler.home.Home(request.Context())
+	home, err := h.home.Home(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load home information", err)
 		return
@@ -64,7 +64,7 @@ func (handler *HouseholdHandler) UpdateHomeInfo(writer http.ResponseWriter, requ
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	updated, err := handler.home.SaveHome(request.Context(), body.home())
+	updated, err := h.home.SaveHome(request.Context(), body.home())
 	if err != nil {
 		if errors.Is(err, householddomain.ErrInvalidLocation) || errors.Is(err, householddomain.ErrInvalidTimezone) {
 			writeJSONError(writer, http.StatusBadRequest, err.Error())
@@ -76,8 +76,8 @@ func (handler *HouseholdHandler) UpdateHomeInfo(writer http.ResponseWriter, requ
 	writeJSON(writer, http.StatusOK, homeResponseFor(updated))
 }
 
-func (handler *HouseholdHandler) Weather(writer http.ResponseWriter, request *http.Request) {
-	home, err := handler.home.Home(request.Context())
+func (h *HouseholdHandler) Weather(writer http.ResponseWriter, request *http.Request) {
+	home, err := h.home.Home(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load home information", err)
 		return
@@ -86,12 +86,12 @@ func (handler *HouseholdHandler) Weather(writer http.ResponseWriter, request *ht
 		writeJSON(writer, http.StatusOK, weatherResponseFor(weatherapp.Forecast{Status: "setup_required", Hours: []weatherapp.Hour{}, Advice: []string{}}))
 		return
 	}
-	if handler.weather == nil {
+	if h.weather == nil {
 		slog.Error("weather service unavailable", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusServiceUnavailable, "reason", "weather_provider_not_configured")
 		writeJSONError(writer, http.StatusServiceUnavailable, "weather unavailable")
 		return
 	}
-	weather, err := handler.weather.Forecast(request.Context(), weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
+	weather, err := h.weather.Forecast(request.Context(), weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
 	if err != nil {
 		observability.RecordDependencyFailure(request, "weather")
 		writeAPIError(writer, request, http.StatusBadGateway, "weather unavailable", err)
@@ -100,9 +100,9 @@ func (handler *HouseholdHandler) Weather(writer http.ResponseWriter, request *ht
 	writeJSON(writer, http.StatusOK, weatherResponseFor(weather))
 }
 
-func (handler *HouseholdHandler) Departures(writer http.ResponseWriter, request *http.Request) {
+func (h *HouseholdHandler) Departures(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
-	home, err := handler.home.Home(request.Context())
+	home, err := h.home.Home(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load home information", err)
 		return
@@ -112,12 +112,12 @@ func (handler *HouseholdHandler) Departures(writer http.ResponseWriter, request 
 		writeJSON(writer, http.StatusOK, departureResponseFor(commuteapp.Departures{Status: "setup_required", Items: []commuteapp.Departure{}}))
 		return
 	}
-	if handler.departures == nil {
+	if h.departures == nil {
 		slog.Error("departure estimates unavailable", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusServiceUnavailable, "reason", "departure_service_not_configured")
 		writeJSONError(writer, http.StatusServiceUnavailable, "departures unavailable")
 		return
 	}
-	departures, err := handler.departures.Departures(request.Context(), commuteapp.Home{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone, ArrivalMarginMinutes: home.ArrivalMarginMinutes})
+	departures, err := h.departures.Departures(request.Context(), commuteapp.Home{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone, ArrivalMarginMinutes: home.ArrivalMarginMinutes})
 	if err != nil {
 		observability.RecordDependencyFailure(request, "departures")
 		writeAPIError(writer, request, http.StatusBadGateway, "departures unavailable", err)
@@ -137,6 +137,6 @@ func homeResponseFor(home householddomain.Home) homeResponse {
 	return homeResponse{home.Latitude, home.Longitude, home.Timezone, home.ArrivalMarginMinutes}
 }
 
-func (response homeResponse) home() householddomain.Home {
-	return householddomain.Home{Latitude: response.Latitude, Longitude: response.Longitude, Timezone: response.Timezone, ArrivalMarginMinutes: response.ArrivalMarginMinutes}
+func (h homeResponse) home() householddomain.Home {
+	return householddomain.Home{Latitude: h.Latitude, Longitude: h.Longitude, Timezone: h.Timezone, ArrivalMarginMinutes: h.ArrivalMarginMinutes}
 }

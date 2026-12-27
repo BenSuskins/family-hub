@@ -38,41 +38,41 @@ func NewGoalAssignmentService(assignments GoalAssignmentStore, devices DeviceInv
 	return &GoalAssignmentService{assignments: assignments, devices: devices, sender: sender}
 }
 
-func (service *GoalAssignmentService) Check(ctx context.Context, now time.Time) error {
-	if err := service.assignments.Prune(ctx, now); err != nil {
+func (g *GoalAssignmentService) Check(ctx context.Context, now time.Time) error {
+	if err := g.assignments.Prune(ctx, now); err != nil {
 		return err
 	}
-	if service.sender == nil {
+	if g.sender == nil {
 		return nil
 	}
-	pending, err := service.assignments.Pending(ctx, now)
+	pending, err := g.assignments.Pending(ctx, now)
 	if err != nil {
 		return err
 	}
 	var failures []error
 	for _, assignment := range pending {
-		if err := service.deliver(ctx, assignment, now); err != nil {
+		if err := g.deliver(ctx, assignment, now); err != nil {
 			failures = append(failures, err)
 		}
 	}
 	return errors.Join(failures...)
 }
 
-func (service *GoalAssignmentService) deliver(ctx context.Context, assignment GoalAssignment, now time.Time) error {
-	claimed, err := service.assignments.Claim(ctx, assignment.DeliveryID, now)
+func (g *GoalAssignmentService) deliver(ctx context.Context, assignment GoalAssignment, now time.Time) error {
+	claimed, err := g.assignments.Claim(ctx, assignment.DeliveryID, now)
 	if err != nil || !claimed {
 		return err
 	}
-	sendError := service.sender.SendMessage(ctx, assignment.Device, GoalAssignmentMessage(assignment), assignment.DeliveryID, assignment.Expires)
+	sendError := g.sender.SendMessage(ctx, assignment.Device, GoalAssignmentMessage(assignment), assignment.DeliveryID, assignment.Expires)
 	retry, invalidDevice := pushOutcome(sendError)
 	var failures []error
 	if sendError != nil {
 		failures = append(failures, fmt.Errorf("goal assignment delivery %s: %w", assignment.DeliveryID, sendError))
 	}
 	if invalidDevice {
-		failures = append(failures, service.devices.Invalidate(ctx, assignment.Device))
+		failures = append(failures, g.devices.Invalidate(ctx, assignment.Device))
 	}
-	failures = append(failures, service.assignments.Finish(ctx, assignment.DeliveryID, deliveryState(sendError, retry)))
+	failures = append(failures, g.assignments.Finish(ctx, assignment.DeliveryID, deliveryState(sendError, retry)))
 	return errors.Join(failures...)
 }
 

@@ -17,11 +17,11 @@ import (
 )
 
 func setupChoreServiceWithSeries(t *testing.T) (
-	*choreapp.ChoreService,
-	*sqlite.SQLiteChoreRepository,
-	*sqlite.SQLiteChoreAssignmentRepository,
-	*sqlite.SQLiteUserRepository,
-	*sqlite.SQLiteChoreSeriesRepository,
+	*choreapp.Service,
+	*sqlite.ChoreRepository,
+	*sqlite.ChoreAssignmentRepository,
+	*sqlite.UserRepository,
+	*sqlite.ChoreSeriesRepository,
 ) {
 	t.Helper()
 	db := testutil.NewTestDatabase(t)
@@ -29,7 +29,7 @@ func setupChoreServiceWithSeries(t *testing.T) (
 	choreRepo := sqlite.NewChoreRepository(db)
 	assignmentRepo := sqlite.NewChoreAssignmentRepository(db)
 	seriesRepo := sqlite.NewChoreSeriesRepository(db)
-	service := choreapp.NewChoreService(choreapp.Dependencies{
+	service := choreapp.New(choreapp.Dependencies{
 		Chores: choreRepo, Assignments: assignmentRepo, Users: userRepo, Series: seriesRepo,
 		ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: time.Now, Timezone: testutil.HouseholdTimezone,
 	})
@@ -37,10 +37,10 @@ func setupChoreServiceWithSeries(t *testing.T) (
 }
 
 func setupChoreService(t *testing.T) (
-	*choreapp.ChoreService,
-	*sqlite.SQLiteChoreRepository,
-	*sqlite.SQLiteChoreAssignmentRepository,
-	*sqlite.SQLiteUserRepository,
+	*choreapp.Service,
+	*sqlite.ChoreRepository,
+	*sqlite.ChoreAssignmentRepository,
+	*sqlite.UserRepository,
 ) {
 	t.Helper()
 	service, choreRepo, assignmentRepo, userRepo, _ := setupChoreServiceWithSeries(t)
@@ -49,7 +49,7 @@ func setupChoreService(t *testing.T) (
 
 // newRecurringChore saves an occurrence with a series of the same ID, as the
 // service does.
-func newRecurringChore(t *testing.T, choreRepo *sqlite.SQLiteChoreRepository, seriesRepo *sqlite.SQLiteChoreSeriesRepository, series choreapp.ChoreSeries, occ choreapp.Chore) choreapp.Chore {
+func newRecurringChore(t *testing.T, choreRepo *sqlite.ChoreRepository, seriesRepo *sqlite.ChoreSeriesRepository, series choreapp.Series, occ choreapp.Chore) choreapp.Chore {
 	t.Helper()
 	ctx := context.Background()
 	occ.SeriesID = nil
@@ -71,7 +71,7 @@ func newRecurringChore(t *testing.T, choreRepo *sqlite.SQLiteChoreRepository, se
 	return created
 }
 
-func createUsers(t *testing.T, repo *sqlite.SQLiteUserRepository, count int) []userapp.User {
+func createUsers(t *testing.T, repo *sqlite.UserRepository, count int) []userapp.User {
 	t.Helper()
 	ctx := context.Background()
 	var users []userapp.User
@@ -140,7 +140,7 @@ func TestChoreService_CompleteChore_AnyUser(t *testing.T) {
 		Status:           choredomain.StatusPending,
 	}))(t)
 
-	if err := service.CompleteChore(ctx, chore.ID, users[1].ID); err != nil {
+	if err := service.Complete(ctx, chore.ID, users[1].ID); err != nil {
 		t.Fatalf("any user should be able to complete a chore: %v", err)
 	}
 
@@ -171,12 +171,12 @@ func TestChoreService_CompleteChore_AlreadyComplete(t *testing.T) {
 		CompletedAt:      &now,
 	}))(t)
 
-	err := service.CompleteChore(ctx, chore.ID, users[0].ID)
+	err := service.Complete(ctx, chore.ID, users[0].ID)
 	if err == nil {
 		t.Fatal("expected error completing already completed chore")
 	}
-	if !errors.Is(err, choreapp.ErrChoreAlreadyComplete) {
-		t.Errorf("expected ErrChoreAlreadyComplete, got %v", err)
+	if !errors.Is(err, choreapp.ErrAlreadyComplete) {
+		t.Errorf("expected ErrAlreadyComplete, got %v", err)
 	}
 }
 
@@ -188,7 +188,7 @@ func TestChoreService_CompleteChore_CreatesRecurrence(t *testing.T) {
 
 	dueDate := time.Now()
 	chore := newRecurringChore(t, choreRepo, seriesRepo,
-		choreapp.ChoreSeries{RecurrenceType: choredomain.RecurrenceDaily, RecurrenceValue: `{"interval": 1}`, RecurOnComplete: true},
+		choreapp.Series{RecurrenceType: choredomain.RecurrenceDaily, RecurrenceValue: `{"interval": 1}`, RecurOnComplete: true},
 		choreapp.Chore{
 			Name:             "Recurring",
 			CreatedByUserID:  users[0].ID,
@@ -197,11 +197,11 @@ func TestChoreService_CompleteChore_CreatesRecurrence(t *testing.T) {
 			DueDate:          &dueDate,
 		})
 
-	if err := service.CompleteChore(ctx, chore.ID, users[0].ID); err != nil {
+	if err := service.Complete(ctx, chore.ID, users[0].ID); err != nil {
 		t.Fatalf("completing recurring chore: %v", err)
 	}
 
-	allChores := assert.Must(choreRepo.FindAll(ctx, choreapp.ChoreFilter{}))(t)
+	allChores := assert.Must(choreRepo.FindAll(ctx, choreapp.Filter{}))(t)
 	pendingCount := 0
 	for _, c := range allChores {
 		if c.Status == choredomain.StatusPending {
@@ -330,7 +330,7 @@ func TestChoreService_CompleteChore_UsesSeriesRule(t *testing.T) {
 	choreRepo := sqlite.NewChoreRepository(db)
 	assignmentRepo := sqlite.NewChoreAssignmentRepository(db)
 	seriesRepo := sqlite.NewChoreSeriesRepository(db)
-	service := choreapp.NewChoreService(choreapp.Dependencies{
+	service := choreapp.New(choreapp.Dependencies{
 		Chores: choreRepo, Assignments: assignmentRepo, Users: userRepo, Series: seriesRepo,
 		ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: time.Now, Timezone: testutil.HouseholdTimezone,
 	})
@@ -339,7 +339,7 @@ func TestChoreService_CompleteChore_UsesSeriesRule(t *testing.T) {
 	users := createUsers(t, userRepo, 2)
 
 	seriesID := "s-rule"
-	assert.Must(seriesRepo.Create(ctx, choreapp.ChoreSeries{
+	assert.Must(seriesRepo.Create(ctx, choreapp.Series{
 		ID:              seriesID,
 		Name:            "Daily",
 		CreatedByUserID: users[0].ID,
@@ -361,11 +361,11 @@ func TestChoreService_CompleteChore_UsesSeriesRule(t *testing.T) {
 		RecurrenceType:   choredomain.RecurrenceNone,
 	}))(t)
 
-	if err := service.CompleteChore(ctx, occ.ID, users[0].ID); err != nil {
+	if err := service.Complete(ctx, occ.ID, users[0].ID); err != nil {
 		t.Fatalf("complete: %v", err)
 	}
 
-	pending := assert.Must(choreRepo.FindAll(ctx, choreapp.ChoreFilter{
+	pending := assert.Must(choreRepo.FindAll(ctx, choreapp.Filter{
 		Statuses: []choredomain.Status{choredomain.StatusPending},
 	}))(t)
 	if len(pending) == 0 {
@@ -379,7 +379,7 @@ func TestChoreService_Assignment_UsesSeriesPoolAndCursor(t *testing.T) {
 	choreRepo := sqlite.NewChoreRepository(db)
 	assignmentRepo := sqlite.NewChoreAssignmentRepository(db)
 	seriesRepo := sqlite.NewChoreSeriesRepository(db)
-	service := choreapp.NewChoreService(choreapp.Dependencies{
+	service := choreapp.New(choreapp.Dependencies{
 		Chores: choreRepo, Assignments: assignmentRepo, Users: userRepo, Series: seriesRepo,
 		ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: time.Now, Timezone: testutil.HouseholdTimezone,
 	})
@@ -388,7 +388,7 @@ func TestChoreService_Assignment_UsesSeriesPoolAndCursor(t *testing.T) {
 	users := createUsers(t, userRepo, 3)
 
 	seriesID := "s1"
-	assert.Must(seriesRepo.Create(ctx, choreapp.ChoreSeries{
+	assert.Must(seriesRepo.Create(ctx, choreapp.Series{
 		ID:              seriesID,
 		Name:            "X",
 		CreatedByUserID: users[0].ID,
@@ -446,11 +446,11 @@ func TestChoreService_UpdateOverdueChores(t *testing.T) {
 		Status:          choredomain.StatusPending,
 	}))(t)
 
-	if err := service.UpdateOverdueChores(ctx); err != nil {
+	if err := service.UpdateOverdue(ctx); err != nil {
 		t.Fatalf("updating overdue: %v", err)
 	}
 
-	allChores := assert.Must(choreRepo.FindAll(ctx, choreapp.ChoreFilter{}))(t)
+	allChores := assert.Must(choreRepo.FindAll(ctx, choreapp.Filter{}))(t)
 	for _, c := range allChores {
 		if c.Name == "Overdue" && c.Status != choredomain.StatusOverdue {
 			t.Errorf("expected overdue status, got '%s'", c.Status)
@@ -472,7 +472,7 @@ func TestChoreService_UpdateOverdueChores_DoesNotRewriteAlreadyOverdue(t *testin
 		Status:          choredomain.StatusPending,
 	}))(t)
 
-	if err := service.UpdateOverdueChores(ctx); err != nil {
+	if err := service.UpdateOverdue(ctx); err != nil {
 		t.Fatalf("first pass: %v", err)
 	}
 	afterFirst := assert.Must(choreRepo.FindByID(ctx, chore.ID))(t)
@@ -480,7 +480,7 @@ func TestChoreService_UpdateOverdueChores_DoesNotRewriteAlreadyOverdue(t *testin
 		t.Fatalf("expected overdue after first pass, got %s", afterFirst.Status)
 	}
 
-	if err := service.UpdateOverdueChores(ctx); err != nil {
+	if err := service.UpdateOverdue(ctx); err != nil {
 		t.Fatalf("second pass: %v", err)
 	}
 	afterSecond := assert.Must(choreRepo.FindByID(ctx, chore.ID))(t)

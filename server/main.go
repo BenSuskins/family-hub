@@ -59,7 +59,7 @@ func compose(ctx context.Context, database *sql.DB, cfg config.Config, now func(
 		if err != nil {
 			return nil, nil, errors.New("reading APNs signing key failed")
 		}
-		sender, err := apns.NewAPNsSender(cfg.APNsKeyID, cfg.APNsTeamID, cfg.APNsTopic, key, nil)
+		sender, err := apns.NewSender(cfg.APNsKeyID, cfg.APNsTeamID, cfg.APNsTopic, key, nil)
 		if err != nil {
 			return nil, nil, fmt.Errorf("configuring APNs: %w", err)
 		}

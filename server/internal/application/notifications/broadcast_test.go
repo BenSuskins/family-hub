@@ -15,28 +15,28 @@ type broadcastFake struct {
 	prepareErr error
 }
 
-func (f *broadcastFake) Prepare(_ context.Context, _, _, _ string, now time.Time) (time.Time, error) {
-	f.events = append(f.events, "prepare")
-	return now.Add(time.Minute), f.prepareErr
+func (b *broadcastFake) Prepare(_ context.Context, _, _, _ string, now time.Time) (time.Time, error) {
+	b.events = append(b.events, "prepare")
+	return now.Add(time.Minute), b.prepareErr
 }
 
-func (f *broadcastFake) Deliveries(context.Context, string) ([]app.BroadcastDelivery, error) {
-	return []app.BroadcastDelivery{f.delivery}, nil
+func (b *broadcastFake) Deliveries(context.Context, string) ([]app.BroadcastDelivery, error) {
+	return []app.BroadcastDelivery{b.delivery}, nil
 }
 
-func (f *broadcastFake) Claim(context.Context, string, time.Time) (bool, error) {
-	f.events = append(f.events, "claim")
+func (b *broadcastFake) Claim(context.Context, string, time.Time) (bool, error) {
+	b.events = append(b.events, "claim")
 	return true, nil
 }
 
-func (f *broadcastFake) Finish(_ context.Context, _ string, state app.DeliveryState) error {
-	f.events = append(f.events, "finish")
-	f.delivery.State = state
+func (b *broadcastFake) Finish(_ context.Context, _ string, state app.DeliveryState) error {
+	b.events = append(b.events, "finish")
+	b.delivery.State = state
 	return nil
 }
 
-func (f *broadcastFake) Invalidate(context.Context, app.Device) error {
-	f.events = append(f.events, "invalidate")
+func (b *broadcastFake) Invalidate(context.Context, app.Device) error {
+	b.events = append(b.events, "invalidate")
 	return nil
 }
 
@@ -45,9 +45,9 @@ type senderFake struct {
 	err   error
 }
 
-func (f senderFake) SendMessage(_ context.Context, _ app.Device, _ app.PushMessage, _ string, _ time.Time) error {
-	f.store.events = append(f.store.events, "send")
-	return f.err
+func (s senderFake) SendMessage(_ context.Context, _ app.Device, _ app.PushMessage, _ string, _ time.Time) error {
+	s.store.events = append(s.store.events, "send")
+	return s.err
 }
 
 func TestBroadcastClaimsBeforeSendingAndFinishesAfter(t *testing.T) {

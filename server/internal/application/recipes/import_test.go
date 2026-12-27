@@ -14,9 +14,9 @@ type fakePage struct {
 	metadata   recipes.Metadata
 }
 
-func (p fakePage) Structured() (recipes.Recipe, bool) { return p.structured, p.complete }
-func (p fakePage) Video() (recipes.Recipe, bool)      { return recipes.Recipe{}, false }
-func (p fakePage) Metadata() recipes.Metadata         { return p.metadata }
+func (f fakePage) Structured() (recipes.Recipe, bool) { return f.structured, f.complete }
+func (f fakePage) Video() (recipes.Recipe, bool)      { return recipes.Recipe{}, false }
+func (f fakePage) Metadata() recipes.Metadata         { return f.metadata }
 
 type fakeImporter struct {
 	page       fakePage

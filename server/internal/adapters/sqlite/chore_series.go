@@ -19,17 +19,17 @@ const choreSeriesColumns = `id, name, description, created_by_user_id, category_
 		rotation_cursor_user_id, deleted_at,
 		created_at, updated_at`
 
-type SQLiteChoreSeriesRepository struct {
+type ChoreSeriesRepository struct {
 	database queryConnection
 }
 
-func NewChoreSeriesRepository(database *sql.DB) *SQLiteChoreSeriesRepository {
-	return &SQLiteChoreSeriesRepository{database: database}
+func NewChoreSeriesRepository(database *sql.DB) *ChoreSeriesRepository {
+	return &ChoreSeriesRepository{database: database}
 }
 
-func (repository *SQLiteChoreSeriesRepository) FindByID(ctx context.Context, id string) (*choreapp.ChoreSeries, error) {
-	var series choreapp.ChoreSeries
-	err := repository.database.QueryRowContext(ctx,
+func (c *ChoreSeriesRepository) FindByID(ctx context.Context, id string) (*choreapp.Series, error) {
+	var series choreapp.Series
+	err := c.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s FROM chore_series WHERE id = ?", choreSeriesColumns), id,
 	).Scan(
 		&series.ID, &series.Name, &series.Description, &series.CreatedByUserID, &series.CategoryID,
@@ -45,7 +45,7 @@ func (repository *SQLiteChoreSeriesRepository) FindByID(ctx context.Context, id 
 		return nil, fmt.Errorf("finding chore series by id: %w", err)
 	}
 
-	assignees, err := repository.GetEligibleAssignees(ctx, series.ID)
+	assignees, err := c.EligibleAssignees(ctx, series.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (repository *SQLiteChoreSeriesRepository) FindByID(ctx context.Context, id 
 	return &series, nil
 }
 
-func (repository *SQLiteChoreSeriesRepository) Create(ctx context.Context, series choreapp.ChoreSeries) (choreapp.ChoreSeries, error) {
+func (c *ChoreSeriesRepository) Create(ctx context.Context, series choreapp.Series) (choreapp.Series, error) {
 	if series.ID == "" {
 		series.ID = uuid.New().String()
 	}
@@ -64,7 +64,7 @@ func (repository *SQLiteChoreSeriesRepository) Create(ctx context.Context, serie
 		series.RecurrenceType = choredomain.RecurrenceNone
 	}
 
-	_, err := repository.database.ExecContext(ctx,
+	_, err := c.database.ExecContext(ctx,
 		`INSERT INTO chore_series (id, name, description, created_by_user_id, category_id,
 			due_time,
 			recurrence_type, recurrence_value, recur_on_complete, recurrence_until, recurrence_count,
@@ -78,14 +78,14 @@ func (repository *SQLiteChoreSeriesRepository) Create(ctx context.Context, serie
 		series.CreatedAt, series.UpdatedAt,
 	)
 	if err != nil {
-		return choreapp.ChoreSeries{}, fmt.Errorf("creating chore series: %w", err)
+		return choreapp.Series{}, fmt.Errorf("creating chore series: %w", err)
 	}
 	return series, nil
 }
 
-func (repository *SQLiteChoreSeriesRepository) Update(ctx context.Context, series choreapp.ChoreSeries) error {
+func (c *ChoreSeriesRepository) Update(ctx context.Context, series choreapp.Series) error {
 	series.UpdatedAt = time.Now()
-	_, err := repository.database.ExecContext(ctx,
+	_, err := c.database.ExecContext(ctx,
 		`UPDATE chore_series SET name = ?, description = ?, category_id = ?,
 			due_time = ?,
 			recurrence_type = ?, recurrence_value = ?, recur_on_complete = ?, recurrence_until = ?, recurrence_count = ?,
@@ -104,8 +104,8 @@ func (repository *SQLiteChoreSeriesRepository) Update(ctx context.Context, serie
 	return nil
 }
 
-func (repository *SQLiteChoreSeriesRepository) SetRotationCursor(ctx context.Context, seriesID string, userID string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (c *ChoreSeriesRepository) SetRotationCursor(ctx context.Context, seriesID string, userID string) error {
+	_, err := c.database.ExecContext(ctx,
 		"UPDATE chore_series SET rotation_cursor_user_id = ?, updated_at = ? WHERE id = ?",
 		userID, time.Now(), seriesID,
 	)
@@ -115,8 +115,8 @@ func (repository *SQLiteChoreSeriesRepository) SetRotationCursor(ctx context.Con
 	return nil
 }
 
-func (repository *SQLiteChoreSeriesRepository) MarkDeleted(ctx context.Context, seriesID string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (c *ChoreSeriesRepository) MarkDeleted(ctx context.Context, seriesID string) error {
+	_, err := c.database.ExecContext(ctx,
 		"UPDATE chore_series SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
 		time.Now(), time.Now(), seriesID,
 	)
@@ -126,8 +126,8 @@ func (repository *SQLiteChoreSeriesRepository) MarkDeleted(ctx context.Context, 
 	return nil
 }
 
-func (repository *SQLiteChoreSeriesRepository) SetEligibleAssignees(ctx context.Context, seriesID string, userIDs []string) error {
-	return withTransaction(ctx, repository.database, func(connection queryConnection) error {
+func (c *ChoreSeriesRepository) SetEligibleAssignees(ctx context.Context, seriesID string, userIDs []string) error {
+	return withTransaction(ctx, c.database, func(connection queryConnection) error {
 		if _, err := connection.ExecContext(ctx, "DELETE FROM chore_series_eligible_assignees WHERE series_id = ?", seriesID); err != nil {
 			return err
 		}
@@ -140,8 +140,8 @@ func (repository *SQLiteChoreSeriesRepository) SetEligibleAssignees(ctx context.
 	})
 }
 
-func (repository *SQLiteChoreSeriesRepository) GetEligibleAssignees(ctx context.Context, seriesID string) ([]string, error) {
-	rows, err := repository.database.QueryContext(ctx,
+func (c *ChoreSeriesRepository) EligibleAssignees(ctx context.Context, seriesID string) ([]string, error) {
+	rows, err := c.database.QueryContext(ctx,
 		"SELECT user_id FROM chore_series_eligible_assignees WHERE series_id = ? ORDER BY user_id",
 		seriesID,
 	)
@@ -161,8 +161,8 @@ func (repository *SQLiteChoreSeriesRepository) GetEligibleAssignees(ctx context.
 	return userIDs, rows.Err()
 }
 
-func (repository *SQLiteChoreSeriesRepository) FindAll(ctx context.Context) ([]choreapp.ChoreSeries, error) {
-	rows, err := repository.database.QueryContext(ctx, "SELECT id FROM chore_series ORDER BY name COLLATE NOCASE,id")
+func (c *ChoreSeriesRepository) FindAll(ctx context.Context) ([]choreapp.Series, error) {
+	rows, err := c.database.QueryContext(ctx, "SELECT id FROM chore_series ORDER BY name COLLATE NOCASE,id")
 	if err != nil {
 		return nil, err
 	}
@@ -180,9 +180,9 @@ func (repository *SQLiteChoreSeriesRepository) FindAll(ctx context.Context) ([]c
 		return nil, err
 	}
 	cleanup.Close(rows)
-	result := []choreapp.ChoreSeries{}
+	result := []choreapp.Series{}
 	for _, identifier := range identifiers {
-		definition, err := repository.FindByID(ctx, identifier)
+		definition, err := c.FindByID(ctx, identifier)
 		if err != nil {
 			return nil, err
 		}

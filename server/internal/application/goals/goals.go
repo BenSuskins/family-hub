@@ -86,23 +86,23 @@ type Progress struct {
 	Amount                                 float64
 }
 
-func (service *Service) transact(ctx context.Context, operation func(Transaction, Clock) error) (Clock, error) {
-	location, err := service.location(ctx)
+func (s *Service) transact(ctx context.Context, operation func(Transaction, Clock) error) (Clock, error) {
+	location, err := s.location(ctx)
 	if err != nil {
 		return Clock{}, err
 	}
-	clock := Clock{Now: service.now(), Location: location}
-	return clock, service.store.Transact(ctx, func(tx Transaction) error { return operation(tx, clock) })
+	clock := Clock{Now: s.now(), Location: location}
+	return clock, s.store.Transact(ctx, func(tx Transaction) error { return operation(tx, clock) })
 }
 
-func (service *Service) find(ctx context.Context, transaction Transaction, clock Clock, query Query) ([]domain.Goal, error) {
+func (s *Service) find(ctx context.Context, transaction Transaction, clock Clock, query Query) ([]domain.Goal, error) {
 	query.EntriesFrom = openEntriesFrom(clock)
 	goals, err := transaction.Find(ctx, query)
 	if err != nil {
 		return nil, err
 	}
 	for index, goal := range goals {
-		advanced, changed := goal.Advance(clock.Now, clock.Location, service.newID)
+		advanced, changed := goal.Advance(clock.Now, clock.Location, s.newID)
 		for _, period := range changed {
 			if err := transaction.SavePeriod(ctx, period); err != nil {
 				return nil, err
@@ -119,8 +119,8 @@ func openEntriesFrom(clock Clock) string {
 	return domain.FormatDay(clock.Now.In(clock.Location).AddDate(0, 0, -domain.GraceDays))
 }
 
-func (service *Service) findOne(ctx context.Context, tx Transaction, clock Clock, id string) (domain.Goal, error) {
-	goals, err := service.find(ctx, tx, clock, Query{ID: id, IncludeArchived: true})
+func (s *Service) findOne(ctx context.Context, tx Transaction, clock Clock, id string) (domain.Goal, error) {
+	goals, err := s.find(ctx, tx, clock, Query{ID: id, IncludeArchived: true})
 	if err != nil {
 		return domain.Goal{}, err
 	}
@@ -130,30 +130,30 @@ func (service *Service) findOne(ctx context.Context, tx Transaction, clock Clock
 	return goals[0], nil
 }
 
-func (service *Service) List(ctx context.Context, includeArchived bool) (goals []domain.Goal, clock Clock, err error) {
-	clock, err = service.transact(ctx, func(tx Transaction, clock Clock) error {
-		goals, err = service.find(ctx, tx, clock, Query{IncludeArchived: includeArchived})
+func (s *Service) List(ctx context.Context, includeArchived bool) (goals []domain.Goal, clock Clock, err error) {
+	clock, err = s.transact(ctx, func(tx Transaction, clock Clock) error {
+		goals, err = s.find(ctx, tx, clock, Query{IncludeArchived: includeArchived})
 		return err
 	})
 	return goals, clock, err
 }
 
-func (service *Service) Get(ctx context.Context, id string) (goal domain.Goal, clock Clock, err error) {
-	clock, err = service.transact(ctx, func(tx Transaction, clock Clock) error {
-		goal, err = service.findOne(ctx, tx, clock, id)
+func (s *Service) Get(ctx context.Context, id string) (goal domain.Goal, clock Clock, err error) {
+	clock, err = s.transact(ctx, func(tx Transaction, clock Clock) error {
+		goal, err = s.findOne(ctx, tx, clock, id)
 		return err
 	})
 	return goal, clock, err
 }
 
 // Rollover closes finished periods and opens new ones. It is safe to repeat.
-func (service *Service) Rollover(ctx context.Context) error {
-	_, _, err := service.List(ctx, false)
+func (s *Service) Rollover(ctx context.Context) error {
+	_, _, err := s.List(ctx, false)
 	return err
 }
 
 // Create returns one goal, or one per person when progress is separate.
-func (service *Service) Create(ctx context.Context, draft Draft, userID string) ([]domain.Goal, Clock, error) {
+func (s *Service) Create(ctx context.Context, draft Draft, userID string) ([]domain.Goal, Clock, error) {
 	goal, err := draft.Goal.Normalize()
 	if err != nil {
 		return nil, Clock{}, err
@@ -163,14 +163,14 @@ func (service *Service) Create(ctx context.Context, draft Draft, userID string) 
 	}
 	goal.CreatedByUserID, goal.Paused, goal.Archived = userID, false, false
 	created := []domain.Goal{}
-	clock, err := service.transact(ctx, func(transaction Transaction, clock Clock) error {
+	clock, err := s.transact(ctx, func(transaction Transaction, clock Clock) error {
 		day := clock.Now.In(clock.Location)
 		if draft.StartsNext {
 			_, day = domain.Bounds(goal.Cadence, day)
 		}
 		for _, assignees := range draft.Sharing.owners(goal.AssigneeIDs) {
-			item := service.newGoal(goal, assignees, clock.Now, day)
-			if err := service.insert(ctx, transaction, clock, item, userID); err != nil {
+			item := s.newGoal(goal, assignees, clock.Now, day)
+			if err := s.insert(ctx, transaction, clock, item, userID); err != nil {
 				return err
 			}
 			created = append(created, item)
@@ -184,8 +184,8 @@ func (service *Service) Create(ctx context.Context, draft Draft, userID string) 
 }
 
 // owners lists the people on each goal to create.
-func (sharing Sharing) owners(assignees []string) [][]string {
-	if sharing != Each {
+func (s Sharing) owners(assignees []string) [][]string {
+	if s != Each {
 		return [][]string{assignees}
 	}
 	owners := make([][]string, 0, len(assignees))
@@ -195,29 +195,29 @@ func (sharing Sharing) owners(assignees []string) [][]string {
 	return owners
 }
 
-func (service *Service) newGoal(template domain.Goal, assignees []string, now, day time.Time) domain.Goal {
+func (s *Service) newGoal(template domain.Goal, assignees []string, now, day time.Time) domain.Goal {
 	goal := template
-	goal.ID, goal.AssigneeIDs, goal.CreatedAt = service.newID(), assignees, now
+	goal.ID, goal.AssigneeIDs, goal.CreatedAt = s.newID(), assignees, now
 	goal.Milestones = slices.Clone(template.Milestones)
 	for index := range goal.Milestones {
-		goal.Milestones[index].ID = service.newID()
+		goal.Milestones[index].ID = s.newID()
 	}
-	goal.Periods = []domain.Period{goal.NewPeriod(service.newID(), day)}
+	goal.Periods = []domain.Period{goal.NewPeriod(s.newID(), day)}
 	return goal
 }
 
-func (service *Service) insert(ctx context.Context, transaction Transaction, clock Clock, goal domain.Goal, userID string) error {
+func (s *Service) insert(ctx context.Context, transaction Transaction, clock Clock, goal domain.Goal, userID string) error {
 	if err := transaction.Insert(ctx, goal); err != nil {
 		return err
 	}
 	if err := transaction.SavePeriod(ctx, goal.Periods[0]); err != nil {
 		return err
 	}
-	return service.queueAssignments(ctx, transaction, clock, goal, nil, userID)
+	return s.queueAssignments(ctx, transaction, clock, goal, nil, userID)
 }
 
 // queueAssignments skips people who already had the goal or gave it to themselves.
-func (service *Service) queueAssignments(ctx context.Context, tx Transaction, clock Clock, goal domain.Goal, previous []string, assignedBy string) error {
+func (s *Service) queueAssignments(ctx context.Context, tx Transaction, clock Clock, goal domain.Goal, previous []string, assignedBy string) error {
 	for _, id := range goal.AssigneeIDs {
 		if id == assignedBy || slices.Contains(previous, id) {
 			continue
@@ -229,9 +229,9 @@ func (service *Service) queueAssignments(ctx context.Context, tx Transaction, cl
 	return nil
 }
 
-func (service *Service) change(ctx context.Context, identifier string, operation func(Transaction, Clock, domain.Goal) error) (goal domain.Goal, clock Clock, err error) {
-	clock, err = service.transact(ctx, func(transaction Transaction, clock Clock) error {
-		current, err := service.findOne(ctx, transaction, clock, identifier)
+func (s *Service) change(ctx context.Context, identifier string, operation func(Transaction, Clock, domain.Goal) error) (goal domain.Goal, clock Clock, err error) {
+	clock, err = s.transact(ctx, func(transaction Transaction, clock Clock) error {
+		current, err := s.findOne(ctx, transaction, clock, identifier)
 		if err != nil {
 			return err
 		}
@@ -241,7 +241,7 @@ func (service *Service) change(ctx context.Context, identifier string, operation
 		if err := operation(transaction, clock, current); err != nil {
 			return err
 		}
-		goal, err = service.findOne(ctx, transaction, clock, identifier)
+		goal, err = s.findOne(ctx, transaction, clock, identifier)
 		return err
 	})
 	return goal, clock, err
@@ -250,17 +250,17 @@ func (service *Service) change(ctx context.Context, identifier string, operation
 // Update edits the goal. A new target applies to the latest period only, so a
 // period in its grace window keeps the target people were working towards.
 // Removed milestones are the exception: an unfinished period cannot need them.
-func (service *Service) Update(ctx context.Context, identifier string, edit Edit, userID string) (domain.Goal, Clock, error) {
-	return service.change(ctx, identifier, func(transaction Transaction, clock Clock, goal domain.Goal) error {
+func (s *Service) Update(ctx context.Context, identifier string, edit Edit, userID string) (domain.Goal, Clock, error) {
+	return s.change(ctx, identifier, func(transaction Transaction, clock Clock, goal domain.Goal) error {
 		previous := goal.AssigneeIDs
-		goal, err := service.applyEdit(goal, edit)
+		goal, err := s.applyEdit(goal, edit)
 		if err != nil {
 			return err
 		}
 		if err := transaction.Update(ctx, goal); err != nil {
 			return err
 		}
-		if err := service.queueAssignments(ctx, transaction, clock, goal, previous, userID); err != nil {
+		if err := s.queueAssignments(ctx, transaction, clock, goal, previous, userID); err != nil {
 			return err
 		}
 		// Read again because removing a milestone removes its progress.
@@ -276,7 +276,7 @@ func (service *Service) Update(ctx context.Context, identifier string, edit Edit
 }
 
 // applyEdit keeps the identifiers of milestones the goal already had.
-func (service *Service) applyEdit(goal domain.Goal, edit Edit) (domain.Goal, error) {
+func (s *Service) applyEdit(goal domain.Goal, edit Edit) (domain.Goal, error) {
 	known := map[string]bool{}
 	for _, milestone := range goal.Milestones {
 		known[milestone.ID] = true
@@ -296,7 +296,7 @@ func (service *Service) applyEdit(goal domain.Goal, edit Edit) (domain.Goal, err
 		if known[milestone.ID] {
 			delete(known, milestone.ID)
 		} else {
-			goal.Milestones[index].ID = service.newID()
+			goal.Milestones[index].ID = s.newID()
 		}
 	}
 	return goal, nil
@@ -321,8 +321,8 @@ func retarget(ctx context.Context, transaction Transaction, clock Clock, goal do
 	return transaction.SavePeriod(ctx, latest.Recalculate(goal.Measure, clock.Now))
 }
 
-func (service *Service) Archive(ctx context.Context, id string) error {
-	_, _, err := service.change(ctx, id, func(tx Transaction, _ Clock, goal domain.Goal) error {
+func (s *Service) Archive(ctx context.Context, id string) error {
+	_, _, err := s.change(ctx, id, func(tx Transaction, _ Clock, goal domain.Goal) error {
 		goal.Archived = true
 		return tx.Update(ctx, goal)
 	})
@@ -330,8 +330,8 @@ func (service *Service) Archive(ctx context.Context, id string) error {
 }
 
 // SetPaused pauses or resumes a repeating goal. A completed period stays completed.
-func (service *Service) SetPaused(ctx context.Context, id string, paused bool) (domain.Goal, Clock, error) {
-	return service.change(ctx, id, func(transaction Transaction, _ Clock, goal domain.Goal) error {
+func (s *Service) SetPaused(ctx context.Context, id string, paused bool) (domain.Goal, Clock, error) {
+	return s.change(ctx, id, func(transaction Transaction, _ Clock, goal domain.Goal) error {
 		if !goal.Repeating {
 			return domain.ErrInvalid
 		}
@@ -356,8 +356,8 @@ func (service *Service) SetPaused(ctx context.Context, id string, paused bool) (
 }
 
 // Log records progress. Repeating a request with the same identifier is a no-op.
-func (service *Service) Log(ctx context.Context, goalID string, progress Progress) (domain.Goal, Clock, error) {
-	return service.change(ctx, goalID, func(transaction Transaction, clock Clock, goal domain.Goal) error {
+func (s *Service) Log(ctx context.Context, goalID string, progress Progress) (domain.Goal, Clock, error) {
+	return s.change(ctx, goalID, func(transaction Transaction, clock Clock, goal domain.Goal) error {
 		index := slices.IndexFunc(goal.Periods, func(period domain.Period) bool { return period.ID == progress.PeriodID })
 		if index < 0 {
 			return domain.ErrClosed
@@ -385,8 +385,8 @@ func (service *Service) Log(ctx context.Context, goalID string, progress Progres
 	})
 }
 
-func (service *Service) Undo(ctx context.Context, goalID, entryID, userID string) (domain.Goal, Clock, error) {
-	return service.change(ctx, goalID, func(transaction Transaction, clock Clock, goal domain.Goal) error {
+func (s *Service) Undo(ctx context.Context, goalID, entryID, userID string) (domain.Goal, Clock, error) {
+	return s.change(ctx, goalID, func(transaction Transaction, clock Clock, goal domain.Goal) error {
 		if !goal.AssignedTo(userID) {
 			return domain.ErrNotAssignee
 		}
@@ -408,8 +408,8 @@ func (service *Service) Undo(ctx context.Context, goalID, entryID, userID string
 	})
 }
 
-func (service *Service) Preferences(ctx context.Context, userID string) (domain.Preferences, error) {
-	preferences, found, err := service.store.Preferences(ctx, userID)
+func (s *Service) Preferences(ctx context.Context, userID string) (domain.Preferences, error) {
+	preferences, found, err := s.store.Preferences(ctx, userID)
 	if err != nil {
 		return domain.Preferences{}, err
 	}
@@ -419,9 +419,9 @@ func (service *Service) Preferences(ctx context.Context, userID string) (domain.
 	return preferences, nil
 }
 
-func (service *Service) SavePreferences(ctx context.Context, userID string, preferences domain.Preferences) error {
+func (s *Service) SavePreferences(ctx context.Context, userID string, preferences domain.Preferences) error {
 	if err := preferences.Validate(); err != nil {
 		return err
 	}
-	return service.store.SavePreferences(ctx, userID, preferences)
+	return s.store.SavePreferences(ctx, userID, preferences)
 }

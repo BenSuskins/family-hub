@@ -15,25 +15,25 @@ import (
 
 const maxOIDCResponseBytes int64 = 1 << 20
 
-type OIDCProvider struct {
+type Provider struct {
 	url    string
 	client *http.Client
 }
 
-func NewOIDCProvider(url string, client *http.Client) *OIDCProvider {
+func NewProvider(url string, client *http.Client) *Provider {
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
-	return &OIDCProvider{url: url, client: client}
+	return &Provider{url: url, client: client}
 }
 
-func (provider *OIDCProvider) UserInfo(ctx context.Context, token string) (app.UserInfo, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, provider.url, nil)
+func (p *Provider) UserInfo(ctx context.Context, token string) (app.UserInfo, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, p.url, nil)
 	if err != nil {
 		return app.UserInfo{}, fmt.Errorf("%w: %w", app.ErrProviderRequest, err)
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
-	response, err := provider.client.Do(request)
+	response, err := p.client.Do(request)
 	if err != nil {
 		return app.UserInfo{}, fmt.Errorf("%w: %w", app.ErrProviderUnavailable, err)
 	}

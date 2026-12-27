@@ -76,21 +76,21 @@ func cloneShoppingState(source fakeShoppingState) fakeShoppingState {
 	return result
 }
 
-func (fake *shoppingFake) FindAll(ctx context.Context) ([]domain.Item, error) {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (s *shoppingFake) FindAll(ctx context.Context) ([]domain.Item, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	items := make([]domain.Item, 0, len(fake.state.items))
-	for _, item := range fake.state.items {
+	items := make([]domain.Item, 0, len(s.state.items))
+	for _, item := range s.state.items {
 		items = append(items, copyShopping(item))
 	}
 	sort.Slice(items, func(left, right int) bool {
 		if items[left].Purchased != items[right].Purchased {
 			return !items[left].Purchased
 		}
-		a, b := fake.state.created[items[left].ID], fake.state.created[items[right].ID]
+		a, b := s.state.created[items[left].ID], s.state.created[items[right].ID]
 		if a != b {
 			return a < b
 		}
@@ -99,38 +99,38 @@ func (fake *shoppingFake) FindAll(ctx context.Context) ([]domain.Item, error) {
 	return items, nil
 }
 
-func (fake *shoppingFake) Delete(ctx context.Context, identifier string) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (s *shoppingFake) Delete(ctx context.Context, identifier string) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, ok := fake.state.items[identifier]; !ok {
+	if _, ok := s.state.items[identifier]; !ok {
 		return domain.ErrNotFound
 	}
-	delete(fake.state.items, identifier)
-	delete(fake.state.created, identifier)
-	for purchaseID, purchase := range fake.state.purchases {
+	delete(s.state.items, identifier)
+	delete(s.state.created, identifier)
+	for purchaseID, purchase := range s.state.purchases {
 		if purchase.owner == identifier {
-			delete(fake.state.purchases, purchaseID)
+			delete(s.state.purchases, purchaseID)
 		}
 	}
 	return nil
 }
 
-func (fake *shoppingFake) ClearPurchased(ctx context.Context) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (s *shoppingFake) ClearPurchased(ctx context.Context) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	for id, item := range fake.state.items {
+	for id, item := range s.state.items {
 		if item.Purchased {
-			delete(fake.state.items, id)
-			delete(fake.state.created, id)
-			for purchaseID, purchase := range fake.state.purchases {
+			delete(s.state.items, id)
+			delete(s.state.created, id)
+			for purchaseID, purchase := range s.state.purchases {
 				if purchase.owner == id {
-					delete(fake.state.purchases, purchaseID)
+					delete(s.state.purchases, purchaseID)
 				}
 			}
 		}
@@ -138,14 +138,14 @@ func (fake *shoppingFake) ClearPurchased(ctx context.Context) error {
 	return nil
 }
 
-func (fake *shoppingFake) Transact(ctx context.Context, work func(app.Transaction) (bool, error)) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
+func (s *shoppingFake) Transact(ctx context.Context, work func(app.Transaction) (bool, error)) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	state := cloneShoppingState(fake.state)
-	commit, err := work(&shoppingTransaction{state: &state, failAt: fake.failAt})
+	state := cloneShoppingState(s.state)
+	commit, err := work(&shoppingTransaction{state: &state, failAt: s.failAt})
 	if err != nil {
 		return err
 	}
@@ -155,15 +155,15 @@ func (fake *shoppingFake) Transact(ctx context.Context, work func(app.Transactio
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	fake.state = state
+	s.state = state
 	return nil
 }
 
-func (tx *shoppingTransaction) Find(ctx context.Context, id string) (domain.Aggregate, error) {
+func (s *shoppingTransaction) Find(ctx context.Context, id string) (domain.Aggregate, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.Aggregate{}, err
 	}
-	item, ok := tx.state.items[id]
+	item, ok := s.state.items[id]
 	if !ok {
 		return domain.Aggregate{}, domain.ErrNotFound
 	}
@@ -173,11 +173,11 @@ func (tx *shoppingTransaction) Find(ctx context.Context, id string) (domain.Aggr
 	return domain.RestoreLegacy(item), nil
 }
 
-func (tx *shoppingTransaction) FindActive(ctx context.Context, id string) (domain.Item, bool, error) {
+func (s *shoppingTransaction) FindActive(ctx context.Context, id string) (domain.Item, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.Item{}, false, err
 	}
-	for _, item := range tx.state.items {
+	for _, item := range s.state.items {
 		if !item.Purchased && item.InventoryItemID != nil && *item.InventoryItemID == id {
 			return copyShopping(item), true, nil
 		}
@@ -185,125 +185,125 @@ func (tx *shoppingTransaction) FindActive(ctx context.Context, id string) (domai
 	return domain.Item{}, false, nil
 }
 
-func (tx *shoppingTransaction) checkInventory(ctx context.Context, inventoryID *string) error {
+func (s *shoppingTransaction) checkInventory(ctx context.Context, inventoryID *string) error {
 	if inventoryID == nil {
 		return nil
 	}
-	if _, exists := tx.state.stocks[*inventoryID]; !exists {
+	if _, exists := s.state.stocks[*inventoryID]; !exists {
 		return errors.New("foreign key constraint")
 	}
-	_, found, err := tx.FindActive(ctx, *inventoryID)
+	_, found, err := s.FindActive(ctx, *inventoryID)
 	if found {
 		return domain.ErrConflict
 	}
 	return err
 }
 
-func (tx *shoppingTransaction) Insert(ctx context.Context, item domain.Item) (domain.Item, error) {
+func (s *shoppingTransaction) Insert(ctx context.Context, item domain.Item) (domain.Item, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.Item{}, err
 	}
-	if _, exists := tx.state.items[item.ID]; exists {
+	if _, exists := s.state.items[item.ID]; exists {
 		return domain.Item{}, domain.ErrConflict
 	}
-	if err := tx.checkInventory(ctx, item.InventoryItemID); err != nil {
+	if err := s.checkInventory(ctx, item.InventoryItemID); err != nil {
 		return domain.Item{}, err
 	}
 	item.Purchased = false
 	item.PurchaseID = nil
 	item.Restocked = false
 	item.Version = 0
-	tx.state.items[item.ID] = copyShopping(item)
-	tx.state.created[item.ID] = time.Now().UTC().Format("2006-01-02 15:04:05")
+	s.state.items[item.ID] = copyShopping(item)
+	s.state.created[item.ID] = time.Now().UTC().Format("2006-01-02 15:04:05")
 	return copyShopping(item), nil
 }
 
-func (tx *shoppingTransaction) InsertPurchase(ctx context.Context, purchaseID, itemID string) error {
+func (s *shoppingTransaction) InsertPurchase(ctx context.Context, purchaseID, itemID string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, ok := tx.state.purchases[purchaseID]; ok {
+	if _, ok := s.state.purchases[purchaseID]; ok {
 		return errors.New("duplicate purchase")
 	}
-	if _, ok := tx.state.items[itemID]; !ok {
+	if _, ok := s.state.items[itemID]; !ok {
 		return errors.New("foreign key constraint")
 	}
-	tx.state.purchases[purchaseID] = fakePurchase{owner: itemID}
+	s.state.purchases[purchaseID] = fakePurchase{owner: itemID}
 	return nil
 }
 
-func (tx *shoppingTransaction) Save(ctx context.Context, item domain.Item) error {
+func (s *shoppingTransaction) Save(ctx context.Context, item domain.Item) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if tx.failAt == "save" {
+	if s.failAt == "save" {
 		return fmt.Errorf("injected save failure")
 	}
-	current, ok := tx.state.items[item.ID]
+	current, ok := s.state.items[item.ID]
 	if !ok || current.Version != item.Version {
 		return domain.ErrConflict
 	}
 	item.InventoryItemID = current.InventoryItemID
 	if !item.Purchased && item.InventoryItemID != nil {
-		for id, other := range tx.state.items {
+		for id, other := range s.state.items {
 			if id != item.ID && !other.Purchased && other.InventoryItemID != nil && *other.InventoryItemID == *item.InventoryItemID {
 				return domain.ErrConflict
 			}
 		}
 	}
 	item.Version++
-	tx.state.items[item.ID] = copyShopping(item)
+	s.state.items[item.ID] = copyShopping(item)
 	return nil
 }
 
-func (tx *shoppingTransaction) Claim(ctx context.Context, purchaseID string, at time.Time) (bool, error) {
+func (s *shoppingTransaction) Claim(ctx context.Context, purchaseID string, at time.Time) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if tx.failAt == "claim" {
+	if s.failAt == "claim" {
 		return false, fmt.Errorf("injected claim failure")
 	}
-	purchase, ok := tx.state.purchases[purchaseID]
+	purchase, ok := s.state.purchases[purchaseID]
 	if !ok || purchase.claimed {
 		return false, nil
 	}
 	purchase.claimed = true
-	tx.state.purchases[purchaseID] = purchase
+	s.state.purchases[purchaseID] = purchase
 	return true, nil
 }
 
-func (tx *shoppingTransaction) MarkRestocked(ctx context.Context, identifier string) error {
+func (s *shoppingTransaction) MarkRestocked(ctx context.Context, identifier string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if tx.failAt == "mark" {
+	if s.failAt == "mark" {
 		return fmt.Errorf("injected mark failure")
 	}
-	item, ok := tx.state.items[identifier]
+	item, ok := s.state.items[identifier]
 	if ok {
 		item.Restocked = true
 		item.Version++
-		tx.state.items[identifier] = item
+		s.state.items[identifier] = item
 	}
 	return nil
 }
-func (tx *shoppingTransaction) Inventory() app.Inventory { return tx }
-func (tx *shoppingTransaction) TrackingMode(ctx context.Context, id string) (string, error) {
+func (s *shoppingTransaction) Inventory() app.Inventory { return s }
+func (s *shoppingTransaction) TrackingMode(ctx context.Context, id string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	stock, ok := tx.state.stocks[id]
+	stock, ok := s.state.stocks[id]
 	if !ok {
 		return "", domain.ErrNotFound
 	}
 	return stock.TrackingMode, nil
 }
 
-func (tx *shoppingTransaction) ApplyRestock(ctx context.Context, identifier, mode string, quantity, level *int, at time.Time) error {
+func (s *shoppingTransaction) ApplyRestock(ctx context.Context, identifier, mode string, quantity, level *int, at time.Time) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	stock, ok := tx.state.stocks[identifier]
+	stock, ok := s.state.stocks[identifier]
 	if !ok {
 		return nil
 	}
@@ -312,7 +312,7 @@ func (tx *shoppingTransaction) ApplyRestock(ctx context.Context, identifier, mod
 	} else {
 		stock.Level = *level
 	}
-	tx.state.stocks[identifier] = stock
+	s.state.stocks[identifier] = stock
 	return nil
 }
 

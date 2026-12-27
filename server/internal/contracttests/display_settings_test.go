@@ -15,53 +15,53 @@ import (
 
 type displaySettingsFake struct{ item *app.Display }
 
-func (f *displaySettingsFake) List(context.Context) ([]app.Display, error) {
-	if f.item == nil {
+func (d *displaySettingsFake) List(context.Context) ([]app.Display, error) {
+	if d.item == nil {
 		return []app.Display{}, nil
 	}
-	return []app.Display{*f.item}, nil
+	return []app.Display{*d.item}, nil
 }
 
-func (f *displaySettingsFake) FindByID(_ context.Context, id string) (app.Display, error) {
-	if f.item == nil || f.item.ID != id {
+func (d *displaySettingsFake) FindByID(_ context.Context, id string) (app.Display, error) {
+	if d.item == nil || d.item.ID != id {
 		return app.Display{}, app.ErrDisplayNotFound
 	}
-	return *f.item, nil
+	return *d.item, nil
 }
 
-func (f *displaySettingsFake) FindByTokenID(ctx context.Context, _ string) (app.Display, error) {
-	return f.FindByID(ctx, "display")
+func (d *displaySettingsFake) FindByTokenID(ctx context.Context, _ string) (app.Display, error) {
+	return d.FindByID(ctx, "display")
 }
 
-func (f *displaySettingsFake) UpdateSections(_ context.Context, id string, sections []string) error {
-	if f.item == nil || f.item.ID != id {
+func (d *displaySettingsFake) UpdateSections(_ context.Context, id string, sections []string) error {
+	if d.item == nil || d.item.ID != id {
 		return app.ErrDisplayNotFound
 	}
-	f.item.EnabledSections = sections
+	d.item.EnabledSections = sections
 	return nil
 }
 
-func (f *displaySettingsFake) UpdateDetails(_ context.Context, id, name string) error {
-	if f.item == nil || f.item.ID != id {
+func (d *displaySettingsFake) UpdateDetails(_ context.Context, id, name string) error {
+	if d.item == nil || d.item.ID != id {
 		return app.ErrDisplayNotFound
 	}
-	f.item.Name = name
+	d.item.Name = name
 	return nil
 }
 
-func (f *displaySettingsFake) UpdateCommutePreferences(_ context.Context, id string, p app.CommutePreferences) error {
-	if f.item == nil || f.item.ID != id {
+func (d *displaySettingsFake) UpdateCommutePreferences(_ context.Context, id string, p app.CommutePreferences) error {
+	if d.item == nil || d.item.ID != id {
 		return app.ErrDisplayNotFound
 	}
-	f.item.CommutePreferences = p
+	d.item.CommutePreferences = p
 	return nil
 }
 
-func (f *displaySettingsFake) Revoke(_ context.Context, id string) error {
-	if f.item == nil || f.item.ID != id {
+func (d *displaySettingsFake) Revoke(_ context.Context, id string) error {
+	if d.item == nil || d.item.ID != id {
 		return app.ErrDisplayNotFound
 	}
-	f.item = nil
+	d.item = nil
 	return nil
 }
 

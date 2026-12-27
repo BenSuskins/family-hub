@@ -19,8 +19,8 @@ type goalFixture struct {
 	service   *app.Service
 	now       time.Time
 	ben, alex string
-	devices   *sqlite.SQLiteNotificationRepository
-	notices   *sqlite.SQLiteGoalAssignmentRepository
+	devices   *sqlite.NotificationRepository
+	notices   *sqlite.GoalAssignmentRepository
 }
 
 func newGoalFixture(t *testing.T) *goalFixture {
@@ -43,21 +43,21 @@ func newGoalFixture(t *testing.T) *goalFixture {
 	return fixture
 }
 
-func (fixture *goalFixture) create(t *testing.T, change func(*app.Draft)) []domain.Goal {
+func (g *goalFixture) create(t *testing.T, change func(*app.Draft)) []domain.Goal {
 	t.Helper()
-	draft := app.Draft{Sharing: app.Together, Goal: domain.Goal{Title: "Run", Cadence: domain.Weekly, Measure: domain.Count, Repeating: true, Target: 3, AssigneeIDs: []string{fixture.ben, fixture.alex}}}
+	draft := app.Draft{Sharing: app.Together, Goal: domain.Goal{Title: "Run", Cadence: domain.Weekly, Measure: domain.Count, Repeating: true, Target: 3, AssigneeIDs: []string{g.ben, g.alex}}}
 	if change != nil {
 		change(&draft)
 	}
-	goals, _, err := fixture.service.Create(context.Background(), draft, fixture.ben)
+	goals, _, err := g.service.Create(context.Background(), draft, g.ben)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return goals
 }
 
-func (fixture *goalFixture) log(goal domain.Goal, period int, id, user string, amount float64) (domain.Goal, error) {
-	result, _, err := fixture.service.Log(context.Background(), goal.ID, app.Progress{EntryID: id, PeriodID: goal.Periods[period].ID, UserID: user, Amount: amount})
+func (g *goalFixture) log(goal domain.Goal, period int, id, user string, amount float64) (domain.Goal, error) {
+	result, _, err := g.service.Log(context.Background(), goal.ID, app.Progress{EntryID: id, PeriodID: goal.Periods[period].ID, UserID: user, Amount: amount})
 	return result, err
 }
 

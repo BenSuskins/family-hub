@@ -14,9 +14,9 @@ import (
 
 // QueueAssignment adds a notification for each of the person's devices.
 // Assigning the goal again replaces the earlier notification.
-func (transaction *goalTransaction) QueueAssignment(ctx context.Context, assignment goalapp.Assignment) error {
+func (g *goalTransaction) QueueAssignment(ctx context.Context, assignment goalapp.Assignment) error {
 	devices := []string{}
-	err := transaction.each(ctx, `SELECT id FROM notification_devices WHERE user_id=?`, []any{assignment.UserID}, func(rows *sql.Rows) error {
+	err := g.each(ctx, `SELECT id FROM notification_devices WHERE user_id=?`, []any{assignment.UserID}, func(rows *sql.Rows) error {
 		var id string
 		err := rows.Scan(&id)
 		devices = append(devices, id)
@@ -26,7 +26,7 @@ func (transaction *goalTransaction) QueueAssignment(ctx context.Context, assignm
 		return err
 	}
 	for _, device := range devices {
-		if _, err := transaction.connection.ExecContext(ctx, `INSERT INTO goal_assignment_deliveries (id,goal_id,user_id,device_id,assigned_by_user_id,expires_at) VALUES (?,?,?,?,NULLIF(?,''),?)
+		if _, err := g.connection.ExecContext(ctx, `INSERT INTO goal_assignment_deliveries (id,goal_id,user_id,device_id,assigned_by_user_id,expires_at) VALUES (?,?,?,?,NULLIF(?,''),?)
 			ON CONFLICT(goal_id,device_id) DO UPDATE SET id=excluded.id, user_id=excluded.user_id, assigned_by_user_id=excluded.assigned_by_user_id, state='pending', lease_until=0, expires_at=excluded.expires_at`,
 			uuid.NewString(), assignment.GoalID, assignment.UserID, device, assignment.AssignedByUserID, assignment.Expires.Unix()); err != nil {
 			return err
@@ -35,16 +35,16 @@ func (transaction *goalTransaction) QueueAssignment(ctx context.Context, assignm
 	return nil
 }
 
-type SQLiteGoalAssignmentRepository struct{ database *sql.DB }
+type GoalAssignmentRepository struct{ database *sql.DB }
 
-func NewGoalAssignmentRepository(database *sql.DB) *SQLiteGoalAssignmentRepository {
-	return &SQLiteGoalAssignmentRepository{database: database}
+func NewGoalAssignmentRepository(database *sql.DB) *GoalAssignmentRepository {
+	return &GoalAssignmentRepository{database: database}
 }
 
 // Pending checks everything again, because the goal, the person's choice or
 // the device can change after the notification was queued.
-func (repository *SQLiteGoalAssignmentRepository) Pending(ctx context.Context, now time.Time) ([]notifications.GoalAssignment, error) {
-	rows, err := repository.database.QueryContext(ctx, `SELECT q.id,q.expires_at,g.id,g.title,g.period,g.measure,g.repeating,g.target,g.unit,COALESCE(u.name,''),d.id,d.user_id,d.token,d.environment
+func (g *GoalAssignmentRepository) Pending(ctx context.Context, now time.Time) ([]notifications.GoalAssignment, error) {
+	rows, err := g.database.QueryContext(ctx, `SELECT q.id,q.expires_at,g.id,g.title,g.period,g.measure,g.repeating,g.target,g.unit,COALESCE(u.name,''),d.id,d.user_id,d.token,d.environment
 		FROM goal_assignment_deliveries q
 		JOIN goals g ON g.id=q.goal_id AND g.archived=0
 		JOIN goal_assignees a ON a.goal_id=q.goal_id AND a.user_id=q.user_id
@@ -74,8 +74,8 @@ func (repository *SQLiteGoalAssignmentRepository) Pending(ctx context.Context, n
 	return result, rows.Err()
 }
 
-func (repository *SQLiteGoalAssignmentRepository) Claim(ctx context.Context, id string, now time.Time) (bool, error) {
-	result, err := repository.database.ExecContext(ctx, `UPDATE goal_assignment_deliveries SET state='sending',lease_until=? WHERE id=? AND (state IN ('pending','retry') OR (state='sending' AND lease_until<=?))`, now.Add(time.Minute).Unix(), id, now.Unix())
+func (g *GoalAssignmentRepository) Claim(ctx context.Context, id string, now time.Time) (bool, error) {
+	result, err := g.database.ExecContext(ctx, `UPDATE goal_assignment_deliveries SET state='sending',lease_until=? WHERE id=? AND (state IN ('pending','retry') OR (state='sending' AND lease_until<=?))`, now.Add(time.Minute).Unix(), id, now.Unix())
 	if err != nil {
 		return false, err
 	}
@@ -83,12 +83,12 @@ func (repository *SQLiteGoalAssignmentRepository) Claim(ctx context.Context, id 
 	return changed > 0, err
 }
 
-func (repository *SQLiteGoalAssignmentRepository) Finish(ctx context.Context, id string, state notifications.DeliveryState) error {
-	_, err := repository.database.ExecContext(ctx, `UPDATE goal_assignment_deliveries SET state=? WHERE id=?`, state, id)
+func (g *GoalAssignmentRepository) Finish(ctx context.Context, id string, state notifications.DeliveryState) error {
+	_, err := g.database.ExecContext(ctx, `UPDATE goal_assignment_deliveries SET state=? WHERE id=?`, state, id)
 	return err
 }
 
-func (repository *SQLiteGoalAssignmentRepository) Prune(ctx context.Context, before time.Time) error {
-	_, err := repository.database.ExecContext(ctx, `DELETE FROM goal_assignment_deliveries WHERE expires_at<=?`, before.Unix())
+func (g *GoalAssignmentRepository) Prune(ctx context.Context, before time.Time) error {
+	_, err := g.database.ExecContext(ctx, `DELETE FROM goal_assignment_deliveries WHERE expires_at<=?`, before.Unix())
 	return err
 }

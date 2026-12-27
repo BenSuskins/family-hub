@@ -8,17 +8,17 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (handler *HouseholdHandler) RegisterShopping(router chi.Router) {
-	router.Get("/api/shopping", handler.ListShopping)
-	router.Post("/api/shopping/items", handler.CreateShopping)
-	router.Patch("/api/shopping/items/{id}", handler.UpdateShopping)
-	router.Delete("/api/shopping/items/{id}", handler.DeleteShopping)
-	router.Delete("/api/shopping/purchased", handler.ClearShopping)
-	router.Post("/api/shopping/items/{id}/restock", handler.RestockShopping)
+func (h *HouseholdHandler) RegisterShopping(router chi.Router) {
+	router.Get("/api/shopping", h.ListShopping)
+	router.Post("/api/shopping/items", h.CreateShopping)
+	router.Patch("/api/shopping/items/{id}", h.UpdateShopping)
+	router.Delete("/api/shopping/items/{id}", h.DeleteShopping)
+	router.Delete("/api/shopping/purchased", h.ClearShopping)
+	router.Post("/api/shopping/items/{id}/restock", h.RestockShopping)
 }
 
-func (handler *HouseholdHandler) ListShopping(writer http.ResponseWriter, request *http.Request) {
-	items, err := handler.shopping.List(request.Context())
+func (h *HouseholdHandler) ListShopping(writer http.ResponseWriter, request *http.Request) {
+	items, err := h.shopping.List(request.Context())
 	if err != nil {
 		shoppingFailure(writer, request, err)
 		return
@@ -26,7 +26,7 @@ func (handler *HouseholdHandler) ListShopping(writer http.ResponseWriter, reques
 	writeJSON(writer, http.StatusOK, shoppingResponses(items))
 }
 
-func (handler *HouseholdHandler) CreateShopping(writer http.ResponseWriter, request *http.Request) {
+func (h *HouseholdHandler) CreateShopping(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Name            string  `json:"name"`
 		InventoryItemID *string `json:"inventoryItemID"`
@@ -34,7 +34,7 @@ func (handler *HouseholdHandler) CreateShopping(writer http.ResponseWriter, requ
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	item, err := handler.shopping.Create(request.Context(), body.Name, body.InventoryItemID)
+	item, err := h.shopping.Create(request.Context(), body.Name, body.InventoryItemID)
 	if err != nil {
 		shoppingFailure(writer, request, err)
 		return
@@ -42,7 +42,7 @@ func (handler *HouseholdHandler) CreateShopping(writer http.ResponseWriter, requ
 	writeJSON(writer, http.StatusCreated, shoppingResponseFor(item))
 }
 
-func (handler *HouseholdHandler) UpdateShopping(writer http.ResponseWriter, request *http.Request) {
+func (h *HouseholdHandler) UpdateShopping(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Name      *string `json:"name"`
 		Purchased *bool   `json:"purchased"`
@@ -51,7 +51,7 @@ func (handler *HouseholdHandler) UpdateShopping(writer http.ResponseWriter, requ
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	item, err := handler.shopping.Update(request.Context(), chi.URLParam(request, "id"), shoppingdomain.Change{Name: body.Name, Purchased: body.Purchased, Version: body.Version})
+	item, err := h.shopping.Update(request.Context(), chi.URLParam(request, "id"), shoppingdomain.Change{Name: body.Name, Purchased: body.Purchased, Version: body.Version})
 	if err != nil {
 		shoppingFailure(writer, request, err)
 		return
@@ -59,15 +59,15 @@ func (handler *HouseholdHandler) UpdateShopping(writer http.ResponseWriter, requ
 	writeJSON(writer, http.StatusOK, shoppingResponseFor(item))
 }
 
-func (handler *HouseholdHandler) DeleteShopping(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, handler.shopping.Delete(request.Context(), chi.URLParam(request, "id")), shoppingFailure)
+func (h *HouseholdHandler) DeleteShopping(writer http.ResponseWriter, request *http.Request) {
+	finishChange(writer, request, h.shopping.Delete(request.Context(), chi.URLParam(request, "id")), shoppingFailure)
 }
 
-func (handler *HouseholdHandler) ClearShopping(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, handler.shopping.ClearPurchased(request.Context()), shoppingFailure)
+func (h *HouseholdHandler) ClearShopping(writer http.ResponseWriter, request *http.Request) {
+	finishChange(writer, request, h.shopping.ClearPurchased(request.Context()), shoppingFailure)
 }
 
-func (handler *HouseholdHandler) RestockShopping(writer http.ResponseWriter, request *http.Request) {
+func (h *HouseholdHandler) RestockShopping(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		PurchaseID string `json:"purchaseID"`
 		Quantity   *int   `json:"quantity"`
@@ -76,7 +76,7 @@ func (handler *HouseholdHandler) RestockShopping(writer http.ResponseWriter, req
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	item, err := handler.shopping.Restock(request.Context(), chi.URLParam(request, "id"), shoppingdomain.Restock{PurchaseID: body.PurchaseID, Quantity: body.Quantity, Level: body.Level})
+	item, err := h.shopping.Restock(request.Context(), chi.URLParam(request, "id"), shoppingdomain.Restock{PurchaseID: body.PurchaseID, Quantity: body.Quantity, Level: body.Level})
 	if err != nil {
 		shoppingFailure(writer, request, err)
 		return

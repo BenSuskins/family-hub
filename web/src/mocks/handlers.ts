@@ -345,11 +345,13 @@ export const handlers = [
       date: string;
       mealType: string;
       name: string;
+      recipeID?: string;
     };
     const meals = state.data.calendar.meals as {
       Date: string;
       MealType: string;
       Name: string;
+      RecipeID?: string;
     }[];
     const templateDate =
       body.date === dateAtOffset(0) ? "{{today}}" : "{{tomorrow}}";
@@ -358,7 +360,12 @@ export const handlers = [
         (meal.Date === body.date || meal.Date === templateDate) &&
         meal.MealType === body.mealType,
     );
-    const saved = { Date: body.date, MealType: body.mealType, Name: body.name };
+    const saved = {
+      Date: body.date,
+      MealType: body.mealType,
+      Name: body.name,
+      ...(body.recipeID ? { RecipeID: body.recipeID } : {}),
+    };
     if (index >= 0) meals[index] = saved;
     else meals.push(saved);
     return json(saved);

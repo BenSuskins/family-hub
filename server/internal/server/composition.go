@@ -7,6 +7,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	billapp "github.com/bensuskins/family-hub/internal/application/bills"
 	binsapp "github.com/bensuskins/family-hub/internal/application/bins"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
@@ -146,6 +147,7 @@ func newEndpoints(database *sql.DB, cfg config.Config, stores repositories, app 
 			notifications.NewBroadcastService(repository.NewBroadcastRepository(database), stores.notifications, sender), sender != nil, now),
 		backups:    handlers.NewBackupHandler(database, cfg.DatabasePath),
 		goals:      handlers.NewGoalHandler(app.goals, app.pushEnabled),
+		bills:      handlers.NewBillHandler(billapp.New(repository.NewBillRepository(database), uuid.NewString)),
 		profiles:   handlers.NewProfileHandler(stores.users),
 		images:     handlers.NewImageHandler(stores.recipes),
 		calendars:  handlers.NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(stores.calendars, app.calendar, nil)),

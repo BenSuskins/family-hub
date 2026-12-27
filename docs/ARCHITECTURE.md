@@ -32,6 +32,7 @@ flowchart LR
 | Household applications | Meal, inventory, shopping, scratchpad and home settings operations and storage ports | `server/internal/application/` |
 | Household domain | Inventory, shopping, scratchpad and home settings rules | `server/internal/domain/` |
 | Goals | Goal operations and storage ports; period, pace and streak rules | `server/internal/application/goals/`, `server/internal/domain/goals/` |
+| Bills | Bill, pay and split operations, storage port and rules | `server/internal/application/bills/`, `server/internal/domain/bills/` |
 | Integration applications | Calendar, recipe import, weather, rail and departure operations | `server/internal/application/calendar/`, `recipes/`, `commute/`, `weather/` |
 | Dashboard and bins | Dashboard read orchestration, bin schedule and parser ports | `server/internal/application/dashboard/`, `bins/` |
 | Identity | OIDC exchange, account setup and token administration operations and ports | `server/internal/application/identity/` |

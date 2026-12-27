@@ -10724,6 +10724,598 @@
         },
         "security": []
       }
+    },
+    "/api/bills": {
+      "get": {
+        "operationId": "get_api_bills",
+        "summary": "Read bills, pay and the split",
+        "tags": [
+          "bills"
+        ],
+        "x-access": "member",
+        "x-handler": "BillHandler.List",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillBook"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "post_api_bills",
+        "summary": "Add a bill",
+        "tags": [
+          "bills"
+        ],
+        "x-access": "member",
+        "x-handler": "BillHandler.Create",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bills/{id}": {
+      "put": {
+        "operationId": "put_api_bills__id_",
+        "summary": "Edit a bill",
+        "tags": [
+          "bills"
+        ],
+        "x-access": "member",
+        "x-handler": "BillHandler.Update",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillRequest"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_api_bills__id_",
+        "summary": "Delete a bill",
+        "tags": [
+          "bills"
+        ],
+        "x-access": "member",
+        "x-handler": "BillHandler.Delete",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/bills/split": {
+      "put": {
+        "operationId": "put_api_bills_split",
+        "summary": "Choose how shared bills are split",
+        "tags": [
+          "bills"
+        ],
+        "x-access": "member",
+        "x-handler": "BillHandler.SaveSplit",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillSplitRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bills/people/{userID}": {
+      "put": {
+        "operationId": "put_api_bills_people__userid_",
+        "summary": "Add someone who pays the bills, or change their pay",
+        "tags": [
+          "bills"
+        ],
+        "x-access": "member",
+        "x-handler": "BillHandler.SavePay",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillPayRequest"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_api_bills_people__userid_",
+        "summary": "Remove someone from the bills",
+        "tags": [
+          "bills"
+        ],
+        "x-access": "member",
+        "x-handler": "BillHandler.RemovePerson",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -14137,6 +14729,228 @@
             "additionalProperties": {
               "type": "string"
             }
+          }
+        }
+      },
+      "Bill": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "category",
+          "amountPence",
+          "period",
+          "due",
+          "userID"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "housing",
+              "energy",
+              "communications",
+              "insurance",
+              "transport",
+              "subscriptions",
+              "other"
+            ]
+          },
+          "amountPence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
+          },
+          "due": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31,
+            "description": "The day of the month for a monthly bill, or the month for a yearly one. 0 means not set."
+          },
+          "userID": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The only person who pays this bill. Null means everyone in people shares it."
+          }
+        }
+      },
+      "BillRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "category",
+          "amountPence",
+          "period"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "housing",
+              "energy",
+              "communications",
+              "insurance",
+              "transport",
+              "subscriptions",
+              "other"
+            ]
+          },
+          "amountPence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
+          },
+          "due": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31,
+            "description": "The day of the month for a monthly bill, or the month for a yearly one. 0 means not set."
+          },
+          "userID": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The only person who pays this bill. Null means everyone in people shares it."
+          }
+        }
+      },
+      "BillPayRequest": {
+        "type": "object",
+        "required": [
+          "payPence",
+          "period"
+        ],
+        "properties": {
+          "payPence": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000,
+            "description": "Take-home pay."
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
+          }
+        }
+      },
+      "BillSplitRequest": {
+        "type": "object",
+        "required": [
+          "split"
+        ],
+        "properties": {
+          "split": {
+            "type": "string",
+            "enum": [
+              "equal",
+              "income",
+              "custom"
+            ]
+          },
+          "shares": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "description": "Percentages by user ID, for the custom split. They must cover everyone in people and add up to 100."
+          }
+        }
+      },
+      "BillBook": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bills",
+          "people",
+          "split"
+        ],
+        "properties": {
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bill"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "userID",
+                "payPence",
+                "period",
+                "share"
+              ],
+              "properties": {
+                "userID": {
+                  "type": "string"
+                },
+                "payPence": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "description": "Take-home pay."
+                },
+                "period": {
+                  "type": "string",
+                  "enum": [
+                    "monthly",
+                    "yearly"
+                  ]
+                },
+                "share": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Used only by the custom split."
+                }
+              }
+            }
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "equal",
+              "income",
+              "custom"
+            ]
           }
         }
       }

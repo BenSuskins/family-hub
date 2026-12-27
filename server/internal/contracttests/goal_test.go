@@ -9,8 +9,8 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/goals"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/goals"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -28,7 +28,7 @@ func newGoalFixture(t *testing.T) *goalFixture {
 	database := testutil.NewTestDatabase(t)
 	fixture := &goalFixture{now: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC), devices: repository.NewNotificationRepository(database), notices: repository.NewGoalAssignmentRepository(database)}
 	for name, id := range map[string]*string{"ben": &fixture.ben, "alex": &fixture.alex} {
-		user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: models.RoleMember})
+		user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: userapp.RoleMember})
 		if err != nil {
 			t.Fatal(err)
 		}

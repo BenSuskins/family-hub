@@ -9,7 +9,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/application/bins"
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -56,11 +56,11 @@ END:VCALENDAR`
 func TestParseBinScheduleMapsUpcomingCollections(t *testing.T) {
 	now := time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
 	data := strings.Replace(binCalendarFixture, "BEGIN:VEVENT\nUID:food-1", "BEGIN:VEVENT\nUID:old\nDTSTART;VALUE=DATE:20261020\nSUMMARY:General Waste\nEND:VEVENT\nBEGIN:VEVENT\nUID:food-1", 1)
-	collections, err := ParseBinSchedule(data, now)
+	collections, err := BinCalendarParser{}.Parse(data, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []models.BinCollection{
+	want := []bins.Collection{
 		{Date: "2026-10-28", Type: "food_caddy", Name: "Food caddy"},
 		{Date: "2026-10-28", Type: "garden", Name: "Garden bin"},
 		{Date: "2026-11-04", Type: "mixed_recycling", Name: "Mixed recycling"},
@@ -87,8 +87,8 @@ DTSTART;VALUE=DATE:20990101
 SUMMARY:Street sweeping
 END:VEVENT
 END:VCALENDAR`} {
-		if _, err := ParseBinSchedule(data, time.Now()); err == nil {
-			t.Fatalf("ParseBinSchedule(%q) succeeded", data)
+		if _, err := (BinCalendarParser{}).Parse(data, time.Now()); err == nil {
+			t.Fatalf("Parse(%q) succeeded", data)
 		}
 	}
 }
@@ -156,7 +156,7 @@ func TestBinReminderSendsOnceAtSevenToRegisteredDevices(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "bin-reminders", Email: "bins@example.com", Name: "Family", Role: models.RoleAdmin})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "bin-reminders", Email: "bins@example.com", Name: "Family", Role: userapp.RoleAdmin})
 	if err != nil {
 		t.Fatal(err)
 	}

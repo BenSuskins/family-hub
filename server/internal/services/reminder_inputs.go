@@ -5,8 +5,8 @@ import (
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	"github.com/bensuskins/family-hub/internal/application/notifications"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 )
 
 type storedReminderChores interface {
@@ -33,7 +33,7 @@ func (adapter ReminderChores) ReminderChores(ctx context.Context) ([]notificatio
 }
 
 type storedReminderPeople interface {
-	FindAll(context.Context) ([]models.User, error)
+	List(context.Context) ([]userapp.User, error)
 }
 
 type ReminderPeople struct{ source storedReminderPeople }
@@ -41,7 +41,7 @@ type ReminderPeople struct{ source storedReminderPeople }
 func NewReminderPeople(source storedReminderPeople) ReminderPeople { return ReminderPeople{source} }
 
 func (adapter ReminderPeople) ReminderPeople(ctx context.Context) ([]notifications.ReminderPerson, error) {
-	people, err := adapter.source.FindAll(ctx)
+	people, err := adapter.source.List(ctx)
 	if err != nil {
 		return nil, err
 	}

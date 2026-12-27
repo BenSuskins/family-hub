@@ -10,9 +10,13 @@ import (
 
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
+
+type broadcastResponse struct {
+	Accepted int `json:"accepted"`
+	Failed   int `json:"failed"`
+}
 
 type BroadcastHandler struct {
 	service   *notifications.BroadcastService
@@ -52,5 +56,5 @@ func (handler *BroadcastHandler) Send(writer http.ResponseWriter, request *http.
 		writeAPIError(writer, request, 500, "failed to send family broadcast", err)
 		return
 	}
-	writeJSON(writer, 200, models.BroadcastResult{Accepted: result.Accepted, Failed: result.Failed})
+	writeJSON(writer, 200, broadcastResponse(result))
 }

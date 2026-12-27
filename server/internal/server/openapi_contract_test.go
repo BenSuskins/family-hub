@@ -17,10 +17,12 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/apidocs"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
+	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -55,17 +57,17 @@ func newContractFixture(t *testing.T) *contractFixture {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	for _, role := range []models.Role{models.RoleMember, models.RoleAdmin} {
-		user, err := users.Create(context.Background(), models.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
+	for _, role := range []userapp.Role{userapp.RoleMember, userapp.RoleAdmin} {
+		user, err := users.Create(context.Background(), userapp.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = tokens.Create(context.Background(), models.APIToken{Name: string(role), TokenHash: repository.HashToken(string(role)), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID})
+		_, err = tokens.Create(context.Background(), identityapp.TokenRecord{Name: string(role), TokenHash: repository.HashToken(string(role)), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if role == models.RoleAdmin {
-			_, err = tokens.Create(context.Background(), models.APIToken{Name: "display", TokenHash: repository.HashToken("display"), Scope: models.TokenScopeDisplay, CreatedByUserID: user.ID})
+		if role == userapp.RoleAdmin {
+			_, err = tokens.Create(context.Background(), identityapp.TokenRecord{Name: "display", TokenHash: repository.HashToken("display"), Scope: identityapp.TokenScopeDisplay, CreatedByUserID: user.ID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -356,7 +358,7 @@ func TestOpenAPIDisplayAndReminderContract(t *testing.T) {
 func TestOpenAPIRecipeCatalogueContract(t *testing.T) {
 	fixture := newContractFixture(t)
 	created := fixture.expect(t, http.StatusCreated, http.MethodPost, "/api/recipes", "member", `{"title":"Soup","steps":["Cook 10 minutes"],"ingredients":[{"name":"Main","items":["Water"]}]}`, true)
-	var item models.Recipe
+	var item recipeapp.SavedRecipe
 	if err := json.Unmarshal(created.Body.Bytes(), &item); err != nil {
 		t.Fatal(err)
 	}

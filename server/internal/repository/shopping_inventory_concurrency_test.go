@@ -10,8 +10,8 @@ import (
 
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
 	shoppingapp "github.com/bensuskins/family-hub/internal/application/shopping"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	shoppingdomain "github.com/bensuskins/family-hub/internal/domain/shopping"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -22,7 +22,7 @@ func TestRestockAndStockChangePreserveBothUpdates(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "restock-stock-race", Email: "restock-stock@example.com", Name: "Member", Role: models.RoleMember})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "restock-stock-race", Email: "restock-stock@example.com", Name: "Member", Role: userapp.RoleMember})
 	assert.NoError(t, err)
 	inventory := repository.NewInventoryRepository(database)
 	area, err := inventory.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})

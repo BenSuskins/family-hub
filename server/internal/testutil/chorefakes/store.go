@@ -11,8 +11,8 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/chores"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/google/uuid"
 )
 
@@ -21,8 +21,7 @@ type state struct {
 	Series      map[string]app.ChoreSeries
 	Assignments map[string]app.ChoreAssignment
 	Eligible    map[string][]string
-	Users       []models.User
-	Categories  []models.Category
+	Users       []userapp.User
 }
 type root struct {
 	mutex sync.Mutex
@@ -43,8 +42,8 @@ type (
 	Users       struct{ store *Store }
 )
 
-func New(users []models.User, categories ...models.Category) *Store {
-	return &Store{root: &root{state: state{Chores: map[string]app.Chore{}, Series: map[string]app.ChoreSeries{}, Assignments: map[string]app.ChoreAssignment{}, Eligible: map[string][]string{}, Users: clone(users), Categories: clone(categories)}}}
+func New(users []userapp.User) *Store {
+	return &Store{root: &root{state: state{Chores: map[string]app.Chore{}, Series: map[string]app.ChoreSeries{}, Assignments: map[string]app.ChoreAssignment{}, Eligible: map[string][]string{}, Users: clone(users)}}}
 }
 func (store *Store) Assignments() *Assignments { return &Assignments{store} }
 func (store *Store) Series() *Series           { return &Series{store} }
@@ -157,17 +156,6 @@ func validEligible(current *state, identifiers []string) bool {
 	return true
 }
 
-func validCategory(current *state, id *string) bool {
-	if id == nil {
-		return true
-	}
-	for _, category := range current.Categories {
-		if category.ID == *id {
-			return true
-		}
-	}
-	return false
-}
 func validUser(current *state, id *string) bool { return id == nil || hasUser(current, *id) }
 func validStatus(status domain.Status) bool {
 	switch status {
@@ -203,7 +191,7 @@ func checkReferences(current *state, task app.Chore) error {
 			return errors.New("series does not exist")
 		}
 	}
-	if !validStatus(task.Status) || !validCategory(current, task.CategoryID) || !validUser(current, task.AssignedToUserID) || !validUser(current, task.CompletedByUserID) {
+	if !validStatus(task.Status) || task.CategoryID != nil || !validUser(current, task.AssignedToUserID) || !validUser(current, task.CompletedByUserID) {
 		return errors.New("invalid chore")
 	}
 	return checkOutstanding(current, task)
@@ -566,7 +554,7 @@ func (series *Series) Create(ctx context.Context, definition app.ChoreSeries) (a
 		if definition.RecurrenceType == "" {
 			definition.RecurrenceType = domain.RecurrenceNone
 		}
-		if !validRecurrence(definition.RecurrenceType) || !validCategory(current, definition.CategoryID) || !validUser(current, definition.RotationCursorUserID) {
+		if !validRecurrence(definition.RecurrenceType) || definition.CategoryID != nil || !validUser(current, definition.RotationCursorUserID) {
 			return errors.New("invalid series")
 		}
 		persisted := clone(definition)
@@ -586,7 +574,7 @@ func (series *Series) Update(ctx context.Context, definition app.ChoreSeries) er
 		if !ok {
 			return nil
 		}
-		if !validRecurrence(definition.RecurrenceType) || !validCategory(current, definition.CategoryID) || !validUser(current, definition.RotationCursorUserID) {
+		if !validRecurrence(definition.RecurrenceType) || definition.CategoryID != nil || !validUser(current, definition.RotationCursorUserID) {
 			return errors.New("invalid series")
 		}
 		definition.CreatedByUserID = old.CreatedByUserID

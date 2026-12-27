@@ -8,7 +8,6 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -156,9 +155,9 @@ func userStoreFixture(t *testing.T, name string) app.Store {
 	}
 	db := testutil.NewTestDatabase(t)
 	adapter := repository.NewUserRepository(db)
-	for _, item := range []models.User{
-		{ID: "first", OIDCSubject: "first-subject", Email: "first@example.com", Name: "Zebra", Role: models.RoleMember},
-		{ID: "second", OIDCSubject: "second-subject", Email: "second@example.com", Name: "Alpha", Role: models.RoleMember},
+	for _, item := range []app.User{
+		{ID: "first", OIDCSubject: "first-subject", Email: "first@example.com", Name: "Zebra", Role: app.RoleMember},
+		{ID: "second", OIDCSubject: "second-subject", Email: "second@example.com", Name: "Alpha", Role: app.RoleMember},
 	} {
 		assert.Must(adapter.Create(ctx, item))(t)
 	}

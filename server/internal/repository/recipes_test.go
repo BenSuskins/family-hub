@@ -7,7 +7,6 @@ import (
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -351,7 +350,7 @@ func TestRecipeRepository_MealTypeAndSteps(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	mealType := string(models.RecipeMealTypeDinner)
+	mealType := "dinner"
 	created, err := recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title:           "Roast Chicken",
 		Steps:           []string{"Preheat oven to 200C.", "Season the chicken.", "Roast for 90 minutes."},
@@ -367,7 +366,7 @@ func TestRecipeRepository_MealTypeAndSteps(t *testing.T) {
 	if err != nil {
 		t.Fatalf("finding recipe: %v", err)
 	}
-	if found.MealType == nil || *found.MealType != string(models.RecipeMealTypeDinner) {
+	if found.MealType == nil || *found.MealType != "dinner" {
 		t.Errorf("expected meal type dinner, got %v", found.MealType)
 	}
 	if len(found.Steps) != 3 {
@@ -386,7 +385,7 @@ func TestRecipeRepository_FindAll_IncludesMealTypeAndHasImage(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	mealType := string(models.RecipeMealTypeBreakfast)
+	mealType := "breakfast"
 	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title: "Pancakes", MealType: &mealType,
 		Steps:       []string{"Mix batter.", "Cook on griddle."},
@@ -400,7 +399,7 @@ func TestRecipeRepository_FindAll_IncludesMealTypeAndHasImage(t *testing.T) {
 	if len(recipes) == 0 {
 		t.Fatal("expected at least 1 recipe")
 	}
-	if recipes[0].MealType == nil || *recipes[0].MealType != string(models.RecipeMealTypeBreakfast) {
+	if recipes[0].MealType == nil || *recipes[0].MealType != "breakfast" {
 		t.Errorf("expected breakfast, got %v", recipes[0].MealType)
 	}
 	if recipes[0].HasImage {
@@ -422,7 +421,7 @@ func TestRecipeRepository_Update_PreservesInstructionsUpdatesSteps(t *testing.T)
 	}))(t)
 
 	created.Steps = []string{"Step one.", "Step two."}
-	mealType := string(models.RecipeMealTypeLunch)
+	mealType := "lunch"
 	created.MealType = &mealType
 
 	if err := recipeRepo.Update(ctx, created); err != nil {
@@ -436,7 +435,7 @@ func TestRecipeRepository_Update_PreservesInstructionsUpdatesSteps(t *testing.T)
 	if len(found.Steps) != 2 {
 		t.Errorf("expected 2 steps, got %d", len(found.Steps))
 	}
-	if found.MealType == nil || *found.MealType != string(models.RecipeMealTypeLunch) {
+	if found.MealType == nil || *found.MealType != "lunch" {
 		t.Errorf("expected lunch, got %v", found.MealType)
 	}
 }

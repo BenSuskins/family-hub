@@ -9,10 +9,10 @@ import (
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 	householdapp "github.com/bensuskins/family-hub/internal/application/household"
 	shoppingapp "github.com/bensuskins/family-hub/internal/application/shopping"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	weatherapp "github.com/bensuskins/family-hub/internal/application/weather"
 	householddomain "github.com/bensuskins/family-hub/internal/domain/household"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/observability"
 )
 
@@ -51,7 +51,7 @@ func (handler *HouseholdHandler) HomeInfo(writer http.ResponseWriter, request *h
 }
 
 func (handler *HouseholdHandler) UpdateHomeInfo(writer http.ResponseWriter, request *http.Request) {
-	if middleware.GetUser(request.Context()).Role != models.RoleAdmin {
+	if middleware.GetUser(request.Context()).Role != userapp.RoleAdmin {
 		writeJSONError(writer, http.StatusForbidden, "admin access required")
 		return
 	}

@@ -7,20 +7,20 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
-func createTestUser(t *testing.T, repo *repository.SQLiteUserRepository) models.User {
+func createTestUser(t *testing.T, repo *repository.SQLiteUserRepository) userapp.User {
 	t.Helper()
-	user, err := repo.Create(context.Background(), models.User{
+	user, err := repo.Create(context.Background(), userapp.User{
 		OIDCSubject: "sub-" + time.Now().String(),
 		Email:       "test@example.com",
 		Name:        "Test User",
-		Role:        models.RoleAdmin,
+		Role:        userapp.RoleAdmin,
 	})
 	if err != nil {
 		t.Fatalf("creating test user: %v", err)
@@ -439,11 +439,11 @@ func checkChoreRepositoryFindAllOnlyNextPerSeries(t *testing.T, ctx context.Cont
 	database := testutil.NewTestDatabase(t)
 	repo := repository.NewChoreRepository(database)
 	userRepo := repository.NewUserRepository(database)
-	user, err := userRepo.Create(ctx, models.User{
+	user, err := userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-" + testCase.name,
 		Email:       "test@example.com",
 		Name:        "Test",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	})
 	assert.NoError(t, err, "creating test user")
 

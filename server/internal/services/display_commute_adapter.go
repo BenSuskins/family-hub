@@ -2,11 +2,10 @@ package services
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 	displayapp "github.com/bensuskins/family-hub/internal/application/displays"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 )
 
@@ -35,13 +34,11 @@ func NewDisplayCommuteTimezone(settings repository.SettingsRepository) *DisplayC
 }
 
 func (adapter *DisplayCommuteTimezone) Timezone(ctx context.Context) commuteapp.DisplayTimezone {
-	value, err := adapter.settings.Get(ctx, "home_info")
-	if err != nil {
-		return commuteapp.DisplayTimezone{ReadError: err}
+	name, err := homeTimezone(ctx, adapter.settings)
+	if errors.Is(err, errHomeRecord) {
+		return commuteapp.DisplayTimezone{DecodeError: err}
 	}
-	var home models.HomeInfo
-	err = json.Unmarshal([]byte(value), &home)
-	return commuteapp.DisplayTimezone{Value: home.Timezone, DecodeError: err}
+	return commuteapp.DisplayTimezone{Value: name, ReadError: err}
 }
 
 type DisplayCommuteRail struct{ service *commuteapp.CommuteService }

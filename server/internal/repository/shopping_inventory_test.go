@@ -8,8 +8,8 @@ import (
 
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	shoppingdomain "github.com/bensuskins/family-hub/internal/domain/shopping"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -18,7 +18,7 @@ func TestShoppingInventoryUsesCallerTransaction(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "inventory-transaction", Email: "inventory-transaction@example.com", Name: "Member", Role: models.RoleMember})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "inventory-transaction", Email: "inventory-transaction@example.com", Name: "Member", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestShoppingInventoryRestockPreservesLegacyModeHandling(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "inventory-level", Email: "inventory-level@example.com", Name: "Member", Role: models.RoleMember})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "inventory-level", Email: "inventory-level@example.com", Name: "Member", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}

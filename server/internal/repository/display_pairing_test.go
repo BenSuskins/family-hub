@@ -8,7 +8,8 @@ import (
 
 	displayapp "github.com/bensuskins/family-hub/internal/application/displays"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -18,7 +19,7 @@ func TestDisplayPairingRequiresApprovalAndAllowsOneClaim(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "display-pairing", Email: "display@example.com", Name: "Display Admin", Role: models.RoleAdmin})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "display-pairing", Email: "display@example.com", Name: "Display Admin", Role: userapp.RoleAdmin})
 	assert.NoError(t, err, "creating user")
 	pairings := repository.NewDisplayPairingRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
@@ -36,7 +37,7 @@ func TestDisplayPairingRequiresApprovalAndAllowsOneClaim(t *testing.T) {
 		t.Fatalf("second claim error = %v", err)
 	}
 	token, err := tokens.FindByTokenHash(ctx, repository.HashToken("display-token"))
-	if err != nil || token.Scope != models.TokenScopeDisplay || token.CreatedByUserID != "" {
+	if err != nil || token.Scope != identityapp.TokenScopeDisplay || token.CreatedByUserID != "" {
 		t.Fatalf("display token = %#v, %v", token, err)
 	}
 	displays, err := pairings.List(ctx)
@@ -57,12 +58,12 @@ func TestDisplayPairingRequiresApprovalAndAllowsOneClaim(t *testing.T) {
 func TestDisplayClaimRollsBackAfterTokenConflict(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "rollback-pair", Email: "rollback@example.com", Name: "Admin", Role: models.RoleAdmin})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "rollback-pair", Email: "rollback@example.com", Name: "Admin", Role: userapp.RoleAdmin})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tokens := repository.NewAPITokenRepository(database)
-	if _, err := tokens.Create(ctx, models.APIToken{Name: "existing", TokenHash: "duplicate", Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
+	if _, err := tokens.Create(ctx, identityapp.TokenRecord{Name: "existing", TokenHash: "duplicate", Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
 		t.Fatal(err)
 	}
 	pairings := repository.NewDisplayPairingRepository(database)
@@ -87,7 +88,7 @@ func TestDisplayClaimRollsBackAfterTokenConflict(t *testing.T) {
 func TestDisplayCommuteRestoresLegacySettingsWithoutRewriting(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "legacy-display", Email: "legacy-display@example.com", Name: "Admin", Role: models.RoleAdmin})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "legacy-display", Email: "legacy-display@example.com", Name: "Admin", Role: userapp.RoleAdmin})
 	if err != nil {
 		t.Fatal(err)
 	}

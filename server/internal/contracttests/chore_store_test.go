@@ -7,8 +7,8 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -17,7 +17,7 @@ import (
 
 type choreFixture struct {
 	store       choreapp.ChoreRepository
-	user        models.User
+	user        userapp.User
 	assignments interface {
 		FindByChoreID(context.Context, string) ([]choreapp.ChoreAssignment, error)
 	}
@@ -27,13 +27,13 @@ func TestChoreStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) choreFixture{
 		"sqlite": func(t *testing.T) choreFixture {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), models.User{OIDCSubject: "contract", Email: "contract@example.com", Name: "Member", Role: models.RoleMember})
+			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "contract", Email: "contract@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			return choreFixture{store: repository.NewChoreRepository(db), user: user, assignments: repository.NewChoreAssignmentRepository(db)}
 		},
 		"fake": func(t *testing.T) choreFixture {
-			user := models.User{ID: "user-contract", OIDCSubject: "contract", Email: "contract@example.com", Name: "Member", Role: models.RoleMember}
-			store := chorefakes.New([]models.User{user})
+			user := userapp.User{ID: "user-contract", OIDCSubject: "contract", Email: "contract@example.com", Name: "Member", Role: userapp.RoleMember}
+			store := chorefakes.New([]userapp.User{user})
 			return choreFixture{store: store, user: user, assignments: store.Assignments()}
 		},
 	}
@@ -85,7 +85,7 @@ func checkChoreStoreContract(t *testing.T, factory func(*testing.T) choreFixture
 	checkChoreRollback(t, fixture, ctx, user, task, saved)
 }
 
-func checkChoreRollback(t *testing.T, fixture choreFixture, ctx context.Context, user models.User, task choreapp.Chore, saved choreapp.Chore) {
+func checkChoreRollback(t *testing.T, fixture choreFixture, ctx context.Context, user userapp.User, task choreapp.Chore, saved choreapp.Chore) {
 	abort := errors.New("rollback")
 	err := fixture.store.Transact(ctx, func(chores choreapp.ChoreRepository, assignments choreapp.ChoreAssignmentRepository, users choreapp.UserRepository, definitions choreapp.ChoreSeriesRepository) error {
 		saved.Name = "Changed"
@@ -115,7 +115,7 @@ func checkChoreRollback(t *testing.T, fixture choreFixture, ctx context.Context,
 	checkChoreCommit(t, fixture, ctx, user, task, saved)
 }
 
-func checkChoreCommit(t *testing.T, fixture choreFixture, ctx context.Context, user models.User, task choreapp.Chore, saved choreapp.Chore) {
+func checkChoreCommit(t *testing.T, fixture choreFixture, ctx context.Context, user userapp.User, task choreapp.Chore, saved choreapp.Chore) {
 	var expired choreapp.ChoreRepository
 	err := fixture.store.Transact(ctx, func(chores choreapp.ChoreRepository, assignments choreapp.ChoreAssignmentRepository, users choreapp.UserRepository, definitions choreapp.ChoreSeriesRepository) error {
 		expired = chores
@@ -147,7 +147,7 @@ func checkChoreCommit(t *testing.T, fixture choreFixture, ctx context.Context, u
 	checkChoreRejectsInvalid(t, fixture, ctx, user, task)
 }
 
-func checkChoreRejectsInvalid(t *testing.T, fixture choreFixture, ctx context.Context, user models.User, task choreapp.Chore) {
+func checkChoreRejectsInvalid(t *testing.T, fixture choreFixture, ctx context.Context, user userapp.User, task choreapp.Chore) {
 	if _, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Invalid", CreatedByUserID: "missing-user"}); err == nil {
 		t.Fatal("accepted a missing creator")
 	}
@@ -179,7 +179,7 @@ func checkChoreRejectsInvalid(t *testing.T, fixture choreFixture, ctx context.Co
 	checkSeriesAssignees(t, fixture, ctx, user, task)
 }
 
-func checkSeriesAssignees(t *testing.T, fixture choreFixture, ctx context.Context, user models.User, task choreapp.Chore) {
+func checkSeriesAssignees(t *testing.T, fixture choreFixture, ctx context.Context, user userapp.User, task choreapp.Chore) {
 	err := fixture.store.Transact(ctx, func(_ choreapp.ChoreRepository, _ choreapp.ChoreAssignmentRepository, _ choreapp.UserRepository, definitions choreapp.ChoreSeriesRepository) error {
 		initial := []string{user.ID}
 		created, err := definitions.Create(ctx, choreapp.ChoreSeries{ID: "contract-series", Name: "Series", CreatedByUserID: user.ID, EligibleAssignees: initial})
@@ -192,7 +192,7 @@ func checkSeriesAssignees(t *testing.T, fixture choreFixture, ctx context.Contex
 	checkChoreAssignees(t, fixture, ctx, user, task)
 }
 
-func checkChoreAssignees(t *testing.T, fixture choreFixture, ctx context.Context, user models.User, task choreapp.Chore) {
+func checkChoreAssignees(t *testing.T, fixture choreFixture, ctx context.Context, user userapp.User, task choreapp.Chore) {
 	members := []string{user.ID}
 	assert.NoError(t, fixture.store.SetEligibleAssignees(ctx, task.ID, members))
 
@@ -212,7 +212,7 @@ func checkChoreAssignees(t *testing.T, fixture choreFixture, ctx context.Context
 	checkChoreQueries(t, fixture, ctx, user)
 }
 
-func checkChoreQueries(t *testing.T, fixture choreFixture, ctx context.Context, user models.User) {
+func checkChoreQueries(t *testing.T, fixture choreFixture, ctx context.Context, user userapp.User) {
 	earlier := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	second, err := fixture.store.Create(ctx, choreapp.Chore{Name: "Earlier", CreatedByUserID: user.ID, DueDate: &earlier})
 	assert.NoError(t, err)
@@ -238,21 +238,21 @@ func checkChoreQueries(t *testing.T, fixture choreFixture, ctx context.Context, 
 }
 
 func TestChoreLifecycleContract(t *testing.T) {
-	factories := map[string]func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []models.User){
-		"sqlite": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []models.User) {
+	factories := map[string]func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []userapp.User){
+		"sqlite": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []userapp.User) {
 			database := testutil.NewTestDatabase(t)
 			people := repository.NewUserRepository(database)
-			users := []models.User{}
+			users := []userapp.User{}
 			for _, name := range []string{"Alice", "Bob"} {
-				user, err := people.Create(context.Background(), models.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: models.RoleMember})
+				user, err := people.Create(context.Background(), userapp.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: userapp.RoleMember})
 				assert.NoError(t, err)
 				users = append(users, user)
 			}
 			store := repository.NewChoreRepository(database)
 			return choreapp.NewChoreService(store, repository.NewChoreAssignmentRepository(database), people, repository.NewChoreSeriesRepository(database), choreapp.WithChoreClock(fixedChoreTime)), store, users
 		},
-		"fake": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []models.User) {
-			users := []models.User{{ID: "alice", Name: "Alice"}, {ID: "bob", Name: "Bob"}}
+		"fake": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []userapp.User) {
+			users := []userapp.User{{ID: "alice", Name: "Alice"}, {ID: "bob", Name: "Bob"}}
 			store := chorefakes.New(users)
 			return choreapp.NewChoreService(store, store.Assignments(), store.Users(), store.Series(), choreapp.WithChoreClock(fixedChoreTime)), store, users
 		},
@@ -262,7 +262,7 @@ func TestChoreLifecycleContract(t *testing.T) {
 	}
 }
 
-func checkChoreLifecycleContract(t *testing.T, factory func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []models.User)) {
+func checkChoreLifecycleContract(t *testing.T, factory func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, []userapp.User)) {
 	service, store, users := factory(t)
 	ctx := context.Background()
 	due := fixedChoreTime()
@@ -294,7 +294,7 @@ func checkChoreLifecycleContract(t *testing.T, factory func(*testing.T) (*chorea
 	checkChoreHistoryPages(t, service, store, users, ctx, due)
 }
 
-func checkChoreHistoryPages(t *testing.T, service *choreapp.ChoreService, store choreapp.ChoreRepository, users []models.User, ctx context.Context, due time.Time) {
+func checkChoreHistoryPages(t *testing.T, service *choreapp.ChoreService, store choreapp.ChoreRepository, users []userapp.User, ctx context.Context, due time.Time) {
 	for _, invalidLimit := range []int{-1, 0, 101} {
 		if _, err := service.History(ctx, invalidLimit, "", ""); err == nil {
 			t.Fatalf("accepted invalid history limit %d", invalidLimit)
@@ -324,18 +324,18 @@ func checkChoreHistoryPages(t *testing.T, service *choreapp.ChoreService, store 
 func fixedChoreTime() time.Time { return time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC) }
 
 func TestChoreConcurrentCompletionContract(t *testing.T) {
-	factories := map[string]func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, models.User){
-		"sqlite": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, models.User) {
+	factories := map[string]func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, userapp.User){
+		"sqlite": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, userapp.User) {
 			database := testutil.NewTestDatabase(t)
 			people := repository.NewUserRepository(database)
-			user, err := people.Create(context.Background(), models.User{OIDCSubject: "concurrent", Email: "concurrent@example.com", Name: "Member", Role: models.RoleMember})
+			user, err := people.Create(context.Background(), userapp.User{OIDCSubject: "concurrent", Email: "concurrent@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			store := repository.NewChoreRepository(database)
 			return choreapp.NewChoreService(store, repository.NewChoreAssignmentRepository(database), people, repository.NewChoreSeriesRepository(database), choreapp.WithChoreClock(fixedChoreTime)), store, user
 		},
-		"fake": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, models.User) {
-			user := models.User{ID: "member", Name: "Member"}
-			store := chorefakes.New([]models.User{user})
+		"fake": func(t *testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, userapp.User) {
+			user := userapp.User{ID: "member", Name: "Member"}
+			store := chorefakes.New([]userapp.User{user})
 			return choreapp.NewChoreService(store, store.Assignments(), store.Users(), store.Series(), choreapp.WithChoreClock(fixedChoreTime)), store, user
 		},
 	}
@@ -344,7 +344,7 @@ func TestChoreConcurrentCompletionContract(t *testing.T) {
 	}
 }
 
-func checkChoreConcurrentCompletionContract(t *testing.T, factory func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, models.User)) {
+func checkChoreConcurrentCompletionContract(t *testing.T, factory func(*testing.T) (*choreapp.ChoreService, choreapp.ChoreRepository, userapp.User)) {
 	service, store, user := factory(t)
 	ctx := context.Background()
 	task, err := service.CreateChore(ctx, choreapp.Chore{Name: "Clean", CreatedByUserID: user.ID}, nil)
@@ -380,13 +380,13 @@ func TestChoreFilteringContract(t *testing.T) {
 	factories := map[string]func(*testing.T) choreFixture{
 		"sqlite": func(t *testing.T) choreFixture {
 			database := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: "filters", Email: "filters@example.com", Name: "Member", Role: models.RoleMember})
+			user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "filters", Email: "filters@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			return choreFixture{store: repository.NewChoreRepository(database), user: user}
 		},
 		"fake": func(t *testing.T) choreFixture {
-			user := models.User{ID: "member", Name: "Member"}
-			return choreFixture{store: chorefakes.New([]models.User{user}), user: user}
+			user := userapp.User{ID: "member", Name: "Member"}
+			return choreFixture{store: chorefakes.New([]userapp.User{user}), user: user}
 		},
 	}
 	for name, factory := range factories {

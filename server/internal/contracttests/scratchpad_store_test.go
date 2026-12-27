@@ -8,8 +8,8 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/scratchpad"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/scratchpad"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -57,7 +57,7 @@ func TestScratchpadStoreContract(t *testing.T) {
 		},
 		"sqlite": func(t *testing.T) (app.Store, string) {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), models.User{OIDCSubject: "scratch-contract", Email: "scratch@example.com", Name: "Member", Role: models.RoleMember})
+			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "scratch-contract", Email: "scratch@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			return repository.NewScratchpadRepository(db), user.ID
 		},

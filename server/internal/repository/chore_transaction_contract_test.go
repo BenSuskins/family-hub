@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -17,7 +17,7 @@ func TestChoreTransactionRollsBackWrites(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "transaction-user", Email: "transaction@example.com", Name: "Transaction", Role: models.RoleMember})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "transaction-user", Email: "transaction@example.com", Name: "Transaction", Role: userapp.RoleMember})
 	assert.NoError(t, err)
 	store := repository.NewChoreRepository(database)
 	task, err := store.Create(ctx, choreapp.Chore{Name: "Before", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
@@ -57,9 +57,9 @@ func TestChoreTransactionRollsBackWrites(t *testing.T) {
 	if definition != nil {
 		t.Fatal("definition committed")
 	}
-	persistedUser, err := users.FindByID(ctx, user.ID)
+	persistedUser, err := users.Find(ctx, user.ID)
 	assert.NoError(t, err)
-	if persistedUser.Role != models.RoleMember {
+	if persistedUser.Role != userapp.RoleMember {
 		t.Fatal("user role committed")
 	}
 }

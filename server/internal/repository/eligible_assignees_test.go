@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -18,11 +18,11 @@ func TestChoreRepository_SetAndGetEligibleAssignees(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	user2 := assert.Must(userRepo.Create(ctx, models.User{
+	user2 := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-2",
 		Email:       "user2@test.com",
 		Name:        "User Two",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
@@ -52,11 +52,11 @@ func TestChoreRepository_SetEligibleAssignees_ReplaceExisting(t *testing.T) {
 	ctx := context.Background()
 
 	user := createTestUser(t, userRepo)
-	user2 := assert.Must(userRepo.Create(ctx, models.User{
+	user2 := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-2",
 		Email:       "user2@test.com",
 		Name:        "User Two",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{

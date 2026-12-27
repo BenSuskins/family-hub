@@ -52,14 +52,14 @@ func TestTokenAdministrationHTTPContract(t *testing.T) {
 
 type emptyManagedTokenStore struct{}
 
-func (emptyManagedTokenStore) CreateManagedToken(context.Context, identityapp.TokenRecord) (identityapp.TokenRecord, error) {
+func (emptyManagedTokenStore) Create(context.Context, identityapp.TokenRecord) (identityapp.TokenRecord, error) {
 	return identityapp.TokenRecord{}, nil
 }
 
-func (emptyManagedTokenStore) ListManagedTokens(context.Context) ([]identityapp.TokenRecord, error) {
+func (emptyManagedTokenStore) FindAll(context.Context) ([]identityapp.TokenRecord, error) {
 	return nil, nil
 }
-func (emptyManagedTokenStore) DeleteManagedToken(context.Context, string) error { return nil }
+func (emptyManagedTokenStore) Delete(context.Context, string) error { return nil }
 
 func TestEmptyTokenListJSON(t *testing.T) {
 	service := identityapp.NewTokenAdministration(emptyManagedTokenStore{}, nil, nil)

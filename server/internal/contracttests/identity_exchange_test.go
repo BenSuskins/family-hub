@@ -35,7 +35,7 @@ type identityTokensFake struct {
 	next   int
 }
 
-func (s *identityTokensFake) FindClientTokens(_ context.Context, user, name string) ([]app.TokenRecord, error) {
+func (s *identityTokensFake) FindByUserIDAndName(_ context.Context, user, name string) ([]app.TokenRecord, error) {
 	var result []app.TokenRecord
 	for _, token := range s.tokens {
 		if token.CreatedByUserID == user && token.Name == name {
@@ -55,7 +55,7 @@ func (s *identityTokensFake) Delete(_ context.Context, id string) error {
 	return nil
 }
 
-func (s *identityTokensFake) CreateManagedToken(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
+func (s *identityTokensFake) Create(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
 	s.next++
 	token.ID = fmt.Sprint(s.next)
 	s.tokens = append(s.tokens, token)
@@ -92,11 +92,11 @@ func checkIdentityExchangeContract(t *testing.T, factory func(*testing.T) (app.U
 	}
 	_, err = service.Exchange(context.Background(), "oidc", "web")
 	assert.NoError(t, err)
-	ios, err := tokens.FindClientTokens(context.Background(), first.User.ID, "iOS App")
+	ios, err := tokens.FindByUserIDAndName(context.Background(), first.User.ID, "iOS App")
 	if err != nil || len(ios) != 1 || ios[0].TokenHash != repository.HashToken(first.Token) {
 		t.Fatalf("ios=%+v err=%v", ios, err)
 	}
-	webTokens, err := tokens.FindClientTokens(context.Background(), first.User.ID, "Web App")
+	webTokens, err := tokens.FindByUserIDAndName(context.Background(), first.User.ID, "Web App")
 	if err != nil || len(webTokens) != 1 || webTokens[0].TokenHash == repository.HashToken(web.Token) {
 		t.Fatalf("web=%+v err=%v", webTokens, err)
 	}

@@ -7,8 +7,8 @@ import (
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -30,7 +30,7 @@ func TestChoreReminderSendsFamilyCountOncePerSlotAcrossRestart(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "reminders", Email: "reminders@example.com", Name: "Family", Role: models.RoleAdmin})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "reminders", Email: "reminders@example.com", Name: "Family", Role: userapp.RoleAdmin})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestChoreReminderSendsFamilyCountOncePerSlotAcrossRestart(t *testing.T) {
 func TestChoreReminderSkipsCompletedChoresOnRetryAndExpires(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "retry", Email: "retry@example.com", Name: "Retry", Role: models.RoleMember})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "retry", Email: "retry@example.com", Name: "Retry", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestChoreReminderUsesHouseholdDateAndDaylightSaving(t *testing.T) {
 		t.Run(example.name, func(t *testing.T) {
 			ctx := context.Background()
 			database := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "timezone", Email: "timezone@example.com", Name: "Timezone", Role: models.RoleMember})
+			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "timezone", Email: "timezone@example.com", Name: "Timezone", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			settings := repository.NewSettingsRepository(database)
 			assert.NoError(t, settings.Set(ctx, "chore_reminders", `{"enabled":true,"times":["10:00","16:30"]}`))
@@ -174,7 +174,7 @@ func TestChoreReminderUsesHouseholdDateAndDaylightSaving(t *testing.T) {
 func TestChoreReminderSkipsDisabledAndEmptySchedules(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "empty", Email: "empty@example.com", Name: "Empty", Role: models.RoleMember})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "empty", Email: "empty@example.com", Name: "Empty", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestChoreReminderSkipsDisabledAndEmptySchedules(t *testing.T) {
 func TestChoreReminderRetriesOnlyFailedDevices(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "partial", Email: "partial@example.com", Name: "Partial", Role: models.RoleMember})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "partial", Email: "partial@example.com", Name: "Partial", Role: userapp.RoleMember})
 	assert.NoError(t, err)
 	settings := repository.NewSettingsRepository(database)
 	assert.NoError(t, settings.Set(ctx, "chore_reminders", `{"enabled":true,"times":["10:00","16:30"]}`))

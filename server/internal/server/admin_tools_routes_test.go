@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -18,21 +19,21 @@ func TestAdminToolsRoutesRequireAdminAndServeMobileBackupAPI(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	createToken := func(subject string, role models.Role, value string) {
+	createToken := func(subject string, role userapp.Role, value string) {
 		t.Helper()
-		user, err := users.Create(context.Background(), models.User{
+		user, err := users.Create(context.Background(), userapp.User{
 			OIDCSubject: subject,
 			Email:       subject + "@example.com",
 			Name:        subject,
 			Role:        role,
 		})
 		assert.NoError(t, err)
-		assert.Must(tokens.Create(context.Background(), models.APIToken{
-			Name: "test", TokenHash: repository.HashToken(value), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID,
+		assert.Must(tokens.Create(context.Background(), identityapp.TokenRecord{
+			Name: "test", TokenHash: repository.HashToken(value), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID,
 		}))(t)
 	}
-	createToken("admin", models.RoleAdmin, "admin-token")
-	createToken("member", models.RoleMember, "member-token")
+	createToken("admin", userapp.RoleAdmin, "admin-token")
+	createToken("member", userapp.RoleMember, "member-token")
 	application := New(database, config.Config{}, nil)
 
 	request := func(method, path, token string) *httptest.ResponseRecorder {

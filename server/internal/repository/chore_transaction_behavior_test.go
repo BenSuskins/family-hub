@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -16,7 +16,7 @@ func TestChoreTransactionCommitAndNestedRollback(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "tx-behavior", Email: "tx@example.com", Name: "Member", Role: models.RoleMember})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "tx-behavior", Email: "tx@example.com", Name: "Member", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}

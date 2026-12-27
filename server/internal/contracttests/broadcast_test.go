@@ -8,7 +8,7 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/notifications"
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -65,7 +65,7 @@ func TestBroadcastStoreContract(t *testing.T) {
 		"sqlite": func(t *testing.T) (app.BroadcastStore, string) {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "broadcast-contract", Email: "broadcast@example.com", Name: "Admin", Role: models.RoleAdmin})
+			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "broadcast-contract", Email: "broadcast@example.com", Name: "Admin", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
 			assert.NoError(t, repository.NewNotificationRepository(database).Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}))
 			return repository.NewBroadcastRepository(database), user.ID

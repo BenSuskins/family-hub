@@ -11,8 +11,8 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/application/bins"
 
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -23,14 +23,14 @@ func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	settings := repository.NewSettingsRepository(database)
 	handler := NewBinCollectionsHandler(bins.New(services.NewBinScheduleAdapter(settings), services.BinCalendarParser{}, true, time.Now))
-	router := binCollectionsRouter(handler, models.User{ID: "admin", Role: models.RoleAdmin})
+	router := binCollectionsRouter(handler, userapp.User{ID: "admin", Role: userapp.RoleAdmin})
 	request := binScheduleUploadRequest(t, "route.ics", testBinScheduleICS)
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", recorder.Code, recorder.Body.String())
 	}
-	schedule, err := services.LoadBinSchedule(context.Background(), settings)
+	schedule, err := services.NewBinScheduleAdapter(settings).Load(context.Background())
 	if err != nil || len(schedule.Collections) != 1 || schedule.Collections[0].Name != "Food caddy" {
 		t.Fatalf("unexpected uploaded schedule: %+v, %v", schedule, err)
 	}
@@ -40,7 +40,7 @@ func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("expected invalid upload 400, got %d", recorder.Code)
 	}
-	schedule, err = services.LoadBinSchedule(context.Background(), settings)
+	schedule, err = services.NewBinScheduleAdapter(settings).Load(context.Background())
 	if err != nil || len(schedule.Collections) != 1 || schedule.Collections[0].Name != "Food caddy" {
 		t.Fatalf("invalid upload replaced the saved schedule: %+v, %v", schedule, err)
 	}
@@ -67,7 +67,7 @@ func binScheduleUploadRequest(t *testing.T, filename, contents string) *http.Req
 	return request
 }
 
-func binCollectionsRouter(handler *BinCollectionsHandler, user models.User) *chi.Mux {
+func binCollectionsRouter(handler *BinCollectionsHandler, user userapp.User) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

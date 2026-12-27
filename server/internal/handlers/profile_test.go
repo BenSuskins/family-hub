@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/go-chi/chi/v5"
@@ -15,16 +15,16 @@ import (
 func TestProfileHandler_ServeReturnsAvatarBytes(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	userRepository := repository.NewUserRepository(database)
-	user, err := userRepository.Create(context.Background(), models.User{
+	user, err := userRepository.Create(context.Background(), userapp.User{
 		OIDCSubject: "avatar-subject",
 		Email:       "avatar@example.com",
 		Name:        "Avatar User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	})
 	if err != nil {
 		t.Fatalf("creating user: %v", err)
 	}
-	if err := userRepository.UpdateAvatar(context.Background(), user.ID, pngDataURI(t, 1, 1)); err != nil {
+	if err := userRepository.SetAvatar(context.Background(), user.ID, pngDataURI(t, 1, 1)); err != nil {
 		t.Fatalf("storing avatar: %v", err)
 	}
 

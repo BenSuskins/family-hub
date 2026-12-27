@@ -1,9 +1,6 @@
 package services
 
 import (
-	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -12,13 +9,13 @@ import (
 	"unicode"
 
 	ical "github.com/arran4/golang-ical"
-	"github.com/bensuskins/family-hub/internal/models"
-	"github.com/bensuskins/family-hub/internal/repository"
+	"github.com/bensuskins/family-hub/internal/application/bins"
 )
 
-const binScheduleSetting = "bin_schedule"
+// BinCalendarParser reads upcoming collections from a council calendar file.
+type BinCalendarParser struct{}
 
-func ParseBinSchedule(data string, now time.Time) ([]models.BinCollection, error) {
+func (BinCalendarParser) Parse(data string, now time.Time) ([]bins.Collection, error) {
 	calendar, err := ical.ParseCalendar(strings.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("parsing calendar: %w", err)
@@ -29,24 +26,24 @@ func ParseBinSchedule(data string, now time.Time) ([]models.BinCollection, error
 		return nil, err
 	}
 	today := now.In(location).Format("2006-01-02")
-	collections := make([]models.BinCollection, 0, len(calendar.Events()))
+	collections := make([]bins.Collection, 0, len(calendar.Events()))
 	seen := map[string]bool{}
 	for _, event := range calendar.Events() {
-		bins := classifyBins(strings.TrimSpace(eventPropertyValue(event, ical.ComponentPropertySummary, "")))
+		found := classifyBins(strings.TrimSpace(eventPropertyValue(event, ical.ComponentPropertySummary, "")))
 		date, ok := collectionDate(event, location)
-		if !ok || len(bins) == 0 {
+		if !ok || len(found) == 0 {
 			continue
 		}
 		if date < today {
 			continue
 		}
-		for _, bin := range bins {
+		for _, bin := range found {
 			key := date + ":" + bin.Type
 			if seen[key] {
 				continue
 			}
 			seen[key] = true
-			collections = append(collections, models.BinCollection{Date: date, Type: bin.Type, Name: bin.Name})
+			collections = append(collections, bins.Collection{Date: date, Type: bin.Type, Name: bin.Name})
 		}
 	}
 	if len(collections) == 0 {
@@ -56,7 +53,7 @@ func ParseBinSchedule(data string, now time.Time) ([]models.BinCollection, error
 	return collections, nil
 }
 
-func sortCollections(collections []models.BinCollection) {
+func sortCollections(collections []bins.Collection) {
 	sort.Slice(collections, func(first, second int) bool {
 		if collections[first].Date != collections[second].Date {
 			return collections[first].Date < collections[second].Date
@@ -78,33 +75,33 @@ func collectionDate(event *ical.VEvent, location *time.Location) (string, bool) 
 	return date.In(location).Format("2006-01-02"), err == nil
 }
 
-func classifyBins(summary string) []models.BinCollection {
+func classifyBins(summary string) []bins.Collection {
 	words := strings.FieldsFunc(strings.ToLower(summary), func(character rune) bool {
 		return !unicode.IsLetter(character) && !unicode.IsNumber(character)
 	})
-	bins := make([]models.BinCollection, 0, 3)
+	found := make([]bins.Collection, 0, 3)
 	hasFood := hasBinWord(words, "food", "caddy")
 	if hasFood {
-		bins = append(bins, models.BinCollection{Type: "food_caddy", Name: "Food caddy"})
+		found = append(found, bins.Collection{Type: "food_caddy", Name: "Food caddy"})
 	}
 	hasGarden := hasBinWord(words, "garden") || hasBinPhrase(words, "green waste")
 	if hasGarden {
-		bins = append(bins, models.BinCollection{Type: "garden", Name: "Garden bin"})
+		found = append(found, bins.Collection{Type: "garden", Name: "Garden bin"})
 	}
 	hasPaperOrCard := hasBinWord(words, "paper", "card")
 	if hasPaperOrCard {
-		bins = append(bins, models.BinCollection{Type: "paper_card", Name: "Paper and card recycling"})
+		found = append(found, bins.Collection{Type: "paper_card", Name: "Paper and card recycling"})
 	}
 	hasExplicitGeneralWaste := hasBinPhrase(words, "general waste") || hasBinWord(words, "refuse") || hasBinPhrase(words, "non recyclable")
 	hasMixedRecycling := hasBinWord(words, "mixed") || (hasBinWord(words, "recycling", "recyclable") && !hasPaperOrCard && !hasFood && !hasExplicitGeneralWaste)
 	if hasMixedRecycling {
-		bins = append(bins, models.BinCollection{Type: "mixed_recycling", Name: "Mixed recycling"})
+		found = append(found, bins.Collection{Type: "mixed_recycling", Name: "Mixed recycling"})
 	}
 	hasRecognizedCollection := hasFood || hasGarden || hasPaperOrCard || hasMixedRecycling
 	if hasExplicitGeneralWaste || (hasBinWord(words, "waste") && !hasRecognizedCollection) {
-		bins = append(bins, models.BinCollection{Type: "grey", Name: "Non-recyclable waste"})
+		found = append(found, bins.Collection{Type: "grey", Name: "Non-recyclable waste"})
 	}
-	return bins
+	return found
 }
 
 func hasBinWord(words []string, candidates ...string) bool {
@@ -133,22 +130,4 @@ func hasBinPhrase(words []string, phrase string) bool {
 		}
 	}
 	return false
-}
-
-func LoadBinSchedule(ctx context.Context, settings repository.SettingsRepository) (models.BinSchedule, error) {
-	schedule := models.BinSchedule{Collections: []models.BinCollection{}}
-	value, err := settings.Get(ctx, binScheduleSetting)
-	if errors.Is(err, sql.ErrNoRows) {
-		return schedule, nil
-	}
-	if err != nil {
-		return schedule, err
-	}
-	if err := json.Unmarshal([]byte(value), &schedule); err != nil {
-		return schedule, err
-	}
-	if schedule.Collections == nil {
-		schedule.Collections = []models.BinCollection{}
-	}
-	return schedule, nil
 }

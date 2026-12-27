@@ -16,7 +16,6 @@ import (
 
 	app "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/go-chi/chi/v5"
 )
@@ -76,7 +75,7 @@ func avatarRequestWithFile(t *testing.T, file []byte) *http.Request {
 	}
 	request := httptest.NewRequest(http.MethodPost, "/avatar", &body)
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	return request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, models.User{ID: "user"}))
+	return request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, app.User{ID: "user"}))
 }
 
 func TestUploadAvatarRejectsOversizedRequest(t *testing.T) {

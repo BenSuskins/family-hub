@@ -6,8 +6,8 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/chores"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -18,13 +18,13 @@ func TestChoreOverdueClockContract(t *testing.T) {
 	factories := map[string]func(*testing.T) (app.ChoreRepository, string){
 		"sqlite": func(t *testing.T) (app.ChoreRepository, string) {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), models.User{OIDCSubject: "clock", Email: "clock@example.com", Name: "Clock", Role: models.RoleMember})
+			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "clock", Email: "clock@example.com", Name: "Clock", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			return repository.NewChoreRepository(db), user.ID
 		},
 		"fake": func(t *testing.T) (app.ChoreRepository, string) {
-			user := models.User{ID: "clock", Name: "Clock"}
-			return chorefakes.New([]models.User{user}), user.ID
+			user := userapp.User{ID: "clock", Name: "Clock"}
+			return chorefakes.New([]userapp.User{user}), user.ID
 		},
 	}
 	for name, factory := range factories {

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
@@ -107,7 +107,7 @@ func TestInventoryStock_ValidationAndConcurrentChanges(t *testing.T) {
 	checkLevelStock(t, repo, user, area, router, saved)
 }
 
-func checkLevelStock(t *testing.T, repo *repository.SQLiteInventoryRepository, user models.User, area inventorydomain.Area, router *chi.Mux, saved inventorydomain.Item) {
+func checkLevelStock(t *testing.T, repo *repository.SQLiteInventoryRepository, user userapp.User, area inventorydomain.Area, router *chi.Mux, saved inventorydomain.Item) {
 	level, err := repo.CreateItem(context.Background(), inventorydomain.Item{AreaID: area.ID, Name: "Soap", TrackingMode: inventorydomain.TrackingModeLevel, Level: 50, CreatedByUserID: user.ID})
 	assert.NoError(t, err)
 	path := "/api/inventory/items/" + level.ID + "/stock"

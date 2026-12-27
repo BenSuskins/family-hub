@@ -8,8 +8,8 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/inventory"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/inventory"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -49,7 +49,7 @@ func TestStockOperationContract(t *testing.T) {
 		"sqlite": func(t *testing.T) (*app.StockService, string) {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "stock-contract", Email: "stock@example.com", Name: "Member", Role: models.RoleMember})
+			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "stock-contract", Email: "stock@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			store := repository.NewInventoryRepository(database)
 			area, err := store.CreateArea(ctx, domain.Area{Name: "Pantry", CreatedByUserID: user.ID})

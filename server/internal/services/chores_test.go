@@ -7,8 +7,8 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -69,17 +69,17 @@ func newRecurringChore(t *testing.T, choreRepo *repository.SQLiteChoreRepository
 	return created
 }
 
-func createUsers(t *testing.T, repo *repository.SQLiteUserRepository, count int) []models.User {
+func createUsers(t *testing.T, repo *repository.SQLiteUserRepository, count int) []userapp.User {
 	t.Helper()
 	ctx := context.Background()
-	var users []models.User
+	var users []userapp.User
 	names := []string{"Alice", "Bob", "Charlie", "Diana"}
 	for index := 0; index < count; index++ {
-		user, err := repo.Create(ctx, models.User{
+		user, err := repo.Create(ctx, userapp.User{
 			OIDCSubject: "sub-" + names[index],
 			Email:       names[index] + "@test.com",
 			Name:        names[index],
-			Role:        models.RoleMember,
+			Role:        userapp.RoleMember,
 		})
 		if err != nil {
 			t.Fatalf("creating user %s: %v", names[index], err)

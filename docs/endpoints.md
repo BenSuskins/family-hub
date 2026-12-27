@@ -559,6 +559,8 @@ curl -s -X POST $BASE_URL/api/recipes/extract \
   `null` and `StepDurations` is absent, because the list query does not select
   the steps column. Use `GET /api/recipes/{id}` when you need the method.
   `Ingredients` *is* returned in full on every row.
+- **`TimesPlanned`:** a computed count of the meal plan entries linked to the
+  recipe, including upcoming ones. Meals typed by hand are not counted.
 - **Callers:** iOS app, meal picker.
 - **Security:** API token.
 

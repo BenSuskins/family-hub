@@ -65,6 +65,7 @@ type Recipe struct {
 	SourceURL    *string
 	CategoryID   *string
 	HasImage     bool // computed: image_data != ''
+	TimesPlanned int  // computed: meal plan entries linked to the recipe
 	// StepDurations is computed, never persisted: a timer hint in seconds per
 	// entry of Steps, positionally aligned, nil where a step has no timing.
 	// Only the single-recipe endpoint populates it — the list endpoint omits

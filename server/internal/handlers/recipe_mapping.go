@@ -50,6 +50,7 @@ type recipeResponse struct {
 	SourceURL       *string
 	CategoryID      *string
 	HasImage        bool
+	TimesPlanned    int
 	StepDurations   []*int
 	CreatedByUserID string
 	CreatedAt       time.Time
@@ -57,7 +58,7 @@ type recipeResponse struct {
 }
 
 func mapRecipeResponse(item app.SavedRecipe) recipeResponse {
-	result := recipeResponse{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Steps: item.Steps, MealType: item.MealType, Servings: item.Servings, PrepTime: item.PrepTime, CookTime: item.CookTime, SourceURL: item.SourceURL, CategoryID: item.CategoryID, HasImage: item.HasImage, StepDurations: item.StepDurations, CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+	result := recipeResponse{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Steps: item.Steps, MealType: item.MealType, Servings: item.Servings, PrepTime: item.PrepTime, CookTime: item.CookTime, SourceURL: item.SourceURL, CategoryID: item.CategoryID, HasImage: item.HasImage, TimesPlanned: item.TimesPlanned, StepDurations: item.StepDurations, CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 	if item.Ingredients != nil {
 		result.Ingredients = make([]recipeIngredientGroup, len(item.Ingredients))
 		for i, group := range item.Ingredients {

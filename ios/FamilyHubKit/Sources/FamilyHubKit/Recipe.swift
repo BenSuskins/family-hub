@@ -22,6 +22,9 @@ public nonisolated struct Recipe: Codable, Identifiable, Hashable, Sendable {
     public let sourceURL: String?
     public let categoryID: String?
     public let hasImage: Bool
+    /// How many meal plan entries use this recipe, including upcoming ones.
+    /// Optional so older servers and cached responses still decode.
+    public let timesPlanned: Int?
     /// Timer hints in seconds, aligned with `steps`, `nil` where a step has no
     /// recognisable timing. Computed server-side and only sent by the
     /// single-recipe endpoint — the list endpoint omits `steps`, so there is
@@ -40,6 +43,7 @@ public nonisolated struct Recipe: Codable, Identifiable, Hashable, Sendable {
         sourceURL: String? = nil,
         categoryID: String? = nil,
         hasImage: Bool = false,
+        timesPlanned: Int? = nil,
         stepDurations: [Int?]? = nil
     ) {
         self.id = id
@@ -53,6 +57,7 @@ public nonisolated struct Recipe: Codable, Identifiable, Hashable, Sendable {
         self.sourceURL = sourceURL
         self.categoryID = categoryID
         self.hasImage = hasImage
+        self.timesPlanned = timesPlanned
         self.stepDurations = stepDurations
     }
 
@@ -68,6 +73,7 @@ public nonisolated struct Recipe: Codable, Identifiable, Hashable, Sendable {
         case sourceURL = "SourceURL"
         case categoryID = "CategoryID"
         case hasImage = "HasImage"
+        case timesPlanned = "TimesPlanned"
         case stepDurations = "StepDurations"
     }
 }

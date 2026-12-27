@@ -31,12 +31,13 @@ func (repository *SQLiteRecipeRepository) findByID(ctx context.Context, identifi
 		`SELECT id, title, ingredients, instructions, steps, servings, prep_time, cook_time,
 			source_url, category_id, meal_type,
 			CASE WHEN image_data != '' THEN 1 ELSE 0 END,
+			(SELECT COUNT(*) FROM meal_plans WHERE meal_plans.recipe_id = recipes.id),
 			created_by_user_id, created_at, updated_at
 		FROM recipes WHERE id = ?`, identifier,
 	).Scan(
 		&recipe.ID, &recipe.Title, &ingredientsJSON, &recipe.Instructions, &stepsJSON,
 		&recipe.Servings, &recipe.PrepTime, &recipe.CookTime,
-		&recipe.SourceURL, &recipe.CategoryID, &mealTypeRaw, &hasImageInt,
+		&recipe.SourceURL, &recipe.CategoryID, &mealTypeRaw, &hasImageInt, &recipe.TimesPlanned,
 		&recipe.CreatedByUserID, &recipe.CreatedAt, &recipe.UpdatedAt,
 	)
 	if err != nil {
@@ -66,6 +67,7 @@ func (repository *SQLiteRecipeRepository) findAll(ctx context.Context) ([]models
 		`SELECT id, title, ingredients, servings, prep_time, cook_time,
 			source_url, category_id, meal_type,
 			CASE WHEN image_data != '' THEN 1 ELSE 0 END,
+			(SELECT COUNT(*) FROM meal_plans WHERE meal_plans.recipe_id = recipes.id),
 			created_by_user_id, created_at, updated_at
 		FROM recipes ORDER BY title ASC`,
 	)
@@ -83,7 +85,7 @@ func (repository *SQLiteRecipeRepository) findAll(ctx context.Context) ([]models
 		if err := rows.Scan(
 			&recipe.ID, &recipe.Title, &ingredientsJSON,
 			&recipe.Servings, &recipe.PrepTime, &recipe.CookTime,
-			&recipe.SourceURL, &recipe.CategoryID, &mealTypeRaw, &hasImageInt,
+			&recipe.SourceURL, &recipe.CategoryID, &mealTypeRaw, &hasImageInt, &recipe.TimesPlanned,
 			&recipe.CreatedByUserID, &recipe.CreatedAt, &recipe.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scanning recipe: %w", err)

@@ -229,17 +229,17 @@ final class MealDraftTests: XCTestCase {
 @MainActor
 final class MealRecipeFilterTests: XCTestCase {
     private let recipes = [
-        Recipe(id: "stir-fry", title: "Chicken Stir Fry", mealType: "dinner"),
-        Recipe(id: "salad", title: "Chicken Salad", mealType: "lunch"),
-        Recipe(id: "toast", title: "Toast"),
+        Recipe(id: "stir-fry", title: "Chicken Stir Fry", mealType: "dinner", timesPlanned: 4),
+        Recipe(id: "salad", title: "Chicken Salad", mealType: "lunch", timesPlanned: 1),
+        Recipe(id: "toast", title: "Toast", timesPlanned: 9),
     ]
 
-    private func matchingIDs(name: String, mealType: String?) -> [String] {
-        MealEditSheet.matchingRecipes(recipes, name: name, mealType: mealType).map(\.id)
+    private func matchingIDs(name: String, mealType: String?, sort: MealRecipeSort = .name) -> [String] {
+        MealEditSheet.matchingRecipes(recipes, name: name, mealType: mealType, sort: sort).map(\.id)
     }
 
     func testShowsEveryRecipeWithoutAMealType() {
-        XCTAssertEqual(matchingIDs(name: "", mealType: nil), ["stir-fry", "salad", "toast"])
+        XCTAssertEqual(matchingIDs(name: "", mealType: nil), ["salad", "stir-fry", "toast"])
     }
 
     func testShowsOnlyRecipesOfTheSelectedMealType() {
@@ -251,5 +251,16 @@ final class MealRecipeFilterTests: XCTestCase {
         XCTAssertEqual(matchingIDs(name: "chicken", mealType: nil), ["salad", "stir-fry"])
         XCTAssertEqual(matchingIDs(name: "chicken", mealType: "dinner"), ["stir-fry"])
         XCTAssertEqual(matchingIDs(name: "toast", mealType: "dinner"), [])
+    }
+
+    func testMostPlannedPutsTheMostUsedRecipesFirst() {
+        XCTAssertEqual(matchingIDs(name: "", mealType: nil, sort: .mostPlanned), ["toast", "stir-fry", "salad"])
+        XCTAssertEqual(matchingIDs(name: "chicken", mealType: nil, sort: .mostPlanned), ["stir-fry", "salad"])
+    }
+
+    func testMostPlannedOrdersUnplannedRecipesByName() {
+        let unplanned = [Recipe(id: "soup", title: "Soup"), Recipe(id: "curry", title: "Curry", timesPlanned: 0)]
+        let sorted = MealEditSheet.matchingRecipes(unplanned, name: "", mealType: nil, sort: .mostPlanned)
+        XCTAssertEqual(sorted.map(\.id), ["curry", "soup"])
     }
 }

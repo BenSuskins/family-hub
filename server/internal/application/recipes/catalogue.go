@@ -27,6 +27,7 @@ type SavedRecipe struct {
 	Servings                                  *int
 	PrepTime, CookTime, SourceURL, CategoryID *string
 	HasImage                                  bool
+	TimesPlanned                              int
 	StepDurations                             []*int
 	CreatedByUserID                           string
 	CreatedAt, UpdatedAt                      time.Time

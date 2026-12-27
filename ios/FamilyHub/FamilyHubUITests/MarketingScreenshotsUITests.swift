@@ -27,6 +27,7 @@ final class MarketingScreenshotsUITests: XCTestCase {
         captureCommute(in: app, suffix: suffix)
         captureCalendarAndChores(in: app, suffix: suffix)
         captureFood(in: app, suffix: suffix)
+        captureGoals(in: app, suffix: suffix)
         captureHousehold(in: app, suffix: suffix)
     }
 
@@ -72,7 +73,6 @@ final class MarketingScreenshotsUITests: XCTestCase {
         XCTAssertTrue(recipes.waitForExistence(timeout: 5))
         recipes.tap()
         XCTAssertTrue(app.navigationBars["Recipes"].waitForExistence(timeout: 5))
-        capture(app, named: "04-recipes-book", suffix: suffix)
         let recipe = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chicken Stir Fry")).firstMatch
         XCTAssertTrue(recipe.waitForExistence(timeout: 5))
         recipe.tap()
@@ -81,20 +81,32 @@ final class MarketingScreenshotsUITests: XCTestCase {
     }
 
     @MainActor
+    private func captureGoals(in app: XCUIApplication, suffix: String?) {
+        selectFamilyTab("Goals", in: app)
+        XCTAssertTrue(app.navigationBars["Goals"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Start goals check-in"].waitForExistence(timeout: 5))
+        capture(app, named: "04-goals", suffix: suffix)
+    }
+
+    @MainActor
     private func captureHousehold(in app: XCUIApplication, suffix: String?) {
         selectFamilyTab("More", in: app)
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         capture(app, named: "08-household", suffix: suffix)
-        openShoppingListIfNeeded(in: app)
-        XCTAssertTrue(app.textFields["Item name"].waitForExistence(timeout: 5))
-        capture(app, named: "09-shopping", suffix: suffix)
-
+        captureMoreFeature("Home upkeep", showing: "Boiler service", named: "05-upkeep", in: app, suffix: suffix)
         selectFamilyTab("More", in: app)
-        let inventory = app.buttons["Inventory"]
-        XCTAssertTrue(inventory.waitForExistence(timeout: 5))
-        inventory.tap()
-        XCTAssertTrue(app.navigationBars["Inventory"].waitForExistence(timeout: 5))
-        capture(app, named: "05-inventory", suffix: suffix)
+        captureMoreFeature("Bills", showing: "Each of you", named: "09-bills", in: app, suffix: suffix)
+    }
+
+    @MainActor
+    private func captureMoreFeature(_ title: String, showing text: String, named name: String, in app: XCUIApplication, suffix: String?) {
+        let link = app.buttons[title]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+        let content = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
+        XCTAssertTrue(content.waitForExistence(timeout: 5))
+        capture(app, named: name, suffix: suffix)
     }
 
     @MainActor

@@ -81,9 +81,9 @@ export_dir = Path(sys.argv[1])
 output_dir = Path(sys.argv[2])
 orientation = "portrait"
 expected_screens = {
-    "01-home", "02-recipe-detail", "03-meals", "04-recipes-book",
-    "05-inventory", "06-calendar", "07-chores", "08-household",
-    "09-shopping", "10-commute",
+    "01-home", "02-recipe-detail", "03-meals", "04-goals",
+    "05-upkeep", "06-calendar", "07-chores", "08-household",
+    "09-bills", "10-commute",
 }
 expected = {f"{screen}-ipad-{orientation}": screen for screen in expected_screens}
 manifest = json.loads((export_dir / "manifest.json").read_text())

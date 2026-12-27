@@ -29,12 +29,12 @@ captures=(
   "01-home"
   "02-recipe-detail"
   "03-meals"
-  "04-recipes-book"
-  "05-inventory"
+  "04-goals"
+  "05-upkeep"
   "06-calendar"
   "07-chores"
   "08-household"
-  "09-shopping"
+  "09-bills"
   "10-commute"
 )
 

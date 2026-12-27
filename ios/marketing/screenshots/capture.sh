@@ -74,8 +74,8 @@ output_dir = Path(sys.argv[2])
 manifest_path = export_dir / "manifest.json"
 manifest = json.loads(manifest_path.read_text())
 expected = {
-    "01-home", "02-recipe-detail", "03-meals", "04-recipes-book",
-    "05-inventory", "06-calendar", "07-chores", "08-household", "09-shopping", "10-commute",
+    "01-home", "02-recipe-detail", "03-meals", "04-goals",
+    "05-upkeep", "06-calendar", "07-chores", "08-household", "09-bills", "10-commute",
 }
 found = {}
 

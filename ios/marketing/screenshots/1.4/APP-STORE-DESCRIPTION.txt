@@ -1,0 +1,26 @@
+Family life has a lot of moving parts. Family Hub brings your household calendar, meals, goals, chores, bills and home upkeep together in one shared app.
+
+See what is coming up today, plan the week ahead and share the work of keeping home running.
+
+Plan your family’s week
+Bring family events, meals and chores together in day, week, month and year views, with support for the calendars your household follows.
+
+Make meals easier
+Plan meals for the week, or let Fill my week suggest recipes for the empty days. Save family recipes, import recipes from other apps, and follow ingredients and cooking steps as you cook.
+
+Grow goals together
+Set weekly, monthly or yearly goals on your own or as a family. Log progress in one tap and watch a flower grow until you reach each goal.
+
+Share the everyday jobs
+Assign chores and set recurring schedules. Keep one shared shopping list and track household supplies by quantity or level.
+
+Look after your home
+Keep track of services, checks and renewals, from the boiler to the car, with reminders before they are due and a history of what was done.
+
+See where the money goes
+Add your household’s direct debits and take-home pay to see what is left, by month or by year. Split shared bills equally, by income or your own way.
+
+Keep plans close
+Check scheduled journeys between your chosen home and work stations. Use Siri and Shortcuts for common household tasks, get reminders and family announcements, and see your day and your goals in widgets. Continue cooking with Apple Watch, and pair a wall display to show the family’s plans at home.
+
+Your household needs a Family Hub server. Your household can host its own server. Ask your household administrator for the server address and an account.

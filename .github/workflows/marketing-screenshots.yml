@@ -14,15 +14,13 @@ permissions:
 jobs:
   generate:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ios/marketing/screenshots
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: main
 
       - name: Prepare Xcode
         run: |
@@ -71,7 +69,7 @@ jobs:
         uses: peter-evans/create-pull-request@v8
         with:
           branch: codex/marketing-screenshots-${{ steps.version.outputs.version }}
-          base: main
+          base: ${{ github.ref_name }}
           draft: true
           delete-branch: true
           commit-message: Update marketing screenshots for ${{ steps.version.outputs.version }}

@@ -1,6 +1,6 @@
 # Family Hub
 
-> Self-hosted family organization hub for chores, meals, recipes, and calendars.
+> Self-hosted family organization hub for calendars, meals, goals, chores, bills, and home upkeep.
 
 ## Screenshots
 
@@ -12,20 +12,25 @@
 
 ## Overview
 
-Family Hub is a self-hosted household service for chores, meals, recipes,
-calendars, shopping, and inventory. The Go server provides a JSON and media API
+Family Hub is a self-hosted household service for calendars, meals, recipes,
+goals, chores, shopping, inventory, home upkeep, and bills. The Go server provides a JSON and media API
 for the SwiftUI iOS app and its extensions. A separately deployed web client
 serves only the QR-paired wall display.
 
 ## Features
 
 - **Chores** — recurring schedules (daily/weekly/monthly/cron), random assignment, overdue tracking
-- **Notifications** — two daily chore reminders and admin family messages on enabled iPhones; see [setup](chore-reminders.md)
-- **Dashboard** — today's chores, overdue items, upcoming events, and completion stats
-- **Calendar** — unified view of chores, family events, and external iCal subscriptions
+- **Goals** — weekly, monthly, and yearly goals, alone or shared, each with a flower that grows with progress, plus check-ins and a widget
+- **Home upkeep** — services, checks, and renewals with due dates, repeat intervals, costs, history, and reminders
+- **Bills** — direct debits and take-home pay by month or year, split equally, by income, or by a custom share
+- **Shopping and inventory** — a shared list and stock by area, with low-stock levels and restocking from the list
+- **Notifications** — chore, bin, home upkeep, and goal reminders, and admin family messages on enabled iPhones
+- **Today** — the day's agenda, meals, chores, goals, departures, and upkeep that is due soon
+- **Calendar** — day, week, month, and year views of chores, meals, family events, and external iCal subscriptions
 - **iCal subscriptions** — admin-managed feeds (school, sports, etc.)
-- **Meal planning** — weekly planner (breakfast/lunch/dinner) linked to the recipe library
+- **Meal planning** — weekly planner (breakfast/lunch/dinner) linked to the recipe library, with Fill my week to suggest recipes for empty meals
 - **Recipes** — ingredient groups, cooking times, import from URL (JSON-LD + HTML fallback)
+- **Apple integrations** — Today and Goals widgets, Siri and Shortcuts, a recipe share sheet, and cook mode on Apple Watch
 - **Wall display** — a household dashboard paired and configured from iOS; see the [web guide](../web/README.md)
 - **REST API** — scoped Bearer tokens for iOS and paired displays. See [`endpoints.md`](endpoints.md)
 - **Admin operations** — user/role management, chore categories, API tokens, and database backup/restore through the API
@@ -43,7 +48,7 @@ serves only the QR-paired wall display.
 ```
 family-hub/
 ├── server/                  # Go API server
-├── ios/                     # SwiftUI iOS app and extensions
+├── ios/                     # SwiftUI iOS app, widgets, share sheet and Watch app
 ├── web/                     # Next.js QR pairing and wall display
 ├── data/                    # Runtime data (SQLite, gitignored)
 └── docs/                    # README, ARCHITECTURE, TROUBLESHOOTING, OIDC setup, endpoints

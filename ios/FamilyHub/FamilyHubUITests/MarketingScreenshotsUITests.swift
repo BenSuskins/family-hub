@@ -35,9 +35,9 @@ final class MarketingScreenshotsUITests: XCTestCase {
         let route = app.staticTexts["Home → Work"]
         let lastTrain = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Platform unconfirmed")).firstMatch
         XCTAssertTrue(route.waitForExistence(timeout: 5))
-        for _ in 0..<6 where !route.isHittable || !lastTrain.isHittable {
-            app.scrollViews.firstMatch.swipeUp()
-        }
+        // A full swipe can pass the card, so scroll in short steps.
+        reveal(route, in: app)
+        reveal(lastTrain, in: app)
         XCTAssertTrue(route.isHittable)
         XCTAssertTrue(lastTrain.isHittable)
         capture(app, named: "10-commute", suffix: suffix)

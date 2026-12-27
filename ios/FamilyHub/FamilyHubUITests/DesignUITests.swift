@@ -23,7 +23,9 @@ final class DesignUITests: XCTestCase {
         app.launchArguments = ["-UIPreferredContentSizeCategoryName",
                                largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launch()
-        captureSettled(app, "login")
+        // The login screen has no navigation bar to settle.
+        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
+        capture(app, "login")
         tap(app.buttons["Try Demo"], in: app)
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
         captureSettled(app, "today")

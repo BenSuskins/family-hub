@@ -1,7 +1,7 @@
 "use client";
 
 import { CookingPot, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Typography } from "@/components/typography";
 import { displayRequest } from "@/features/display/api/display-api";
 import { ResourceStatus } from "@/features/display/components/resource-status";
@@ -26,6 +26,7 @@ export function RecipesApp({ token }: { token: string }) {
   >({});
   const [recipeErrors, setRecipeErrors] = useState<Record<string, string>>({});
   const [selectedRecipeID, setSelectedRecipeID] = useState("");
+  const [query, setQuery] = useState("");
   const selectedRecipe = recipes?.find(
     (recipe) => recipe.ID === selectedRecipeID,
   );
@@ -86,22 +87,87 @@ export function RecipesApp({ token }: { token: string }) {
     );
   }
 
-  return <RecipeList recipes={recipes} onOpen={openRecipe} />;
+  return (
+    <RecipeList
+      recipes={recipes}
+      query={query}
+      onQueryChange={setQuery}
+      onOpen={openRecipe}
+    />
+  );
 }
 
 function RecipeList({
   recipes,
+  query,
+  onQueryChange,
   onOpen,
 }: {
   recipes: RecipeSummary[];
+  query: string;
+  onQueryChange: (query: string) => void;
   onOpen: (id: string) => void;
 }) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const matches = recipes.filter((recipe) =>
+    terms.every((term) => normalize(recipe.Title).includes(term)),
+  );
+
   return (
     <div className="kiosk-list recipe-list">
-      <Typography as="p" variant="dialogLabel" className="dialog-label">
-        Family favourites · {recipes.length} recipes
+      {recipes.length > 0 && (
+        <div className="recipe-search">
+          <label htmlFor="recipe-search">
+            <Typography as="span" variant="caption">
+              Find a recipe
+            </Typography>
+          </label>
+          <div className="recipe-search-controls">
+            <input
+              ref={searchRef}
+              id="recipe-search"
+              value={query}
+              onChange={(event) => onQueryChange(event.target.value)}
+              placeholder="Search by name"
+            />
+            {query && (
+              <button
+                className="recipe-search-clear"
+                onClick={() => {
+                  onQueryChange("");
+                  searchRef.current?.focus();
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <Typography
+        as="p"
+        variant="dialogLabel"
+        className="dialog-label"
+        role="status"
+      >
+        Family favourites ·{" "}
+        {terms.length
+          ? `${matches.length} of ${recipes.length}`
+          : recipes.length}{" "}
+        {recipes.length === 1 ? "recipe" : "recipes"}
       </Typography>
-      {recipes.map((recipe) => (
+      {recipes.length === 0 && (
+        <Typography as="p" variant="body">
+          Add recipes in Family Hub on your phone to see them here.
+        </Typography>
+      )}
+      {recipes.length > 0 && matches.length === 0 && (
+        <Typography as="p" variant="body">
+          No recipes match your search. Try another name or clear the search.
+        </Typography>
+      )}
+      {matches.map((recipe) => (
         <button
           className="recipe-row"
           key={recipe.ID}
@@ -127,6 +193,13 @@ function RecipeList({
       ))}
     </div>
   );
+}
+
+function normalize(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
 }
 
 function RecipeDetails({

@@ -1671,7 +1671,7 @@
           "calendars"
         ],
         "x-access": "admin",
-        "x-handler": "CalendarSubscriptionsAPIHandler.List",
+        "x-handler": "CalendarSubscriptionsHandler.List",
         "responses": {
           "200": {
             "description": "Success",
@@ -1740,7 +1740,7 @@
           "calendars"
         ],
         "x-access": "admin",
-        "x-handler": "CalendarSubscriptionsAPIHandler.Create",
+        "x-handler": "CalendarSubscriptionsHandler.Create",
         "responses": {
           "201": {
             "description": "Success",
@@ -1823,7 +1823,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CalendarSubscriptionsAPIHandlerCreateRequest"
+                "$ref": "#/components/schemas/CalendarSubscriptionsHandlerCreateRequest"
               }
             }
           }
@@ -1838,7 +1838,7 @@
           "calendars"
         ],
         "x-access": "admin",
-        "x-handler": "CalendarSubscriptionsAPIHandler.Delete",
+        "x-handler": "CalendarSubscriptionsHandler.Delete",
         "responses": {
           "204": {
             "description": "Success"
@@ -1919,7 +1919,7 @@
           "calendars"
         ],
         "x-access": "admin",
-        "x-handler": "CalendarSubscriptionsAPIHandler.UpdateColor",
+        "x-handler": "CalendarSubscriptionsHandler.UpdateColor",
         "responses": {
           "200": {
             "description": "Success",
@@ -2022,7 +2022,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CalendarSubscriptionsAPIHandlerUpdateColorRequest"
+                "$ref": "#/components/schemas/CalendarSubscriptionsHandlerUpdateColorRequest"
               }
             }
           }
@@ -2037,7 +2037,7 @@
           "calendars"
         ],
         "x-access": "admin",
-        "x-handler": "CalendarSubscriptionsAPIHandler.Refresh",
+        "x-handler": "CalendarSubscriptionsHandler.Refresh",
         "responses": {
           "204": {
             "description": "Success"
@@ -13371,7 +13371,7 @@
         ],
         "type": "object"
       },
-      "CalendarSubscriptionsAPIHandlerCreateRequest": {
+      "CalendarSubscriptionsHandlerCreateRequest": {
         "properties": {
           "color": {
             "type": "string"
@@ -13385,7 +13385,7 @@
         },
         "type": "object"
       },
-      "CalendarSubscriptionsAPIHandlerUpdateColorRequest": {
+      "CalendarSubscriptionsHandlerUpdateColorRequest": {
         "properties": {
           "color": {
             "type": "string"

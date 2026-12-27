@@ -32,8 +32,8 @@ func NewSubscriptions(store SubscriptionStore, refresher Refresher, newID func()
 	return &Subscriptions{store: store, refresher: refresher, newID: newID}
 }
 
-func (service *Subscriptions) List(ctx context.Context) ([]Subscription, error) {
-	items, err := service.store.FindAll(ctx)
+func (s *Subscriptions) List(ctx context.Context) ([]Subscription, error) {
+	items, err := s.store.FindAll(ctx)
 	if items != nil {
 		copied := make([]Subscription, len(items))
 		for i, item := range items {
@@ -44,42 +44,42 @@ func (service *Subscriptions) List(ctx context.Context) ([]Subscription, error) 
 	return items, err
 }
 
-func (service *Subscriptions) Create(ctx context.Context, name, url, color string) (Subscription, error) {
-	item := Subscription{ID: service.newID(), Name: name, URL: url, Color: color}
-	if err := service.store.Create(ctx, item); err != nil {
+func (s *Subscriptions) Create(ctx context.Context, name, url, color string) (Subscription, error) {
+	item := Subscription{ID: s.newID(), Name: name, URL: url, Color: color}
+	if err := s.store.Create(ctx, item); err != nil {
 		return Subscription{}, fmt.Errorf("%w: %w", ErrWrite, err)
 	}
-	result, err := service.store.FindByID(ctx, item.ID)
+	result, err := s.store.FindByID(ctx, item.ID)
 	if err != nil {
 		return Subscription{}, fmt.Errorf("%w: %w", ErrReadCreated, err)
 	}
 	return copySubscription(result), nil
 }
 
-func (service *Subscriptions) UpdateColor(ctx context.Context, id, color string) (Subscription, error) {
-	item, err := service.store.FindByID(ctx, id)
+func (s *Subscriptions) UpdateColor(ctx context.Context, id, color string) (Subscription, error) {
+	item, err := s.store.FindByID(ctx, id)
 	if err != nil {
 		return Subscription{}, err
 	}
-	if err = service.store.UpdateColor(ctx, item.ID, color); err != nil {
+	if err = s.store.UpdateColor(ctx, item.ID, color); err != nil {
 		return Subscription{}, fmt.Errorf("%w: %w", ErrWrite, err)
 	}
 	item.Color = color
 	return copySubscription(item), nil
 }
 
-func (service *Subscriptions) Delete(ctx context.Context, id string) error {
-	if _, err := service.store.FindByID(ctx, id); err != nil {
+func (s *Subscriptions) Delete(ctx context.Context, id string) error {
+	if _, err := s.store.FindByID(ctx, id); err != nil {
 		return err
 	}
-	if err := service.store.Delete(ctx, id); err != nil {
+	if err := s.store.Delete(ctx, id); err != nil {
 		return fmt.Errorf("%w: %w", ErrWrite, err)
 	}
 	return nil
 }
 
-func (service *Subscriptions) Refresh(ctx context.Context, id string) error {
-	return service.refresher.ForceRefreshByID(ctx, id)
+func (s *Subscriptions) Refresh(ctx context.Context, id string) error {
+	return s.refresher.ForceRefreshByID(ctx, id)
 }
 
 func copySubscription(item Subscription) Subscription {

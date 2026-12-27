@@ -41,38 +41,38 @@ type Service struct {
 }
 
 func New(source Source, parser Parser) *Service { return &Service{source: source, parser: parser} }
-func (service *Service) Import(ctx context.Context, rawURL string) (Recipe, error) {
-	if err := service.source.Validate(ctx, rawURL); err != nil {
+func (s *Service) Import(ctx context.Context, rawURL string) (Recipe, error) {
+	if err := s.source.Validate(ctx, rawURL); err != nil {
 		return Recipe{}, err
 	}
-	target := service.source.Resolve(ctx, rawURL)
-	page, finalURL, err := service.source.Load(ctx, target)
+	target := s.source.Resolve(ctx, rawURL)
+	page, finalURL, err := s.source.Load(ctx, target)
 	if err != nil {
-		if recipe, found := service.source.OEmbed(ctx, target); found {
+		if recipe, found := s.source.OEmbed(ctx, target); found {
 			return copyRecipe(recipe), nil
 		}
-		if recipe, found := service.source.CaptionEmbed(ctx, target); found {
+		if recipe, found := s.source.CaptionEmbed(ctx, target); found {
 			return copyRecipe(recipe), nil
 		}
 		return Recipe{}, err
 	}
 	recipe, found := page.Structured()
 	if found && len(recipe.Ingredients) > 0 && len(recipe.Steps) > 0 {
-		recipe.ImageURL = service.parser.ResolveURL(finalURL, recipe.ImageURL)
+		recipe.ImageURL = s.parser.ResolveURL(finalURL, recipe.ImageURL)
 		return copyRecipe(recipe), nil
 	}
-	if addition, ok := service.source.OEmbed(ctx, finalURL); ok {
+	if addition, ok := s.source.OEmbed(ctx, finalURL); ok {
 		merge(&recipe, addition)
 	}
 	if addition, ok := page.Video(); ok {
 		merge(&recipe, addition)
 	}
-	if addition, ok := service.source.CaptionEmbed(ctx, finalURL); ok {
+	if addition, ok := s.source.CaptionEmbed(ctx, finalURL); ok {
 		merge(&recipe, addition)
 	}
 	metadata := page.Metadata()
 	if recipe.Title == "" {
-		recipe.Title = service.parser.CleanCaption(metadata.Title)
+		recipe.Title = s.parser.CleanCaption(metadata.Title)
 	}
 	if recipe.ImageURL == "" {
 		recipe.ImageURL = metadata.ImageURL
@@ -81,8 +81,8 @@ func (service *Service) Import(ctx context.Context, rawURL string) (Recipe, erro
 	if strings.TrimSpace(caption) == "" {
 		caption = metadata.Title
 	}
-	recipe = service.parser.ApplyCaption(recipe, service.parser.CleanCaption(caption))
-	recipe.ImageURL = service.parser.ResolveURL(finalURL, recipe.ImageURL)
+	recipe = s.parser.ApplyCaption(recipe, s.parser.CleanCaption(caption))
+	recipe.ImageURL = s.parser.ResolveURL(finalURL, recipe.ImageURL)
 	return copyRecipe(recipe), nil
 }
 

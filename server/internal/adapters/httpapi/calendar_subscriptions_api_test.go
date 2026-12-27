@@ -24,9 +24,9 @@ type calendarRefreshFake struct {
 	err         error
 }
 
-func (fake *calendarRefreshFake) ForceRefreshByID(_ context.Context, id string) error {
-	fake.refreshedID = id
-	return fake.err
+func (c *calendarRefreshFake) ForceRefreshByID(_ context.Context, id string) error {
+	c.refreshedID = id
+	return c.err
 }
 
 func TestCalendarSubscriptionAPIListsWithoutCachedData(t *testing.T) {
@@ -39,7 +39,7 @@ func TestCalendarSubscriptionAPIListsWithoutCachedData(t *testing.T) {
 	if err := repo.UpdateCache(context.Background(), "school", cached, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	handler := NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(repo, &calendarRefreshFake{}, uuid.NewString))
+	handler := NewCalendarSubscriptionsHandler(calendarapp.NewSubscriptions(repo, &calendarRefreshFake{}, uuid.NewString))
 	recorder := httptest.NewRecorder()
 	handlerRouter(handler, userapp.User{ID: "admin", Role: userapp.RoleAdmin}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/calendars", nil))
 	if recorder.Code != http.StatusOK {
@@ -60,7 +60,7 @@ func TestCalendarSubscriptionAPIListsWithoutCachedData(t *testing.T) {
 func TestCalendarSubscriptionAPICreatesAndRejectsInvalidFeed(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	repo := sqlite.NewICalSubscriptionRepository(database)
-	handler := NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(repo, &calendarRefreshFake{}, uuid.NewString))
+	handler := NewCalendarSubscriptionsHandler(calendarapp.NewSubscriptions(repo, &calendarRefreshFake{}, uuid.NewString))
 	router := handlerRouter(handler, userapp.User{ID: "admin", Role: userapp.RoleAdmin})
 
 	request := httptest.NewRequest(http.MethodPost, "/api/calendars", bytes.NewBufferString(`{"name":"School","url":"https://8.8.8.8/calendar.ics","color":"teal"}`))
@@ -94,7 +94,7 @@ func TestCalendarSubscriptionAPIUpdatesColorRefreshesAndDeletes(t *testing.T) {
 		t.Fatal(err)
 	}
 	refresher := &calendarRefreshFake{}
-	handler := NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(repo, refresher, uuid.NewString))
+	handler := NewCalendarSubscriptionsHandler(calendarapp.NewSubscriptions(repo, refresher, uuid.NewString))
 	router := handlerRouter(handler, userapp.User{ID: "admin", Role: userapp.RoleAdmin})
 
 	request := httptest.NewRequest(http.MethodPatch, "/api/calendars/school/color", strings.NewReader(`{"color":"rose"}`))
@@ -124,7 +124,7 @@ func TestCalendarSubscriptionAPIUpdatesColorRefreshesAndDeletes(t *testing.T) {
 	}
 }
 
-func handlerRouter(handler *CalendarSubscriptionsAPIHandler, user userapp.User) *chi.Mux {
+func handlerRouter(handler *CalendarSubscriptionsHandler, user userapp.User) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(signedInAs(user))
 	router.Use(middleware.RequireAdmin)

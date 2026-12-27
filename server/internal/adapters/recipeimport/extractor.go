@@ -18,20 +18,20 @@ import (
 	"golang.org/x/net/html"
 )
 
-type RecipeExtractor struct {
+type Extractor struct {
 	client              *http.Client
 	validateURL         func(context.Context, string) error
 	oembedProviders     map[string]string
 	captionEmbedOrigins map[string]string
 }
 
-// NewRecipeExtractor accepts a client that must enforce the same private-network
+// NewExtractor accepts a client that must enforce the same private-network
 // and redirect protections as NewSafeHTTPClient. A nil client uses a safe default.
-func NewRecipeExtractor(client *http.Client) *RecipeExtractor {
+func NewExtractor(client *http.Client) *Extractor {
 	if client == nil {
 		client = safehttp.NewClient(15 * time.Second)
 	}
-	return &RecipeExtractor{
+	return &Extractor{
 		client:              client,
 		validateURL:         safehttp.ValidateExternalURL,
 		oembedProviders:     defaultOEmbedProviders(),
@@ -39,7 +39,7 @@ func NewRecipeExtractor(client *http.Client) *RecipeExtractor {
 	}
 }
 
-func (extractor *RecipeExtractor) fetchDocument(ctx context.Context, rawURL string) (*html.Node, string, error) {
+func (e *Extractor) fetchDocument(ctx context.Context, rawURL string) (*html.Node, string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, rawURL, fmt.Errorf("creating request: %w", err)
@@ -48,7 +48,7 @@ func (extractor *RecipeExtractor) fetchDocument(ctx context.Context, rawURL stri
 	request.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	request.Header.Set("Accept-Language", "en-GB,en;q=0.9")
 
-	response, err := extractor.client.Do(request)
+	response, err := e.client.Do(request)
 	if err != nil {
 		return nil, rawURL, fmt.Errorf("fetching URL: %w", err)
 	}
@@ -72,12 +72,12 @@ func (extractor *RecipeExtractor) fetchDocument(ctx context.Context, rawURL stri
 	return document, finalURL, nil
 }
 
-func (extractor *RecipeExtractor) extractViaOEmbedFor(ctx context.Context, rawURL string) (recipeapp.Recipe, bool) {
-	endpoint, ok := extractor.oembedEndpointFor(rawURL)
+func (e *Extractor) extractViaOEmbedFor(ctx context.Context, rawURL string) (recipeapp.Recipe, bool) {
+	endpoint, ok := e.oembedEndpointFor(rawURL)
 	if !ok {
 		return recipeapp.Recipe{}, false
 	}
-	return extractor.extractViaOEmbed(ctx, endpoint, rawURL)
+	return e.extractViaOEmbed(ctx, endpoint, rawURL)
 }
 
 func extractStructuredRecipe(document *html.Node) (recipeapp.Recipe, bool) {

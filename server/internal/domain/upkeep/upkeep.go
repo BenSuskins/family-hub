@@ -60,40 +60,40 @@ type Book struct {
 }
 
 // Normalize trims and checks a job.
-func (job Job) Normalize() (Job, error) {
-	job.Name, job.Contact = strings.TrimSpace(job.Name), strings.TrimSpace(job.Contact)
-	if job.Name == "" || utf8.RuneCountInString(job.Name) > maximumText {
+func (j Job) Normalize() (Job, error) {
+	j.Name, j.Contact = strings.TrimSpace(j.Name), strings.TrimSpace(j.Contact)
+	if j.Name == "" || utf8.RuneCountInString(j.Name) > maximumText {
 		return Job{}, fmt.Errorf("%w: name must have 1 to %d characters", ErrInvalid, maximumText)
 	}
-	if utf8.RuneCountInString(job.Contact) > maximumText {
+	if utf8.RuneCountInString(j.Contact) > maximumText {
 		return Job{}, fmt.Errorf("%w: contact must have at most %d characters", ErrInvalid, maximumText)
 	}
-	if _, err := parseDate(job.Due); err != nil {
+	if _, err := parseDate(j.Due); err != nil {
 		return Job{}, err
 	}
-	if job.RepeatMonths < 0 || job.RepeatMonths > maximumRepeat {
+	if j.RepeatMonths < 0 || j.RepeatMonths > maximumRepeat {
 		return Job{}, fmt.Errorf("%w: repeatMonths must be between 0 and %d", ErrInvalid, maximumRepeat)
 	}
-	return job, checkCost(job.CostPence)
+	return j, checkCost(j.CostPence)
 }
 
 // Validate checks an entry against today's household date.
-func (entry Entry) Validate(today string) error {
-	if entry.ID == "" || len(entry.ID) > maximumEntryID {
+func (e Entry) Validate(today string) error {
+	if e.ID == "" || len(e.ID) > maximumEntryID {
 		return fmt.Errorf("%w: id must have 1 to %d characters", ErrInvalid, maximumEntryID)
 	}
-	if _, err := parseDate(entry.DoneOn); err != nil {
+	if _, err := parseDate(e.DoneOn); err != nil {
 		return err
 	}
-	if entry.DoneOn > today {
+	if e.DoneOn > today {
 		return fmt.Errorf("%w: doneOn cannot be in the future", ErrInvalid)
 	}
-	return checkCost(entry.CostPence)
+	return checkCost(e.CostPence)
 }
 
 // Validate checks that the lead time is one of the choices.
-func (reminders Reminders) Validate() error {
-	if !slices.Contains(LeadChoices, reminders.LeadDays) {
+func (r Reminders) Validate() error {
+	if !slices.Contains(LeadChoices, r.LeadDays) {
 		return fmt.Errorf("%w: leadDays must be 7, 14 or 30", ErrInvalid)
 	}
 	return nil
@@ -102,15 +102,15 @@ func (reminders Reminders) Validate() error {
 // NextDue counts a job's repeat from the day it was done. A short month ends early,
 // so a month after 31 January is the last day of February. A job that does not
 // repeat has no next date.
-func (job Job) NextDue(doneOn string) (string, error) {
-	if job.RepeatMonths == 0 {
+func (j Job) NextDue(doneOn string) (string, error) {
+	if j.RepeatMonths == 0 {
 		return "", nil
 	}
 	done, err := parseDate(doneOn)
 	if err != nil {
 		return "", err
 	}
-	month := time.Date(done.Year(), done.Month()+time.Month(job.RepeatMonths), 1, 0, 0, 0, 0, time.UTC)
+	month := time.Date(done.Year(), done.Month()+time.Month(j.RepeatMonths), 1, 0, 0, 0, 0, time.UTC)
 	lastDay := month.AddDate(0, 1, -1).Day()
 	return month.AddDate(0, 0, min(done.Day(), lastDay)-1).Format(dateLayout), nil
 }

@@ -41,11 +41,11 @@ func TestCalendarFeedEventWireContract(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:day\r\nSUMMARY:Open day\r\nDTSTART;VALUE=DATE:20260401\r\nDTEND;VALUE=DATE:20260402\r\nEND:VEVENT\r\n" +
 		"END:VCALENDAR\r\n"
 	assert.NoError(t, subscriptions.UpdateCache(ctx, identifier, feed, clock))
-	chores := choreapp.NewChoreService(choreapp.Dependencies{
+	chores := choreapp.New(choreapp.Dependencies{
 		Chores: sqlite.NewChoreRepository(database), Assignments: sqlite.NewChoreAssignmentRepository(database), Users: sqlite.NewUserRepository(database), Series: sqlite.NewChoreSeriesRepository(database),
 		ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: time.Now, Timezone: testutil.HouseholdTimezone,
 	})
-	fetcher := calendarapp.New(ctx, subscriptions, ical.NewICalAdapter(nil), now)
+	fetcher := calendarapp.New(ctx, subscriptions, ical.NewFeed(nil), now)
 	handler := &APIHandler{calendarView: features.NewCalendarView(storedsettings.NewCalendarLocation(settings), chores, fetcher, nil, now)}
 
 	for _, test := range []struct {

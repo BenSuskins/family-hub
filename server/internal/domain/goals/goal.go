@@ -67,72 +67,72 @@ type Goal struct {
 func invalid(message string) error { return fmt.Errorf("%w: %s", ErrInvalid, message) }
 
 // Normalize trims text and applies the rules shared by new and edited goals.
-func (goal Goal) Normalize() (Goal, error) {
-	goal.Title = strings.TrimSpace(goal.Title)
-	goal.Notes = strings.TrimSpace(goal.Notes)
-	goal.Unit = strings.TrimSpace(goal.Unit)
+func (g Goal) Normalize() (Goal, error) {
+	g.Title = strings.TrimSpace(g.Title)
+	g.Notes = strings.TrimSpace(g.Notes)
+	g.Unit = strings.TrimSpace(g.Unit)
 	switch {
-	case goal.Title == "" || len([]rune(goal.Title)) > 120:
-		return goal, invalid("title must be 1 to 120 characters")
-	case len([]rune(goal.Notes)) > 1000:
-		return goal, invalid("notes must be 1000 characters or fewer")
-	case len([]rune(goal.Unit)) > 20:
-		return goal, invalid("unit must be 20 characters or fewer")
-	case goal.Cadence != Weekly && goal.Cadence != Monthly && goal.Cadence != Annual:
-		return goal, invalid("period must be weekly, monthly or annual")
-	case goal.Flower != "" && !slices.Contains(Flowers, goal.Flower):
-		return goal, invalid("flower must be daisy, tulip, sunflower, bluebell or lupin")
+	case g.Title == "" || len([]rune(g.Title)) > 120:
+		return g, invalid("title must be 1 to 120 characters")
+	case len([]rune(g.Notes)) > 1000:
+		return g, invalid("notes must be 1000 characters or fewer")
+	case len([]rune(g.Unit)) > 20:
+		return g, invalid("unit must be 20 characters or fewer")
+	case g.Cadence != Weekly && g.Cadence != Monthly && g.Cadence != Annual:
+		return g, invalid("period must be weekly, monthly or annual")
+	case g.Flower != "" && !slices.Contains(Flowers, g.Flower):
+		return g, invalid("flower must be daisy, tulip, sunflower, bluebell or lupin")
 	}
 
-	assignees := make([]string, 0, len(goal.AssigneeIDs))
-	for _, id := range goal.AssigneeIDs {
+	assignees := make([]string, 0, len(g.AssigneeIDs))
+	for _, id := range g.AssigneeIDs {
 		if id != "" && !slices.Contains(assignees, id) {
 			assignees = append(assignees, id)
 		}
 	}
 	if len(assignees) == 0 {
-		return goal, invalid("assign at least one person")
+		return g, invalid("assign at least one person")
 	}
-	goal.AssigneeIDs = assignees
+	g.AssigneeIDs = assignees
 
-	if goal.Measure != Milestones {
-		goal.Milestones = nil
+	if g.Measure != Milestones {
+		g.Milestones = nil
 	}
-	if goal.Measure != Value {
-		goal.StartValue = 0
+	if g.Measure != Value {
+		g.StartValue = 0
 	}
-	return goal.normalizeMeasure()
+	return g.normalizeMeasure()
 }
 
-func (goal Goal) normalizeMeasure() (Goal, error) {
-	switch goal.Measure {
+func (g Goal) normalizeMeasure() (Goal, error) {
+	switch g.Measure {
 	case Count:
-		if !validAmount(goal.Target) || goal.Target <= 0 {
-			return goal, invalid("target must be greater than zero")
+		if !validAmount(g.Target) || g.Target <= 0 {
+			return g, invalid("target must be greater than zero")
 		}
 	case Done:
-		goal.Target, goal.Unit = 1, ""
+		g.Target, g.Unit = 1, ""
 	case Milestones:
-		if len(goal.Milestones) == 0 || len(goal.Milestones) > maximumMilestones {
-			return goal, invalid("add between 1 and 50 milestones")
+		if len(g.Milestones) == 0 || len(g.Milestones) > maximumMilestones {
+			return g, invalid("add between 1 and 50 milestones")
 		}
-		milestones, err := normalizeMilestones(goal.Milestones)
+		milestones, err := normalizeMilestones(g.Milestones)
 		if err != nil {
-			return goal, err
+			return g, err
 		}
-		goal.Milestones = milestones
-		goal.Target, goal.Unit = float64(len(milestones)), ""
+		g.Milestones = milestones
+		g.Target, g.Unit = float64(len(milestones)), ""
 	case Value:
-		if goal.Repeating {
-			return goal, invalid("goals that reach a value cannot repeat")
+		if g.Repeating {
+			return g, invalid("goals that reach a value cannot repeat")
 		}
-		if !validAmount(goal.Target) || !validAmount(goal.StartValue) || goal.Target == goal.StartValue {
-			return goal, invalid("target and starting value must be different numbers")
+		if !validAmount(g.Target) || !validAmount(g.StartValue) || g.Target == g.StartValue {
+			return g, invalid("target and starting value must be different numbers")
 		}
 	default:
-		return goal, invalid("measure must be count, done, milestones or value")
+		return g, invalid("measure must be count, done, milestones or value")
 	}
-	return goal, nil
+	return g, nil
 }
 
 func normalizeMilestones(milestones []Milestone) ([]Milestone, error) {
@@ -151,16 +151,16 @@ func validAmount(value float64) bool {
 	return !math.IsNaN(value) && math.Abs(value) <= maximumAmount
 }
 
-func (goal Goal) AssignedTo(userID string) bool {
-	return slices.Contains(goal.AssigneeIDs, userID)
+func (g Goal) AssignedTo(userID string) bool {
+	return slices.Contains(g.AssigneeIDs, userID)
 }
 
 // NewEntry checks a progress entry against the goal and one of its periods.
-func (goal Goal) NewEntry(period Period, entry Entry, now time.Time, location *time.Location) (Entry, error) {
-	if !goal.AssignedTo(entry.UserID) {
+func (g Goal) NewEntry(period Period, entry Entry, now time.Time, location *time.Location) (Entry, error) {
+	if !g.AssignedTo(entry.UserID) {
 		return Entry{}, ErrNotAssignee
 	}
-	if goal.Archived || period.State == Paused || !period.Open(now, location) {
+	if g.Archived || period.State == Paused || !period.Open(now, location) {
 		return Entry{}, ErrClosed
 	}
 	if entry.ID == "" || len(entry.ID) > 64 {
@@ -168,14 +168,14 @@ func (goal Goal) NewEntry(period Period, entry Entry, now time.Time, location *t
 	}
 	entry.PeriodID = period.ID
 	entry.CreatedAt = now
-	if goal.Measure != Milestones {
+	if g.Measure != Milestones {
 		entry.MilestoneID = ""
 	}
-	return goal.checkAmount(period, entry)
+	return g.checkAmount(period, entry)
 }
 
-func (goal Goal) checkAmount(period Period, entry Entry) (Entry, error) {
-	switch goal.Measure {
+func (g Goal) checkAmount(period Period, entry Entry) (Entry, error) {
+	switch g.Measure {
 	case Count:
 		if !validAmount(entry.Amount) || entry.Amount <= 0 {
 			return Entry{}, invalid("progress must be greater than zero")
@@ -190,7 +190,7 @@ func (goal Goal) checkAmount(period Period, entry Entry) (Entry, error) {
 		}
 		entry.Amount = 1
 	case Milestones:
-		if !slices.ContainsFunc(goal.Milestones, func(item Milestone) bool { return item.ID == entry.MilestoneID }) {
+		if !slices.ContainsFunc(g.Milestones, func(item Milestone) bool { return item.ID == entry.MilestoneID }) {
 			return Entry{}, invalid("milestone not found")
 		}
 		if slices.ContainsFunc(period.Entries, func(item Entry) bool { return item.MilestoneID == entry.MilestoneID }) {
@@ -213,17 +213,17 @@ const (
 
 // Status describes the goal as a whole. A repeating goal stays active after a
 // completed period because another one follows.
-func (goal Goal) Status(now time.Time, location *time.Location) Status {
-	if len(goal.Periods) == 0 {
+func (g Goal) Status(now time.Time, location *time.Location) Status {
+	if len(g.Periods) == 0 {
 		return StatusUpcoming
 	}
-	latest := goal.Periods[len(goal.Periods)-1]
+	latest := g.Periods[len(g.Periods)-1]
 	switch {
-	case goal.Paused:
+	case g.Paused:
 		return StatusPaused
 	case now.Before(latest.StartsAt(location)):
 		return StatusUpcoming
-	case goal.Repeating:
+	case g.Repeating:
 		return StatusActive
 	case latest.State == Completed:
 		return StatusCompleted

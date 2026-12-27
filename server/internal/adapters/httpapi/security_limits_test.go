@@ -49,7 +49,7 @@ func TestExchangeTokenUsesBoundedHTTPTimeout(t *testing.T) {
 	}))
 	defer provider.Close()
 
-	handler := &APIHandler{identity: identityapp.New(oidc.NewOIDCProvider(provider.URL, &http.Client{Timeout: 10 * time.Millisecond}), nil, nil, nil, nil)}
+	handler := &APIHandler{identity: identityapp.New(oidc.NewProvider(provider.URL, &http.Client{Timeout: 10 * time.Millisecond}), nil, nil, nil, nil)}
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/exchange", nil)
 	request.Header.Set("Authorization", "Bearer oidc-token")
 	response := httptest.NewRecorder()

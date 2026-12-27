@@ -19,45 +19,45 @@ type reminderDeliveryFake struct {
 	lease           time.Time
 }
 
-func (f *reminderDeliveryFake) Devices(context.Context) ([]app.Device, error) {
+func (r *reminderDeliveryFake) Devices(context.Context) ([]app.Device, error) {
 	return []app.Device{{ID: "device"}}, nil
 }
 
-func (f *reminderDeliveryFake) Claim(_ context.Context, _, date string, _ int, now time.Time) (string, error) {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-	if f.state == "finished" || f.state == "sending" && now.Before(f.lease) {
+func (r *reminderDeliveryFake) Claim(_ context.Context, _, date string, _ int, now time.Time) (string, error) {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	if r.state == "finished" || r.state == "sending" && now.Before(r.lease) {
 		return "", nil
 	}
-	if f.id == "" {
-		f.id = "delivery"
+	if r.id == "" {
+		r.id = "delivery"
 	}
-	f.date = date
-	f.state = "sending"
-	f.lease = now.Add(time.Minute)
-	return f.id, nil
+	r.date = date
+	r.state = "sending"
+	r.lease = now.Add(time.Minute)
+	return r.id, nil
 }
 
-func (f *reminderDeliveryFake) Finish(_ context.Context, _ string, retry bool) error {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-	f.state = "finished"
+func (r *reminderDeliveryFake) Finish(_ context.Context, _ string, retry bool) error {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	r.state = "finished"
 	if retry {
-		f.state = "retry"
+		r.state = "retry"
 	}
 	return nil
 }
 
-func (f *reminderDeliveryFake) Invalidate(context.Context, app.Device) error {
+func (r *reminderDeliveryFake) Invalidate(context.Context, app.Device) error {
 	return nil
 }
 
-func (f *reminderDeliveryFake) Prune(_ context.Context, before string) error {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-	if f.date < before {
-		f.state = ""
-		f.id = ""
+func (r *reminderDeliveryFake) Prune(_ context.Context, before string) error {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	if r.date < before {
+		r.state = ""
+		r.id = ""
 	}
 	return nil
 }

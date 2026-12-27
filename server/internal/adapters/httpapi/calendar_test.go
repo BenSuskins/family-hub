@@ -52,7 +52,7 @@ func TestDashboardStatsIncludesCollectionsDueTomorrow(t *testing.T) {
 	api := newAPIFixture(t)
 	location := assert.Must(time.LoadLocation("Europe/London"))(t)
 	tomorrow := time.Now().In(location).AddDate(0, 0, 1).Format("2006-01-02")
-	assert.NoError(t, storedsettings.NewBinScheduleAdapter(api.settings).Save(context.Background(), bins.Schedule{Collections: []bins.Collection{
+	assert.NoError(t, storedsettings.NewBinSchedule(api.settings).Save(context.Background(), bins.Schedule{Collections: []bins.Collection{
 		{Date: tomorrow, Type: "food_caddy", Name: "Food caddy"},
 		{Date: "2099-01-01", Type: "grey", Name: "Non-recyclable waste"},
 	}, Enabled: true, UploadedAt: time.Now().UTC().Format(time.RFC3339)}))

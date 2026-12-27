@@ -24,10 +24,17 @@ type billBody struct {
 	UserID      *string `json:"userID"`
 }
 
-func (body billBody) bill(id string) billdomain.Bill {
-	bill := billdomain.Bill{ID: id, Name: body.Name, Category: body.Category, AmountPence: body.AmountPence, Period: billdomain.Period(body.Period), Due: body.Due}
-	if body.UserID != nil {
-		bill.UserID = *body.UserID
+func (b billBody) bill(id string) billdomain.Bill {
+	bill := billdomain.Bill{
+		ID:          id,
+		Name:        b.Name,
+		Category:    b.Category,
+		AmountPence: b.AmountPence,
+		Period:      billdomain.Period(b.Period),
+		Due:         b.Due,
+	}
+	if b.UserID != nil {
+		bill.UserID = *b.UserID
 	}
 	return bill
 }
@@ -38,7 +45,16 @@ type billResponse struct {
 }
 
 func billResponseFor(bill billdomain.Bill) billResponse {
-	response := billResponse{ID: bill.ID, billBody: billBody{Name: bill.Name, Category: bill.Category, AmountPence: bill.AmountPence, Period: string(bill.Period), Due: bill.Due}}
+	response := billResponse{
+		ID: bill.ID,
+		billBody: billBody{
+			Name:        bill.Name,
+			Category:    bill.Category,
+			AmountPence: bill.AmountPence,
+			Period:      string(bill.Period),
+			Due:         bill.Due,
+		},
+	}
 	if bill.UserID != "" {
 		response.UserID = &bill.UserID
 	}
@@ -58,30 +74,39 @@ type billBookResponse struct {
 	Split  string               `json:"split"`
 }
 
-func (handler *BillHandler) List(writer http.ResponseWriter, request *http.Request) {
-	book, err := handler.service.Book(request.Context())
+func (b *BillHandler) List(writer http.ResponseWriter, request *http.Request) {
+	book, err := b.service.Book(request.Context())
 	if err != nil {
 		billFailure(writer, request, err)
 		return
 	}
-	response := billBookResponse{Bills: make([]billResponse, len(book.Bills)), People: make([]billPersonResponse, len(book.People)), Split: string(book.Split)}
+	response := billBookResponse{
+		Bills:  make([]billResponse, len(book.Bills)),
+		People: make([]billPersonResponse, len(book.People)),
+		Split:  string(book.Split),
+	}
 	for index, bill := range book.Bills {
 		response.Bills[index] = billResponseFor(bill)
 	}
 	for index, person := range book.People {
-		response.People[index] = billPersonResponse{UserID: person.UserID, PayPence: person.PayPence, Period: string(person.Period), Share: person.Share}
+		response.People[index] = billPersonResponse{
+			UserID:   person.UserID,
+			PayPence: person.PayPence,
+			Period:   string(person.Period),
+			Share:    person.Share,
+		}
 	}
 	// Pay is private, so no copy may stay on a phone.
 	writer.Header().Set("Cache-Control", "no-store")
 	writeJSON(writer, http.StatusOK, response)
 }
 
-func (handler *BillHandler) Create(writer http.ResponseWriter, request *http.Request) {
+func (b *BillHandler) Create(writer http.ResponseWriter, request *http.Request) {
 	var body billBody
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	bill, err := handler.service.Create(request.Context(), body.bill(""))
+	bill, err := b.service.Create(request.Context(), body.bill(""))
 	if err != nil {
 		billFailure(writer, request, err)
 		return
@@ -89,12 +114,12 @@ func (handler *BillHandler) Create(writer http.ResponseWriter, request *http.Req
 	writeJSON(writer, http.StatusCreated, billResponseFor(bill))
 }
 
-func (handler *BillHandler) Update(writer http.ResponseWriter, request *http.Request) {
+func (b *BillHandler) Update(writer http.ResponseWriter, request *http.Request) {
 	var body billBody
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	bill, err := handler.service.Update(request.Context(), body.bill(chi.URLParam(request, "id")))
+	bill, err := b.service.Update(request.Context(), body.bill(chi.URLParam(request, "id")))
 	if err != nil {
 		billFailure(writer, request, err)
 		return
@@ -102,11 +127,11 @@ func (handler *BillHandler) Update(writer http.ResponseWriter, request *http.Req
 	writeJSON(writer, http.StatusOK, billResponseFor(bill))
 }
 
-func (handler *BillHandler) Delete(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, handler.service.Delete(request.Context(), chi.URLParam(request, "id")), billFailure)
+func (b *BillHandler) Delete(writer http.ResponseWriter, request *http.Request) {
+	finishChange(writer, request, b.service.Delete(request.Context(), chi.URLParam(request, "id")), billFailure)
 }
 
-func (handler *BillHandler) SavePay(writer http.ResponseWriter, request *http.Request) {
+func (b *BillHandler) SavePay(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		PayPence int    `json:"payPence"`
 		Period   string `json:"period"`
@@ -114,14 +139,31 @@ func (handler *BillHandler) SavePay(writer http.ResponseWriter, request *http.Re
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishChange(writer, request, handler.service.SavePay(request.Context(), billdomain.Person{UserID: chi.URLParam(request, "userID"), PayPence: body.PayPence, Period: billdomain.Period(body.Period)}), billFailure)
+	finishChange(
+		writer,
+		request,
+		b.service.SavePay(
+			request.Context(),
+			billdomain.Person{
+				UserID:   chi.URLParam(request, "userID"),
+				PayPence: body.PayPence,
+				Period:   billdomain.Period(body.Period),
+			},
+		),
+		billFailure,
+	)
 }
 
-func (handler *BillHandler) RemovePerson(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, handler.service.RemovePerson(request.Context(), chi.URLParam(request, "userID")), billFailure)
+func (b *BillHandler) RemovePerson(writer http.ResponseWriter, request *http.Request) {
+	finishChange(
+		writer,
+		request,
+		b.service.RemovePerson(request.Context(), chi.URLParam(request, "userID")),
+		billFailure,
+	)
 }
 
-func (handler *BillHandler) SaveSplit(writer http.ResponseWriter, request *http.Request) {
+func (b *BillHandler) SaveSplit(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Split  string         `json:"split"`
 		Shares map[string]int `json:"shares"`
@@ -129,7 +171,12 @@ func (handler *BillHandler) SaveSplit(writer http.ResponseWriter, request *http.
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishChange(writer, request, handler.service.SaveSplit(request.Context(), billdomain.Split(body.Split), body.Shares), billFailure)
+	finishChange(
+		writer,
+		request,
+		b.service.SaveSplit(request.Context(), billdomain.Split(body.Split), body.Shares),
+		billFailure,
+	)
 }
 
 func billFailure(writer http.ResponseWriter, request *http.Request, err error) {

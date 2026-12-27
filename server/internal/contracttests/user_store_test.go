@@ -23,12 +23,12 @@ func cloneContractUser(item app.User) app.User {
 	return item
 }
 
-func (fake *userStoreFake) List(ctx context.Context) ([]app.User, error) {
+func (u *userStoreFake) List(ctx context.Context) ([]app.User, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var items []app.User
-	for _, item := range fake.items {
+	for _, item := range u.items {
 		items = append(items, cloneContractUser(item))
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -40,49 +40,49 @@ func (fake *userStoreFake) List(ctx context.Context) ([]app.User, error) {
 	return items, nil
 }
 
-func (fake *userStoreFake) Find(ctx context.Context, id string) (app.User, error) {
+func (u *userStoreFake) Find(ctx context.Context, id string) (app.User, error) {
 	if err := ctx.Err(); err != nil {
 		return app.User{}, err
 	}
-	item, ok := fake.items[id]
+	item, ok := u.items[id]
 	if !ok {
 		return app.User{}, app.ErrNotFound
 	}
 	return cloneContractUser(item), nil
 }
 
-func (fake *userStoreFake) SetRole(ctx context.Context, identifier string, role app.Role) error {
+func (u *userStoreFake) SetRole(ctx context.Context, identifier string, role app.Role) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if item, ok := fake.items[identifier]; ok {
+	if item, ok := u.items[identifier]; ok {
 		item.Role = role
 		item.UpdatedAt = time.Now()
-		fake.items[identifier] = item
+		u.items[identifier] = item
 	}
 	return nil
 }
 
-func (fake *userStoreFake) SetAvatar(ctx context.Context, identifier, data string) error {
+func (u *userStoreFake) SetAvatar(ctx context.Context, identifier, data string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if item, ok := fake.items[identifier]; ok {
+	if item, ok := u.items[identifier]; ok {
 		item.AvatarURL = "/avatar/" + identifier
 		item.UpdatedAt = time.Now()
-		fake.items[identifier] = item
+		u.items[identifier] = item
 	}
 	return nil
 }
 
-func (fake *userStoreFake) ClearAvatar(ctx context.Context, identifier string) error {
+func (u *userStoreFake) ClearAvatar(ctx context.Context, identifier string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if item, ok := fake.items[identifier]; ok {
+	if item, ok := u.items[identifier]; ok {
 		item.AvatarURL = ""
 		item.UpdatedAt = time.Now()
-		fake.items[identifier] = item
+		u.items[identifier] = item
 	}
 	return nil
 }

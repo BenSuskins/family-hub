@@ -45,41 +45,41 @@ type commuteCacheEntry struct {
 	expiresAt time.Time
 }
 
-type CommuteService struct {
+type Service struct {
 	client Provider
 	now    func() time.Time
 	mutex  sync.Mutex
 	cache  map[commuteCacheKey]commuteCacheEntry
 }
 
-func New(client Provider, now func() time.Time) *CommuteService {
+func New(client Provider, now func() time.Time) *Service {
 	if now == nil {
 		now = time.Now
 	}
-	return &CommuteService{client: client, now: now, cache: make(map[commuteCacheKey]commuteCacheEntry)}
+	return &Service{client: client, now: now, cache: make(map[commuteCacheKey]commuteCacheEntry)}
 }
 
-func (service *CommuteService) FetchTrains(ctx context.Context, origin, destination string, count int) (Board, error) {
+func (s *Service) FetchTrains(ctx context.Context, origin, destination string, count int) (Board, error) {
 	origin, originValid := NormalizeStationCode(origin)
 	destination, destinationValid := NormalizeStationCode(destination)
 	if !originValid || !destinationValid || count < 1 || count > MaxCommuteTrains {
 		return Board{}, ErrInvalidCommuteRequest
 	}
 	key := commuteCacheKey{origin: origin, destination: destination, count: count}
-	service.mutex.Lock()
-	entry, exists := service.cache[key]
-	service.mutex.Unlock()
-	if exists && service.now().Before(entry.expiresAt) {
+	s.mutex.Lock()
+	entry, exists := s.cache[key]
+	s.mutex.Unlock()
+	if exists && s.now().Before(entry.expiresAt) {
 		return copyBoard(entry.board), nil
 	}
-	board, err := service.client.FetchTrains(ctx, origin, destination, count)
+	board, err := s.client.FetchTrains(ctx, origin, destination, count)
 	if err != nil {
 		return Board{}, err
 	}
-	board.FetchedAt = service.now().UTC()
-	service.mutex.Lock()
-	service.cache[key] = commuteCacheEntry{board: copyBoard(board), expiresAt: board.FetchedAt.Add(30 * time.Second)}
-	service.mutex.Unlock()
+	board.FetchedAt = s.now().UTC()
+	s.mutex.Lock()
+	s.cache[key] = commuteCacheEntry{board: copyBoard(board), expiresAt: board.FetchedAt.Add(30 * time.Second)}
+	s.mutex.Unlock()
 	return copyBoard(board), nil
 }
 

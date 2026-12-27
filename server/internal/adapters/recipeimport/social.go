@@ -86,17 +86,17 @@ type oembedResponse struct {
 	ThumbnailURL string `json:"thumbnail_url"`
 }
 
-func (extractor *RecipeExtractor) oembedEndpointFor(rawURL string) (string, bool) {
+func (e *Extractor) oembedEndpointFor(rawURL string) (string, bool) {
 	host := hostOf(rawURL)
-	if endpoint, ok := extractor.oembedProviders[host]; ok {
+	if endpoint, ok := e.oembedProviders[host]; ok {
 		return endpoint, true
 	}
-	endpoint, ok := extractor.oembedProviders[registrableHost(host)]
+	endpoint, ok := e.oembedProviders[registrableHost(host)]
 	return endpoint, ok
 }
 
 // On TikTok, the oEmbed caption contains the recipe.
-func (extractor *RecipeExtractor) extractViaOEmbed(ctx context.Context, endpoint, rawURL string) (recipeapp.Recipe, bool) {
+func (e *Extractor) extractViaOEmbed(ctx context.Context, endpoint, rawURL string) (recipeapp.Recipe, bool) {
 	requestURL := endpoint + "?url=" + url.QueryEscape(rawURL)
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
@@ -106,7 +106,7 @@ func (extractor *RecipeExtractor) extractViaOEmbed(ctx context.Context, endpoint
 	request.Header.Set("User-Agent", defaultUserAgent)
 	request.Header.Set("Accept", "application/json")
 
-	response, err := extractor.client.Do(request)
+	response, err := e.client.Do(request)
 	if err != nil {
 		return recipeapp.Recipe{}, false
 	}
@@ -137,7 +137,7 @@ func (extractor *RecipeExtractor) extractViaOEmbed(ctx context.Context, endpoint
 
 // resolveShortLink follows a share-sheet short link to its canonical URL so the
 // oEmbed providers recognise it.
-func (extractor *RecipeExtractor) resolveShortLink(ctx context.Context, rawURL string) string {
+func (e *Extractor) resolveShortLink(ctx context.Context, rawURL string) string {
 	shortLinkURL, ok := shortLinkRequestURL(rawURL)
 	if !ok {
 		return rawURL
@@ -149,7 +149,7 @@ func (extractor *RecipeExtractor) resolveShortLink(ctx context.Context, rawURL s
 	}
 	request.Header.Set("User-Agent", userAgentForURL(shortLinkURL))
 
-	response, err := extractor.client.Do(request)
+	response, err := e.client.Do(request)
 	if err != nil {
 		return rawURL
 	}
@@ -160,7 +160,7 @@ func (extractor *RecipeExtractor) resolveShortLink(ctx context.Context, rawURL s
 		return rawURL
 	}
 	resolved := response.Request.URL.String()
-	if err := extractor.validateURL(ctx, resolved); err != nil {
+	if err := e.validateURL(ctx, resolved); err != nil {
 		return rawURL
 	}
 	return resolved
@@ -337,8 +337,8 @@ func objectHasType(dict map[string]any, wanted string) bool {
 // Instagram's post page is a login wall for signed-out clients, but its embed
 // page is server rendered and public. It carries the caption and the poster
 // image, which is everything we can hope for from a Reel.
-func (extractor *RecipeExtractor) extractViaCaptionEmbed(ctx context.Context, rawURL string) (recipeapp.Recipe, bool) {
-	origin, found := extractor.captionEmbedOriginFor(rawURL)
+func (e *Extractor) extractViaCaptionEmbed(ctx context.Context, rawURL string) (recipeapp.Recipe, bool) {
+	origin, found := e.captionEmbedOriginFor(rawURL)
 	if !found {
 		return recipeapp.Recipe{}, false
 	}
@@ -352,11 +352,11 @@ func (extractor *RecipeExtractor) extractViaCaptionEmbed(ctx context.Context, ra
 	// built from a strictly matched post id, so the request cannot be steered
 	// off the platform by the shared link.
 	embedURL := origin + embedPath
-	if err := extractor.validateURL(ctx, embedURL); err != nil {
+	if err := e.validateURL(ctx, embedURL); err != nil {
 		return recipeapp.Recipe{}, false
 	}
 
-	document, _, err := extractor.fetchDocument(ctx, embedURL)
+	document, _, err := e.fetchDocument(ctx, embedURL)
 	if err != nil {
 		return recipeapp.Recipe{}, false
 	}
@@ -364,12 +364,12 @@ func (extractor *RecipeExtractor) extractViaCaptionEmbed(ctx context.Context, ra
 	return parseCaptionEmbed(document)
 }
 
-func (extractor *RecipeExtractor) captionEmbedOriginFor(rawURL string) (string, bool) {
+func (e *Extractor) captionEmbedOriginFor(rawURL string) (string, bool) {
 	host := hostOf(rawURL)
-	if origin, ok := extractor.captionEmbedOrigins[host]; ok {
+	if origin, ok := e.captionEmbedOrigins[host]; ok {
 		return origin, true
 	}
-	origin, ok := extractor.captionEmbedOrigins[registrableHost(host)]
+	origin, ok := e.captionEmbedOrigins[registrableHost(host)]
 	return origin, ok
 }
 

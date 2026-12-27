@@ -13,12 +13,12 @@ import (
 	"github.com/google/uuid"
 )
 
-type SQLiteRecipeRepository struct {
+type RecipeRepository struct {
 	database *sql.DB
 }
 
-func NewRecipeRepository(database *sql.DB) *SQLiteRecipeRepository {
-	return &SQLiteRecipeRepository{database: database}
+func NewRecipeRepository(database *sql.DB) *RecipeRepository {
+	return &RecipeRepository{database: database}
 }
 
 // ingredientRecord is the stored form of an ingredient group.
@@ -32,10 +32,10 @@ const (
 	recipeTimesPlanned = "(SELECT COUNT(*) FROM meal_plans WHERE meal_plans.recipe_id = recipes.id)"
 )
 
-func (repository *SQLiteRecipeRepository) FindByID(ctx context.Context, identifier string) (app.SavedRecipe, error) {
+func (r *RecipeRepository) FindByID(ctx context.Context, identifier string) (app.SavedRecipe, error) {
 	var recipe app.SavedRecipe
 	var ingredients, steps string
-	err := repository.database.QueryRowContext(ctx,
+	err := r.database.QueryRowContext(ctx,
 		`SELECT id, title, ingredients, instructions, steps, servings, prep_time, cook_time,
 			source_url, category_id, meal_type, `+recipeHasImage+`, `+recipeTimesPlanned+`,
 			created_by_user_id, created_at, updated_at
@@ -62,8 +62,8 @@ func (repository *SQLiteRecipeRepository) FindByID(ctx context.Context, identifi
 }
 
 // FindAll leaves out instructions and steps, which only the recipe's own screen needs.
-func (repository *SQLiteRecipeRepository) FindAll(ctx context.Context) ([]app.SavedRecipe, error) {
-	rows, err := repository.database.QueryContext(ctx,
+func (r *RecipeRepository) FindAll(ctx context.Context) ([]app.SavedRecipe, error) {
+	rows, err := r.database.QueryContext(ctx,
 		`SELECT id, title, ingredients, servings, prep_time, cook_time,
 			source_url, category_id, meal_type, `+recipeHasImage+`, `+recipeTimesPlanned+`,
 			created_by_user_id, created_at, updated_at
@@ -94,7 +94,7 @@ func (repository *SQLiteRecipeRepository) FindAll(ctx context.Context) ([]app.Sa
 	return recipes, rows.Err()
 }
 
-func (repository *SQLiteRecipeRepository) Create(ctx context.Context, recipe app.SavedRecipe) (app.SavedRecipe, error) {
+func (r *RecipeRepository) Create(ctx context.Context, recipe app.SavedRecipe) (app.SavedRecipe, error) {
 	if recipe.ID == "" {
 		recipe.ID = uuid.New().String()
 	}
@@ -106,7 +106,7 @@ func (repository *SQLiteRecipeRepository) Create(ctx context.Context, recipe app
 	if err != nil {
 		return app.SavedRecipe{}, err
 	}
-	_, err = repository.database.ExecContext(ctx,
+	_, err = r.database.ExecContext(ctx,
 		`INSERT INTO recipes (id, title, ingredients, instructions, steps, servings, prep_time, cook_time,
 			source_url, category_id, meal_type, created_by_user_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -124,12 +124,12 @@ func (repository *SQLiteRecipeRepository) Create(ctx context.Context, recipe app
 	return recipe, err
 }
 
-func (repository *SQLiteRecipeRepository) Update(ctx context.Context, recipe app.SavedRecipe) error {
+func (r *RecipeRepository) Update(ctx context.Context, recipe app.SavedRecipe) error {
 	ingredients, steps, err := encodeRecipe(recipe)
 	if err != nil {
 		return err
 	}
-	_, err = repository.database.ExecContext(ctx,
+	_, err = r.database.ExecContext(ctx,
 		`UPDATE recipes SET title = ?, ingredients = ?, steps = ?, servings = ?,
 			prep_time = ?, cook_time = ?, source_url = ?, category_id = ?, meal_type = ?, updated_at = ?
 		WHERE id = ?`,
@@ -143,17 +143,17 @@ func (repository *SQLiteRecipeRepository) Update(ctx context.Context, recipe app
 	return nil
 }
 
-func (repository *SQLiteRecipeRepository) Delete(ctx context.Context, id string) error {
-	_, err := repository.database.ExecContext(ctx, "DELETE FROM recipes WHERE id = ?", id)
+func (r *RecipeRepository) Delete(ctx context.Context, id string) error {
+	_, err := r.database.ExecContext(ctx, "DELETE FROM recipes WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("deleting recipe: %w", err)
 	}
 	return nil
 }
 
-func (repository *SQLiteRecipeRepository) FindImageData(ctx context.Context, id string) (string, error) {
+func (r *RecipeRepository) FindImageData(ctx context.Context, id string) (string, error) {
 	var imageData string
-	err := repository.database.QueryRowContext(ctx,
+	err := r.database.QueryRowContext(ctx,
 		`SELECT image_data FROM recipes WHERE id = ?`, id,
 	).Scan(&imageData)
 	if err != nil {
@@ -162,8 +162,8 @@ func (repository *SQLiteRecipeRepository) FindImageData(ctx context.Context, id 
 	return imageData, nil
 }
 
-func (repository *SQLiteRecipeRepository) UpdateImage(ctx context.Context, id string, imageData string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (r *RecipeRepository) UpdateImage(ctx context.Context, id string, imageData string) error {
+	_, err := r.database.ExecContext(ctx,
 		`UPDATE recipes SET image_data = ?, updated_at = ? WHERE id = ?`,
 		imageData, time.Now(), id,
 	)
@@ -173,8 +173,8 @@ func (repository *SQLiteRecipeRepository) UpdateImage(ctx context.Context, id st
 	return nil
 }
 
-func (repository *SQLiteRecipeRepository) ClearImage(ctx context.Context, id string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (r *RecipeRepository) ClearImage(ctx context.Context, id string) error {
+	_, err := r.database.ExecContext(ctx,
 		`UPDATE recipes SET image_data = '', updated_at = ? WHERE id = ?`,
 		time.Now(), id,
 	)

@@ -56,7 +56,10 @@ func mapDashboard(stats dashboardapp.Stats) dashboardResponse {
 		response.TodayMeals = append(response.TodayMeals, mealResponse(item))
 	}
 	for _, item := range stats.BinCollectionsTomorrow {
-		response.BinCollectionsTomorrow = append(response.BinCollectionsTomorrow, dashboardBinResponse{item.Date, item.Type, item.Name})
+		response.BinCollectionsTomorrow = append(
+			response.BinCollectionsTomorrow,
+			dashboardBinResponse{item.Date, item.Type, item.Name},
+		)
 	}
 	return response
 }

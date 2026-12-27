@@ -18,26 +18,38 @@ const maxCaptionTitleLength = 80
 var (
 	// Engagement preamble Instagram prepends to og:description, e.g.
 	// `12K likes, 340 comments - joe on January 1, 2026: "Caption"`.
-	instagramEngagementPrefix = regexp.MustCompile(`(?i)^[\d.,]+\s*[km]?\s+likes?,\s*[\d.,]+\s*[km]?\s+comments?\s*[-–]\s*`)
+	instagramEngagementPrefix = regexp.MustCompile(
+		`(?i)^[\d.,]+\s*[km]?\s+likes?,\s*[\d.,]+\s*[km]?\s+comments?\s*[-–]\s*`,
+	)
 	// Author preamble both platforms use on og:title, e.g.
 	// `joe on Instagram: "Caption"` or `joe on January 1, 2026: "Caption"`.
 	socialAuthorPrefix = regexp.MustCompile(`(?i)^[^:\n]{1,120}\bon\b[^:\n]{0,60}:\s*`)
 
-	ingredientsHeading = regexp.MustCompile(`(?i)^\W*(ingredients|you(?:'|’)?ll need|what you(?:'|’)?ll need|you need|shopping list)\b\s*:?`)
-	methodHeading      = regexp.MustCompile(`(?i)^\W*(method|instructions|directions|steps|how to make(?: it| this)?|how i(?:'|’)?d? made? (?:it|this))\b\s*:?`)
-	stepNumberPrefix   = regexp.MustCompile(`(?i)^\W*(?:step\s*)?\d{1,2}\s*[.)\-:]\s*`)
-	hashtagToken       = regexp.MustCompile(`(^|\s)#[\p{L}\p{N}_]+`)
-	trailingCredit     = regexp.MustCompile(`(?i)\s*[-–—|]\s*(full recipe|recipe|link in bio).*$`)
-	whitespaceRun      = regexp.MustCompile(`\s+`)
+	ingredientsHeading = regexp.MustCompile(
+		`(?i)^\W*(ingredients|you(?:'|’)?ll need|what you(?:'|’)?ll need|you need|shopping list)\b\s*:?`,
+	)
+	methodHeading = regexp.MustCompile(
+		`(?i)^\W*(method|instructions|directions|steps|how to make(?: it| this)?|how i(?:'|’)?d? made? (?:it|this))\b\s*:?`,
+	)
+	stepNumberPrefix = regexp.MustCompile(`(?i)^\W*(?:step\s*)?\d{1,2}\s*[.)\-:]\s*`)
+	hashtagToken     = regexp.MustCompile(`(^|\s)#[\p{L}\p{N}_]+`)
+	trailingCredit   = regexp.MustCompile(`(?i)\s*[-–—|]\s*(full recipe|recipe|link in bio).*$`)
+	whitespaceRun    = regexp.MustCompile(`\s+`)
 
 	// Captions often run the whole recipe onto one line, so headings and step
 	// numbers have to be recognised mid-line too.
-	inlineHeading    = regexp.MustCompile(`(?i)\s+((?:ingredients|you(?:'|’)?ll need|what you(?:'|’)?ll need|you need|shopping list|method|instructions|directions|steps|how to make(?: it| this)?)\s*:)`)
+	inlineHeading = regexp.MustCompile(
+		`(?i)\s+((?:ingredients|you(?:'|’)?ll need|what you(?:'|’)?ll need|you need|shopping list|method|instructions|directions|steps|how to make(?: it| this)?)\s*:)`,
+	)
 	numberedStepMark = regexp.MustCompile(`(?:^|\s)\d{1,2}\s*[.)]\s+`)
 
 	servingsPattern = regexp.MustCompile(`(?i)\b(?:serves|servings?|feeds|makes)\s*:?\s*(\d{1,3})\b`)
-	prepTimePattern = regexp.MustCompile(`(?i)\bprep(?:aration)?(?:\s*time)?\s*:?\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b`)
-	cookTimePattern = regexp.MustCompile(`(?i)\b(?:cook|cooking|bake|baking|oven)(?:\s*time)?\s*:?\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b`)
+	prepTimePattern = regexp.MustCompile(
+		`(?i)\bprep(?:aration)?(?:\s*time)?\s*:?\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b`,
+	)
+	cookTimePattern = regexp.MustCompile(
+		`(?i)\b(?:cook|cooking|bake|baking|oven)(?:\s*time)?\s*:?\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b`,
+	)
 )
 
 // cleanSocialCaption strips the boilerplate the platforms wrap around a caption
@@ -104,30 +116,30 @@ type captionSections struct {
 	titles, ingredients, steps []string
 }
 
-func (sections *captionSections) add(line string) {
+func (c *captionSections) add(line string) {
 	if remainder, matched := matchHeading(line, ingredientsHeading); matched {
-		sections.current = sectionIngredients
+		c.current = sectionIngredients
 		if remainder != "" {
-			sections.ingredients = append(sections.ingredients, splitInlineItems(remainder)...)
+			c.ingredients = append(c.ingredients, splitInlineItems(remainder)...)
 		}
 		return
 	}
 	if remainder, matched := matchHeading(line, methodHeading); matched {
-		sections.current = sectionSteps
+		c.current = sectionSteps
 		if remainder != "" {
-			sections.steps = append(sections.steps, splitNumberedSteps(remainder)...)
+			c.steps = append(c.steps, splitNumberedSteps(remainder)...)
 		}
 		return
 	}
 	text := cleanCaptionLine(line)
 	switch {
-	case sections.current == sectionSteps:
-		sections.steps = append(sections.steps, splitNumberedSteps(text)...)
+	case c.current == sectionSteps:
+		c.steps = append(c.steps, splitNumberedSteps(text)...)
 	case text == "":
-	case sections.current == sectionIngredients:
-		sections.ingredients = append(sections.ingredients, text)
+	case c.current == sectionIngredients:
+		c.ingredients = append(c.ingredients, text)
 	default:
-		sections.titles = append(sections.titles, text)
+		c.titles = append(c.titles, text)
 	}
 }
 

@@ -24,20 +24,20 @@ func NewBinReminderService(settings BinConfig, devices ReminderDevices, sender M
 	return &BinReminderService{settings: settings, devices: devices, sender: sender}
 }
 
-func (service *BinReminderService) Check(ctx context.Context, now time.Time) error {
-	if service.sender == nil {
+func (b *BinReminderService) Check(ctx context.Context, now time.Time) error {
+	if b.sender == nil {
 		return nil
 	}
-	schedule, err := service.settings.BinSchedule(ctx)
+	schedule, err := b.settings.BinSchedule(ctx)
 	if err != nil || !schedule.Enabled || len(schedule.Collections) == 0 {
 		return err
 	}
-	location, err := service.settings.HouseholdLocation(ctx)
+	location, err := b.settings.HouseholdLocation(ctx)
 	if err != nil {
 		return err
 	}
 	local := now.In(location)
-	if err := service.devices.Prune(ctx, local.AddDate(0, 0, -7).Format("2006-01-02")); err != nil {
+	if err := b.devices.Prune(ctx, local.AddDate(0, 0, -7).Format("2006-01-02")); err != nil {
 		return err
 	}
 	scheduled := time.Date(local.Year(), local.Month(), local.Day(), 19, 0, 0, 0, location)
@@ -49,7 +49,7 @@ func (service *BinReminderService) Check(ctx context.Context, now time.Time) err
 	if len(due) == 0 {
 		return nil
 	}
-	devices, err := service.devices.Devices(ctx)
+	devices, err := b.devices.Devices(ctx)
 	if err != nil {
 		return err
 	}
@@ -58,12 +58,18 @@ func (service *BinReminderService) Check(ctx context.Context, now time.Time) err
 		return err
 	}
 	message := BinReminderMessage(due, date)
-	return deliverToDevices(ctx, service.devices, devices, reminderSlot{index: binReminderSlot, now: now, local: local}, func(device Device, identifier string) error {
-		if err := service.sender.SendMessage(ctx, device, message, identifier, scheduled.Add(5*time.Minute)); err != nil {
-			return fmt.Errorf("bin reminder delivery %s: %w", identifier, err)
-		}
-		return nil
-	})
+	return deliverToDevices(
+		ctx,
+		b.devices,
+		devices,
+		reminderSlot{index: binReminderSlot, now: now, local: local},
+		func(device Device, identifier string) error {
+			if err := b.sender.SendMessage(ctx, device, message, identifier, scheduled.Add(5*time.Minute)); err != nil {
+				return fmt.Errorf("bin reminder delivery %s: %w", identifier, err)
+			}
+			return nil
+		},
+	)
 }
 
 func collectionsOn(collections []BinCollection, date string) []BinCollection {

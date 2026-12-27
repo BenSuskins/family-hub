@@ -14,29 +14,29 @@ import (
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 )
 
-type GoogleDriving struct {
+type Driving struct {
 	client       *http.Client
 	key          string
 	geocodingURL string
 	routesURL    string
 }
 
-func NewGoogleDriving(client *http.Client, key, geocodingURL, routesURL string) *GoogleDriving {
-	return &GoogleDriving{client: client, key: key, geocodingURL: geocodingURL, routesURL: routesURL}
+func NewDriving(client *http.Client, key, geocodingURL, routesURL string) *Driving {
+	return &Driving{client: client, key: key, geocodingURL: geocodingURL, routesURL: routesURL}
 }
 
-func (provider *GoogleDriving) DrivingSeconds(ctx context.Context, home commuteapp.Home, destination string) (int, error) {
-	if provider.key == "" {
+func (d *Driving) DrivingSeconds(ctx context.Context, home commuteapp.Home, destination string) (int, error) {
+	if d.key == "" {
 		return 0, errors.New("route provider is not configured")
 	}
 	if home.Latitude == nil || home.Longitude == nil {
 		return 0, errors.New("home location missing")
 	}
-	placeID, err := provider.findPlace(ctx, destination)
+	placeID, err := d.findPlace(ctx, destination)
 	if err != nil {
 		return 0, err
 	}
-	return provider.routeSeconds(ctx, *home.Latitude, *home.Longitude, placeID)
+	return d.routeSeconds(ctx, *home.Latitude, *home.Longitude, placeID)
 }
 
 type geocodedPlace struct {
@@ -48,8 +48,8 @@ type geocodedPlace struct {
 }
 
 // hasStreetNumber tells a full address from a street, town or area.
-func (place geocodedPlace) hasStreetNumber() bool {
-	for _, component := range place.Components {
+func (g geocodedPlace) hasStreetNumber() bool {
+	for _, component := range g.Components {
 		if slices.Contains(component.Types, "street_number") {
 			return true
 		}
@@ -57,9 +57,9 @@ func (place geocodedPlace) hasStreetNumber() bool {
 	return false
 }
 
-func (provider *GoogleDriving) findPlace(ctx context.Context, destination string) (string, error) {
-	parameters := url.Values{"address": {destination}, "key": {provider.key}}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, provider.geocodingURL+"?"+parameters.Encode(), nil)
+func (d *Driving) findPlace(ctx context.Context, destination string) (string, error) {
+	parameters := url.Values{"address": {destination}, "key": {d.key}}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, d.geocodingURL+"?"+parameters.Encode(), nil)
 	if err != nil {
 		return "", errors.New("invalid geocoding endpoint")
 	}
@@ -67,7 +67,7 @@ func (provider *GoogleDriving) findPlace(ctx context.Context, destination string
 		Status  string          `json:"status"`
 		Results []geocodedPlace `json:"results"`
 	}
-	if err := safehttp.DecodeJSON(provider.client, request, &places); err != nil {
+	if err := safehttp.DecodeJSON(d.client, request, &places); err != nil {
 		return "", err
 	}
 	if places.Status == "ZERO_RESULTS" {
@@ -86,28 +86,32 @@ func (provider *GoogleDriving) findPlace(ctx context.Context, destination string
 	return place.PlaceID, nil
 }
 
-func (provider *GoogleDriving) routeSeconds(ctx context.Context, latitude, longitude float64, placeID string) (int, error) {
+func (d *Driving) routeSeconds(ctx context.Context, latitude, longitude float64, placeID string) (int, error) {
 	body, err := json.Marshal(map[string]any{
-		"origin":      map[string]any{"location": map[string]any{"latLng": map[string]float64{"latitude": latitude, "longitude": longitude}}},
-		"destination": map[string]string{"placeId": placeID},
-		"travelMode":  "DRIVE", "routingPreference": "TRAFFIC_AWARE", "computeAlternativeRoutes": false,
+		"origin": map[string]any{
+			"location": map[string]any{"latLng": map[string]float64{"latitude": latitude, "longitude": longitude}},
+		},
+		"destination":              map[string]string{"placeId": placeID},
+		"travelMode":               "DRIVE",
+		"routingPreference":        "TRAFFIC_AWARE",
+		"computeAlternativeRoutes": false,
 	})
 	if err != nil {
 		return 0, errors.New("invalid routes request")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, provider.routesURL, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, d.routesURL, bytes.NewReader(body))
 	if err != nil {
 		return 0, errors.New("invalid routes endpoint")
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Goog-Api-Key", provider.key)
+	request.Header.Set("X-Goog-Api-Key", d.key)
 	request.Header.Set("X-Goog-FieldMask", "routes.duration")
 	var response struct {
 		Routes []struct {
 			Duration string `json:"duration"`
 		} `json:"routes"`
 	}
-	if err := safehttp.DecodeJSON(provider.client, request, &response); err != nil {
+	if err := safehttp.DecodeJSON(d.client, request, &response); err != nil {
 		return 0, err
 	}
 	if len(response.Routes) == 0 {

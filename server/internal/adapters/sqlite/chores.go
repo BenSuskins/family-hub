@@ -14,17 +14,17 @@ import (
 	"github.com/google/uuid"
 )
 
-type SQLiteChoreRepository struct {
+type ChoreRepository struct {
 	database queryConnection
 }
 
-func NewChoreRepository(database *sql.DB) *SQLiteChoreRepository {
-	return &SQLiteChoreRepository{database: database}
+func NewChoreRepository(database *sql.DB) *ChoreRepository {
+	return &ChoreRepository{database: database}
 }
 
-func (repository *SQLiteChoreRepository) FindByID(ctx context.Context, id string) (choreapp.Chore, error) {
+func (c *ChoreRepository) FindByID(ctx context.Context, id string) (choreapp.Chore, error) {
 	var chore choreapp.Chore
-	err := repository.database.QueryRowContext(ctx,
+	err := c.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s %s WHERE c.id = ?", choreSelectColumns, choreJoin), id,
 	).Scan(choreFields(&chore)...)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -59,7 +59,7 @@ const choreColumnNames = `id, name, description, created_by_user_id, category_id
 
 const choreJoin = `FROM chores c LEFT JOIN chore_series cs ON cs.id = c.series_id`
 
-func choreConditions(filter choreapp.ChoreFilter) (string, []any) {
+func choreConditions(filter choreapp.Filter) (string, []any) {
 	where := "WHERE 1=1"
 	var args []any
 	add := func(condition string, values ...any) {
@@ -77,7 +77,10 @@ func choreConditions(filter choreapp.ChoreFilter) (string, []any) {
 		add("c.series_id = ?", *filter.SeriesID)
 	}
 	if filter.AfterID != "" {
-		add("(COALESCE(c.resolved_at,c.created_at),c.id) < (SELECT COALESCE(resolved_at,created_at),id FROM chores WHERE id=?)", filter.AfterID)
+		add(
+			"(COALESCE(c.resolved_at,c.created_at),c.id) < (SELECT COALESCE(resolved_at,created_at),id FROM chores WHERE id=?)",
+			filter.AfterID,
+		)
 	}
 	if filter.Status != nil {
 		add("c.status = ?", *filter.Status)
@@ -86,7 +89,9 @@ func choreConditions(filter choreapp.ChoreFilter) (string, []any) {
 		add("c.status IN ("+placeholders(len(filter.Statuses))+")", textArguments(filter.Statuses)...)
 	}
 	if len(filter.RecurrenceTypes) > 0 {
-		add("COALESCE(cs.recurrence_type, 'none') IN ("+placeholders(len(filter.RecurrenceTypes))+")", textArguments(filter.RecurrenceTypes)...)
+		add(
+			"COALESCE(cs.recurrence_type, 'none') IN ("+placeholders(len(filter.RecurrenceTypes))+")",
+			textArguments(filter.RecurrenceTypes)...)
 	}
 	if filter.AssignedToUser != nil {
 		add("c.assigned_to_user_id = ?", *filter.AssignedToUser)
@@ -115,7 +120,7 @@ func textArguments[T ~string](values []T) []any {
 	return arguments
 }
 
-func choreOrdering(order choreapp.ChoreOrder) (string, error) {
+func choreOrdering(order choreapp.Order) (string, error) {
 	switch order {
 	case "", choreapp.OrderDueDate:
 		return "due_date ASC NULLS LAST, name ASC", nil
@@ -128,7 +133,7 @@ func choreOrdering(order choreapp.ChoreOrder) (string, error) {
 	}
 }
 
-func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter choreapp.ChoreFilter) ([]choreapp.Chore, error) {
+func (c *ChoreRepository) FindAll(ctx context.Context, filter choreapp.Filter) ([]choreapp.Chore, error) {
 	where, args := choreConditions(filter)
 	orderBy, err := choreOrdering(filter.OrderBy)
 	if err != nil {
@@ -154,7 +159,7 @@ func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter cho
 		query += fmt.Sprintf(" LIMIT %d", filter.Limit)
 	}
 
-	rows, err := repository.database.QueryContext(ctx, query, args...)
+	rows, err := c.database.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("finding chores: %w", err)
 	}
@@ -163,7 +168,7 @@ func (repository *SQLiteChoreRepository) FindAll(ctx context.Context, filter cho
 	return scanChores(rows)
 }
 
-func (repository *SQLiteChoreRepository) Create(ctx context.Context, chore choreapp.Chore) (choreapp.Chore, error) {
+func (c *ChoreRepository) Create(ctx context.Context, chore choreapp.Chore) (choreapp.Chore, error) {
 	if chore.ID == "" {
 		chore.ID = uuid.New().String()
 	}
@@ -178,7 +183,7 @@ func (repository *SQLiteChoreRepository) Create(ctx context.Context, chore chore
 	}
 
 	// The recurrence rule is stored in chore_series, whose row must exist first.
-	_, err := repository.database.ExecContext(ctx,
+	_, err := c.database.ExecContext(ctx,
 		`INSERT INTO chores (id, name, description, created_by_user_id, category_id,
 			assigned_to_user_id, last_assigned_index,
 			due_date, due_time, series_id,
@@ -197,9 +202,9 @@ func (repository *SQLiteChoreRepository) Create(ctx context.Context, chore chore
 	return chore, nil
 }
 
-func (repository *SQLiteChoreRepository) Update(ctx context.Context, chore choreapp.Chore) error {
+func (c *ChoreRepository) Update(ctx context.Context, chore choreapp.Chore) error {
 	chore.UpdatedAt = time.Now()
-	_, err := repository.database.ExecContext(ctx,
+	_, err := c.database.ExecContext(ctx,
 		`UPDATE chores SET name = ?, description = ?, category_id = ?,
 			assigned_to_user_id = ?, last_assigned_index = ?,
 			due_date = ?, due_time = ?, series_id = ?,
@@ -218,18 +223,18 @@ func (repository *SQLiteChoreRepository) Update(ctx context.Context, chore chore
 	return nil
 }
 
-func (repository *SQLiteChoreRepository) Delete(ctx context.Context, id string) error {
-	_, err := repository.database.ExecContext(ctx, "DELETE FROM chores WHERE id = ?", id)
+func (c *ChoreRepository) Delete(ctx context.Context, id string) error {
+	_, err := c.database.ExecContext(ctx, "DELETE FROM chores WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("deleting chore: %w", err)
 	}
 	return nil
 }
 
-func (repository *SQLiteChoreRepository) FindOverdueChores(ctx context.Context, now time.Time) ([]choreapp.Chore, error) {
+func (c *ChoreRepository) FindOverdue(ctx context.Context, now time.Time) ([]choreapp.Chore, error) {
 	endOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Add(24 * time.Hour)
 
-	rows, err := repository.database.QueryContext(ctx,
+	rows, err := c.database.QueryContext(ctx,
 		fmt.Sprintf(`SELECT %s %s
 		WHERE cs.deleted_at IS NULL AND c.status IN ('pending', 'overdue') AND c.due_date IS NOT NULL AND c.due_date < ?
 		ORDER BY c.due_date ASC`, choreSelectColumns, choreJoin),
@@ -255,8 +260,8 @@ func (repository *SQLiteChoreRepository) FindOverdueChores(ctx context.Context, 
 }
 
 // MarkOverdue changes only pending chores, so repeating it keeps updated_at.
-func (repository *SQLiteChoreRepository) MarkOverdue(ctx context.Context, choreID string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (c *ChoreRepository) MarkOverdue(ctx context.Context, choreID string) error {
+	_, err := c.database.ExecContext(ctx,
 		"UPDATE chores SET status = 'overdue', updated_at = ? WHERE id = ? AND status = 'pending'",
 		time.Now(), choreID,
 	)
@@ -266,13 +271,22 @@ func (repository *SQLiteChoreRepository) MarkOverdue(ctx context.Context, choreI
 	return nil
 }
 
-func (repository *SQLiteChoreRepository) SetEligibleAssignees(ctx context.Context, choreID string, userIDs []string) error {
-	return withTransaction(ctx, repository.database, func(connection queryConnection) error {
-		if _, err := connection.ExecContext(ctx, "DELETE FROM chore_eligible_assignees WHERE chore_id = ?", choreID); err != nil {
+func (c *ChoreRepository) SetEligibleAssignees(ctx context.Context, choreID string, userIDs []string) error {
+	return withTransaction(ctx, c.database, func(connection queryConnection) error {
+		if _, err := connection.ExecContext(
+			ctx,
+			"DELETE FROM chore_eligible_assignees WHERE chore_id = ?",
+			choreID,
+		); err != nil {
 			return err
 		}
 		for _, userID := range userIDs {
-			if _, err := connection.ExecContext(ctx, "INSERT INTO chore_eligible_assignees (chore_id,user_id) VALUES (?,?)", choreID, userID); err != nil {
+			if _, err := connection.ExecContext(
+				ctx,
+				"INSERT INTO chore_eligible_assignees (chore_id,user_id) VALUES (?,?)",
+				choreID,
+				userID,
+			); err != nil {
 				return err
 			}
 		}
@@ -280,8 +294,8 @@ func (repository *SQLiteChoreRepository) SetEligibleAssignees(ctx context.Contex
 	})
 }
 
-func (repository *SQLiteChoreRepository) GetEligibleAssignees(ctx context.Context, choreID string) ([]string, error) {
-	rows, err := repository.database.QueryContext(ctx,
+func (c *ChoreRepository) EligibleAssignees(ctx context.Context, choreID string) ([]string, error) {
+	rows, err := c.database.QueryContext(ctx,
 		"SELECT user_id FROM chore_eligible_assignees WHERE chore_id = ? ORDER BY user_id",
 		choreID,
 	)
@@ -302,9 +316,9 @@ func (repository *SQLiteChoreRepository) GetEligibleAssignees(ctx context.Contex
 }
 
 // Reserve one slot for the current task. Migration duplicates do not consume a slot.
-func (repository *SQLiteChoreRepository) CountBySeries(ctx context.Context, seriesID string) (int, error) {
+func (c *ChoreRepository) CountBySeries(ctx context.Context, seriesID string) (int, error) {
 	var count int
-	err := repository.database.QueryRowContext(ctx,
+	err := c.database.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM chores WHERE series_id = ? AND status != 'superseded'", seriesID,
 	).Scan(&count)
 	if err != nil {
@@ -338,6 +352,9 @@ func scanChores(rows *sql.Rows) ([]choreapp.Chore, error) {
 	return chores, rows.Err()
 }
 
-func (repository *SQLiteChoreRepository) ReminderChores(ctx context.Context) ([]choreapp.Chore, error) {
-	return repository.FindAll(ctx, choreapp.ChoreFilter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+func (c *ChoreRepository) ReminderChores(ctx context.Context) ([]choreapp.Chore, error) {
+	return c.FindAll(
+		ctx,
+		choreapp.Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}},
+	)
 }

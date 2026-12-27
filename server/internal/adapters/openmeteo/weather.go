@@ -14,28 +14,28 @@ import (
 	weatherapp "github.com/bensuskins/family-hub/internal/application/weather"
 )
 
-type OpenMeteo struct {
+type Client struct {
 	client   *http.Client
 	endpoint string
 	now      func() time.Time
 }
 
-func NewOpenMeteo(client *http.Client, endpoint string, now func() time.Time) *OpenMeteo {
-	return &OpenMeteo{client: client, endpoint: endpoint, now: now}
+func NewClient(client *http.Client, endpoint string, now func() time.Time) *Client {
+	return &Client{client: client, endpoint: endpoint, now: now}
 }
 
-type openMeteoForecast struct {
+type forecast struct {
 	Current struct {
 		Time        int64    `json:"time"`
 		Temperature *float64 `json:"temperature_2m"`
 		Code        *int     `json:"weather_code"`
 		Wind        *float64 `json:"wind_speed_10m"`
 	} `json:"current"`
-	Hourly openMeteoHours `json:"hourly"`
-	Daily  openMeteoDays  `json:"daily"`
+	Hourly hours `json:"hourly"`
+	Daily  days  `json:"daily"`
 }
 
-type openMeteoHours struct {
+type hours struct {
 	Time        []int64    `json:"time"`
 	Temperature []*float64 `json:"temperature_2m"`
 	Code        []*int     `json:"weather_code"`
@@ -43,7 +43,7 @@ type openMeteoHours struct {
 	Wind        []*float64 `json:"wind_speed_10m"`
 }
 
-type openMeteoDays struct {
+type days struct {
 	Time []int64    `json:"time"`
 	High []*float64 `json:"temperature_2m_max"`
 	Low  []*float64 `json:"temperature_2m_min"`
@@ -51,12 +51,12 @@ type openMeteoDays struct {
 	Rain []*float64 `json:"precipitation_probability_max"`
 }
 
-func (provider *OpenMeteo) Forecast(ctx context.Context, home weatherapp.Location) (weatherapp.Forecast, error) {
+func (c *Client) Forecast(ctx context.Context, home weatherapp.Location) (weatherapp.Forecast, error) {
 	if home.Latitude == nil || home.Longitude == nil {
 		return weatherapp.Forecast{}, errors.New("home location missing")
 	}
-	now := provider.now()
-	data, err := provider.fetch(ctx, home)
+	now := c.now()
+	data, err := c.fetch(ctx, home)
 	if err != nil {
 		return weatherapp.Forecast{}, err
 	}
@@ -90,7 +90,7 @@ func (provider *OpenMeteo) Forecast(ctx context.Context, home weatherapp.Locatio
 	}, nil
 }
 
-func (provider *OpenMeteo) fetch(ctx context.Context, home weatherapp.Location) (openMeteoForecast, error) {
+func (c *Client) fetch(ctx context.Context, home weatherapp.Location) (forecast, error) {
 	parameters := url.Values{
 		"latitude": {fmt.Sprint(*home.Latitude)}, "longitude": {fmt.Sprint(*home.Longitude)},
 		"timezone": {home.Timezone}, "timeformat": {"unixtime"}, "forecast_days": {"7"},
@@ -98,57 +98,78 @@ func (provider *OpenMeteo) fetch(ctx context.Context, home weatherapp.Location) 
 		"hourly":  {"temperature_2m,weather_code,precipitation_probability,wind_speed_10m"},
 		"daily":   {"temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max"},
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, provider.endpoint+"?"+parameters.Encode(), nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint+"?"+parameters.Encode(), nil)
 	if err != nil {
-		return openMeteoForecast{}, errors.New("invalid weather endpoint")
+		return forecast{}, errors.New("invalid weather endpoint")
 	}
-	var data openMeteoForecast
-	err = safehttp.DecodeJSON(provider.client, request, &data)
+	var data forecast
+	err = safehttp.DecodeJSON(c.client, request, &data)
 	return data, err
 }
 
-func (data openMeteoForecast) current() (weatherapp.Hour, error) {
-	now := data.Current
+func (f forecast) current() (weatherapp.Hour, error) {
+	now := f.Current
 	if now.Temperature == nil || now.Code == nil || now.Wind == nil || now.Time == 0 {
 		return weatherapp.Hour{}, errors.New("incomplete forecast")
 	}
-	return weatherapp.Hour{Time: time.Unix(now.Time, 0), Temperature: *now.Temperature, Code: *now.Code, WindSpeed: *now.Wind}, nil
+	return weatherapp.Hour{
+		Time:        time.Unix(now.Time, 0),
+		Temperature: *now.Temperature,
+		Code:        *now.Code,
+		WindSpeed:   *now.Wind,
+	}, nil
 }
 
-func (daily openMeteoDays) days() ([]weatherapp.Day, error) {
-	if len(daily.Time) != 7 || len(daily.High) != 7 || len(daily.Low) != 7 || len(daily.Code) != 7 {
+func (d days) days() ([]weatherapp.Day, error) {
+	if len(d.Time) != 7 || len(d.High) != 7 || len(d.Low) != 7 || len(d.Code) != 7 {
 		return nil, errors.New("incomplete forecast")
 	}
 	days := make([]weatherapp.Day, 0, 7)
-	for index, timestamp := range daily.Time {
-		if daily.High[index] == nil || daily.Low[index] == nil || daily.Code[index] == nil {
+	for index, timestamp := range d.Time {
+		if d.High[index] == nil || d.Low[index] == nil || d.Code[index] == nil {
 			return nil, errors.New("incomplete daily forecast")
 		}
 		var rainProbability *float64
-		if index < len(daily.Rain) {
-			rainProbability = daily.Rain[index]
+		if index < len(d.Rain) {
+			rainProbability = d.Rain[index]
 		}
-		days = append(days, weatherapp.Day{Date: time.Unix(timestamp, 0), High: *daily.High[index], Low: *daily.Low[index], Code: *daily.Code[index], RainProbability: rainProbability})
+		days = append(
+			days,
+			weatherapp.Day{
+				Date:            time.Unix(timestamp, 0),
+				High:            *d.High[index],
+				Low:             *d.Low[index],
+				Code:            *d.Code[index],
+				RainProbability: rainProbability,
+			},
+		)
 	}
 	return days, nil
 }
 
-func (hourly openMeteoHours) complete() bool {
-	count := len(hourly.Time)
-	return count > 0 && len(hourly.Temperature) == count && len(hourly.Code) == count && len(hourly.Rain) == count && len(hourly.Wind) == count
+func (h hours) complete() bool {
+	count := len(h.Time)
+	return count > 0 && len(h.Temperature) == count && len(h.Code) == count && len(h.Rain) == count &&
+		len(h.Wind) == count
 }
 
-func (hourly openMeteoHours) nextDay(start time.Time) ([]weatherapp.Hour, error) {
+func (h hours) nextDay(start time.Time) ([]weatherapp.Hour, error) {
 	hours := []weatherapp.Hour{}
-	for index, timestamp := range hourly.Time {
+	for index, timestamp := range h.Time {
 		instant := time.Unix(timestamp, 0)
 		if instant.Before(start) || !instant.Before(start.Add(24*time.Hour)) {
 			continue
 		}
-		if hourly.Temperature[index] == nil || hourly.Code[index] == nil || hourly.Rain[index] == nil || hourly.Wind[index] == nil {
+		if h.Temperature[index] == nil || h.Code[index] == nil || h.Rain[index] == nil || h.Wind[index] == nil {
 			return nil, errors.New("missing hourly value")
 		}
-		hour := weatherapp.Hour{Time: instant, Temperature: *hourly.Temperature[index], Code: *hourly.Code[index], RainProbability: *hourly.Rain[index], WindSpeed: *hourly.Wind[index]}
+		hour := weatherapp.Hour{
+			Time:            instant,
+			Temperature:     *h.Temperature[index],
+			Code:            *h.Code[index],
+			RainProbability: *h.Rain[index],
+			WindSpeed:       *h.Wind[index],
+		}
 		if math.IsNaN(hour.Temperature) {
 			return nil, errors.New("invalid temperature")
 		}

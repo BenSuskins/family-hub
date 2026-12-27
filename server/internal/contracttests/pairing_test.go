@@ -21,32 +21,32 @@ type pairingFake struct {
 	expires      time.Time
 }
 
-func (fake *pairingFake) CreateChallenge(_ context.Context, _ string, hash string, expires time.Time) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
-	fake.hash = hash
-	fake.status = "pending"
-	fake.expires = expires
+func (p *pairingFake) CreateChallenge(_ context.Context, _ string, hash string, expires time.Time) error {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+	p.hash = hash
+	p.status = "pending"
+	p.expires = expires
 	return nil
 }
 
-func (fake *pairingFake) ApproveChallenge(_ context.Context, _ string, hash, _, _ string) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
-	if fake.hash != hash || fake.status != "pending" || !time.Now().Before(fake.expires) {
+func (p *pairingFake) ApproveChallenge(_ context.Context, _ string, hash, _, _ string) error {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+	if p.hash != hash || p.status != "pending" || !time.Now().Before(p.expires) {
 		return app.ErrPairingUnavailable
 	}
-	fake.status = "approved"
+	p.status = "approved"
 	return nil
 }
 
-func (fake *pairingFake) ClaimChallenge(_ context.Context, _ string, hash string, _ string) error {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
-	if fake.hash != hash || fake.status != "approved" || !time.Now().Before(fake.expires) {
+func (p *pairingFake) ClaimChallenge(_ context.Context, _ string, hash string, _ string) error {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+	if p.hash != hash || p.status != "approved" || !time.Now().Before(p.expires) {
 		return app.ErrPairingUnavailable
 	}
-	fake.status = "claimed"
+	p.status = "claimed"
 	return nil
 }
 

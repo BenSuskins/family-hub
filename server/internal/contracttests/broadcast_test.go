@@ -21,41 +21,41 @@ type broadcastStoreFake struct {
 	delivery       app.BroadcastDelivery
 }
 
-func (f *broadcastStoreFake) Prepare(_ context.Context, _, owner, message string, now time.Time) (time.Time, error) {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-	if f.owner == "" {
-		f.owner = owner
-		f.message = message
-		f.created = now
-		f.delivery = app.BroadcastDelivery{ID: "delivery", Device: app.Device{ID: "device"}, State: app.DeliveryPending}
+func (b *broadcastStoreFake) Prepare(_ context.Context, _, owner, message string, now time.Time) (time.Time, error) {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	if b.owner == "" {
+		b.owner = owner
+		b.message = message
+		b.created = now
+		b.delivery = app.BroadcastDelivery{ID: "delivery", Device: app.Device{ID: "device"}, State: app.DeliveryPending}
 	}
-	if f.owner != owner || f.message != message {
+	if b.owner != owner || b.message != message {
 		return time.Time{}, app.ErrBroadcastConflict
 	}
-	return f.created.Add(5 * time.Minute), nil
+	return b.created.Add(5 * time.Minute), nil
 }
 
-func (f *broadcastStoreFake) Deliveries(context.Context, string) ([]app.BroadcastDelivery, error) {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-	return []app.BroadcastDelivery{f.delivery}, nil
+func (b *broadcastStoreFake) Deliveries(context.Context, string) ([]app.BroadcastDelivery, error) {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	return []app.BroadcastDelivery{b.delivery}, nil
 }
 
-func (f *broadcastStoreFake) Claim(_ context.Context, _ string, _ time.Time) (bool, error) {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-	if f.delivery.State != app.DeliveryPending && f.delivery.State != app.DeliveryRetry {
+func (b *broadcastStoreFake) Claim(_ context.Context, _ string, _ time.Time) (bool, error) {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	if b.delivery.State != app.DeliveryPending && b.delivery.State != app.DeliveryRetry {
 		return false, nil
 	}
-	f.delivery.State = app.DeliverySending
+	b.delivery.State = app.DeliverySending
 	return true, nil
 }
 
-func (f *broadcastStoreFake) Finish(_ context.Context, _ string, state app.DeliveryState) error {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-	f.delivery.State = state
+func (b *broadcastStoreFake) Finish(_ context.Context, _ string, state app.DeliveryState) error {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	b.delivery.State = state
 	return nil
 }
 

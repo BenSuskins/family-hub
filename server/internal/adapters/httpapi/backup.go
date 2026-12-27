@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -31,8 +30,8 @@ func NewBackupHandler(store backups.Store) *BackupHandler {
 	}
 }
 
-func (handler *BackupHandler) Backup(writer http.ResponseWriter, request *http.Request) {
-	source, err := handler.store.Snapshot(request.Context())
+func (b *BackupHandler) Backup(writer http.ResponseWriter, request *http.Request) {
+	source, err := b.store.Snapshot(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "backup failed", err)
 		return
@@ -46,17 +45,17 @@ func (handler *BackupHandler) Backup(writer http.ResponseWriter, request *http.R
 	gzWriter := gzip.NewWriter(writer)
 	defer func() {
 		if err := gzWriter.Close(); err != nil {
-			slog.Error("closing gzip writer for backup", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", err)
+			observability.LogFailure(request, http.StatusOK, "closing gzip writer for backup", "error", err)
 		}
 	}()
 
 	if _, err := io.Copy(gzWriter, source); err != nil {
 		// Headers already sent; cannot change status code. Client will receive a truncated archive.
-		slog.Error("streaming backup", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", err)
+		observability.LogFailure(request, http.StatusOK, "streaming backup", "error", err)
 	}
 }
 
-func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.Request) {
+func (b *BackupHandler) Restore(writer http.ResponseWriter, request *http.Request) {
 	if err := parseRestoreMultipartForm(writer, request, maxRestoreRequestBytes); err != nil {
 		var maxBytesError *http.MaxBytesError
 		if errors.As(err, &maxBytesError) {
@@ -89,7 +88,7 @@ func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.
 	}
 	defer cleanup.Close(gzReader)
 
-	if err := handler.store.Replace(gzReader); err != nil {
+	if err := b.store.Replace(gzReader); err != nil {
 		writeRestoreError(writer, request, err)
 		return
 	}
@@ -103,8 +102,8 @@ func (handler *BackupHandler) Restore(writer http.ResponseWriter, request *http.
 	}
 	go func() {
 		time.Sleep(100 * time.Millisecond)
-		handler.store.DiscardLog()
-		handler.exitFunc(0)
+		b.store.DiscardLog()
+		b.exitFunc(0)
 	}()
 }
 

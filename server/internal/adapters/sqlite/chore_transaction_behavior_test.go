@@ -25,7 +25,7 @@ func TestChoreTransactionCommitAndNestedRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = store.Transact(ctx, func(chores choreapp.ChoreRepository, assignments choreapp.ChoreAssignmentRepository, users choreapp.UserRepository, series choreapp.ChoreSeriesRepository) error {
+	err = store.Transact(ctx, func(chores choreapp.Repository, assignments choreapp.AssignmentRepository, users choreapp.UserRepository, series choreapp.SeriesRepository) error {
 		task.Name = "Committed"
 		return chores.Update(ctx, task)
 	})
@@ -37,8 +37,8 @@ func TestChoreTransactionCommitAndNestedRollback(t *testing.T) {
 		t.Fatalf("commit: %+v, %v", saved, err)
 	}
 	failure := errors.New("outer failure")
-	err = store.Transact(ctx, func(chores choreapp.ChoreRepository, assignments choreapp.ChoreAssignmentRepository, users choreapp.UserRepository, series choreapp.ChoreSeriesRepository) error {
-		return chores.Transact(ctx, func(nested choreapp.ChoreRepository, assignments choreapp.ChoreAssignmentRepository, users choreapp.UserRepository, series choreapp.ChoreSeriesRepository) error {
+	err = store.Transact(ctx, func(chores choreapp.Repository, assignments choreapp.AssignmentRepository, users choreapp.UserRepository, series choreapp.SeriesRepository) error {
+		return chores.Transact(ctx, func(nested choreapp.Repository, assignments choreapp.AssignmentRepository, users choreapp.UserRepository, series choreapp.SeriesRepository) error {
 			saved.Name = "Rolled back"
 			if err := nested.Update(ctx, saved); err != nil {
 				return err
@@ -60,7 +60,7 @@ func TestChoreTransactionCancelledContextDoesNotRunCallback(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	called := false
-	err := store.Transact(ctx, func(choreapp.ChoreRepository, choreapp.ChoreAssignmentRepository, choreapp.UserRepository, choreapp.ChoreSeriesRepository) error {
+	err := store.Transact(ctx, func(choreapp.Repository, choreapp.AssignmentRepository, choreapp.UserRepository, choreapp.SeriesRepository) error {
 		called = true
 		return nil
 	})

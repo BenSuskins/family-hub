@@ -17,9 +17,9 @@ type lifecycleHTTPServer struct {
 	listener net.Listener
 }
 
-func (s *lifecycleHTTPServer) Start() error                       { return s.server.Serve(s.listener) }
-func (s *lifecycleHTTPServer) Shutdown(ctx context.Context) error { return s.server.Shutdown(ctx) }
-func (s *lifecycleHTTPServer) Close() error                       { return s.server.Close() }
+func (l *lifecycleHTTPServer) Start() error                       { return l.server.Serve(l.listener) }
+func (l *lifecycleHTTPServer) Shutdown(ctx context.Context) error { return l.server.Shutdown(ctx) }
+func (l *lifecycleHTTPServer) Close() error                       { return l.server.Close() }
 func TestShutdownCancelsWorkersAndDrainsActiveRequests(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -106,9 +106,9 @@ type failingServer struct {
 	closed  bool
 }
 
-func (s *failingServer) Start() error                   { <-s.started; return s.failure }
-func (s *failingServer) Shutdown(context.Context) error { s.closed = true; return nil }
-func (s *failingServer) Close() error                   { return nil }
+func (f *failingServer) Start() error                   { <-f.started; return f.failure }
+func (f *failingServer) Shutdown(context.Context) error { f.closed = true; return nil }
+func (f *failingServer) Close() error                   { return nil }
 func TestServerFailureCancelsWorkers(t *testing.T) {
 	started := make(chan struct{})
 	stopped := make(chan struct{})

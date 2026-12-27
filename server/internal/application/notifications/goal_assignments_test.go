@@ -16,26 +16,26 @@ type assignmentsFake struct {
 	invalidated []string
 }
 
-func (fake *assignmentsFake) Pending(context.Context, time.Time) ([]app.GoalAssignment, error) {
-	return fake.pending, nil
+func (a *assignmentsFake) Pending(context.Context, time.Time) ([]app.GoalAssignment, error) {
+	return a.pending, nil
 }
 
-func (fake *assignmentsFake) Claim(_ context.Context, id string, _ time.Time) (bool, error) {
-	state := fake.states[id]
+func (a *assignmentsFake) Claim(_ context.Context, id string, _ time.Time) (bool, error) {
+	state := a.states[id]
 	if state != "" && state != app.DeliveryRetry {
 		return false, nil
 	}
-	fake.states[id] = app.DeliverySending
+	a.states[id] = app.DeliverySending
 	return true, nil
 }
 
-func (fake *assignmentsFake) Finish(_ context.Context, id string, state app.DeliveryState) error {
-	fake.states[id] = state
+func (a *assignmentsFake) Finish(_ context.Context, id string, state app.DeliveryState) error {
+	a.states[id] = state
 	return nil
 }
 func (*assignmentsFake) Prune(context.Context, time.Time) error { return nil }
-func (fake *assignmentsFake) Invalidate(_ context.Context, device app.Device) error {
-	fake.invalidated = append(fake.invalidated, device.ID)
+func (a *assignmentsFake) Invalidate(_ context.Context, device app.Device) error {
+	a.invalidated = append(a.invalidated, device.ID)
 	return nil
 }
 

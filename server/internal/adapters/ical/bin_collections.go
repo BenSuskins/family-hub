@@ -92,8 +92,10 @@ func classifyBins(summary string) []bins.Collection {
 	if hasPaperOrCard {
 		found = append(found, bins.Collection{Type: "paper_card", Name: "Paper and card recycling"})
 	}
-	hasExplicitGeneralWaste := hasBinPhrase(words, "general waste") || hasBinWord(words, "refuse") || hasBinPhrase(words, "non recyclable")
-	hasMixedRecycling := hasBinWord(words, "mixed") || (hasBinWord(words, "recycling", "recyclable") && !hasPaperOrCard && !hasFood && !hasExplicitGeneralWaste)
+	hasExplicitGeneralWaste := hasBinPhrase(words, "general waste") || hasBinWord(words, "refuse") ||
+		hasBinPhrase(words, "non recyclable")
+	hasMixedRecycling := hasBinWord(words, "mixed") ||
+		(hasBinWord(words, "recycling", "recyclable") && !hasPaperOrCard && !hasFood && !hasExplicitGeneralWaste)
 	if hasMixedRecycling {
 		found = append(found, bins.Collection{Type: "mixed_recycling", Name: "Mixed recycling"})
 	}

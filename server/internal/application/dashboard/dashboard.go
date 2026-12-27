@@ -12,8 +12,11 @@ import (
 )
 
 var (
-	ErrLocation    = errors.New("load household time zone")
-	ErrBins        = errors.New("load bin schedule")
+	ErrLocation = errors.New("load household time zone")
+	ErrBins     = errors.New("load bin schedule")
+
+	errWeather     = errors.New("load weather")
+	errDepartures  = errors.New("load departures")
 	ErrChores      = errors.New("load due chores")
 	ErrWeeklyMeals = errors.New("load weekly meals")
 )
@@ -111,54 +114,62 @@ func New(sources Sources, now func() time.Time) *Service {
 
 // Stats returns successful sections alongside any read errors.
 // A zero Stats with an error means no snapshot is usable.
-func (service *Service) Stats(ctx context.Context, includeDepartures bool) (Stats, error) {
-	now := service.now()
-	src := service.sources
-	if !includeDepartures {
-		src.Departures = nil
-	}
-	home, now, err := service.household(ctx, now)
+func (s *Service) Stats(ctx context.Context, includeDepartures bool) (Stats, error) {
+	now := s.now()
+	home, now, err := s.household(ctx, now)
 	if err != nil {
 		return Stats{}, err
 	}
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	tomorrow := midnight.AddDate(0, 0, 1)
-	end := tomorrow.AddDate(0, 0, 1)
 	first := now.Format(time.DateOnly)
 	result := Stats{
-		HouseholdDate: first, Timezone: now.Location().String(),
-		ChoresToday: []Chore{}, ChoresOverdue: []Chore{}, TodayMeals: []Meal{}, BinCollectionsTomorrow: []BinCollection{},
-		Events: []Event{}, TomorrowEvents: []Event{},
+		HouseholdDate:          first,
+		Timezone:               now.Location().String(),
+		ChoresToday:            []Chore{},
+		ChoresOverdue:          []Chore{},
+		TodayMeals:             []Meal{},
+		BinCollectionsTomorrow: []BinCollection{},
+		Events:                 []Event{},
+		TomorrowEvents:         []Event{},
 	}
-	reads := service.startReads(ctx, now)
+	reads := s.startReads(ctx, now)
 	sections := sectionResults{stats: &result, attempted: 3}
 	// Independent reads start together. Only driving estimates depend on
 	// the calendar. Reuse the events instead of fetching every feed twice.
 	var forecast func() (weather.Forecast, error)
 	var departures func() (commute.Departures, error)
 	configured := home.Latitude != nil && home.Longitude != nil
-	if configured && src.Weather != nil {
+	if configured && s.sources.Weather != nil {
 		sections.attempted++
-		forecast = start(ctx, service.timeout, func(ctx context.Context) (weather.Forecast, error) {
-			return src.Weather.Forecast(ctx, weather.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
+		forecast = start(ctx, s.timeout, func(ctx context.Context) (weather.Forecast, error) {
+			return s.sources.Weather.Forecast(
+				ctx,
+				weather.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone},
+			)
 		})
 	}
-	trips, calendarRead := service.addCalendar(ctx, &sections, midnight, tomorrow, end)
-	if wantsDepartures := configured && src.Calendar != nil && src.Departures != nil; wantsDepartures && calendarRead {
+	trips, calendarRead := s.addCalendar(ctx, &sections, midnight, tomorrow, tomorrow.AddDate(0, 0, 1))
+	sourcesReady := configured && s.sources.Calendar != nil && s.sources.Departures != nil
+	switch {
+	case !includeDepartures || !sourcesReady:
+	case calendarRead:
 		sections.attempted++
-		departures = start(ctx, service.timeout, func(ctx context.Context) (commute.Departures, error) {
-			return src.Departures.Estimate(ctx, commute.Home(home), now, tomorrow, trips)
+		departures = start(ctx, s.timeout, func(ctx context.Context) (commute.Departures, error) {
+			return s.sources.Departures.Estimate(ctx, commute.Home(home), now, tomorrow, trips)
 		})
-	} else if wantsDepartures {
+	default:
 		result.Unavailable = append(result.Unavailable, "departures")
 	}
-	collect(&sections, "weather", errors.New("load weather"), forecast, func(value weather.Forecast) { result.Weather = &value })
-	collect(&sections, "departures", errors.New("load departures"), departures, func(value commute.Departures) { result.Departures = &value })
-	collect(&sections, "chores", ErrChores, reads.chores, func(tasks dueChores) { result.addChores(tasks.today, tasks.overdue) })
-	collect(&sections, "meals", ErrWeeklyMeals, reads.meals, func(week []Meal) { result.addMeals(week, first) })
-	collect(&sections, "bins", ErrBins, reads.bins, func(collections []BinCollection) {
-		result.addBins(collections, tomorrow.Format(time.DateOnly))
-	})
+	collect(&sections, "weather", errWeather, forecast, func(value weather.Forecast) { result.Weather = &value })
+	collect(
+		&sections,
+		"departures",
+		errDepartures,
+		departures,
+		func(value commute.Departures) { result.Departures = &value },
+	)
+	reads.collect(&sections, first, tomorrow.Format(time.DateOnly))
 	if ctx.Err() != nil {
 		return Stats{}, ctx.Err()
 	}
@@ -176,20 +187,39 @@ type dailyReads struct {
 	bins   func() ([]BinCollection, error)
 }
 
-func (service *Service) startReads(ctx context.Context, now time.Time) dailyReads {
-	src := service.sources
+func (d dailyReads) collect(sections *sectionResults, today, tomorrow string) {
+	stats := sections.stats
+	collect(
+		sections,
+		"chores",
+		ErrChores,
+		d.chores,
+		func(tasks dueChores) { stats.addChores(tasks.today, tasks.overdue) },
+	)
+	collect(sections, "meals", ErrWeeklyMeals, d.meals, func(week []Meal) { stats.addMeals(week, today) })
+	collect(
+		sections,
+		"bins",
+		ErrBins,
+		d.bins,
+		func(collections []BinCollection) { stats.addBins(collections, tomorrow) },
+	)
+}
+
+func (s *Service) startReads(ctx context.Context, now time.Time) dailyReads {
+	src := s.sources
 	return dailyReads{
-		chores: start(ctx, service.timeout, func(ctx context.Context) (dueChores, error) {
+		chores: start(ctx, s.timeout, func(ctx context.Context) (dueChores, error) {
 			today, overdue, err := src.Chores.Due(ctx, now)
 			return dueChores{today, overdue}, err
 		}),
-		meals: start(ctx, service.timeout, func(ctx context.Context) ([]Meal, error) {
+		meals: start(ctx, s.timeout, func(ctx context.Context) ([]Meal, error) {
 			if src.Meals == nil {
 				return nil, nil
 			}
 			return src.Meals.Between(ctx, now.Format(time.DateOnly), now.AddDate(0, 0, 6).Format(time.DateOnly))
 		}),
-		bins: start(ctx, service.timeout, func(ctx context.Context) ([]BinCollection, error) {
+		bins: start(ctx, s.timeout, func(ctx context.Context) ([]BinCollection, error) {
 			if src.Bins == nil {
 				return nil, nil
 			}
@@ -199,11 +229,11 @@ func (service *Service) startReads(ctx context.Context, now time.Time) dailyRead
 }
 
 // household reads the home settings and moves now into the home's timezone.
-func (service *Service) household(ctx context.Context, now time.Time) (household.Home, time.Time, error) {
-	if service.sources.Home == nil {
+func (s *Service) household(ctx context.Context, now time.Time) (household.Home, time.Time, error) {
+	if s.sources.Home == nil {
 		return household.Home{}, now, nil
 	}
-	home, err := start(ctx, service.timeout, service.sources.Home.Home)()
+	home, err := start(ctx, s.timeout, s.sources.Home.Home)()
 	if err != nil {
 		return household.Home{}, now, fmt.Errorf("%w: %w", ErrLocation, err)
 	}
@@ -216,13 +246,17 @@ func (service *Service) household(ctx context.Context, now time.Time) (household
 
 // addCalendar returns today's events for the departure estimates, and whether
 // the calendar could be read.
-func (service *Service) addCalendar(ctx context.Context, sections *sectionResults, today, tomorrow, end time.Time) ([]commute.Event, bool) {
-	if service.sources.Calendar == nil {
+func (s *Service) addCalendar(
+	ctx context.Context,
+	sections *sectionResults,
+	today, tomorrow, end time.Time,
+) ([]commute.Event, bool) {
+	if s.sources.Calendar == nil {
 		return nil, false
 	}
 	sections.attempted++
-	events, err := start(ctx, service.timeout, func(ctx context.Context) ([]Event, error) {
-		return service.sources.Calendar.Events(ctx, today, end)
+	events, err := start(ctx, s.timeout, func(ctx context.Context) ([]Event, error) {
+		return s.sources.Calendar.Events(ctx, today, end)
 	})()
 	if err != nil {
 		sections.failed("calendar", errors.New("load calendar"), err)
@@ -239,9 +273,9 @@ type sectionResults struct {
 	failures  []error
 }
 
-func (sections *sectionResults) failed(section string, kind, err error) {
-	sections.stats.Unavailable = append(sections.stats.Unavailable, section)
-	sections.failures = append(sections.failures, fmt.Errorf("%w: %w", kind, err))
+func (s *sectionResults) failed(section string, kind, err error) {
+	s.stats.Unavailable = append(s.stats.Unavailable, section)
+	s.failures = append(s.failures, fmt.Errorf("%w: %w", kind, err))
 }
 
 // collect waits for a read that was started, and skips one that was not.
@@ -257,13 +291,13 @@ func collect[T any](sections *sectionResults, section string, kind error, read f
 	use(value)
 }
 
-func (stats *Stats) addEvents(events []Event, tomorrow time.Time) {
+func (s *Stats) addEvents(events []Event, tomorrow time.Time) {
 	for _, event := range events {
 		if event.StartTime.Before(tomorrow) {
-			stats.Events = append(stats.Events, event)
+			s.Events = append(s.Events, event)
 		}
 		if !event.StartTime.Before(tomorrow) || (event.EndTime != nil && event.EndTime.After(tomorrow)) {
-			stats.TomorrowEvents = append(stats.TomorrowEvents, event)
+			s.TomorrowEvents = append(s.TomorrowEvents, event)
 		}
 	}
 }
@@ -271,34 +305,43 @@ func (stats *Stats) addEvents(events []Event, tomorrow time.Time) {
 func commuteEvents(events []Event) []commute.Event {
 	var trips []commute.Event
 	for _, event := range events {
-		trips = append(trips, commute.Event{ID: event.ID, Title: event.Title, Location: event.Location, StartTime: event.StartTime, AllDay: event.AllDay})
+		trips = append(
+			trips,
+			commute.Event{
+				ID:        event.ID,
+				Title:     event.Title,
+				Location:  event.Location,
+				StartTime: event.StartTime,
+				AllDay:    event.AllDay,
+			},
+		)
 	}
 	return trips
 }
 
-func (stats *Stats) addChores(today, overdue []Chore) {
+func (s *Stats) addChores(today, overdue []Chore) {
 	for _, task := range today {
-		stats.ChoresToday = append(stats.ChoresToday, copyChore(task))
+		s.ChoresToday = append(s.ChoresToday, copyChore(task))
 	}
 	for _, task := range overdue {
-		stats.ChoresOverdue = append(stats.ChoresOverdue, copyChore(task))
+		s.ChoresOverdue = append(s.ChoresOverdue, copyChore(task))
 	}
 }
 
-func (stats *Stats) addMeals(week []Meal, today string) {
-	stats.MealsThisWeek = len(week)
+func (s *Stats) addMeals(week []Meal, today string) {
+	s.MealsThisWeek = len(week)
 	for _, meal := range week {
 		if meal.Date == today {
 			meal.RecipeID = copyPointer(meal.RecipeID)
-			stats.TodayMeals = append(stats.TodayMeals, meal)
+			s.TodayMeals = append(s.TodayMeals, meal)
 		}
 	}
 }
 
-func (stats *Stats) addBins(collections []BinCollection, tomorrow string) {
+func (s *Stats) addBins(collections []BinCollection, tomorrow string) {
 	for _, collection := range collections {
 		if collection.Date == tomorrow {
-			stats.BinCollectionsTomorrow = append(stats.BinCollectionsTomorrow, collection)
+			s.BinCollectionsTomorrow = append(s.BinCollectionsTomorrow, collection)
 		}
 	}
 }

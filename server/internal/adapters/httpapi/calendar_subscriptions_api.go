@@ -11,7 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-type CalendarSubscriptionsAPIHandler struct{ service *calendarapp.Subscriptions }
+type CalendarSubscriptionsHandler struct{ service *calendarapp.Subscriptions }
 
 type CalendarSubscriptionResponse struct {
 	ID            string     `json:"id"`
@@ -28,12 +28,12 @@ type calendarSubscriptionRequest struct {
 	Color string `json:"color"`
 }
 
-func NewCalendarSubscriptionsAPIHandler(service *calendarapp.Subscriptions) *CalendarSubscriptionsAPIHandler {
-	return &CalendarSubscriptionsAPIHandler{service: service}
+func NewCalendarSubscriptionsHandler(service *calendarapp.Subscriptions) *CalendarSubscriptionsHandler {
+	return &CalendarSubscriptionsHandler{service: service}
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) List(writer http.ResponseWriter, request *http.Request) {
-	subscriptions, err := handler.service.List(request.Context())
+func (c *CalendarSubscriptionsHandler) List(writer http.ResponseWriter, request *http.Request) {
+	subscriptions, err := c.service.List(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load calendars", err)
 		return
@@ -45,7 +45,7 @@ func (handler *CalendarSubscriptionsAPIHandler) List(writer http.ResponseWriter,
 	writeJSON(writer, http.StatusOK, responses)
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) Create(writer http.ResponseWriter, request *http.Request) {
+func (c *CalendarSubscriptionsHandler) Create(writer http.ResponseWriter, request *http.Request) {
 	var body calendarSubscriptionRequest
 	if !decodeJSONBody(writer, request, &body) {
 		return
@@ -65,7 +65,7 @@ func (handler *CalendarSubscriptionsAPIHandler) Create(writer http.ResponseWrite
 		writeJSONError(writer, http.StatusBadRequest, "invalid calendar color")
 		return
 	}
-	created, err := handler.service.Create(request.Context(), body.Name, body.URL, body.Color)
+	created, err := c.service.Create(request.Context(), body.Name, body.URL, body.Color)
 	if err != nil {
 		if errors.Is(err, calendarapp.ErrReadCreated) {
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load created calendar", err)
@@ -77,7 +77,7 @@ func (handler *CalendarSubscriptionsAPIHandler) Create(writer http.ResponseWrite
 	writeJSON(writer, http.StatusCreated, calendarSubscriptionResponse(created))
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) UpdateColor(writer http.ResponseWriter, request *http.Request) {
+func (c *CalendarSubscriptionsHandler) UpdateColor(writer http.ResponseWriter, request *http.Request) {
 	var body calendarSubscriptionRequest
 	if !decodeJSONBody(writer, request, &body) {
 		return
@@ -86,7 +86,7 @@ func (handler *CalendarSubscriptionsAPIHandler) UpdateColor(writer http.Response
 		writeJSONError(writer, http.StatusBadRequest, "invalid calendar color")
 		return
 	}
-	subscription, err := handler.service.UpdateColor(request.Context(), chi.URLParam(request, "id"), body.Color)
+	subscription, err := c.service.UpdateColor(request.Context(), chi.URLParam(request, "id"), body.Color)
 	if err != nil {
 		if errors.Is(err, calendarapp.ErrWrite) {
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to update calendar color", err)
@@ -98,12 +98,17 @@ func (handler *CalendarSubscriptionsAPIHandler) UpdateColor(writer http.Response
 	writeJSON(writer, http.StatusOK, calendarSubscriptionResponse(subscription))
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) Refresh(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, handler.service.Refresh(request.Context(), chi.URLParam(request, "id")), writeCalendarSubscriptionError)
+func (c *CalendarSubscriptionsHandler) Refresh(writer http.ResponseWriter, request *http.Request) {
+	finishChange(
+		writer,
+		request,
+		c.service.Refresh(request.Context(), chi.URLParam(request, "id")),
+		writeCalendarSubscriptionError,
+	)
 }
 
-func (handler *CalendarSubscriptionsAPIHandler) Delete(writer http.ResponseWriter, request *http.Request) {
-	if err := handler.service.Delete(request.Context(), chi.URLParam(request, "id")); err != nil {
+func (c *CalendarSubscriptionsHandler) Delete(writer http.ResponseWriter, request *http.Request) {
+	if err := c.service.Delete(request.Context(), chi.URLParam(request, "id")); err != nil {
 		if errors.Is(err, calendarapp.ErrWrite) {
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete calendar", err)
 		} else {

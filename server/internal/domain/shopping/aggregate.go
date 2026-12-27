@@ -16,39 +16,41 @@ func New(id, name string, inventoryID *string) (Aggregate, error) {
 
 func Restore(item Item) (Aggregate, error) {
 	name, err := NormalizeName(item.Name)
-	if item.ID == "" || err != nil || name != item.Name || item.Version < 0 || (item.Purchased != (item.PurchaseID != nil)) || (item.Restocked && (!item.Purchased || item.InventoryItemID == nil)) {
+	if item.ID == "" || err != nil || name != item.Name || item.Version < 0 ||
+		(item.Purchased != (item.PurchaseID != nil)) ||
+		(item.Restocked && (!item.Purchased || item.InventoryItemID == nil)) {
 		return Aggregate{}, ErrInvalidState
 	}
 	return Aggregate{item: cloneItem(item)}, nil
 }
 
 // RestoreLegacy preserves records that predate the current invariants.
-func RestoreLegacy(item Item) Aggregate    { return Aggregate{item: cloneItem(item)} }
-func (aggregate Aggregate) Snapshot() Item { return cloneItem(aggregate.item) }
-func (aggregate Aggregate) Change(change Change, purchaseID string) (Aggregate, bool, error) {
-	item, created, err := ApplyChange(aggregate.item, change, purchaseID)
+func RestoreLegacy(item Item) Aggregate { return Aggregate{item: cloneItem(item)} }
+func (a Aggregate) Snapshot() Item      { return cloneItem(a.item) }
+func (a Aggregate) Change(change Change, purchaseID string) (Aggregate, bool, error) {
+	item, created, err := ApplyChange(a.item, change, purchaseID)
 	return Aggregate{item: cloneItem(item)}, created, err
 }
 
-func (aggregate Aggregate) CheckRestock(request Restock) (bool, error) {
-	return CheckRestock(aggregate.item, request)
+func (a Aggregate) CheckRestock(request Restock) (bool, error) {
+	return CheckRestock(a.item, request)
 }
 
-func (aggregate Aggregate) Saved() Aggregate {
-	item := aggregate.Snapshot()
+func (a Aggregate) Saved() Aggregate {
+	item := a.Snapshot()
 	item.Version++
 	return Aggregate{item: item}
 }
 
-func (aggregate Aggregate) Restocked(request Restock) (Aggregate, error) {
-	already, err := aggregate.CheckRestock(request)
+func (a Aggregate) Restocked(request Restock) (Aggregate, error) {
+	already, err := a.CheckRestock(request)
 	if err != nil {
-		return aggregate, err
+		return a, err
 	}
 	if already {
-		return aggregate, nil
+		return a, nil
 	}
-	item := aggregate.Snapshot()
+	item := a.Snapshot()
 	item.Restocked = true
 	item.Version++
 	return Aggregate{item: item}, nil

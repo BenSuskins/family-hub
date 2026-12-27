@@ -9,11 +9,11 @@ import (
 
 type managementStoreFake struct{ device app.Device }
 
-func (s *managementStoreFake) Register(_ context.Context, device app.Device) error {
-	s.device = device
+func (m *managementStoreFake) Register(_ context.Context, device app.Device) error {
+	m.device = device
 	return nil
 }
-func (s *managementStoreFake) Remove(context.Context, string, string) error { return nil }
+func (m *managementStoreFake) Remove(context.Context, string, string) error { return nil }
 
 type reminderSettingsFake struct{ reminderConfigFake }
 

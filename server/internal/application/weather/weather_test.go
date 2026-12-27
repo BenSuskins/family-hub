@@ -14,9 +14,9 @@ type providerFake struct {
 	rain  float64
 }
 
-func (provider *providerFake) Forecast(context.Context, weather.Location) (weather.Forecast, error) {
-	provider.calls++
-	return weather.Forecast{FetchedAt: *provider.now, Advice: []string{"rain"}, Hours: []weather.Hour{{Code: 1}}, Days: []weather.Day{{RainProbability: &provider.rain}}}, nil
+func (p *providerFake) Forecast(context.Context, weather.Location) (weather.Forecast, error) {
+	p.calls++
+	return weather.Forecast{FetchedAt: *p.now, Advice: []string{"rain"}, Hours: []weather.Hour{{Code: 1}}, Days: []weather.Day{{RainProbability: &p.rain}}}, nil
 }
 
 func TestForecastCachesAndCopiesResults(t *testing.T) {

@@ -20,29 +20,29 @@ func AmountText(value float64, unit string) string {
 
 // TargetText describes what the goal asks for, for example "3 runs every week".
 // It is empty for a one-off goal that is only done or not done.
-func (goal Goal) TargetText() string {
-	noun := map[Cadence]string{Weekly: "week", Monthly: "month", Annual: "year"}[goal.Cadence]
+func (g Goal) TargetText() string {
+	noun := map[Cadence]string{Weekly: "week", Monthly: "month", Annual: "year"}[g.Cadence]
 	every := ""
-	if goal.Repeating {
+	if g.Repeating {
 		every = " every " + noun
 	}
-	switch goal.Measure {
+	switch g.Measure {
 	case Count:
 		if every == "" {
 			every = " in a " + noun
 		}
-		return AmountText(goal.Target, goal.Unit) + every
+		return AmountText(g.Target, g.Unit) + every
 	case Value:
-		return "aiming for " + AmountText(goal.Target, goal.Unit)
+		return "aiming for " + AmountText(g.Target, g.Unit)
 	case Milestones:
-		if goal.Target == 1 {
+		if g.Target == 1 {
 			return "1 step" + every
 		}
-		return AmountText(goal.Target, "steps") + every
+		return AmountText(g.Target, "steps") + every
 	case Done:
 		fallthrough
 	default:
-		if goal.Repeating {
+		if g.Repeating {
 			return "every " + noun
 		}
 		return ""

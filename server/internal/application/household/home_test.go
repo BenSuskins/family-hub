@@ -16,19 +16,19 @@ type settingsFake struct {
 	writes  int
 }
 
-func (fake *settingsFake) Load(_ context.Context, key string) (string, bool, error) {
-	value, found := fake.values[key]
-	return value, found, fake.failure
+func (s *settingsFake) Load(_ context.Context, key string) (string, bool, error) {
+	value, found := s.values[key]
+	return value, found, s.failure
 }
 
-func (fake *settingsFake) Set(_ context.Context, key, value string) error {
-	fake.writes++
-	fake.values[key] = value
-	return fake.failure
+func (s *settingsFake) Set(_ context.Context, key, value string) error {
+	s.writes++
+	s.values[key] = value
+	return s.failure
 }
 
-func (fake *settingsFake) LoadHome(ctx context.Context, defaults domain.Home) (domain.Home, error) {
-	value, found, err := fake.Load(ctx, "home_info")
+func (s *settingsFake) LoadHome(ctx context.Context, defaults domain.Home) (domain.Home, error) {
+	value, found, err := s.Load(ctx, "home_info")
 	if err != nil || !found {
 		return defaults, err
 	}
@@ -46,7 +46,7 @@ func (fake *settingsFake) LoadHome(ctx context.Context, defaults domain.Home) (d
 	return domain.Home{Latitude: record.Latitude, Longitude: record.Longitude, Timezone: record.Timezone, ArrivalMarginMinutes: record.ArrivalMarginMinutes}, err
 }
 
-func (fake *settingsFake) SaveHome(ctx context.Context, home domain.Home) error {
+func (s *settingsFake) SaveHome(ctx context.Context, home domain.Home) error {
 	value, err := json.Marshal(struct {
 		Latitude             *float64 `json:"latitude"`
 		Longitude            *float64 `json:"longitude"`
@@ -56,7 +56,7 @@ func (fake *settingsFake) SaveHome(ctx context.Context, home domain.Home) error 
 	if err != nil {
 		return err
 	}
-	return fake.Set(ctx, "home_info", string(value))
+	return s.Set(ctx, "home_info", string(value))
 }
 
 func TestHomeDefaultsAndValidation(t *testing.T) {
@@ -113,11 +113,11 @@ func TestHomeSnapshotsAreDefensive(t *testing.T) {
 
 type homeFake struct{ home domain.Home }
 
-func (fake *homeFake) LoadHome(context.Context, domain.Home) (domain.Home, error) {
-	return fake.home, nil
+func (h *homeFake) LoadHome(context.Context, domain.Home) (domain.Home, error) {
+	return h.home, nil
 }
 
-func (fake *homeFake) SaveHome(_ context.Context, home domain.Home) error {
-	fake.home = home
+func (h *homeFake) SaveHome(_ context.Context, home domain.Home) error {
+	h.home = home
 	return nil
 }

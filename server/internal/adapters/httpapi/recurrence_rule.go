@@ -5,7 +5,13 @@ import (
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 )
 
-func buildRecurrenceValueFrom(recurrenceType choredomain.RecurrenceType, interval int, days []string, dayOfMonth int, unit string) string {
+func buildRecurrenceValueFrom(
+	recurrenceType choredomain.RecurrenceType,
+	interval int,
+	days []string,
+	dayOfMonth int,
+	unit string,
+) string {
 	if recurrenceType == choredomain.RecurrenceNone || recurrenceType == choredomain.RecurrenceDaily {
 		return ""
 	}

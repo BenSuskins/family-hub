@@ -23,15 +23,15 @@ func TestChoreTransactionRollsBackWrites(t *testing.T) {
 	task, err := store.Create(ctx, choreapp.Chore{Name: "Before", CreatedByUserID: user.ID, Status: choredomain.StatusPending})
 	assert.NoError(t, err)
 	failure := errors.New("cancel transaction")
-	err = store.Transact(ctx, func(chores choreapp.ChoreRepository, assignments choreapp.ChoreAssignmentRepository, users choreapp.UserRepository, series choreapp.ChoreSeriesRepository) error {
+	err = store.Transact(ctx, func(chores choreapp.Repository, assignments choreapp.AssignmentRepository, users choreapp.UserRepository, series choreapp.SeriesRepository) error {
 		task.Name = "After"
 		if err := chores.Update(ctx, task); err != nil {
 			return err
 		}
-		if _, err := assignments.Create(ctx, choreapp.ChoreAssignment{ChoreID: task.ID, UserID: user.ID, Status: choreapp.AssignmentStatusAssigned}); err != nil {
+		if _, err := assignments.Create(ctx, choreapp.Assignment{ChoreID: task.ID, UserID: user.ID, Status: choreapp.AssignmentStatusAssigned}); err != nil {
 			return err
 		}
-		if _, err := series.Create(ctx, choreapp.ChoreSeries{ID: task.ID, Name: "Definition", CreatedByUserID: user.ID}); err != nil {
+		if _, err := series.Create(ctx, choreapp.Series{ID: task.ID, Name: "Definition", CreatedByUserID: user.ID}); err != nil {
 			return err
 		}
 		if _, err := users.FindCandidateIDs(ctx); err != nil {

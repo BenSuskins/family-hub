@@ -68,9 +68,9 @@ type ViewQuery struct {
 	OnFailure               func(ViewFailureSource, error)
 }
 
-func (query ViewQuery) report(source ViewFailureSource, err error) {
-	if query.OnFailure != nil {
-		query.OnFailure(source, err)
+func (v ViewQuery) report(source ViewFailureSource, err error) {
+	if v.OnFailure != nil {
+		v.OnFailure(source, err)
 	}
 }
 
@@ -88,27 +88,33 @@ type ViewService struct {
 	now      func() time.Time
 }
 
-func NewView(location ViewLocation, chores ViewChores, events ViewEvents, meals ViewMeals, now func() time.Time) *ViewService {
+func NewView(
+	location ViewLocation,
+	chores ViewChores,
+	events ViewEvents,
+	meals ViewMeals,
+	now func() time.Time,
+) *ViewService {
 	return &ViewService{location, chores, events, meals, now}
 }
 
-func (service *ViewService) List(ctx context.Context, query ViewQuery) (ViewResult, error) {
+func (v *ViewService) List(ctx context.Context, query ViewQuery) (ViewResult, error) {
 	result := ViewResult{Chores: []ViewChore{}, Events: []Event{}, Meals: []ViewMeal{}}
-	location := service.viewLocation(ctx, query, &result)
-	start, end, err := query.period(service.now().In(location))
+	location := v.viewLocation(ctx, query, &result)
+	start, end, err := query.period(v.now().In(location))
 	if err != nil {
 		return result, err
 	}
 	if query.View == "year" {
 		// A year of daily chores and meals is large, and year views only mark events.
-		service.addEvents(ctx, query, start, end, &result)
+		v.addEvents(ctx, query, start, end, &result)
 		return result, nil
 	}
-	chores, err := service.chores.Chores(ctx, start, end.Add(-time.Nanosecond))
+	chores, err := v.chores.Chores(ctx, start, end.Add(-time.Nanosecond))
 	if err != nil {
 		return result, fmt.Errorf("%w: %w", ErrViewChores, err)
 	}
-	forecasts, err := service.chores.Forecast(ctx, start, end)
+	forecasts, err := v.chores.Forecast(ctx, start, end)
 	if err != nil {
 		return result, fmt.Errorf("%w: %w", ErrViewForecast, err)
 	}
@@ -118,17 +124,17 @@ func (service *ViewService) List(ctx context.Context, query ViewQuery) (ViewResu
 	for _, chore := range forecasts {
 		result.Chores = append(result.Chores, copyViewChore(chore))
 	}
-	service.addEvents(ctx, query, start, end, &result)
-	service.addMeals(ctx, query, start, end, &result)
+	v.addEvents(ctx, query, start, end, &result)
+	v.addMeals(ctx, query, start, end, &result)
 	return result, nil
 }
 
 // viewLocation falls back to UTC when the household location is unknown.
-func (service *ViewService) viewLocation(ctx context.Context, query ViewQuery, result *ViewResult) *time.Location {
-	if service.location == nil {
+func (v *ViewService) viewLocation(ctx context.Context, query ViewQuery, result *ViewResult) *time.Location {
+	if v.location == nil {
 		return time.UTC
 	}
-	location, err := service.location.Location(ctx)
+	location, err := v.location.Location(ctx)
 	if err != nil {
 		result.LocationError = err
 		query.report(ViewFailureLocation, err)
@@ -140,30 +146,30 @@ func (service *ViewService) viewLocation(ctx context.Context, query ViewQuery, r
 	return location
 }
 
-func (query ViewQuery) period(now time.Time) (start, end time.Time, err error) {
-	if query.View == "year" {
-		return query.yearPeriod(now)
+func (v ViewQuery) period(now time.Time) (start, end time.Time, err error) {
+	if v.View == "year" {
+		return v.yearPeriod(now)
 	}
-	if query.View != "week" && query.View != "day" {
-		return query.monthPeriod(now)
+	if v.View != "week" && v.View != "day" {
+		return v.monthPeriod(now)
 	}
 	date := now
-	if query.Date != "" {
-		date, err = time.ParseInLocation("2006-01-02", query.Date, now.Location())
+	if v.Date != "" {
+		date, err = time.ParseInLocation("2006-01-02", v.Date, now.Location())
 		if err != nil {
 			return time.Time{}, time.Time{}, ErrViewDate
 		}
 	}
 	offset, days := 0, 1
-	if query.View == "week" {
+	if v.View == "week" {
 		offset, days = (int(date.Weekday())+6)%7, 7
 	}
 	start = time.Date(date.Year(), date.Month(), date.Day()-offset, 0, 0, 0, 0, now.Location())
 	return start, start.AddDate(0, 0, days), nil
 }
 
-func (query ViewQuery) monthPeriod(now time.Time) (start, end time.Time, err error) {
-	month := query.Month
+func (v ViewQuery) monthPeriod(now time.Time) (start, end time.Time, err error) {
+	month := v.Month
 	if month == "" {
 		month = now.Format("2006-01")
 	}
@@ -174,8 +180,8 @@ func (query ViewQuery) monthPeriod(now time.Time) (start, end time.Time, err err
 	return start, start.AddDate(0, 1, 0), nil
 }
 
-func (query ViewQuery) yearPeriod(now time.Time) (start, end time.Time, err error) {
-	year := query.Year
+func (v ViewQuery) yearPeriod(now time.Time) (start, end time.Time, err error) {
+	year := v.Year
 	if year == "" {
 		year = now.Format("2006")
 	}
@@ -186,11 +192,11 @@ func (query ViewQuery) yearPeriod(now time.Time) (start, end time.Time, err erro
 	return start, start.AddDate(1, 0, 0), nil
 }
 
-func (service *ViewService) addEvents(ctx context.Context, query ViewQuery, start, end time.Time, result *ViewResult) {
-	if service.events == nil {
+func (v *ViewService) addEvents(ctx context.Context, query ViewQuery, start, end time.Time, result *ViewResult) {
+	if v.events == nil {
 		return
 	}
-	events, err := service.events.Events(ctx, start, end)
+	events, err := v.events.Events(ctx, start, end)
 	if err != nil {
 		result.EventsError = err
 		query.report(ViewFailureEvents, err)
@@ -202,11 +208,11 @@ func (service *ViewService) addEvents(ctx context.Context, query ViewQuery, star
 	}
 }
 
-func (service *ViewService) addMeals(ctx context.Context, query ViewQuery, start, end time.Time, result *ViewResult) {
-	if service.meals == nil {
+func (v *ViewService) addMeals(ctx context.Context, query ViewQuery, start, end time.Time, result *ViewResult) {
+	if v.meals == nil {
 		return
 	}
-	meals, err := service.meals.Meals(ctx, start.Format("2006-01-02"), end.AddDate(0, 0, -1).Format("2006-01-02"))
+	meals, err := v.meals.Meals(ctx, start.Format("2006-01-02"), end.AddDate(0, 0, -1).Format("2006-01-02"))
 	if err != nil {
 		result.MealsError = err
 		query.report(ViewFailureMeals, err)

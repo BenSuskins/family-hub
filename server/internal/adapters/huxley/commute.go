@@ -17,14 +17,14 @@ import (
 	"github.com/bensuskins/family-hub/internal/cleanup"
 )
 
-type HuxleyClient struct {
+type Client struct {
 	baseURL string
 	token   string
 	client  *http.Client
 	now     func() time.Time
 }
 
-func NewHuxleyClient(baseURL, token string, client *http.Client, now func() time.Time) *HuxleyClient {
+func NewClient(baseURL, token string, client *http.Client, now func() time.Time) *Client {
 	if now == nil {
 		now = time.Now
 	}
@@ -33,54 +33,63 @@ func NewHuxleyClient(baseURL, token string, client *http.Client, now func() time
 	}
 	httpClient := *client
 	httpClient.CheckRedirect = func(request *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }
-	return &HuxleyClient{baseURL: strings.TrimRight(baseURL, "/"), token: strings.TrimSpace(token), client: &httpClient, now: now}
+	return &Client{
+		baseURL: strings.TrimRight(baseURL, "/"),
+		token:   strings.TrimSpace(token),
+		client:  &httpClient,
+		now:     now,
+	}
 }
 
-type huxleyBoard struct {
-	GeneratedAt   time.Time     `json:"generatedAt"`
-	TrainServices []huxleyTrain `json:"trainServices"`
+type board struct {
+	GeneratedAt   time.Time `json:"generatedAt"`
+	TrainServices []train   `json:"trainServices"`
 }
 
-type huxleyTrain struct {
-	ServiceID               string                `json:"serviceID"`
-	Operator                string                `json:"operator"`
-	Platform                string                `json:"platform"`
-	ScheduledDeparture      string                `json:"std"`
-	ExpectedDeparture       string                `json:"etd"`
-	IsCancelled             bool                  `json:"isCancelled"`
-	DestinationCancelled    bool                  `json:"filterLocationCancelled"`
-	CancellationReason      string                `json:"cancelReason"`
-	DelayReason             string                `json:"delayReason"`
-	SubsequentCallingPoints []huxleyCallingPoints `json:"subsequentCallingPoints"`
+type train struct {
+	ServiceID               string          `json:"serviceID"`
+	Operator                string          `json:"operator"`
+	Platform                string          `json:"platform"`
+	ScheduledDeparture      string          `json:"std"`
+	ExpectedDeparture       string          `json:"etd"`
+	IsCancelled             bool            `json:"isCancelled"`
+	DestinationCancelled    bool            `json:"filterLocationCancelled"`
+	CancellationReason      string          `json:"cancelReason"`
+	DelayReason             string          `json:"delayReason"`
+	SubsequentCallingPoints []callingPoints `json:"subsequentCallingPoints"`
 }
 
-type huxleyCallingPoints struct {
-	CallingPoint []huxleyCallingPoint `json:"callingPoint"`
+type callingPoints struct {
+	CallingPoint []callingPoint `json:"callingPoint"`
 }
 
-type huxleyCallingPoint struct {
+type callingPoint struct {
 	Code        string `json:"crs"`
 	Scheduled   string `json:"st"`
 	Expected    string `json:"et"`
 	IsCancelled bool   `json:"isCancelled"`
 }
 
-func (client *HuxleyClient) FetchTrains(ctx context.Context, originCode, destinationCode string, count int) (commute.Board, error) {
+func (c *Client) FetchTrains(
+	ctx context.Context,
+	originCode, destinationCode string,
+	count int,
+) (commute.Board, error) {
 	originCode, originValid := commute.NormalizeStationCode(originCode)
 	destinationCode, destinationValid := commute.NormalizeStationCode(destinationCode)
 	if !originValid || !destinationValid || count < 1 || count > commute.MaxCommuteTrains {
 		return commute.Board{}, commute.ErrInvalidCommuteRequest
 	}
-	if client.token == "" {
+	if c.token == "" {
 		return commute.Board{}, commute.ErrCommuteUnavailable
 	}
-	source, err := client.fetchBoard(ctx, originCode, destinationCode, count)
+	source, err := c.fetchBoard(ctx, originCode, destinationCode, count)
 	if err != nil {
 		return commute.Board{}, err
 	}
 	board := commute.Board{
 		Origin: commute.Station{Code: originCode}, Destination: commute.Station{Code: destinationCode},
-		GeneratedAt: source.GeneratedAt, FetchedAt: client.now().UTC(), Timezone: "Europe/London",
+		GeneratedAt: source.GeneratedAt, FetchedAt: c.now().UTC(), Timezone: "Europe/London",
 		Trains: make([]commute.Train, 0, len(source.TrainServices)),
 	}
 	for _, sourceTrain := range source.TrainServices {
@@ -96,65 +105,68 @@ func (client *HuxleyClient) FetchTrains(ctx context.Context, originCode, destina
 	return board, nil
 }
 
-func (client *HuxleyClient) boardURL(originCode, destinationCode string, count int) (string, error) {
-	endpoint, err := url.Parse(fmt.Sprintf("%s/departures/%s/to/%s/%d", client.baseURL, originCode, destinationCode, count))
-	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+func (c *Client) boardURL(originCode, destinationCode string, count int) (string, error) {
+	endpoint, err := url.Parse(fmt.Sprintf("%s/departures/%s/to/%s/%d", c.baseURL, originCode, destinationCode, count))
+	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" ||
+		endpoint.User != nil ||
+		endpoint.RawQuery != "" ||
+		endpoint.Fragment != "" {
 		return "", commute.ErrCommuteProvider
 	}
 	query := endpoint.Query()
 	query.Set("expand", "true")
 	query.Set("timeWindow", "120")
-	query.Set("accessToken", client.token)
+	query.Set("accessToken", c.token)
 	endpoint.RawQuery = query.Encode()
 	return endpoint.String(), nil
 }
 
-func (client *HuxleyClient) fetchBoard(ctx context.Context, originCode, destinationCode string, count int) (huxleyBoard, error) {
-	address, err := client.boardURL(originCode, destinationCode, count)
+func (c *Client) fetchBoard(ctx context.Context, originCode, destinationCode string, count int) (board, error) {
+	address, err := c.boardURL(originCode, destinationCode, count)
 	if err != nil {
-		return huxleyBoard{}, err
+		return board{}, err
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return huxleyBoard{}, commute.ErrCommuteProvider
+		return board{}, commute.ErrCommuteProvider
 	}
-	response, err := client.client.Do(request)
+	response, err := c.client.Do(request)
 	if err != nil {
-		return huxleyBoard{}, commuteRequestError(err)
+		return board{}, commuteRequestError(err)
 	}
 	defer cleanup.Close(response.Body)
 	if response.StatusCode != http.StatusOK {
-		return huxleyBoard{}, commute.ErrCommuteProvider
+		return board{}, commute.ErrCommuteProvider
 	}
 	const maximumBodyBytes = 2 * 1024 * 1024
 	data, err := io.ReadAll(io.LimitReader(response.Body, maximumBodyBytes+1))
 	if err != nil {
-		return huxleyBoard{}, commuteRequestError(err)
+		return board{}, commuteRequestError(err)
 	}
-	var source huxleyBoard
+	var source board
 	if len(data) > maximumBodyBytes || json.Unmarshal(data, &source) != nil || source.GeneratedAt.IsZero() {
-		return huxleyBoard{}, commute.ErrCommuteProvider
+		return board{}, commute.ErrCommuteProvider
 	}
 	return source, nil
 }
 
-func (source huxleyTrain) train(destinationCode string) commute.Train {
+func (t train) train(destinationCode string) commute.Train {
 	train := commute.Train{
-		ServiceID: source.ServiceID, Operator: source.Operator,
-		Platform:           optionalCommuteText(source.Platform),
-		ScheduledDeparture: commuteClock(source.ScheduledDeparture),
-		ExpectedDeparture:  commuteEstimate(source.ExpectedDeparture, source.ScheduledDeparture),
-		CancellationReason: optionalCommuteText(source.CancellationReason),
-		DelayReason:        optionalCommuteText(source.DelayReason),
+		ServiceID: t.ServiceID, Operator: t.Operator,
+		Platform:           optionalCommuteText(t.Platform),
+		ScheduledDeparture: commuteClock(t.ScheduledDeparture),
+		ExpectedDeparture:  commuteEstimate(t.ExpectedDeparture, t.ScheduledDeparture),
+		CancellationReason: optionalCommuteText(t.CancellationReason),
+		DelayReason:        optionalCommuteText(t.DelayReason),
 	}
-	arrival, cancelledStop := source.arrival(destinationCode)
+	arrival, cancelledStop := t.arrival(destinationCode)
 	train.ScheduledArrival = commuteClock(arrival.Scheduled)
 	train.ExpectedArrival = commuteEstimate(arrival.Expected, arrival.Scheduled)
 	reported := func(status string) bool {
-		return strings.EqualFold(source.ExpectedDeparture, status) || strings.EqualFold(arrival.Expected, status)
+		return strings.EqualFold(t.ExpectedDeparture, status) || strings.EqualFold(arrival.Expected, status)
 	}
 	switch {
-	case source.IsCancelled || source.DestinationCancelled || cancelledStop || reported("Cancelled"):
+	case t.IsCancelled || t.DestinationCancelled || cancelledStop || reported("Cancelled"):
 		train.Status = "cancelled"
 		train.ExpectedDeparture, train.ExpectedArrival = nil, nil
 	case reported("Delayed") ||
@@ -170,8 +182,8 @@ func (source huxleyTrain) train(destinationCode string) commute.Train {
 
 // arrival returns the last call at the destination, and whether any call there
 // is cancelled.
-func (source huxleyTrain) arrival(destinationCode string) (arrival huxleyCallingPoint, cancelled bool) {
-	for _, group := range source.SubsequentCallingPoints {
+func (t train) arrival(destinationCode string) (arrival callingPoint, cancelled bool) {
+	for _, group := range t.SubsequentCallingPoints {
 		for _, point := range group.CallingPoint {
 			if point.Code == destinationCode {
 				arrival = point

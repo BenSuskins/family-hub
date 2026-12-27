@@ -20,8 +20,8 @@ type displayTestPrefs struct {
 	err   error
 }
 
-func (fake displayTestPrefs) Preferences(context.Context, string) (app.DisplayPreferences, error) {
-	return fake.value, fake.err
+func (d displayTestPrefs) Preferences(context.Context, string) (app.DisplayPreferences, error) {
+	return d.value, d.err
 }
 
 type displayTestZone struct{}

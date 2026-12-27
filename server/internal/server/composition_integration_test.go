@@ -70,11 +70,11 @@ type cancelableCalendarTransport struct {
 	stopOnce  sync.Once
 }
 
-func (transport *cancelableCalendarTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	transport.calls.Add(1)
-	transport.startOnce.Do(func() { close(transport.started) })
+func (c *cancelableCalendarTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	c.calls.Add(1)
+	c.startOnce.Do(func() { close(c.started) })
 	<-request.Context().Done()
-	transport.stopOnce.Do(func() { close(transport.stopped) })
+	c.stopOnce.Do(func() { close(c.stopped) })
 	return nil, request.Context().Err()
 }
 

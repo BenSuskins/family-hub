@@ -67,38 +67,38 @@ type Book struct {
 }
 
 // Normalize trims and checks a bill.
-func (bill Bill) Normalize() (Bill, error) {
-	bill.Name = strings.TrimSpace(bill.Name)
-	if bill.Name == "" || utf8.RuneCountInString(bill.Name) > maximumName {
+func (b Bill) Normalize() (Bill, error) {
+	b.Name = strings.TrimSpace(b.Name)
+	if b.Name == "" || utf8.RuneCountInString(b.Name) > maximumName {
 		return Bill{}, fmt.Errorf("%w: name must have 1 to %d characters", ErrInvalid, maximumName)
 	}
-	if !slices.Contains(Categories, bill.Category) {
+	if !slices.Contains(Categories, b.Category) {
 		return Bill{}, fmt.Errorf("%w: unknown category", ErrInvalid)
 	}
-	if bill.AmountPence <= 0 || bill.AmountPence > maximumPence {
+	if b.AmountPence <= 0 || b.AmountPence > maximumPence {
 		return Bill{}, fmt.Errorf("%w: amount must be between 1 and %d pence", ErrInvalid, maximumPence)
 	}
-	latest, err := bill.Period.latestDue()
+	latest, err := b.Period.latestDue()
 	if err != nil {
 		return Bill{}, err
 	}
-	if bill.Due < 0 || bill.Due > latest {
+	if b.Due < 0 || b.Due > latest {
 		return Bill{}, fmt.Errorf("%w: due must be between 0 and %d", ErrInvalid, latest)
 	}
-	return bill, nil
+	return b, nil
 }
 
 // Validate checks a person's pay. No pay is allowed.
-func (person Person) Validate() error {
-	if person.PayPence < 0 || person.PayPence > maximumPence {
+func (p Person) Validate() error {
+	if p.PayPence < 0 || p.PayPence > maximumPence {
 		return fmt.Errorf("%w: pay must be between 0 and %d pence", ErrInvalid, maximumPence)
 	}
-	_, err := person.Period.latestDue()
+	_, err := p.Period.latestDue()
 	return err
 }
 
-func (period Period) latestDue() (int, error) {
-	switch period {
+func (p Period) latestDue() (int, error) {
+	switch p {
 	case Monthly:
 		return 31, nil
 	case Yearly:
@@ -109,12 +109,12 @@ func (period Period) latestDue() (int, error) {
 }
 
 // HasPerson reports whether someone pays the household's bills.
-func (book Book) HasPerson(userID string) bool {
-	return slices.ContainsFunc(book.People, func(person Person) bool { return person.UserID == userID })
+func (b Book) HasPerson(userID string) bool {
+	return slices.ContainsFunc(b.People, func(person Person) bool { return person.UserID == userID })
 }
 
 // CheckSplit checks a split against the people in the book. Custom shares must name everyone and add up to 100.
-func (book Book) CheckSplit(split Split, shares map[string]int) error {
+func (b Book) CheckSplit(split Split, shares map[string]int) error {
 	switch split {
 	case Equal, ByIncome:
 		return nil
@@ -124,12 +124,12 @@ func (book Book) CheckSplit(split Split, shares map[string]int) error {
 	}
 	total := 0
 	for userID, share := range shares {
-		if share < 0 || !book.HasPerson(userID) {
+		if share < 0 || !b.HasPerson(userID) {
 			return fmt.Errorf("%w: shares must belong to people who pay the bills", ErrInvalid)
 		}
 		total += share
 	}
-	if len(shares) != len(book.People) || total != 100 {
+	if len(shares) != len(b.People) || total != 100 {
 		return fmt.Errorf("%w: shares must cover everyone and add up to 100", ErrInvalid)
 	}
 	return nil

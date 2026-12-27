@@ -11,14 +11,14 @@ import (
 
 type calendarFake struct{ events []commute.Event }
 
-func (calendar calendarFake) FetchForRange(context.Context, time.Time, time.Time) ([]commute.Event, error) {
-	return calendar.events, nil
+func (c calendarFake) FetchForRange(context.Context, time.Time, time.Time) ([]commute.Event, error) {
+	return c.events, nil
 }
 
 type drivingFake struct{ calls int }
 
-func (driving *drivingFake) DrivingSeconds(_ context.Context, _ commute.Home, _ string) (int, error) {
-	driving.calls++
+func (d *drivingFake) DrivingSeconds(_ context.Context, _ commute.Home, _ string) (int, error) {
+	d.calls++
 	return 600, nil
 }
 

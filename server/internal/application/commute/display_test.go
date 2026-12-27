@@ -14,22 +14,22 @@ type displayPreferencesFake struct {
 	err   error
 }
 
-func (fake displayPreferencesFake) Preferences(context.Context, string) (app.DisplayPreferences, error) {
-	return fake.value, fake.err
+func (d displayPreferencesFake) Preferences(context.Context, string) (app.DisplayPreferences, error) {
+	return d.value, d.err
 }
 
 type displayTimezoneFake struct{ result app.DisplayTimezone }
 
-func (fake displayTimezoneFake) Timezone(context.Context) app.DisplayTimezone { return fake.result }
+func (d displayTimezoneFake) Timezone(context.Context) app.DisplayTimezone { return d.result }
 
 type displayRailFake struct {
 	calls int
 	err   error
 }
 
-func (fake *displayRailFake) Fetch(context.Context, string, string, int) (app.DisplayBoard, error) {
-	fake.calls++
-	return app.DisplayBoard{}, fake.err
+func (d *displayRailFake) Fetch(context.Context, string, string, int) (app.DisplayBoard, error) {
+	d.calls++
+	return app.DisplayBoard{}, d.err
 }
 
 func TestDisplayCommuteStatusAndSchedule(t *testing.T) {
@@ -75,12 +75,12 @@ type displayPartialRail struct {
 	board app.DisplayBoard
 }
 
-func (fake *displayPartialRail) Fetch(context.Context, string, string, int) (app.DisplayBoard, error) {
-	fake.calls++
-	if fake.calls == 2 {
+func (d *displayPartialRail) Fetch(context.Context, string, string, int) (app.DisplayBoard, error) {
+	d.calls++
+	if d.calls == 2 {
 		return app.DisplayBoard{}, errors.New("offline")
 	}
-	return fake.board, nil
+	return d.board, nil
 }
 
 func TestDisplayCommutePartialAndDefensiveCopies(t *testing.T) {
@@ -104,14 +104,14 @@ type blockingDisplayRail struct {
 	release chan struct{}
 }
 
-func (fake *blockingDisplayRail) Fetch(ctx context.Context, _, _ string, _ int) (app.DisplayBoard, error) {
-	fake.calls++
-	if fake.calls == 1 {
+func (b *blockingDisplayRail) Fetch(ctx context.Context, _, _ string, _ int) (app.DisplayBoard, error) {
+	b.calls++
+	if b.calls == 1 {
 		return app.DisplayBoard{}, errors.New("first failed")
 	}
-	close(fake.entered)
+	close(b.entered)
 	select {
-	case <-fake.release:
+	case <-b.release:
 		return app.DisplayBoard{}, nil
 	case <-ctx.Done():
 		return app.DisplayBoard{}, ctx.Err()
@@ -164,10 +164,10 @@ type blockingFirstRail struct {
 	release chan struct{}
 }
 
-func (fake blockingFirstRail) Fetch(ctx context.Context, _, _ string, _ int) (app.DisplayBoard, error) {
-	close(fake.entered)
+func (b blockingFirstRail) Fetch(ctx context.Context, _, _ string, _ int) (app.DisplayBoard, error) {
+	close(b.entered)
 	select {
-	case <-fake.release:
+	case <-b.release:
 		return app.DisplayBoard{}, nil
 	case <-ctx.Done():
 		return app.DisplayBoard{}, ctx.Err()

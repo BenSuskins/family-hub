@@ -26,8 +26,8 @@ type SettingsStore interface {
 type Settings struct{ store SettingsStore }
 
 func NewSettings(store SettingsStore) *Settings { return &Settings{store: store} }
-func (service *Settings) List(ctx context.Context) ([]Display, error) {
-	items, err := service.store.List(ctx)
+func (s *Settings) List(ctx context.Context) ([]Display, error) {
+	items, err := s.store.List(ctx)
 	if items != nil {
 		copied := make([]Display, len(items))
 		for i, item := range items {
@@ -38,30 +38,30 @@ func (service *Settings) List(ctx context.Context) ([]Display, error) {
 	return items, err
 }
 
-func (service *Settings) FindByID(ctx context.Context, id string) (Display, error) {
-	item, err := service.store.FindByID(ctx, id)
+func (s *Settings) FindByID(ctx context.Context, id string) (Display, error) {
+	item, err := s.store.FindByID(ctx, id)
 	return copyDisplay(item), err
 }
 
-func (service *Settings) FindByTokenID(ctx context.Context, id string) (Display, error) {
-	item, err := service.store.FindByTokenID(ctx, id)
+func (s *Settings) FindByTokenID(ctx context.Context, id string) (Display, error) {
+	item, err := s.store.FindByTokenID(ctx, id)
 	return copyDisplay(item), err
 }
 
-func (service *Settings) UpdateSections(ctx context.Context, id string, sections []string) error {
-	return service.store.UpdateSections(ctx, id, copyStrings(sections))
+func (s *Settings) UpdateSections(ctx context.Context, id string, sections []string) error {
+	return s.store.UpdateSections(ctx, id, copyStrings(sections))
 }
 
-func (service *Settings) UpdateDetails(ctx context.Context, id, name string) error {
-	return service.store.UpdateDetails(ctx, id, name)
+func (s *Settings) UpdateDetails(ctx context.Context, id, name string) error {
+	return s.store.UpdateDetails(ctx, id, name)
 }
 
-func (service *Settings) UpdateCommutePreferences(ctx context.Context, id string, p CommutePreferences) error {
-	return service.store.UpdateCommutePreferences(ctx, id, copyPreferences(p))
+func (s *Settings) UpdateCommutePreferences(ctx context.Context, id string, p CommutePreferences) error {
+	return s.store.UpdateCommutePreferences(ctx, id, copyPreferences(p))
 }
 
-func (service *Settings) Revoke(ctx context.Context, id string) error {
-	return service.store.Revoke(ctx, id)
+func (s *Settings) Revoke(ctx context.Context, id string) error {
+	return s.store.Revoke(ctx, id)
 }
 
 func copyStrings(values []string) []string {

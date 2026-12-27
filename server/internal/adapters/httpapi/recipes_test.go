@@ -12,10 +12,10 @@ import (
 
 const testImage = "data:image/png;base64,iVBORw0KGgo="
 
-func (fixture apiFixture) addRecipe(t *testing.T, recipe recipeapp.SavedRecipe) recipeapp.SavedRecipe {
+func (a apiFixture) addRecipe(t *testing.T, recipe recipeapp.SavedRecipe) recipeapp.SavedRecipe {
 	t.Helper()
-	recipe.CreatedByUserID = fixture.user.ID
-	return assert.Must(fixture.recipes.Create(context.Background(), recipe))(t)
+	recipe.CreatedByUserID = a.user.ID
+	return assert.Must(a.recipes.Create(context.Background(), recipe))(t)
 }
 
 func getRecipeJSON(t *testing.T, seed recipeapp.SavedRecipe) recipeapp.SavedRecipe {

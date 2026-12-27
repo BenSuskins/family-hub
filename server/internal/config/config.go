@@ -63,7 +63,9 @@ func Load() (Config, error) {
 		}
 	}
 	if pushCount != 0 && pushCount != len(pushValues) {
-		return Config{}, fmt.Errorf("APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, and APNS_KEY_PATH must be configured together")
+		return Config{}, fmt.Errorf(
+			"APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, and APNS_KEY_PATH must be configured together",
+		)
 	}
 
 	if config.OIDCIssuer == "" {
@@ -100,6 +102,6 @@ func envOrDefault(key, defaultValue string) string {
 	return defaultValue
 }
 
-func (config Config) PushConfigured() bool {
-	return config.APNsKeyID != "" && config.APNsTeamID != "" && config.APNsTopic != "" && config.APNsKeyPath != ""
+func (c Config) PushConfigured() bool {
+	return c.APNsKeyID != "" && c.APNsTeamID != "" && c.APNsTopic != "" && c.APNsKeyPath != ""
 }

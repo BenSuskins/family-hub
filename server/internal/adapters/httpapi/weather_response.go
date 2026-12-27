@@ -36,7 +36,14 @@ func weatherHourResponseFor(hour weatherapp.Hour) weatherHourResponse {
 }
 
 func weatherResponseFor(forecast weatherapp.Forecast) weatherResponse {
-	response := weatherResponse{Status: forecast.Status, FetchedAt: forecast.FetchedAt, Current: weatherHourResponseFor(forecast.Current), High: forecast.High, Low: forecast.Low, Advice: forecast.Advice}
+	response := weatherResponse{
+		Status:    forecast.Status,
+		FetchedAt: forecast.FetchedAt,
+		Current:   weatherHourResponseFor(forecast.Current),
+		High:      forecast.High,
+		Low:       forecast.Low,
+		Advice:    forecast.Advice,
+	}
 	if forecast.Hours != nil {
 		response.Hours = make([]weatherHourResponse, len(forecast.Hours))
 		for index, hour := range forecast.Hours {

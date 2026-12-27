@@ -91,3 +91,11 @@ formatters:
   enable:
     - gofumpt
     - goimports
+    - golines
+  settings:
+    golines:
+      max-len: 120
+  exclusions:
+    # Table rows in tests read better on one line.
+    paths:
+      - _test\.go$

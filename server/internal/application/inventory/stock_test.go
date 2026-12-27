@@ -15,15 +15,15 @@ type stockFake struct {
 	before func()
 }
 
-func (fake *stockFake) ModifyStock(_ context.Context, _ string, change func(domain.Stock) (domain.Stock, error)) (domain.Item, error) {
-	fake.calls++
-	if fake.before != nil {
-		fake.before()
+func (s *stockFake) ModifyStock(_ context.Context, _ string, change func(domain.Stock) (domain.Stock, error)) (domain.Item, error) {
+	s.calls++
+	if s.before != nil {
+		s.before()
 	}
-	current := domain.RestoreLegacyStock(fake.item)
+	current := domain.RestoreLegacyStock(s.item)
 	updated, err := change(current)
 	if err == nil {
-		fake.item = updated.Snapshot()
+		s.item = updated.Snapshot()
 	}
 	return updated.Snapshot(), err
 }

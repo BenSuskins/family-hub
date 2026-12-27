@@ -13,20 +13,20 @@ type mealFake struct {
 	writeError, errorOnRead error
 }
 
-func (fake *mealFake) Upsert(_ context.Context, meal app.Meal) error {
-	fake.saved = meal
-	return fake.writeError
+func (m *mealFake) Upsert(_ context.Context, meal app.Meal) error {
+	m.saved = meal
+	return m.writeError
 }
 
-func (fake *mealFake) FindByDateAndType(context.Context, string, app.Type) (app.Meal, error) {
-	return fake.saved, fake.errorOnRead
+func (m *mealFake) FindByDateAndType(context.Context, string, app.Type) (app.Meal, error) {
+	return m.saved, m.errorOnRead
 }
 
-func (fake *mealFake) FindAll(context.Context, app.Filter) ([]app.Meal, error) {
+func (m *mealFake) FindAll(context.Context, app.Filter) ([]app.Meal, error) {
 	return nil, nil
 }
-func (fake *mealFake) Delete(context.Context, string, app.Type) error { return nil }
-func (fake *mealFake) ClearRecipeID(context.Context, string) error    { return nil }
+func (m *mealFake) Delete(context.Context, string, app.Type) error { return nil }
+func (m *mealFake) ClearRecipeID(context.Context, string) error    { return nil }
 func TestSaveDistinguishesWriteAndReadFailures(t *testing.T) {
 	store := &mealFake{}
 	service := app.New(store)

@@ -26,14 +26,14 @@ func TestOverdueWorkerUsesInjectedClock(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	service := choreapp.NewChoreService(choreapp.Dependencies{
+	service := choreapp.New(choreapp.Dependencies{
 		Chores: chores, Assignments: assignments, Users: users, Series: series,
 		ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: func() time.Time { return now }, Timezone: testutil.HouseholdTimezone,
 	})
-	if err := service.UpdateOverdueChores(context.Background()); err != nil {
+	if err := service.UpdateOverdue(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	items, err := chores.FindAll(context.Background(), choreapp.ChoreFilter{})
+	items, err := chores.FindAll(context.Background(), choreapp.Filter{})
 	if err != nil {
 		t.Fatal(err)
 	}

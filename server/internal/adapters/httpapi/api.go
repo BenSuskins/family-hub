@@ -15,6 +15,25 @@ import (
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 )
 
+// APIDependencies holds the operations that APIHandler exposes.
+type APIDependencies struct {
+	Users           *userapp.Service
+	Categories      *categoryapp.Service
+	CalendarView    *calendarapp.ViewService
+	Tokens          *identityapp.TokenAdministration
+	GeneralSettings *householdapp.Service
+	Dashboard       *dashboardapp.Service
+	Chores          *choreapp.Service
+	Meals           *mealapp.Service
+	Recipes         *recipeapp.Catalogue
+	Inventory       *inventoryapp.Service
+	Stock           *inventoryapp.StockService
+	RecipeExtractor *recipeapp.Service
+	Identity        *identityapp.Service
+	ClientID        string
+	OIDCIssuer      string
+}
+
 type APIHandler struct {
 	users            *userapp.Service
 	categories       *categoryapp.Service
@@ -22,7 +41,7 @@ type APIHandler struct {
 	tokens           *identityapp.TokenAdministration
 	generalSettings  *householdapp.Service
 	dashboard        *dashboardapp.Service
-	choreService     *choreapp.ChoreService
+	choreService     *choreapp.Service
 	mealService      *mealapp.Service
 	recipes          *recipeapp.Catalogue
 	inventoryService *inventoryapp.Service
@@ -33,45 +52,29 @@ type APIHandler struct {
 	oidcIssuer       string
 }
 
-func NewAPIHandler(
-	users *userapp.Service,
-	categories *categoryapp.Service,
-	calendarView *calendarapp.ViewService,
-	tokens *identityapp.TokenAdministration,
-	generalSettings *householdapp.Service,
-	choreService *choreapp.ChoreService,
-	mealService *mealapp.Service,
-	recipes *recipeapp.Catalogue,
-	inventoryService *inventoryapp.Service,
-	stockService *inventoryapp.StockService,
-	recipeExtractor *recipeapp.Service,
-	identity *identityapp.Service,
-	dashboard *dashboardapp.Service,
-	clientID string,
-	oidcIssuer string,
-) *APIHandler {
+func NewAPIHandler(dependencies APIDependencies) *APIHandler {
 	return &APIHandler{
-		users:            users,
-		categories:       categories,
-		calendarView:     calendarView,
-		tokens:           tokens,
-		generalSettings:  generalSettings,
-		choreService:     choreService,
-		mealService:      mealService,
-		recipes:          recipes,
-		inventoryService: inventoryService,
-		stockService:     stockService,
-		recipeExtractor:  recipeExtractor,
-		identity:         identity,
-		dashboard:        dashboard,
-		clientID:         clientID,
-		oidcIssuer:       oidcIssuer,
+		users:            dependencies.Users,
+		categories:       dependencies.Categories,
+		calendarView:     dependencies.CalendarView,
+		tokens:           dependencies.Tokens,
+		generalSettings:  dependencies.GeneralSettings,
+		dashboard:        dependencies.Dashboard,
+		choreService:     dependencies.Chores,
+		mealService:      dependencies.Meals,
+		recipes:          dependencies.Recipes,
+		inventoryService: dependencies.Inventory,
+		stockService:     dependencies.Stock,
+		recipeExtractor:  dependencies.RecipeExtractor,
+		identity:         dependencies.Identity,
+		clientID:         dependencies.ClientID,
+		oidcIssuer:       dependencies.OIDCIssuer,
 	}
 }
 
-func (handler *APIHandler) ClientConfig(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ClientConfig(writer http.ResponseWriter, request *http.Request) {
 	writeJSON(writer, http.StatusOK, map[string]string{
-		"clientID": handler.clientID,
-		"issuer":   handler.oidcIssuer,
+		"clientID": a.clientID,
+		"issuer":   a.oidcIssuer,
 	})
 }

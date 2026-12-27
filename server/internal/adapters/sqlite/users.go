@@ -12,19 +12,19 @@ import (
 	"github.com/google/uuid"
 )
 
-type SQLiteUserRepository struct {
+type UserRepository struct {
 	database queryConnection
 }
 
-func NewUserRepository(database *sql.DB) *SQLiteUserRepository {
-	return &SQLiteUserRepository{database: database}
+func NewUserRepository(database *sql.DB) *UserRepository {
+	return &UserRepository{database: database}
 }
 
 const userColumns = "id, oidc_subject, email, name, avatar_url, role, created_at, updated_at, onboarded_at"
 
-func (repository *SQLiteUserRepository) Find(ctx context.Context, id string) (userapp.User, error) {
+func (u *UserRepository) Find(ctx context.Context, id string) (userapp.User, error) {
 	var user userapp.User
-	err := repository.database.QueryRowContext(ctx,
+	err := u.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s FROM users WHERE id = ?", userColumns), id,
 	).Scan(scanUserFields(&user)...)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -36,9 +36,9 @@ func (repository *SQLiteUserRepository) Find(ctx context.Context, id string) (us
 	return user, nil
 }
 
-func (repository *SQLiteUserRepository) FindByOIDCSubject(ctx context.Context, subject string) (userapp.User, error) {
+func (u *UserRepository) FindByOIDCSubject(ctx context.Context, subject string) (userapp.User, error) {
 	var user userapp.User
-	err := repository.database.QueryRowContext(ctx,
+	err := u.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s FROM users WHERE oidc_subject = ?", userColumns), subject,
 	).Scan(scanUserFields(&user)...)
 	if err != nil {
@@ -47,8 +47,8 @@ func (repository *SQLiteUserRepository) FindByOIDCSubject(ctx context.Context, s
 	return user, nil
 }
 
-func (repository *SQLiteUserRepository) List(ctx context.Context) ([]userapp.User, error) {
-	rows, err := repository.database.QueryContext(ctx,
+func (u *UserRepository) List(ctx context.Context) ([]userapp.User, error) {
+	rows, err := u.database.QueryContext(ctx,
 		fmt.Sprintf("SELECT %s FROM users ORDER BY name, id", userColumns),
 	)
 	if err != nil {
@@ -75,8 +75,8 @@ func scanUserFields(user *userapp.User) []any {
 	}
 }
 
-func (repository *SQLiteUserRepository) FindCandidateIDs(ctx context.Context) ([]string, error) {
-	users, err := repository.List(ctx)
+func (u *UserRepository) FindCandidateIDs(ctx context.Context) ([]string, error) {
+	users, err := u.List(ctx)
 	if users == nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (repository *SQLiteUserRepository) FindCandidateIDs(ctx context.Context) ([
 	return ids, err
 }
 
-func (repository *SQLiteUserRepository) Create(ctx context.Context, user userapp.User) (userapp.User, error) {
+func (u *UserRepository) Create(ctx context.Context, user userapp.User) (userapp.User, error) {
 	if user.ID == "" {
 		user.ID = uuid.New().String()
 	}
@@ -95,9 +95,17 @@ func (repository *SQLiteUserRepository) Create(ctx context.Context, user userapp
 	user.CreatedAt = now
 	user.UpdatedAt = now
 
-	_, err := repository.database.ExecContext(ctx,
+	_, err := u.database.ExecContext(
+		ctx,
 		"INSERT INTO users (id, oidc_subject, email, name, avatar_url, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		user.ID, user.OIDCSubject, user.Email, user.Name, user.AvatarURL, user.Role, user.CreatedAt, user.UpdatedAt,
+		user.ID,
+		user.OIDCSubject,
+		user.Email,
+		user.Name,
+		user.AvatarURL,
+		user.Role,
+		user.CreatedAt,
+		user.UpdatedAt,
 	)
 	if err != nil {
 		return userapp.User{}, fmt.Errorf("creating user: %w", err)
@@ -105,8 +113,8 @@ func (repository *SQLiteUserRepository) Create(ctx context.Context, user userapp
 	return user, nil
 }
 
-func (repository *SQLiteUserRepository) SetRole(ctx context.Context, id string, role userapp.Role) error {
-	_, err := repository.database.ExecContext(ctx,
+func (u *UserRepository) SetRole(ctx context.Context, id string, role userapp.Role) error {
+	_, err := u.database.ExecContext(ctx,
 		"UPDATE users SET role = ?, updated_at = ? WHERE id = ?",
 		role, time.Now(), id,
 	)
@@ -116,9 +124,9 @@ func (repository *SQLiteUserRepository) SetRole(ctx context.Context, id string, 
 	return nil
 }
 
-func (repository *SQLiteUserRepository) FindAvatarData(ctx context.Context, userID string) (string, error) {
+func (u *UserRepository) FindAvatarData(ctx context.Context, userID string) (string, error) {
 	var avatarData string
-	err := repository.database.QueryRowContext(ctx,
+	err := u.database.QueryRowContext(ctx,
 		"SELECT avatar_data FROM users WHERE id = ?", userID,
 	).Scan(&avatarData)
 	if err != nil {
@@ -127,9 +135,9 @@ func (repository *SQLiteUserRepository) FindAvatarData(ctx context.Context, user
 	return avatarData, nil
 }
 
-func (repository *SQLiteUserRepository) SetAvatar(ctx context.Context, userID string, dataURI string) error {
+func (u *UserRepository) SetAvatar(ctx context.Context, userID string, dataURI string) error {
 	avatarURL := "/avatar/" + userID
-	_, err := repository.database.ExecContext(ctx,
+	_, err := u.database.ExecContext(ctx,
 		"UPDATE users SET avatar_data = ?, avatar_url = ?, updated_at = ? WHERE id = ?",
 		dataURI, avatarURL, time.Now(), userID,
 	)
@@ -139,8 +147,8 @@ func (repository *SQLiteUserRepository) SetAvatar(ctx context.Context, userID st
 	return nil
 }
 
-func (repository *SQLiteUserRepository) ClearAvatar(ctx context.Context, userID string) error {
-	_, err := repository.database.ExecContext(ctx,
+func (u *UserRepository) ClearAvatar(ctx context.Context, userID string) error {
+	_, err := u.database.ExecContext(ctx,
 		"UPDATE users SET avatar_data = '', avatar_url = '', updated_at = ? WHERE id = ?",
 		time.Now(), userID,
 	)
@@ -150,9 +158,9 @@ func (repository *SQLiteUserRepository) ClearAvatar(ctx context.Context, userID 
 	return nil
 }
 
-func (repository *SQLiteUserRepository) Count(ctx context.Context) (int, error) {
+func (u *UserRepository) Count(ctx context.Context) (int, error) {
 	var count int
-	err := repository.database.QueryRowContext(ctx, "SELECT COUNT(*) FROM users").Scan(&count)
+	err := u.database.QueryRowContext(ctx, "SELECT COUNT(*) FROM users").Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("counting users: %w", err)
 	}

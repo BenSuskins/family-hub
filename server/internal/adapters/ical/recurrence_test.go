@@ -25,7 +25,7 @@ func parseFeed(t *testing.T, start, end string, events ...string) []calendarapp.
 		feed.WriteString("BEGIN:VEVENT\nUID:event\nSUMMARY:Event\n" + event + "\nEND:VEVENT\n")
 	}
 	feed.WriteString("END:VCALENDAR\n")
-	parsed, err := NewICalAdapter(nil).Parse(strings.ReplaceAll(feed.String(), "\n", "\r\n"), "feed", "teal", period[0], period[1])
+	parsed, err := NewFeed(nil).Parse(strings.ReplaceAll(feed.String(), "\n", "\r\n"), "feed", "teal", period[0], period[1])
 	if err != nil {
 		t.Fatal(err)
 	}

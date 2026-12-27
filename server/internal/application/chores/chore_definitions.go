@@ -10,7 +10,7 @@ import (
 
 var ErrDefinitionNotFound = errors.New("chore definition not found")
 
-type ChoreDefinition struct {
+type Definition struct {
 	ID          string
 	Chore       Chore
 	CurrentTask *Chore
@@ -18,14 +18,14 @@ type ChoreDefinition struct {
 	DeletedAt   *time.Time
 }
 
-func (service *ChoreService) Definitions(ctx context.Context, includeInactive bool) ([]ChoreDefinition, error) {
-	definitions, err := service.seriesRepo.FindAll(ctx)
+func (s *Service) Definitions(ctx context.Context, includeInactive bool) ([]Definition, error) {
+	definitions, err := s.seriesRepo.FindAll(ctx)
 	if err != nil {
 		return nil, err
 	}
-	result := []ChoreDefinition{}
+	result := []Definition{}
 	for _, definition := range definitions {
-		detail, err := service.Definition(ctx, definition.ID)
+		detail, err := s.Definition(ctx, definition.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -36,21 +36,35 @@ func (service *ChoreService) Definitions(ctx context.Context, includeInactive bo
 	return result, nil
 }
 
-func (service *ChoreService) Definition(ctx context.Context, identifier string) (ChoreDefinition, error) {
-	definition, err := service.seriesRepo.FindByID(ctx, identifier)
+func (s *Service) Definition(ctx context.Context, identifier string) (Definition, error) {
+	definition, err := s.seriesRepo.FindByID(ctx, identifier)
 	if err != nil {
-		return ChoreDefinition{}, err
+		return Definition{}, err
 	}
 	if definition == nil {
-		return ChoreDefinition{}, ErrDefinitionNotFound
+		return Definition{}, ErrDefinitionNotFound
 	}
-	task := Chore{ID: identifier, Name: definition.Name, Description: definition.Description, CreatedByUserID: definition.CreatedByUserID, SeriesID: &identifier, EligibleAssignees: definition.EligibleAssignees, Status: choredomain.StatusPending}
+	task := Chore{
+		ID:                identifier,
+		Name:              definition.Name,
+		Description:       definition.Description,
+		CreatedByUserID:   definition.CreatedByUserID,
+		SeriesID:          &identifier,
+		EligibleAssignees: definition.EligibleAssignees,
+		Status:            choredomain.StatusPending,
+	}
 	task = applySeriesRule(task, definition)
-	result := ChoreDefinition{ID: identifier, Chore: task, DeletedAt: definition.DeletedAt}
+	result := Definition{ID: identifier, Chore: task, DeletedAt: definition.DeletedAt}
 	if definition.DeletedAt != nil {
 		return result, nil
 	}
-	tasks, err := service.choreRepo.FindAll(ctx, ChoreFilter{SeriesID: &identifier, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+	tasks, err := s.choreRepo.FindAll(
+		ctx,
+		Filter{
+			SeriesID: &identifier,
+			Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue},
+		},
+	)
 	if err != nil {
 		return result, err
 	}

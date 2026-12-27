@@ -36,15 +36,19 @@ type UpkeepReminderService struct {
 	sender  MessageSender
 }
 
-func NewUpkeepReminderService(config UpkeepConfig, devices ReminderDevices, sender MessageSender) *UpkeepReminderService {
+func NewUpkeepReminderService(
+	config UpkeepConfig,
+	devices ReminderDevices,
+	sender MessageSender,
+) *UpkeepReminderService {
 	return &UpkeepReminderService{config: config, devices: devices, sender: sender}
 }
 
-func (service *UpkeepReminderService) Check(ctx context.Context, now time.Time) error {
-	if service.sender == nil {
+func (u *UpkeepReminderService) Check(ctx context.Context, now time.Time) error {
+	if u.sender == nil {
 		return nil
 	}
-	location, err := service.config.HouseholdLocation(ctx)
+	location, err := u.config.HouseholdLocation(ctx)
 	if err != nil {
 		return err
 	}
@@ -54,7 +58,7 @@ func (service *UpkeepReminderService) Check(ctx context.Context, now time.Time) 
 	if now.Before(scheduled) || !now.Before(expires) {
 		return nil
 	}
-	schedule, err := service.config.UpkeepSchedule(ctx)
+	schedule, err := u.config.UpkeepSchedule(ctx)
 	if err != nil || !schedule.Enabled {
 		return err
 	}
@@ -62,16 +66,22 @@ func (service *UpkeepReminderService) Check(ctx context.Context, now time.Time) 
 	if !due {
 		return nil
 	}
-	devices, err := service.devices.Devices(ctx)
+	devices, err := u.devices.Devices(ctx)
 	if err != nil {
 		return err
 	}
-	return deliverToDevices(ctx, service.devices, devices, reminderSlot{index: upkeepReminderSlot, now: now, local: local}, func(device Device, identifier string) error {
-		if err := service.sender.SendMessage(ctx, device, message, identifier, expires); err != nil {
-			return fmt.Errorf("upkeep reminder delivery %s: %w", identifier, err)
-		}
-		return nil
-	})
+	return deliverToDevices(
+		ctx,
+		u.devices,
+		devices,
+		reminderSlot{index: upkeepReminderSlot, now: now, local: local},
+		func(device Device, identifier string) error {
+			if err := u.sender.SendMessage(ctx, device, message, identifier, expires); err != nil {
+				return fmt.Errorf("upkeep reminder delivery %s: %w", identifier, err)
+			}
+			return nil
+		},
+	)
 }
 
 func upkeepMessage(schedule UpkeepSchedule, today time.Time) (PushMessage, bool) {
@@ -95,5 +105,10 @@ func upkeepMessage(schedule UpkeepSchedule, today time.Time) (PushMessage, bool)
 		}
 		body += strings.Join(names, ", ") + " due on " + reminderDate.Format("Mon 2 Jan") + "."
 	}
-	return PushMessage{Title: "Home upkeep", Body: body, URL: "familyhub://upkeep", ThreadID: "upkeep-reminders"}, body != ""
+	return PushMessage{
+		Title:    "Home upkeep",
+		Body:     body,
+		URL:      "familyhub://upkeep",
+		ThreadID: "upkeep-reminders",
+	}, body != ""
 }

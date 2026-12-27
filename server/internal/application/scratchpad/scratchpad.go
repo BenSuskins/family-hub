@@ -13,18 +13,18 @@ type Store interface {
 type Service struct{ store Store }
 
 func New(store Store) *Service { return &Service{store: store} }
-func (service *Service) Get(ctx context.Context) (domain.Snapshot, error) {
-	result, err := service.store.Get(ctx)
+func (s *Service) Get(ctx context.Context) (domain.Snapshot, error) {
+	result, err := s.store.Get(ctx)
 	result.Strokes = copyStrokes(result.Strokes)
 	return result, err
 }
 
-func (service *Service) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
+func (s *Service) Save(ctx context.Context, strokes []domain.Stroke, userID string) (domain.Snapshot, error) {
 	drawing, err := domain.NewDrawing(strokes)
 	if err != nil {
 		return domain.Snapshot{}, err
 	}
-	result, err := service.store.Save(ctx, drawing.Strokes(), userID)
+	result, err := s.store.Save(ctx, drawing.Strokes(), userID)
 	result.Strokes = copyStrokes(result.Strokes)
 	return result, err
 }

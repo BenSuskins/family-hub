@@ -14,13 +14,17 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (handler *APIHandler) ExchangeToken(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ExchangeToken(writer http.ResponseWriter, request *http.Request) {
 	authHeader := request.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
 		writeJSONError(writer, http.StatusUnauthorized, "missing bearer token")
 		return
 	}
-	result, err := handler.identity.Exchange(request.Context(), strings.TrimPrefix(authHeader, "Bearer "), request.URL.Query().Get("client"))
+	result, err := a.identity.Exchange(
+		request.Context(),
+		strings.TrimPrefix(authHeader, "Bearer "),
+		request.URL.Query().Get("client"),
+	)
 	if err != nil {
 		switch {
 		case errors.Is(err, identityapp.ErrInvalidToken):
@@ -46,18 +50,22 @@ func (handler *APIHandler) ExchangeToken(writer http.ResponseWriter, request *ht
 		}
 		return
 	}
-	writeJSON(writer, http.StatusOK, map[string]interface{}{"token": result.Token, "user": mapIdentityUser(result.User)})
+	writeJSON(
+		writer,
+		http.StatusOK,
+		map[string]interface{}{"token": result.Token, "user": mapIdentityUser(result.User)},
+	)
 }
 
-func (handler *APIHandler) Me(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) Me(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	user := middleware.GetUser(ctx)
+	user := middleware.User(ctx)
 	writeJSON(writer, http.StatusOK, user)
 }
 
-func (handler *APIHandler) ListUsers(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ListUsers(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	users, err := handler.users.List(ctx)
+	users, err := a.users.List(ctx)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load users", err)
 		return
@@ -65,9 +73,9 @@ func (handler *APIHandler) ListUsers(writer http.ResponseWriter, request *http.R
 	writeJSON(writer, http.StatusOK, mapUsers(users))
 }
 
-func (handler *APIHandler) GetUser(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) GetUser(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	user, err := handler.users.Find(ctx, chi.URLParam(request, "id"))
+	user, err := a.users.Find(ctx, chi.URLParam(request, "id"))
 	if err != nil {
 		writeJSONError(writer, http.StatusNotFound, "user not found")
 		return
@@ -75,9 +83,9 @@ func (handler *APIHandler) GetUser(writer http.ResponseWriter, request *http.Req
 	writeJSON(writer, http.StatusOK, mapUser(user))
 }
 
-func (handler *APIHandler) ListCategories(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ListCategories(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	categories, err := handler.categories.List(ctx)
+	categories, err := a.categories.List(ctx)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load categories", err)
 		return
@@ -85,9 +93,9 @@ func (handler *APIHandler) ListCategories(writer http.ResponseWriter, request *h
 	writeJSON(writer, http.StatusOK, mapCategories(categories))
 }
 
-func (handler *APIHandler) CreateToken(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) CreateToken(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	user := middleware.GetUser(ctx)
+	user := middleware.User(ctx)
 
 	var name string
 	if ct := request.Header.Get("Content-Type"); strings.Contains(ct, "application/json") {
@@ -106,7 +114,7 @@ func (handler *APIHandler) CreateToken(writer http.ResponseWriter, request *http
 		return
 	}
 
-	created, err := handler.tokens.Create(ctx, name, user.ID)
+	created, err := a.tokens.Create(ctx, name, user.ID)
 	if err != nil {
 		message := "failed to create token"
 		if errors.Is(err, identityapp.ErrGenerateToken) {
@@ -115,14 +123,18 @@ func (handler *APIHandler) CreateToken(writer http.ResponseWriter, request *http
 		writeAPIError(writer, request, http.StatusInternalServerError, message, err)
 		return
 	}
-	writeJSON(writer, http.StatusCreated, map[string]interface{}{"id": created.ID, "name": created.Name, "token": created.Token})
+	writeJSON(
+		writer,
+		http.StatusCreated,
+		map[string]interface{}{"id": created.ID, "name": created.Name, "token": created.Token},
+	)
 }
 
-func (handler *APIHandler) DeleteToken(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) DeleteToken(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	id := chi.URLParam(request, "id")
 
-	if err := handler.tokens.Delete(ctx, id); err != nil {
+	if err := a.tokens.Delete(ctx, id); err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete token", err)
 		return
 	}
@@ -130,9 +142,9 @@ func (handler *APIHandler) DeleteToken(writer http.ResponseWriter, request *http
 	writer.WriteHeader(http.StatusOK)
 }
 
-func (handler *APIHandler) UploadAvatar(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) UploadAvatar(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	user := middleware.GetUser(ctx)
+	user := middleware.User(ctx)
 
 	request.Body = http.MaxBytesReader(writer, request.Body, maxAvatarBytes+64*1024)
 	if err := request.ParseMultipartForm(maxAvatarBytes + 1024); err != nil {
@@ -151,7 +163,7 @@ func (handler *APIHandler) UploadAvatar(writer http.ResponseWriter, request *htt
 	}
 
 	dataURI := encodeDataURI(contentType, imageBytes)
-	updated, err := handler.users.SaveAvatar(ctx, user.ID, dataURI)
+	updated, err := a.users.SaveAvatar(ctx, user.ID, dataURI)
 	if err != nil {
 		if errors.Is(err, userapp.ErrReload) {
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to reload user", err)
@@ -163,11 +175,11 @@ func (handler *APIHandler) UploadAvatar(writer http.ResponseWriter, request *htt
 	writeJSON(writer, http.StatusOK, mapUser(updated))
 }
 
-func (handler *APIHandler) DeleteAvatar(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) DeleteAvatar(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	user := middleware.GetUser(ctx)
+	user := middleware.User(ctx)
 
-	if err := handler.users.RemoveAvatar(ctx, user.ID); err != nil {
+	if err := a.users.RemoveAvatar(ctx, user.ID); err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to remove avatar", err)
 		return
 	}
@@ -175,11 +187,11 @@ func (handler *APIHandler) DeleteAvatar(writer http.ResponseWriter, request *htt
 	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) PromoteUser(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) PromoteUser(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	userID := chi.URLParam(request, "id")
 
-	updated, err := handler.users.ChangeRole(ctx, userID, userapp.RoleAdmin)
+	updated, err := a.users.ChangeRole(ctx, userID, userapp.RoleAdmin)
 	if err != nil {
 		if errors.Is(err, userapp.ErrReload) {
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to reload user", err)
@@ -191,11 +203,11 @@ func (handler *APIHandler) PromoteUser(writer http.ResponseWriter, request *http
 	writeJSON(writer, http.StatusOK, mapUser(updated))
 }
 
-func (handler *APIHandler) DemoteUser(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) DemoteUser(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	userID := chi.URLParam(request, "id")
 
-	updated, err := handler.users.ChangeRole(ctx, userID, userapp.RoleMember)
+	updated, err := a.users.ChangeRole(ctx, userID, userapp.RoleMember)
 	if err != nil {
 		if errors.Is(err, userapp.ErrReload) {
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to reload user", err)
@@ -207,9 +219,9 @@ func (handler *APIHandler) DemoteUser(writer http.ResponseWriter, request *http.
 	writeJSON(writer, http.StatusOK, mapUser(updated))
 }
 
-func (handler *APIHandler) GetSettings(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) GetSettings(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	settings, err := handler.generalSettings.GeneralSettings(ctx)
+	settings, err := a.generalSettings.GeneralSettings(ctx)
 	if err != nil {
 		message := "failed to load family name setting"
 		if errors.Is(err, householdapp.ErrMealWeekSetting) {
@@ -218,10 +230,14 @@ func (handler *APIHandler) GetSettings(writer http.ResponseWriter, request *http
 		writeAPIError(writer, request, http.StatusInternalServerError, message, err)
 		return
 	}
-	writeJSON(writer, http.StatusOK, map[string]string{"meal_week_start": settings.MealWeekStart, "family_name": settings.FamilyName})
+	writeJSON(
+		writer,
+		http.StatusOK,
+		map[string]string{"meal_week_start": settings.MealWeekStart, "family_name": settings.FamilyName},
+	)
 }
 
-func (handler *APIHandler) PatchSettings(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) PatchSettings(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 
 	var body map[string]json.RawMessage
@@ -232,7 +248,11 @@ func (handler *APIHandler) PatchSettings(writer http.ResponseWriter, request *ht
 	for _, key := range []string{householdapp.FamilyNameKey, householdapp.MealWeekStartKey} {
 		if raw, supplied := body[key]; supplied {
 			var value string
-			if err := json.Unmarshal(raw, &value); err != nil || value == "" || (key == householdapp.MealWeekStartKey && !householdapp.ValidMealWeekStart(value)) {
+			if err := json.Unmarshal(
+				raw,
+				&value,
+			); err != nil || value == "" ||
+				(key == householdapp.MealWeekStartKey && !householdapp.ValidMealWeekStart(value)) {
 				writeJSONError(writer, http.StatusBadRequest, "invalid "+key)
 				return
 			}
@@ -243,7 +263,7 @@ func (handler *APIHandler) PatchSettings(writer http.ResponseWriter, request *ht
 		writeJSONError(writer, http.StatusBadRequest, "at least one setting is required")
 		return
 	}
-	if err := handler.generalSettings.UpdateGeneralSettings(ctx, updates); err != nil {
+	if err := a.generalSettings.UpdateGeneralSettings(ctx, updates); err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to update settings", err)
 		return
 	}
@@ -251,9 +271,9 @@ func (handler *APIHandler) PatchSettings(writer http.ResponseWriter, request *ht
 	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) CreateCategory(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) CreateCategory(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	user := middleware.GetUser(ctx)
+	user := middleware.User(ctx)
 
 	var body struct {
 		Name string `json:"name"`
@@ -266,7 +286,7 @@ func (handler *APIHandler) CreateCategory(writer http.ResponseWriter, request *h
 		return
 	}
 
-	created, err := handler.categories.Create(ctx, body.Name, user.ID)
+	created, err := a.categories.Create(ctx, body.Name, user.ID)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to create category", err)
 		return
@@ -274,7 +294,7 @@ func (handler *APIHandler) CreateCategory(writer http.ResponseWriter, request *h
 	writeJSON(writer, http.StatusCreated, mapCategory(created))
 }
 
-func (handler *APIHandler) UpdateCategory(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) UpdateCategory(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	categoryID := chi.URLParam(request, "id")
 
@@ -289,7 +309,7 @@ func (handler *APIHandler) UpdateCategory(writer http.ResponseWriter, request *h
 		return
 	}
 
-	category, err := handler.categories.Update(ctx, categoryID, body.Name)
+	category, err := a.categories.Update(ctx, categoryID, body.Name)
 	if err != nil {
 		message := "failed to update category"
 		if errors.Is(err, categoryapp.ErrReload) {
@@ -301,20 +321,20 @@ func (handler *APIHandler) UpdateCategory(writer http.ResponseWriter, request *h
 	writeJSON(writer, http.StatusOK, mapCategory(category))
 }
 
-func (handler *APIHandler) DeleteCategory(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) DeleteCategory(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	categoryID := chi.URLParam(request, "id")
 
-	if err := handler.categories.Delete(ctx, categoryID); err != nil {
+	if err := a.categories.Delete(ctx, categoryID); err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete category", err)
 		return
 	}
 	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *APIHandler) ListTokens(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) ListTokens(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	tokens, err := handler.tokens.List(ctx)
+	tokens, err := a.tokens.List(ctx)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load tokens", err)
 		return

@@ -28,16 +28,25 @@ func NewChoreReminderHandler(service *notifications.ReminderManagement, pushAvai
 	return &ChoreReminderHandler{service: service, pushAvailable: pushAvailable}
 }
 
-func (handler *ChoreReminderHandler) Settings(writer http.ResponseWriter, request *http.Request) {
-	settings, err := handler.service.Settings(request.Context())
+func (c *ChoreReminderHandler) Settings(writer http.ResponseWriter, request *http.Request) {
+	settings, err := c.service.Settings(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, 500, "failed to load chore reminders", err)
 		return
 	}
-	writeJSON(writer, 200, choreRemindersResponse{Enabled: settings.Enabled, Times: settings.Times, Timezone: settings.Timezone, PushAvailable: handler.pushAvailable})
+	writeJSON(
+		writer,
+		200,
+		choreRemindersResponse{
+			Enabled:       settings.Enabled,
+			Times:         settings.Times,
+			Timezone:      settings.Timezone,
+			PushAvailable: c.pushAvailable,
+		},
+	)
 }
 
-func (handler *ChoreReminderHandler) Update(writer http.ResponseWriter, request *http.Request) {
+func (c *ChoreReminderHandler) Update(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Enabled bool     `json:"enabled"`
 		Times   []string `json:"times"`
@@ -56,18 +65,18 @@ func (handler *ChoreReminderHandler) Update(writer http.ResponseWriter, request 
 			return
 		}
 	}
-	if body.Enabled && !handler.pushAvailable {
+	if body.Enabled && !c.pushAvailable {
 		writeJSONError(writer, 503, "push notifications are not configured on the server")
 		return
 	}
-	if err := handler.service.SaveSettings(request.Context(), body.Enabled, body.Times); err != nil {
+	if err := c.service.SaveSettings(request.Context(), body.Enabled, body.Times); err != nil {
 		writeAPIError(writer, request, 500, "failed to save chore reminders", err)
 		return
 	}
-	handler.Settings(writer, request)
+	c.Settings(writer, request)
 }
 
-func (handler *ChoreReminderHandler) Register(writer http.ResponseWriter, request *http.Request) {
+func (c *ChoreReminderHandler) Register(writer http.ResponseWriter, request *http.Request) {
 	var input struct {
 		ID          string `json:"id"`
 		Token       string `json:"token"`
@@ -76,19 +85,25 @@ func (handler *ChoreReminderHandler) Register(writer http.ResponseWriter, reques
 	if !decodeJSONBody(writer, request, &input) {
 		return
 	}
-	device := notifications.Device{ID: chi.URLParam(request, "id"), UserID: middleware.GetUser(request.Context()).ID, Token: input.Token, Environment: input.Environment}
+	device := notifications.Device{
+		ID:          chi.URLParam(request, "id"),
+		UserID:      middleware.User(request.Context()).ID,
+		Token:       input.Token,
+		Environment: input.Environment,
+	}
 	var bearer *string
 	if authorization := request.Header.Get("Authorization"); strings.HasPrefix(authorization, "Bearer ") {
 		value := strings.TrimPrefix(authorization, "Bearer ")
 		bearer = &value
 	}
 	token, err := hex.DecodeString(device.Token)
-	if len(device.ID) == 0 || len(device.ID) > 128 || err != nil || len(token) < 16 || len(token) > 256 || (device.Environment != "sandbox" && device.Environment != "production") {
+	if len(device.ID) == 0 || len(device.ID) > 128 || err != nil || len(token) < 16 || len(token) > 256 ||
+		(device.Environment != "sandbox" && device.Environment != "production") {
 		writeJSONError(writer, 400, "valid device identifier, hexadecimal token, and push environment required")
 		return
 	}
 	device.Token = hex.EncodeToString(token)
-	if err := handler.service.Register(request.Context(), device, bearer); err != nil {
+	if err := c.service.Register(request.Context(), device, bearer); err != nil {
 		if errors.Is(err, notifications.ErrDeviceOwnership) {
 			writeJSONError(writer, 409, "device is registered to another user")
 			return
@@ -100,8 +115,12 @@ func (handler *ChoreReminderHandler) Register(writer http.ResponseWriter, reques
 	writer.WriteHeader(http.StatusNoContent)
 }
 
-func (handler *ChoreReminderHandler) Remove(writer http.ResponseWriter, request *http.Request) {
-	if err := handler.service.Remove(request.Context(), chi.URLParam(request, "id"), middleware.GetUser(request.Context()).ID); err != nil {
+func (c *ChoreReminderHandler) Remove(writer http.ResponseWriter, request *http.Request) {
+	if err := c.service.Remove(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		middleware.User(request.Context()).ID,
+	); err != nil {
 		writeAPIError(writer, request, 500, "failed to remove notification device", err)
 		return
 	}

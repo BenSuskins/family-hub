@@ -15,7 +15,7 @@ func TestBinScheduleAdapterReadsLegacyValuesWithoutRewriting(t *testing.T) {
 	if err := settings.Set(ctx, binScheduleSetting, legacy); err != nil {
 		t.Fatal(err)
 	}
-	schedule, err := NewBinScheduleAdapter(settings).Load(ctx)
+	schedule, err := NewBinSchedule(settings).Load(ctx)
 	if err != nil || !schedule.Enabled || schedule.UploadedAt != "legacy" || schedule.Collections == nil || len(schedule.Collections) != 0 {
 		t.Fatalf("load %+v, %v", schedule, err)
 	}
@@ -26,7 +26,7 @@ func TestBinScheduleAdapterReadsLegacyValuesWithoutRewriting(t *testing.T) {
 	if err := settings.Set(ctx, binScheduleSetting, "{"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewBinScheduleAdapter(settings).Load(ctx); err == nil {
+	if _, err := NewBinSchedule(settings).Load(ctx); err == nil {
 		t.Fatal("invalid stored JSON accepted")
 	}
 }

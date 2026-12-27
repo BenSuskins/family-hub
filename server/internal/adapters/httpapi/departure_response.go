@@ -26,7 +26,15 @@ func departureResponseFor(value commuteapp.Departures) departuresResponse {
 	if value.Items != nil {
 		result.Items = make([]departureResponse, len(value.Items))
 		for index, item := range value.Items {
-			result.Items[index] = departureResponse{item.EventID, item.Title, item.Destination, item.StartTime, item.LeaveAt, item.DrivingSeconds, item.FetchedAt}
+			result.Items[index] = departureResponse{
+				item.EventID,
+				item.Title,
+				item.Destination,
+				item.StartTime,
+				item.LeaveAt,
+				item.DrivingSeconds,
+				item.FetchedAt,
+			}
 		}
 	}
 	return result

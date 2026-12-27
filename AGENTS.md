@@ -185,7 +185,8 @@ Image and database backup routes return binary data on success.
 CI fails on any lint violation. Fix the code rather than disabling the rule.
 
 - Go: `cd server && golangci-lint run ./...` (v2.16.0, rules in
-  `server/.golangci.yml`). Tests follow the same rules.
+  `server/.golangci.yml`). Tests follow the same rules, except
+  the 120-character line limit. `golangci-lint fmt ./...` fixes the formatting.
 - Swift: `cd ios && swiftlint lint --strict` (0.65.1, rules in
   `ios/.swiftlint.yml`). Do not pass `--config`: test folders have their own
   `.swiftlint.yml`, which allows force unwrapping.

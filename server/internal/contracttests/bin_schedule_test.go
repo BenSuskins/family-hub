@@ -14,27 +14,27 @@ import (
 
 type binScheduleFake struct{ schedule bins.Schedule }
 
-func (fake *binScheduleFake) Load(ctx context.Context) (bins.Schedule, error) {
+func (b *binScheduleFake) Load(ctx context.Context) (bins.Schedule, error) {
 	if err := ctx.Err(); err != nil {
 		return bins.Schedule{}, err
 	}
-	result := fake.schedule
-	result.Collections = append([]bins.Collection{}, fake.schedule.Collections...)
+	result := b.schedule
+	result.Collections = append([]bins.Collection{}, b.schedule.Collections...)
 	return result, nil
 }
 
-func (fake *binScheduleFake) Save(ctx context.Context, schedule bins.Schedule) error {
+func (b *binScheduleFake) Save(ctx context.Context, schedule bins.Schedule) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	fake.schedule = schedule
-	fake.schedule.Collections = append([]bins.Collection(nil), schedule.Collections...)
+	b.schedule = schedule
+	b.schedule.Collections = append([]bins.Collection(nil), schedule.Collections...)
 	return nil
 }
 
 func TestBinScheduleStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) bins.Store{"fake": func(*testing.T) bins.Store { return &binScheduleFake{} }, "sqlite": func(t *testing.T) bins.Store {
-		return storedsettings.NewBinScheduleAdapter(sqlite.NewSettingsRepository(testutil.NewTestDatabase(t)))
+		return storedsettings.NewBinSchedule(sqlite.NewSettingsRepository(testutil.NewTestDatabase(t)))
 	}}
 	for name, factory := range factories {
 		t.Run(name, func(t *testing.T) { checkBinScheduleStoreContract(t, factory) })

@@ -11,8 +11,8 @@ import (
 
 type recipeTestTransport func(*http.Request) (*http.Response, error)
 
-func (transport recipeTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	return transport(request)
+func (r recipeTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return r(request)
 }
 
 func TestRecipeExtractorUsesInjectedClient(t *testing.T) {
@@ -21,7 +21,7 @@ func TestRecipeExtractorUsesInjectedClient(t *testing.T) {
 		requested = request.URL.String()
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`<html><script type="application/ld+json">{"@type":"Recipe","name":"Soup"}</script></html>`)), Header: make(http.Header), Request: request}, nil
 	})}
-	extractor := NewRecipeExtractor(client)
+	extractor := NewExtractor(client)
 	page, _, err := extractor.Load(context.Background(), "https://example.com/recipe")
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestRecipeExtractorUsesInjectedClient(t *testing.T) {
 }
 
 func TestRecipeExtractorDefaultClientIsSafe(t *testing.T) {
-	extractor := NewRecipeExtractor(nil)
+	extractor := NewExtractor(nil)
 	if extractor.client == nil || extractor.client.Timeout != 15*time.Second || extractor.client.CheckRedirect == nil {
 		t.Fatal("expected safe client with 15 second timeout and redirect guard")
 	}

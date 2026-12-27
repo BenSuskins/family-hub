@@ -14,8 +14,8 @@ type displayPerson struct {
 	Name string `json:"name"`
 }
 
-func (handler *APIHandler) ListDisplayPeople(writer http.ResponseWriter, request *http.Request) {
-	users, err := handler.users.List(request.Context())
+func (a *APIHandler) ListDisplayPeople(writer http.ResponseWriter, request *http.Request) {
+	users, err := a.users.List(request.Context())
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "could not load household members", err)
 		return
@@ -27,7 +27,7 @@ func (handler *APIHandler) ListDisplayPeople(writer http.ResponseWriter, request
 	writeJSON(writer, http.StatusOK, people)
 }
 
-func (handler *APIHandler) CompleteDisplayChore(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) CompleteDisplayChore(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		UserID string `json:"userID"`
 	}
@@ -38,17 +38,17 @@ func (handler *APIHandler) CompleteDisplayChore(writer http.ResponseWriter, requ
 		writeJSONError(writer, http.StatusBadRequest, "a household member is required")
 		return
 	}
-	if _, err := handler.users.Find(request.Context(), body.UserID); errors.Is(err, userapp.ErrNotFound) {
+	if _, err := a.users.Find(request.Context(), body.UserID); errors.Is(err, userapp.ErrNotFound) {
 		writeJSONError(writer, http.StatusBadRequest, "choose a current household member")
 		return
 	} else if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "could not verify household member", err)
 		return
 	}
-	handler.completeChore(writer, request, body.UserID)
+	a.completeChore(writer, request, body.UserID)
 }
 
-func (handler *APIHandler) SaveDisplayMeal(writer http.ResponseWriter, request *http.Request) {
+func (a *APIHandler) SaveDisplayMeal(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
 		Date     string `json:"date"`
 		MealType string `json:"mealType"`
@@ -70,5 +70,5 @@ func (handler *APIHandler) SaveDisplayMeal(writer http.ResponseWriter, request *
 		writeJSONError(writer, http.StatusBadRequest, "mealType must be breakfast, lunch, or dinner")
 		return
 	}
-	handler.saveMeal(writer, request, meal)
+	a.saveMeal(writer, request, meal)
 }

@@ -15,14 +15,14 @@ import (
 )
 
 func TestChoreOverdueClockContract(t *testing.T) {
-	factories := map[string]func(*testing.T) (app.ChoreRepository, string){
-		"sqlite": func(t *testing.T) (app.ChoreRepository, string) {
+	factories := map[string]func(*testing.T) (app.Repository, string){
+		"sqlite": func(t *testing.T) (app.Repository, string) {
 			db := testutil.NewTestDatabase(t)
 			user, err := sqlite.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "clock", Email: "clock@example.com", Name: "Clock", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			return sqlite.NewChoreRepository(db), user.ID
 		},
-		"fake": func(t *testing.T) (app.ChoreRepository, string) {
+		"fake": func(t *testing.T) (app.Repository, string) {
 			user := userapp.User{ID: "clock", Name: "Clock"}
 			return chorefakes.New([]userapp.User{user}), user.ID
 		},
@@ -40,7 +40,7 @@ func TestChoreOverdueClockContract(t *testing.T) {
 			}{{"past", &past}, {"future", &future}} {
 				assert.Must(store.Create(ctx, app.Chore{Name: entry.name, CreatedByUserID: userID, DueDate: entry.due, Status: choredomain.StatusPending}))(t)
 			}
-			items, err := store.FindOverdueChores(ctx, now)
+			items, err := store.FindOverdue(ctx, now)
 			assert.NoError(t, err)
 			if len(items) != 1 || items[0].Name != "past" {
 				t.Fatalf("overdue = %+v", items)

@@ -22,7 +22,7 @@ import (
 func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	settings := sqlite.NewSettingsRepository(database)
-	handler := NewBinCollectionsHandler(bins.New(storedsettings.NewBinScheduleAdapter(settings), ical.BinCalendarParser{}, true, time.Now))
+	handler := NewBinCollectionsHandler(bins.New(storedsettings.NewBinSchedule(settings), ical.BinCalendarParser{}, true, time.Now))
 	router := binCollectionsRouter(handler, userapp.User{ID: "admin", Role: userapp.RoleAdmin})
 	request := binScheduleUploadRequest(t, "route.ics", testBinScheduleICS)
 	recorder := httptest.NewRecorder()
@@ -30,7 +30,7 @@ func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", recorder.Code, recorder.Body.String())
 	}
-	schedule, err := storedsettings.NewBinScheduleAdapter(settings).Load(context.Background())
+	schedule, err := storedsettings.NewBinSchedule(settings).Load(context.Background())
 	if err != nil || len(schedule.Collections) != 1 || schedule.Collections[0].Name != "Food caddy" {
 		t.Fatalf("unexpected uploaded schedule: %+v, %v", schedule, err)
 	}
@@ -40,7 +40,7 @@ func TestBinScheduleUploadReplacesScheduleOnlyAfterValidation(t *testing.T) {
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("expected invalid upload 400, got %d", recorder.Code)
 	}
-	schedule, err = storedsettings.NewBinScheduleAdapter(settings).Load(context.Background())
+	schedule, err = storedsettings.NewBinSchedule(settings).Load(context.Background())
 	if err != nil || len(schedule.Collections) != 1 || schedule.Collections[0].Name != "Food caddy" {
 		t.Fatalf("invalid upload replaced the saved schedule: %+v, %v", schedule, err)
 	}

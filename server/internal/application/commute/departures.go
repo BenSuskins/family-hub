@@ -27,29 +27,37 @@ func NewDepartureService(calendar DepartureCalendar, driving DrivingProvider, no
 	return &DepartureService{calendar: calendar, driving: driving, now: now}
 }
 
-func (service *DepartureService) Departures(ctx context.Context, home Home) (Departures, error) {
+func (d *DepartureService) Departures(ctx context.Context, home Home) (Departures, error) {
 	result := Departures{Status: "ok", Items: []Departure{}}
 	location, err := time.LoadLocation(home.Timezone)
 	if err != nil {
 		return result, errors.New("invalid household timezone")
 	}
-	now := service.now()
+	now := d.now()
 	local := now.In(location)
 	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, location)
 	end := start.AddDate(0, 0, 1)
-	events, err := service.calendar.FetchForRange(ctx, start, end)
+	events, err := d.calendar.FetchForRange(ctx, start, end)
 	if err != nil {
 		return result, errors.New("calendar unavailable")
 	}
-	return service.Estimate(ctx, home, now, end, events)
+	return d.Estimate(ctx, home, now, end, events)
 }
 
-func (service *DepartureService) Estimate(ctx context.Context, home Home, now, end time.Time, events []Event) (Departures, error) {
+func (d *DepartureService) Estimate(
+	ctx context.Context,
+	home Home,
+	now, end time.Time,
+	events []Event,
+) (Departures, error) {
 	result := Departures{Status: "ok", Items: []Departure{}}
 	counts := departureEvaluationCounts{calendarEvents: len(events)}
 	defer counts.log()
 	events = append([]Event(nil), events...)
-	sort.SliceStable(events, func(first, second int) bool { return events[first].StartTime.Before(events[second].StartTime) })
+	sort.SliceStable(
+		events,
+		func(first, second int) bool { return events[first].StartTime.Before(events[second].StartTime) },
+	)
 	for _, event := range events {
 		if err := ctx.Err(); err != nil {
 			return Departures{}, err
@@ -57,7 +65,7 @@ func (service *DepartureService) Estimate(ctx context.Context, home Home, now, e
 		if counts.skip(event, now, end) {
 			continue
 		}
-		seconds, err := service.driving.DrivingSeconds(ctx, home, event.Location)
+		seconds, err := d.driving.DrivingSeconds(ctx, home, event.Location)
 		if errors.Is(err, ErrUnresolvedDestination) {
 			counts.skippedUnresolvedDestination++
 			continue
@@ -66,7 +74,17 @@ func (service *DepartureService) Estimate(ctx context.Context, home Home, now, e
 			counts.routeFailures++
 			return Departures{}, err
 		}
-		departure := Departure{EventID: event.ID, Title: event.Title, Destination: event.Location, StartTime: event.StartTime, DrivingSeconds: seconds, FetchedAt: now, LeaveAt: event.StartTime.Add(-time.Duration(seconds)*time.Second - time.Duration(home.ArrivalMarginMinutes)*time.Minute)}
+		departure := Departure{
+			EventID:        event.ID,
+			Title:          event.Title,
+			Destination:    event.Location,
+			StartTime:      event.StartTime,
+			DrivingSeconds: seconds,
+			FetchedAt:      now,
+			LeaveAt: event.StartTime.Add(
+				-time.Duration(seconds)*time.Second - time.Duration(home.ArrivalMarginMinutes)*time.Minute,
+			),
+		}
 		result.Items = append(result.Items, departure)
 		counts.estimates++
 		if result.SelectedEventID == nil {
@@ -77,36 +95,36 @@ func (service *DepartureService) Estimate(ctx context.Context, home Home, now, e
 	return result, nil
 }
 
-func (counts *departureEvaluationCounts) skip(event Event, now, end time.Time) bool {
+func (d *departureEvaluationCounts) skip(event Event, now, end time.Time) bool {
 	reason := destinationSkipReason(event.Location)
 	switch {
 	case event.AllDay:
-		counts.skippedAllDay++
+		d.skippedAllDay++
 	case !event.StartTime.After(now):
-		counts.skippedStarted++
+		d.skippedStarted++
 	case !event.StartTime.Before(end):
-		counts.skippedOutsideToday++
+		d.skippedOutsideToday++
 	case reason == "missing_location":
-		counts.skippedMissingLocation++
+		d.skippedMissingLocation++
 	case reason == "online_location":
-		counts.skippedOnlineLocation++
+		d.skippedOnlineLocation++
 	default:
 		return false
 	}
 	return true
 }
 
-func (counts *departureEvaluationCounts) log() {
+func (d *departureEvaluationCounts) log() {
 	slog.Info("departure estimates evaluated",
-		"calendar_events", counts.calendarEvents,
-		"estimates", counts.estimates,
-		"skipped_all_day", counts.skippedAllDay,
-		"skipped_started", counts.skippedStarted,
-		"skipped_outside_today", counts.skippedOutsideToday,
-		"skipped_missing_location", counts.skippedMissingLocation,
-		"skipped_online_location", counts.skippedOnlineLocation,
-		"skipped_unresolved_destination", counts.skippedUnresolvedDestination,
-		"route_failures", counts.routeFailures,
+		"calendar_events", d.calendarEvents,
+		"estimates", d.estimates,
+		"skipped_all_day", d.skippedAllDay,
+		"skipped_started", d.skippedStarted,
+		"skipped_outside_today", d.skippedOutsideToday,
+		"skipped_missing_location", d.skippedMissingLocation,
+		"skipped_online_location", d.skippedOnlineLocation,
+		"skipped_unresolved_destination", d.skippedUnresolvedDestination,
+		"route_failures", d.routeFailures,
 	)
 }
 

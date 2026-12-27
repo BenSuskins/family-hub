@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -38,6 +39,13 @@ type dependencyLabels struct {
 type dependencyContextKey struct{}
 
 // RoutePattern returns the matched route template without request-specific path values.
+// LogFailure logs a problem with the request it belongs to and the status that was sent.
+// Details are pairs of keys and values, as in slog.
+func LogFailure(request *http.Request, status int, message string, details ...any) {
+	fields := []any{"method", request.Method, "route", RoutePattern(request), "status", status}
+	slog.Error(message, append(fields, details...)...)
+}
+
 func RoutePattern(request *http.Request) string {
 	if routeContext := chi.RouteContext(request.Context()); routeContext != nil && routeContext.RoutePattern() != "" {
 		return routeContext.RoutePattern()
@@ -59,11 +67,11 @@ func NewHTTPMetrics() *HTTPMetrics {
 	}
 }
 
-func (metrics *HTTPMetrics) Middleware(next http.Handler) http.Handler {
+func (h *HTTPMetrics) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		started := time.Now()
 		response := chimiddleware.NewWrapResponseWriter(writer, request.ProtoMajor)
-		request = request.WithContext(context.WithValue(request.Context(), dependencyContextKey{}, metrics))
+		request = request.WithContext(context.WithValue(request.Context(), dependencyContextKey{}, h))
 		next.ServeHTTP(response, request)
 
 		route := RoutePattern(request)
@@ -71,7 +79,7 @@ func (metrics *HTTPMetrics) Middleware(next http.Handler) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
-		metrics.observe(requestLabels{
+		h.observe(requestLabels{
 			method: metricMethod(request.Method),
 			route:  route,
 			status: status,
@@ -90,20 +98,20 @@ func RecordDependencyFailure(request *http.Request, dependency string) {
 	metrics.dependencyFailures[dependencyLabels{dependency: dependency, route: route}]++
 }
 
-func (metrics *HTTPMetrics) ServeHTTP(writer http.ResponseWriter, _ *http.Request) {
+func (h *HTTPMetrics) ServeHTTP(writer http.ResponseWriter, _ *http.Request) {
 	writer.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	writer.Header().Set("Cache-Control", "no-store")
-	metrics.writePrometheus(writer)
+	h.writePrometheus(writer)
 }
 
-func (metrics *HTTPMetrics) observe(labels requestLabels, duration float64) {
-	metrics.mutex.Lock()
-	defer metrics.mutex.Unlock()
+func (h *HTTPMetrics) observe(labels requestLabels, duration float64) {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
 
-	series := metrics.series[labels]
+	series := h.series[labels]
 	if series == nil {
 		series = &requestSeries{buckets: make([]uint64, len(durationBuckets))}
-		metrics.series[labels] = series
+		h.series[labels] = series
 	}
 	series.count++
 	series.sum += duration
@@ -114,23 +122,33 @@ func (metrics *HTTPMetrics) observe(labels requestLabels, duration float64) {
 	}
 }
 
-func (metrics *HTTPMetrics) writePrometheus(writer http.ResponseWriter) {
-	metrics.mutex.RLock()
-	labels := make([]requestLabels, 0, len(metrics.series))
-	seriesByLabels := make(map[requestLabels]requestSeries, len(metrics.series))
-	for key := range metrics.series {
-		labels = append(labels, key)
-		series := metrics.series[key]
-		seriesByLabels[key] = requestSeries{count: series.count, sum: series.sum, buckets: append([]uint64(nil), series.buckets...)}
-	}
-	dependencyLabelsList := make([]dependencyLabels, 0, len(metrics.dependencyFailures))
-	dependencyFailures := make(map[dependencyLabels]uint64, len(metrics.dependencyFailures))
-	for key, count := range metrics.dependencyFailures {
-		dependencyLabelsList = append(dependencyLabelsList, key)
-		dependencyFailures[key] = count
-	}
-	metrics.mutex.RUnlock()
+func (h *HTTPMetrics) writePrometheus(writer http.ResponseWriter) {
+	labels, seriesByLabels := h.requests()
+	dependencies, failures := h.failures()
 
+	var body bytes.Buffer
+	writeRequestCounts(&body, labels, seriesByLabels)
+	writeRequestDurations(&body, labels, seriesByLabels)
+	writeDependencyFailures(&body, dependencies, failures)
+	httpresponse.Write(writer, body.Bytes())
+}
+
+// requests returns a copy of the recorded series and their labels in order.
+func (h *HTTPMetrics) requests() ([]requestLabels, map[requestLabels]requestSeries) {
+	h.mutex.RLock()
+	defer h.mutex.RUnlock()
+
+	labels := make([]requestLabels, 0, len(h.series))
+	seriesByLabels := make(map[requestLabels]requestSeries, len(h.series))
+	for key := range h.series {
+		labels = append(labels, key)
+		series := h.series[key]
+		seriesByLabels[key] = requestSeries{
+			count:   series.count,
+			sum:     series.sum,
+			buckets: append([]uint64(nil), series.buckets...),
+		}
+	}
 	sort.Slice(labels, func(left, right int) bool {
 		if labels[left].route != labels[right].route {
 			return labels[left].route < labels[right].route
@@ -140,44 +158,113 @@ func (metrics *HTTPMetrics) writePrometheus(writer http.ResponseWriter) {
 		}
 		return labels[left].status < labels[right].status
 	})
-	sort.Slice(dependencyLabelsList, func(left, right int) bool {
-		if dependencyLabelsList[left].dependency != dependencyLabelsList[right].dependency {
-			return dependencyLabelsList[left].dependency < dependencyLabelsList[right].dependency
-		}
-		return dependencyLabelsList[left].route < dependencyLabelsList[right].route
-	})
+	return labels, seriesByLabels
+}
 
-	var body bytes.Buffer
-	fmt.Fprintln(&body, "# HELP familyhub_http_requests_total Total HTTP requests handled by the Family Hub API.")
-	fmt.Fprintln(&body, "# TYPE familyhub_http_requests_total counter")
+func (h *HTTPMetrics) failures() ([]dependencyLabels, map[dependencyLabels]uint64) {
+	h.mutex.RLock()
+	defer h.mutex.RUnlock()
+
+	labels := make([]dependencyLabels, 0, len(h.dependencyFailures))
+	failures := make(map[dependencyLabels]uint64, len(h.dependencyFailures))
+	for key, count := range h.dependencyFailures {
+		labels = append(labels, key)
+		failures[key] = count
+	}
+	sort.Slice(labels, func(left, right int) bool {
+		if labels[left].dependency != labels[right].dependency {
+			return labels[left].dependency < labels[right].dependency
+		}
+		return labels[left].route < labels[right].route
+	})
+	return labels, failures
+}
+
+func writeRequestCounts(body *bytes.Buffer, labels []requestLabels, seriesByLabels map[requestLabels]requestSeries) {
+	fmt.Fprintln(body, "# HELP familyhub_http_requests_total Total HTTP requests handled by the Family Hub API.")
+	fmt.Fprintln(body, "# TYPE familyhub_http_requests_total counter")
 	for _, key := range labels {
 		series := seriesByLabels[key]
-		fmt.Fprintf(&body, "familyhub_http_requests_total{method=%q,route=%q,status=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
+		fmt.Fprintf(
+			body,
+			"familyhub_http_requests_total{method=%q,route=%q,status=%q} %d\n",
+			key.method,
+			key.route,
+			strconv.Itoa(key.status),
+			series.count,
+		)
 	}
+}
 
-	fmt.Fprintln(&body, "# HELP familyhub_http_request_duration_seconds HTTP request duration in seconds.")
-	fmt.Fprintln(&body, "# TYPE familyhub_http_request_duration_seconds histogram")
+func writeRequestDurations(body *bytes.Buffer, labels []requestLabels, seriesByLabels map[requestLabels]requestSeries) {
+	fmt.Fprintln(body, "# HELP familyhub_http_request_duration_seconds HTTP request duration in seconds.")
+	fmt.Fprintln(body, "# TYPE familyhub_http_request_duration_seconds histogram")
 	for _, key := range labels {
 		series := seriesByLabels[key]
 		for index, bound := range durationBuckets {
-			fmt.Fprintf(&body, "familyhub_http_request_duration_seconds_bucket{method=%q,route=%q,status=%q,le=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), strconv.FormatFloat(bound, 'f', -1, 64), series.buckets[index])
+			fmt.Fprintf(
+				body,
+				"familyhub_http_request_duration_seconds_bucket{method=%q,route=%q,status=%q,le=%q} %d\n",
+				key.method,
+				key.route,
+				strconv.Itoa(key.status),
+				strconv.FormatFloat(bound, 'f', -1, 64),
+				series.buckets[index],
+			)
 		}
-		fmt.Fprintf(&body, "familyhub_http_request_duration_seconds_bucket{method=%q,route=%q,status=%q,le=\"+Inf\"} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
-		fmt.Fprintf(&body, "familyhub_http_request_duration_seconds_sum{method=%q,route=%q,status=%q} %s\n", key.method, key.route, strconv.Itoa(key.status), strconv.FormatFloat(series.sum, 'f', -1, 64))
-		fmt.Fprintf(&body, "familyhub_http_request_duration_seconds_count{method=%q,route=%q,status=%q} %d\n", key.method, key.route, strconv.Itoa(key.status), series.count)
+		fmt.Fprintf(
+			body,
+			"familyhub_http_request_duration_seconds_bucket{method=%q,route=%q,status=%q,le=\"+Inf\"} %d\n",
+			key.method,
+			key.route,
+			strconv.Itoa(key.status),
+			series.count,
+		)
+		fmt.Fprintf(
+			body,
+			"familyhub_http_request_duration_seconds_sum{method=%q,route=%q,status=%q} %s\n",
+			key.method,
+			key.route,
+			strconv.Itoa(key.status),
+			strconv.FormatFloat(series.sum, 'f', -1, 64),
+		)
+		fmt.Fprintf(
+			body,
+			"familyhub_http_request_duration_seconds_count{method=%q,route=%q,status=%q} %d\n",
+			key.method,
+			key.route,
+			strconv.Itoa(key.status),
+			series.count,
+		)
 	}
+}
 
-	fmt.Fprintln(&body, "# HELP familyhub_dependency_failures_total Total failed calls to optional upstream dependencies.")
-	fmt.Fprintln(&body, "# TYPE familyhub_dependency_failures_total counter")
-	for _, key := range dependencyLabelsList {
-		fmt.Fprintf(&body, "familyhub_dependency_failures_total{dependency=%q,route=%q} %d\n", key.dependency, key.route, dependencyFailures[key])
+func writeDependencyFailures(body *bytes.Buffer, labels []dependencyLabels, failures map[dependencyLabels]uint64) {
+	fmt.Fprintln(
+		body,
+		"# HELP familyhub_dependency_failures_total Total failed calls to optional upstream dependencies.",
+	)
+	fmt.Fprintln(body, "# TYPE familyhub_dependency_failures_total counter")
+	for _, key := range labels {
+		fmt.Fprintf(
+			body,
+			"familyhub_dependency_failures_total{dependency=%q,route=%q} %d\n",
+			key.dependency,
+			key.route,
+			failures[key],
+		)
 	}
-	httpresponse.Write(writer, body.Bytes())
 }
 
 func metricMethod(method string) string {
 	switch strings.ToUpper(method) {
-	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions:
+	case http.MethodGet,
+		http.MethodHead,
+		http.MethodPost,
+		http.MethodPut,
+		http.MethodPatch,
+		http.MethodDelete,
+		http.MethodOptions:
 		return strings.ToUpper(method)
 	default:
 		return "OTHER"

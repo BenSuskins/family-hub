@@ -22,7 +22,7 @@ func NewDrawing(strokes []Stroke) (Drawing, error) {
 	}
 	return Drawing{strokes: CopyStrokes(strokes)}, nil
 }
-func (drawing Drawing) Strokes() []Stroke { return CopyStrokes(drawing.strokes) }
+func (d Drawing) Strokes() []Stroke { return CopyStrokes(d.strokes) }
 func CopyStrokes(strokes []Stroke) []Stroke {
 	if strokes == nil {
 		return nil

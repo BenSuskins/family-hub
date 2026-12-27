@@ -17,9 +17,9 @@ type contractPage struct {
 	complete bool
 }
 
-func (page contractPage) Structured() (recipeapp.Recipe, bool) { return page.recipe, page.complete }
-func (contractPage) Video() (recipeapp.Recipe, bool)           { return recipeapp.Recipe{}, false }
-func (contractPage) Metadata() recipeapp.Metadata              { return recipeapp.Metadata{} }
+func (c contractPage) Structured() (recipeapp.Recipe, bool) { return c.recipe, c.complete }
+func (contractPage) Video() (recipeapp.Recipe, bool)        { return recipeapp.Recipe{}, false }
+func (contractPage) Metadata() recipeapp.Metadata           { return recipeapp.Metadata{} }
 
 type contractRecipeSource struct{}
 
@@ -61,7 +61,7 @@ func TestRecipeImportProviderContract(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	real := NewRecipeExtractorForTest(server.Client()).WithOEmbedProvider(hostOf(server.URL), server.URL+"/oembed")
+	real := NewExtractorForTest(server.Client()).WithOEmbedProvider(hostOf(server.URL), server.URL+"/oembed")
 	fake := contractRecipeSource{}
 	for name, service := range map[string]*recipeapp.Service{"http": recipeapp.New(real, real), "fake": recipeapp.New(fake, fake)} {
 		t.Run(name, func(t *testing.T) {

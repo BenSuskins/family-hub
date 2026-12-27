@@ -17,22 +17,22 @@ type binHandlerStore struct {
 	loadErr, saveErr error
 }
 
-func (store *binHandlerStore) Load(context.Context) (bins.Schedule, error) {
-	return store.schedule, store.loadErr
+func (b *binHandlerStore) Load(context.Context) (bins.Schedule, error) {
+	return b.schedule, b.loadErr
 }
 
-func (store *binHandlerStore) Save(_ context.Context, schedule bins.Schedule) error {
-	if store.saveErr != nil {
-		return store.saveErr
+func (b *binHandlerStore) Save(_ context.Context, schedule bins.Schedule) error {
+	if b.saveErr != nil {
+		return b.saveErr
 	}
-	store.schedule = schedule
+	b.schedule = schedule
 	return nil
 }
 
 type binHandlerParser struct{ err error }
 
-func (parser binHandlerParser) Parse(string, time.Time) ([]bins.Collection, error) {
-	return []bins.Collection{{Date: "2099-01-01", Type: "food_caddy", Name: "Food caddy"}}, parser.err
+func (b binHandlerParser) Parse(string, time.Time) ([]bins.Collection, error) {
+	return []bins.Collection{{Date: "2099-01-01", Type: "food_caddy", Name: "Food caddy"}}, b.err
 }
 
 func TestBinUploadFailureResponses(t *testing.T) {

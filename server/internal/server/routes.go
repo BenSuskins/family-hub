@@ -30,14 +30,19 @@ type endpoints struct {
 	upkeep         *httpapi.UpkeepHandler
 	profiles       *httpapi.ProfileHandler
 	images         *httpapi.ImageHandler
-	calendars      *httpapi.CalendarSubscriptionsAPIHandler
+	calendars      *httpapi.CalendarSubscriptionsHandler
 	scratchpad     *httpapi.ScratchpadHandler
 	displayCommute *httpapi.DisplayCommuteHandler
 	displays       *httpapi.DisplayPairingHandler
 	commute        *httpapi.CommuteHandler
 }
 
-func newRouter(cfg config.Config, authenticator middleware.Authenticator, users middleware.Users, endpoints endpoints) *chi.Mux {
+func newRouter(
+	cfg config.Config,
+	authenticator middleware.Authenticator,
+	users middleware.Users,
+	endpoints endpoints,
+) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.ClientAddress(cfg.TrustedProxies))
 	router.Use(chimiddleware.Logger)
@@ -93,164 +98,164 @@ func newRouter(cfg config.Config, authenticator middleware.Authenticator, users 
 	return router
 }
 
-func (endpoints endpoints) householdRoutes(routes chi.Router) {
-	routes.Get("/avatar/{userID}", endpoints.profiles.Serve)
-	routes.Get("/api/home-info", endpoints.household.HomeInfo)
-	routes.Get("/api/weather", endpoints.household.Weather)
-	routes.Get("/api/departures", endpoints.household.Departures)
-	endpoints.household.RegisterShopping(routes)
-	routes.Get("/api/me", endpoints.api.Me)
-	routes.Post("/api/profile/avatar", endpoints.api.UploadAvatar)
-	routes.Delete("/api/profile/avatar", endpoints.api.DeleteAvatar)
-	routes.Get("/api/scratchpad", endpoints.scratchpad.Get)
-	routes.Put("/api/scratchpad", endpoints.scratchpad.Save)
-	routes.Get("/api/settings", endpoints.api.GetSettings)
-	routes.Get("/api/chore-reminders", endpoints.reminders.Settings)
-	routes.Get("/api/bin-collections", endpoints.bins.Get)
-	routes.Put("/api/notification-devices/{id}", endpoints.reminders.Register)
-	routes.Delete("/api/notification-devices/{id}", endpoints.reminders.Remove)
-	routes.Get("/api/users", endpoints.api.ListUsers)
-	routes.Get("/api/users/{id}", endpoints.api.GetUser)
-	routes.Get("/api/categories", endpoints.api.ListCategories)
-	routes.Get("/api/dashboard", endpoints.api.DashboardStats)
-	routes.Get("/api/commute/trains/from/{origin}/to/{destination}", endpoints.commute.ListTrains)
-	routes.Get("/api/calendar", endpoints.api.ListCalendar)
+func (e endpoints) householdRoutes(routes chi.Router) {
+	routes.Get("/avatar/{userID}", e.profiles.Serve)
+	routes.Get("/api/home-info", e.household.HomeInfo)
+	routes.Get("/api/weather", e.household.Weather)
+	routes.Get("/api/departures", e.household.Departures)
+	e.household.RegisterShopping(routes)
+	routes.Get("/api/me", e.api.Me)
+	routes.Post("/api/profile/avatar", e.api.UploadAvatar)
+	routes.Delete("/api/profile/avatar", e.api.DeleteAvatar)
+	routes.Get("/api/scratchpad", e.scratchpad.Get)
+	routes.Put("/api/scratchpad", e.scratchpad.Save)
+	routes.Get("/api/settings", e.api.GetSettings)
+	routes.Get("/api/chore-reminders", e.reminders.Settings)
+	routes.Get("/api/bin-collections", e.bins.Get)
+	routes.Put("/api/notification-devices/{id}", e.reminders.Register)
+	routes.Delete("/api/notification-devices/{id}", e.reminders.Remove)
+	routes.Get("/api/users", e.api.ListUsers)
+	routes.Get("/api/users/{id}", e.api.GetUser)
+	routes.Get("/api/categories", e.api.ListCategories)
+	routes.Get("/api/dashboard", e.api.DashboardStats)
+	routes.Get("/api/commute/trains/from/{origin}/to/{destination}", e.commute.ListTrains)
+	routes.Get("/api/calendar", e.api.ListCalendar)
 }
 
-func (endpoints endpoints) choreRoutes(routes chi.Router) {
-	routes.Get("/api/chore-definitions", endpoints.api.ListChoreDefinitions)
-	routes.Post("/api/chore-definitions", endpoints.api.CreateChoreDefinition)
-	routes.Get("/api/chore-definitions/{id}", endpoints.api.GetChoreDefinition)
-	routes.Put("/api/chore-definitions/{id}", endpoints.api.UpdateChoreDefinition)
-	routes.Delete("/api/chore-definitions/{id}", endpoints.api.DeleteChoreDefinition)
-	routes.Get("/api/chore-history", endpoints.api.ChoreHistory)
-	routes.Post("/api/chores/{id}/skip", endpoints.api.SkipChore)
-	routes.Get("/api/chores", endpoints.api.ListChores)
-	routes.Post("/api/chores", endpoints.api.CreateChore)
-	routes.Get("/api/chores/{id}", endpoints.api.GetChore)
-	routes.Put("/api/chores/{id}", endpoints.api.UpdateChore)
-	routes.Delete("/api/chores/{id}", endpoints.api.DeleteChore)
-	routes.Post("/api/chores/{id}/complete", endpoints.api.CompleteChore)
+func (e endpoints) choreRoutes(routes chi.Router) {
+	routes.Get("/api/chore-definitions", e.api.ListChoreDefinitions)
+	routes.Post("/api/chore-definitions", e.api.CreateChoreDefinition)
+	routes.Get("/api/chore-definitions/{id}", e.api.GetChoreDefinition)
+	routes.Put("/api/chore-definitions/{id}", e.api.UpdateChoreDefinition)
+	routes.Delete("/api/chore-definitions/{id}", e.api.DeleteChoreDefinition)
+	routes.Get("/api/chore-history", e.api.ChoreHistory)
+	routes.Post("/api/chores/{id}/skip", e.api.SkipChore)
+	routes.Get("/api/chores", e.api.ListChores)
+	routes.Post("/api/chores", e.api.CreateChore)
+	routes.Get("/api/chores/{id}", e.api.GetChore)
+	routes.Put("/api/chores/{id}", e.api.UpdateChore)
+	routes.Delete("/api/chores/{id}", e.api.DeleteChore)
+	routes.Post("/api/chores/{id}/complete", e.api.CompleteChore)
 }
 
-func (endpoints endpoints) goalRoutes(routes chi.Router) {
-	routes.Get("/api/goals", endpoints.goals.List)
-	routes.Post("/api/goals", endpoints.goals.Create)
-	routes.Get("/api/goals/{id}", endpoints.goals.Get)
-	routes.Put("/api/goals/{id}", endpoints.goals.Update)
-	routes.Delete("/api/goals/{id}", endpoints.goals.Archive)
-	routes.Post("/api/goals/{id}/pause", endpoints.goals.Pause)
-	routes.Post("/api/goals/{id}/resume", endpoints.goals.Resume)
-	routes.Get("/api/goals/{id}/history", endpoints.goals.History)
-	routes.Post("/api/goals/{id}/progress", endpoints.goals.LogProgress)
-	routes.Delete("/api/goals/{id}/progress/{entryID}", endpoints.goals.UndoProgress)
-	routes.Get("/api/goal-preferences", endpoints.goals.Preferences)
-	routes.Put("/api/goal-preferences", endpoints.goals.UpdatePreferences)
+func (e endpoints) goalRoutes(routes chi.Router) {
+	routes.Get("/api/goals", e.goals.List)
+	routes.Post("/api/goals", e.goals.Create)
+	routes.Get("/api/goals/{id}", e.goals.Get)
+	routes.Put("/api/goals/{id}", e.goals.Update)
+	routes.Delete("/api/goals/{id}", e.goals.Archive)
+	routes.Post("/api/goals/{id}/pause", e.goals.Pause)
+	routes.Post("/api/goals/{id}/resume", e.goals.Resume)
+	routes.Get("/api/goals/{id}/history", e.goals.History)
+	routes.Post("/api/goals/{id}/progress", e.goals.LogProgress)
+	routes.Delete("/api/goals/{id}/progress/{entryID}", e.goals.UndoProgress)
+	routes.Get("/api/goal-preferences", e.goals.Preferences)
+	routes.Put("/api/goal-preferences", e.goals.UpdatePreferences)
 }
 
-func (endpoints endpoints) billRoutes(routes chi.Router) {
-	routes.Get("/api/bills", endpoints.bills.List)
-	routes.Post("/api/bills", endpoints.bills.Create)
-	routes.Put("/api/bills/split", endpoints.bills.SaveSplit)
-	routes.Put("/api/bills/people/{userID}", endpoints.bills.SavePay)
-	routes.Delete("/api/bills/people/{userID}", endpoints.bills.RemovePerson)
-	routes.Put("/api/bills/{id}", endpoints.bills.Update)
-	routes.Delete("/api/bills/{id}", endpoints.bills.Delete)
+func (e endpoints) billRoutes(routes chi.Router) {
+	routes.Get("/api/bills", e.bills.List)
+	routes.Post("/api/bills", e.bills.Create)
+	routes.Put("/api/bills/split", e.bills.SaveSplit)
+	routes.Put("/api/bills/people/{userID}", e.bills.SavePay)
+	routes.Delete("/api/bills/people/{userID}", e.bills.RemovePerson)
+	routes.Put("/api/bills/{id}", e.bills.Update)
+	routes.Delete("/api/bills/{id}", e.bills.Delete)
 }
 
-func (endpoints endpoints) upkeepRoutes(routes chi.Router) {
-	routes.Get("/api/upkeep", endpoints.upkeep.List)
-	routes.Post("/api/upkeep/jobs", endpoints.upkeep.Create)
-	routes.Put("/api/upkeep/jobs/{id}", endpoints.upkeep.Update)
-	routes.Delete("/api/upkeep/jobs/{id}", endpoints.upkeep.Delete)
-	routes.Post("/api/upkeep/jobs/{id}/complete", endpoints.upkeep.Complete)
-	routes.Delete("/api/upkeep/history/{id}", endpoints.upkeep.Undo)
+func (e endpoints) upkeepRoutes(routes chi.Router) {
+	routes.Get("/api/upkeep", e.upkeep.List)
+	routes.Post("/api/upkeep/jobs", e.upkeep.Create)
+	routes.Put("/api/upkeep/jobs/{id}", e.upkeep.Update)
+	routes.Delete("/api/upkeep/jobs/{id}", e.upkeep.Delete)
+	routes.Post("/api/upkeep/jobs/{id}/complete", e.upkeep.Complete)
+	routes.Delete("/api/upkeep/history/{id}", e.upkeep.Undo)
 }
 
-func (endpoints endpoints) foodRoutes(routes chi.Router) {
-	routes.Get("/api/meals", endpoints.api.ListMeals)
-	routes.Post("/api/meals", endpoints.api.SaveMeal)
-	routes.Delete("/api/meals", endpoints.api.DeleteMeal)
-	routes.Post("/api/recipes/extract", endpoints.api.ExtractRecipe)
-	routes.Get("/api/recipes", endpoints.api.ListRecipes)
-	routes.Get("/api/recipes/{id}", endpoints.api.GetRecipe)
-	routes.Post("/api/recipes", endpoints.api.CreateRecipe)
-	routes.Put("/api/recipes/{id}", endpoints.api.UpdateRecipe)
-	routes.Delete("/api/recipes/{id}", endpoints.api.DeleteRecipe)
-	routes.Get("/api/recipes/{id}/image", endpoints.images.ServeRecipeImage)
+func (e endpoints) foodRoutes(routes chi.Router) {
+	routes.Get("/api/meals", e.api.ListMeals)
+	routes.Post("/api/meals", e.api.SaveMeal)
+	routes.Delete("/api/meals", e.api.DeleteMeal)
+	routes.Post("/api/recipes/extract", e.api.ExtractRecipe)
+	routes.Get("/api/recipes", e.api.ListRecipes)
+	routes.Get("/api/recipes/{id}", e.api.GetRecipe)
+	routes.Post("/api/recipes", e.api.CreateRecipe)
+	routes.Put("/api/recipes/{id}", e.api.UpdateRecipe)
+	routes.Delete("/api/recipes/{id}", e.api.DeleteRecipe)
+	routes.Get("/api/recipes/{id}/image", e.images.ServeRecipeImage)
 }
 
-func (endpoints endpoints) inventoryRoutes(routes chi.Router) {
-	routes.Get("/api/inventory", endpoints.api.ListInventory)
-	routes.Post("/api/inventory/areas", endpoints.api.CreateInventoryArea)
-	routes.Put("/api/inventory/areas/{id}", endpoints.api.UpdateInventoryArea)
-	routes.Delete("/api/inventory/areas/{id}", endpoints.api.DeleteInventoryArea)
-	routes.Post("/api/inventory/areas/{id}/items", endpoints.api.CreateInventoryItem)
-	routes.Put("/api/inventory/items/{id}", endpoints.api.UpdateInventoryItem)
-	routes.Patch("/api/inventory/items/{id}/stock", endpoints.api.UpdateInventoryStock)
-	routes.Delete("/api/inventory/items/{id}", endpoints.api.DeleteInventoryItem)
+func (e endpoints) inventoryRoutes(routes chi.Router) {
+	routes.Get("/api/inventory", e.api.ListInventory)
+	routes.Post("/api/inventory/areas", e.api.CreateInventoryArea)
+	routes.Put("/api/inventory/areas/{id}", e.api.UpdateInventoryArea)
+	routes.Delete("/api/inventory/areas/{id}", e.api.DeleteInventoryArea)
+	routes.Post("/api/inventory/areas/{id}/items", e.api.CreateInventoryItem)
+	routes.Put("/api/inventory/items/{id}", e.api.UpdateInventoryItem)
+	routes.Patch("/api/inventory/items/{id}/stock", e.api.UpdateInventoryStock)
+	routes.Delete("/api/inventory/items/{id}", e.api.DeleteInventoryItem)
 }
 
-func (endpoints endpoints) adminRoutes(routes chi.Router) {
-	routes.Post("/api/users/{id}/promote", endpoints.api.PromoteUser)
-	routes.Post("/api/users/{id}/demote", endpoints.api.DemoteUser)
-	routes.Patch("/api/settings", endpoints.api.PatchSettings)
-	routes.Patch("/api/chore-reminders", endpoints.reminders.Update)
-	routes.Post("/api/bin-collections", endpoints.bins.Upload)
-	routes.Patch("/api/bin-collections", endpoints.bins.Update)
-	routes.Put("/api/upkeep/reminders", endpoints.upkeep.SaveReminders)
-	routes.With(limitByAddress(5)).Post("/api/notifications/broadcast", endpoints.broadcasts.Send)
-	routes.Patch("/api/home-info", endpoints.household.UpdateHomeInfo)
-	routes.Post("/api/categories", endpoints.api.CreateCategory)
-	routes.Put("/api/categories/{id}", endpoints.api.UpdateCategory)
-	routes.Delete("/api/categories/{id}", endpoints.api.DeleteCategory)
-	routes.Get("/api/tokens", endpoints.api.ListTokens)
-	routes.Post("/api/tokens", endpoints.api.CreateToken)
-	routes.Delete("/api/tokens/{id}", endpoints.api.DeleteToken)
-	routes.Get("/api/calendars", endpoints.calendars.List)
-	routes.Post("/api/calendars", endpoints.calendars.Create)
-	routes.Patch("/api/calendars/{id}/color", endpoints.calendars.UpdateColor)
-	routes.Post("/api/calendars/{id}/refresh", endpoints.calendars.Refresh)
-	routes.Delete("/api/calendars/{id}", endpoints.calendars.Delete)
-	routes.Get("/api/admin/backup", endpoints.backups.Backup)
-	routes.Post("/api/admin/restore", endpoints.backups.Restore)
+func (e endpoints) adminRoutes(routes chi.Router) {
+	routes.Post("/api/users/{id}/promote", e.api.PromoteUser)
+	routes.Post("/api/users/{id}/demote", e.api.DemoteUser)
+	routes.Patch("/api/settings", e.api.PatchSettings)
+	routes.Patch("/api/chore-reminders", e.reminders.Update)
+	routes.Post("/api/bin-collections", e.bins.Upload)
+	routes.Patch("/api/bin-collections", e.bins.Update)
+	routes.Put("/api/upkeep/reminders", e.upkeep.SaveReminders)
+	routes.With(limitByAddress(5)).Post("/api/notifications/broadcast", e.broadcasts.Send)
+	routes.Patch("/api/home-info", e.household.UpdateHomeInfo)
+	routes.Post("/api/categories", e.api.CreateCategory)
+	routes.Put("/api/categories/{id}", e.api.UpdateCategory)
+	routes.Delete("/api/categories/{id}", e.api.DeleteCategory)
+	routes.Get("/api/tokens", e.api.ListTokens)
+	routes.Post("/api/tokens", e.api.CreateToken)
+	routes.Delete("/api/tokens/{id}", e.api.DeleteToken)
+	routes.Get("/api/calendars", e.calendars.List)
+	routes.Post("/api/calendars", e.calendars.Create)
+	routes.Patch("/api/calendars/{id}/color", e.calendars.UpdateColor)
+	routes.Post("/api/calendars/{id}/refresh", e.calendars.Refresh)
+	routes.Delete("/api/calendars/{id}", e.calendars.Delete)
+	routes.Get("/api/admin/backup", e.backups.Backup)
+	routes.Post("/api/admin/restore", e.backups.Restore)
 }
 
-func (endpoints endpoints) displayAdminRoutes(routes chi.Router) {
-	routes.Post("/api/display-pairing/challenges/{id}/approve", endpoints.displays.Approve)
-	routes.Get("/api/displays", endpoints.displays.List)
-	routes.Patch("/api/displays/{id}", endpoints.displays.UpdateSections)
-	routes.Patch("/api/displays/{id}/name", endpoints.displays.UpdateName)
-	routes.Get("/api/displays/{id}/commute", endpoints.displays.AdminCommutePreferences)
-	routes.Put("/api/displays/{id}/commute", endpoints.displays.UpdateCommutePreferences)
-	routes.Delete("/api/displays/{id}", endpoints.displays.Revoke)
+func (e endpoints) displayAdminRoutes(routes chi.Router) {
+	routes.Post("/api/display-pairing/challenges/{id}/approve", e.displays.Approve)
+	routes.Get("/api/displays", e.displays.List)
+	routes.Patch("/api/displays/{id}", e.displays.UpdateSections)
+	routes.Patch("/api/displays/{id}/name", e.displays.UpdateName)
+	routes.Get("/api/displays/{id}/commute", e.displays.AdminCommutePreferences)
+	routes.Put("/api/displays/{id}/commute", e.displays.UpdateCommutePreferences)
+	routes.Delete("/api/displays/{id}", e.displays.Revoke)
 }
 
 // displayRoutes serves the wall displays, which sign in with a display token.
-func (endpoints endpoints) displayRoutes(routes chi.Router) {
-	routes.Get("/api/display/settings", endpoints.displays.Settings)
-	routes.Get("/api/display/home-info", endpoints.household.HomeInfo)
-	routes.Get("/api/display/weather", endpoints.household.Weather)
-	routes.Get("/api/display/departures", endpoints.household.Departures)
-	routes.Get("/api/display/bin-collections", endpoints.bins.GetForDisplay)
-	routes.Get("/api/display/chores", endpoints.api.ListChores)
-	routes.Get("/api/display/dashboard", endpoints.api.DashboardStats)
-	routes.Get("/api/display/people", endpoints.api.ListDisplayPeople)
-	routes.Post("/api/display/chores/{id}/complete", endpoints.api.CompleteDisplayChore)
-	routes.Get("/api/display/meals", endpoints.api.ListMeals)
-	routes.Post("/api/display/meals", endpoints.api.SaveDisplayMeal)
-	routes.Get("/api/display/calendar", endpoints.api.ListCalendar)
-	routes.Get("/api/display/shopping", endpoints.household.ListShopping)
-	routes.Post("/api/display/shopping/items", endpoints.household.CreateShopping)
-	routes.Patch("/api/display/shopping/items/{id}", endpoints.household.UpdateShopping)
-	routes.Get("/api/display/inventory", endpoints.api.ListInventory)
-	routes.Put("/api/display/inventory/items/{id}/stock", endpoints.api.UpdateInventoryStock)
-	routes.Get("/api/display/commute", endpoints.displays.CommutePreferences)
-	routes.Get("/api/display/trains", endpoints.displayCommute.Trains)
-	routes.Get("/api/display/scratchpad", endpoints.scratchpad.Get)
-	routes.Put("/api/display/scratchpad", endpoints.scratchpad.Save)
-	routes.Get("/api/display/recipes", endpoints.api.ListRecipes)
-	routes.Get("/api/display/recipes/{id}", endpoints.api.GetRecipe)
+func (e endpoints) displayRoutes(routes chi.Router) {
+	routes.Get("/api/display/settings", e.displays.Settings)
+	routes.Get("/api/display/home-info", e.household.HomeInfo)
+	routes.Get("/api/display/weather", e.household.Weather)
+	routes.Get("/api/display/departures", e.household.Departures)
+	routes.Get("/api/display/bin-collections", e.bins.GetForDisplay)
+	routes.Get("/api/display/chores", e.api.ListChores)
+	routes.Get("/api/display/dashboard", e.api.DashboardStats)
+	routes.Get("/api/display/people", e.api.ListDisplayPeople)
+	routes.Post("/api/display/chores/{id}/complete", e.api.CompleteDisplayChore)
+	routes.Get("/api/display/meals", e.api.ListMeals)
+	routes.Post("/api/display/meals", e.api.SaveDisplayMeal)
+	routes.Get("/api/display/calendar", e.api.ListCalendar)
+	routes.Get("/api/display/shopping", e.household.ListShopping)
+	routes.Post("/api/display/shopping/items", e.household.CreateShopping)
+	routes.Patch("/api/display/shopping/items/{id}", e.household.UpdateShopping)
+	routes.Get("/api/display/inventory", e.api.ListInventory)
+	routes.Put("/api/display/inventory/items/{id}/stock", e.api.UpdateInventoryStock)
+	routes.Get("/api/display/commute", e.displays.CommutePreferences)
+	routes.Get("/api/display/trains", e.displayCommute.Trains)
+	routes.Get("/api/display/scratchpad", e.scratchpad.Get)
+	routes.Put("/api/display/scratchpad", e.scratchpad.Save)
+	routes.Get("/api/display/recipes", e.api.ListRecipes)
+	routes.Get("/api/display/recipes/{id}", e.api.GetRecipe)
 }
 
 // limitByAddress counts requests per minute from the connecting address.

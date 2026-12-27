@@ -324,7 +324,7 @@ func checkRecipeExtractorExtract(t *testing.T, test recipeExtractorExtractCase) 
 	}))
 	defer server.Close()
 
-	extractor := recipeimport.NewRecipeExtractorForTest(server.Client())
+	extractor := recipeimport.NewExtractorForTest(server.Client())
 	got, err := recipeapp.New(extractor, extractor).Import(context.Background(), server.URL)
 	assert.NoError(t, err, "unexpected error")
 

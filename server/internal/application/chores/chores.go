@@ -11,33 +11,33 @@ import (
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 )
 
-var ErrChoreAlreadyComplete = choredomain.ErrAlreadyResolved
+var ErrAlreadyComplete = choredomain.ErrAlreadyResolved
 
 type Dependencies struct {
-	Chores      ChoreRepository
-	Assignments ChoreAssignmentRepository
+	Chores      Repository
+	Assignments AssignmentRepository
 	Users       UserRepository
 	// Series is optional. Without it, each chore carries its own rule.
-	Series          ChoreSeriesRepository
+	Series          SeriesRepository
 	ParseRecurrence func(string) (choredomain.RecurrenceConfig, error)
 	NewID           func() string
 	Now             func() time.Time
 	Timezone        func(context.Context) (string, error)
 }
 
-type ChoreService struct {
-	choreRepo       ChoreRepository
-	assignmentRepo  ChoreAssignmentRepository
+type Service struct {
+	choreRepo       Repository
+	assignmentRepo  AssignmentRepository
 	userRepo        UserRepository
-	seriesRepo      ChoreSeriesRepository
+	seriesRepo      SeriesRepository
 	parseRecurrence func(string) (choredomain.RecurrenceConfig, error)
 	newID           func() string
 	now             func() time.Time
 	timezone        func(context.Context) (string, error)
 }
 
-func NewChoreService(dependencies Dependencies) *ChoreService {
-	return &ChoreService{
+func New(dependencies Dependencies) *Service {
+	return &Service{
 		choreRepo:       dependencies.Chores,
 		assignmentRepo:  dependencies.Assignments,
 		userRepo:        dependencies.Users,
@@ -49,14 +49,14 @@ func NewChoreService(dependencies Dependencies) *ChoreService {
 	}
 }
 
-func (service *ChoreService) AssignNextUser(ctx context.Context, chore Chore) (Chore, error) {
-	return service.assignNextUser(ctx, chore, chore.AssignedToUserID)
+func (s *Service) AssignNextUser(ctx context.Context, chore Chore) (Chore, error) {
+	return s.assignNextUser(ctx, chore, chore.AssignedToUserID)
 }
 
-func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, lastAssignedUserID *string) (Chore, error) {
-	series := service.loadSeries(ctx, chore.SeriesID)
+func (s *Service) assignNextUser(ctx context.Context, chore Chore, lastAssignedUserID *string) (Chore, error) {
+	series := s.loadSeries(ctx, chore.SeriesID)
 
-	candidates, err := service.findCandidates(ctx, chore.ID, series)
+	candidates, err := s.findCandidates(ctx, chore.ID, series)
 	if err != nil {
 		return chore, err
 	}
@@ -75,7 +75,7 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, la
 	assigneeID := candidates[chosenIndex]
 
 	if chore.AssignedToUserID != nil {
-		if err := service.assignmentRepo.MarkReassigned(ctx, chore.ID); err != nil {
+		if err := s.assignmentRepo.MarkReassigned(ctx, chore.ID); err != nil {
 			return chore, fmt.Errorf("marking old assignment: %w", err)
 		}
 	}
@@ -83,7 +83,7 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, la
 	chore.AssignedToUserID = &assigneeID
 	chore.LastAssignedIndex = chosenIndex
 
-	_, err = service.assignmentRepo.Create(ctx, ChoreAssignment{
+	_, err = s.assignmentRepo.Create(ctx, Assignment{
 		ChoreID: chore.ID,
 		UserID:  assigneeID,
 		Status:  AssignmentStatusAssigned,
@@ -92,12 +92,12 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, la
 		return chore, fmt.Errorf("creating assignment: %w", err)
 	}
 
-	if err := service.choreRepo.Update(ctx, chore); err != nil {
+	if err := s.choreRepo.Update(ctx, chore); err != nil {
 		return chore, fmt.Errorf("updating chore assignment: %w", err)
 	}
 
 	if series != nil {
-		if err := service.seriesRepo.SetRotationCursor(ctx, series.ID, assigneeID); err != nil {
+		if err := s.seriesRepo.SetRotationCursor(ctx, series.ID, assigneeID); err != nil {
 			return chore, fmt.Errorf("updating rotation cursor: %w", err)
 		}
 	}
@@ -105,16 +105,16 @@ func (service *ChoreService) assignNextUser(ctx context.Context, chore Chore, la
 	return chore, nil
 }
 
-func (service *ChoreService) CompleteChore(ctx context.Context, choreID, userID string) error {
-	return service.resolve(ctx, choreID, userID, choredomain.StatusCompleted)
+func (s *Service) Complete(ctx context.Context, choreID, userID string) error {
+	return s.resolve(ctx, choreID, userID, choredomain.StatusCompleted)
 }
 
-func (service *ChoreService) SkipChore(ctx context.Context, choreID, userID string) error {
-	return service.resolve(ctx, choreID, userID, choredomain.StatusSkipped)
+func (s *Service) Skip(ctx context.Context, choreID, userID string) error {
+	return s.resolve(ctx, choreID, userID, choredomain.StatusSkipped)
 }
 
-func (service *ChoreService) householdNow(ctx context.Context) (time.Time, error) {
-	timezone, err := service.timezone(ctx)
+func (s *Service) householdNow(ctx context.Context) (time.Time, error) {
+	timezone, err := s.timezone(ctx)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -122,40 +122,48 @@ func (service *ChoreService) householdNow(ctx context.Context) (time.Time, error
 	if err != nil {
 		return time.Time{}, err
 	}
-	return service.now().In(location), nil
+	return s.now().In(location), nil
 }
 
-func (service *ChoreService) resolve(ctx context.Context, choreID, userID string, status choredomain.Status) error {
-	now, err := service.householdNow(ctx)
+func (s *Service) resolve(ctx context.Context, choreID, userID string, status choredomain.Status) error {
+	now, err := s.householdNow(ctx)
 	if err != nil {
 		return err
 	}
-	return service.choreRepo.Transact(ctx, func(chores ChoreRepository, assignments ChoreAssignmentRepository, users UserRepository, definitions ChoreSeriesRepository) error {
-		scoped := *service
-		scoped.choreRepo = chores
-		scoped.assignmentRepo = assignments
-		scoped.userRepo = users
-		scoped.seriesRepo = definitions
-		task, err := chores.FindByID(ctx, choreID)
-		if err != nil {
-			return err
-		}
-		resolved, err := resolution(task.Status, userID, status, now)
-		if err != nil {
-			return err
-		}
-		definition, err := scoped.activeDefinition(ctx, task.SeriesID)
-		if err != nil {
-			return err
-		}
-		if err := scoped.recordResolution(ctx, &task, resolved, now); err != nil {
-			return err
-		}
-		return scoped.createNextOccurrence(ctx, task, definition, now)
-	})
+	return s.choreRepo.Transact(
+		ctx,
+		func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
+			scoped := *s
+			scoped.choreRepo = chores
+			scoped.assignmentRepo = assignments
+			scoped.userRepo = users
+			scoped.seriesRepo = definitions
+			task, err := chores.FindByID(ctx, choreID)
+			if err != nil {
+				return err
+			}
+			resolved, err := resolution(task.Status, userID, status, now)
+			if err != nil {
+				return err
+			}
+			definition, err := scoped.activeDefinition(ctx, task.SeriesID)
+			if err != nil {
+				return err
+			}
+			if err := scoped.recordResolution(ctx, &task, resolved, now); err != nil {
+				return err
+			}
+			return scoped.createNextOccurrence(ctx, task, definition, now)
+		},
+	)
 }
 
-func resolution(current choredomain.Status, userID string, status choredomain.Status, now time.Time) (choredomain.Resolution, error) {
+func resolution(
+	current choredomain.Status,
+	userID string,
+	status choredomain.Status,
+	now time.Time,
+) (choredomain.Resolution, error) {
 	state := choredomain.Restore(current)
 	if status == choredomain.StatusCompleted {
 		return state.Complete(userID, now)
@@ -165,21 +173,26 @@ func resolution(current choredomain.Status, userID string, status choredomain.St
 
 // activeDefinition returns nil when the chore has no series definition, and
 // fails when the series has been deleted.
-func (service *ChoreService) activeDefinition(ctx context.Context, seriesID *string) (*ChoreSeries, error) {
+func (s *Service) activeDefinition(ctx context.Context, seriesID *string) (*Series, error) {
 	if seriesID == nil {
 		return nil, nil
 	}
-	definition, err := service.seriesRepo.FindByID(ctx, *seriesID)
+	definition, err := s.seriesRepo.FindByID(ctx, *seriesID)
 	if err != nil {
 		return nil, err
 	}
 	if definition != nil && definition.DeletedAt != nil {
-		return nil, ErrChoreAlreadyComplete
+		return nil, ErrAlreadyComplete
 	}
 	return definition, nil
 }
 
-func (service *ChoreService) recordResolution(ctx context.Context, task *Chore, resolved choredomain.Resolution, now time.Time) error {
+func (s *Service) recordResolution(
+	ctx context.Context,
+	task *Chore,
+	resolved choredomain.Resolution,
+	now time.Time,
+) error {
 	resolvedAt, userID := resolved.ResolvedAt(), resolved.UserID()
 	completed := resolved.Status() == choredomain.StatusCompleted
 	task.Status = resolved.Status()
@@ -189,36 +202,39 @@ func (service *ChoreService) recordResolution(ctx context.Context, task *Chore, 
 		task.CompletedAt = &now
 		task.CompletedByUserID = &userID
 	}
-	if err := service.choreRepo.Update(ctx, *task); err != nil {
+	if err := s.choreRepo.Update(ctx, *task); err != nil {
 		return err
 	}
-	if err := service.assignmentRepo.MarkReassigned(ctx, task.ID); err != nil {
+	if err := s.assignmentRepo.MarkReassigned(ctx, task.ID); err != nil {
 		return err
 	}
 	if !completed {
 		return nil
 	}
-	_, err := service.assignmentRepo.Create(ctx, ChoreAssignment{ChoreID: task.ID, UserID: userID, Status: AssignmentStatusCompleted, CompletedAt: &now})
+	_, err := s.assignmentRepo.Create(
+		ctx,
+		Assignment{ChoreID: task.ID, UserID: userID, Status: AssignmentStatusCompleted, CompletedAt: &now},
+	)
 	return err
 }
 
-func (service *ChoreService) createNextOccurrence(ctx context.Context, task Chore, definition *ChoreSeries, now time.Time) error {
+func (s *Service) createNextOccurrence(ctx context.Context, task Chore, definition *Series, now time.Time) error {
 	rule := applySeriesRule(task, definition)
 	if definition != nil {
 		rule.Name = definition.Name
 		rule.Description = definition.Description
 	}
-	next, err := service.nextTaskDate(rule, now)
+	next, err := s.nextTaskDate(rule, now)
 	if err != nil {
 		return err
 	}
 	if next == nil || pastRecurrenceEnd(rule, *next) {
 		return nil
 	}
-	if err := service.ensureSeriesID(ctx, &rule); err != nil {
+	if err := s.ensureSeriesID(ctx, &rule); err != nil {
 		return err
 	}
-	remaining, err := service.remainingOccurrences(ctx, rule)
+	remaining, err := s.remainingOccurrences(ctx, rule)
 	if err != nil {
 		return err
 	}
@@ -226,28 +242,28 @@ func (service *ChoreService) createNextOccurrence(ctx context.Context, task Chor
 		return nil
 	}
 	if definition != nil && task.AssignedToUserID != nil {
-		if err := service.seriesRepo.SetRotationCursor(ctx, definition.ID, *task.AssignedToUserID); err != nil {
+		if err := s.seriesRepo.SetRotationCursor(ctx, definition.ID, *task.AssignedToUserID); err != nil {
 			return err
 		}
 	}
-	created, err := service.choreRepo.Create(ctx, newChoreFromTemplate(rule, next, task.LastAssignedIndex))
+	created, err := s.choreRepo.Create(ctx, newChoreFromTemplate(rule, next, task.LastAssignedIndex))
 	if err != nil {
 		return err
 	}
 	if definition == nil {
-		if err := service.copyEligibleAssignees(ctx, task.ID, created.ID); err != nil {
+		if err := s.copyEligibleAssignees(ctx, task.ID, created.ID); err != nil {
 			return err
 		}
 	}
-	_, err = service.assignNextUser(ctx, created, task.AssignedToUserID)
+	_, err = s.assignNextUser(ctx, created, task.AssignedToUserID)
 	return err
 }
 
-func (service *ChoreService) nextTaskDate(task Chore, now time.Time) (*time.Time, error) {
+func (s *Service) nextTaskDate(task Chore, now time.Time) (*time.Time, error) {
 	if task.RecurrenceType == choredomain.RecurrenceNone || task.RecurrenceType == "" {
 		return nil, nil
 	}
-	config, err := service.parseRecurrence(task.RecurrenceValue)
+	config, err := s.parseRecurrence(task.RecurrenceValue)
 	if err != nil {
 		return nil, err
 	}
@@ -274,11 +290,11 @@ func (service *ChoreService) nextTaskDate(task Chore, now time.Time) (*time.Time
 }
 
 // loadSeries returns nil when the chore has no series definition.
-func (service *ChoreService) loadSeries(ctx context.Context, seriesID *string) *ChoreSeries {
-	if service.seriesRepo == nil || seriesID == nil {
+func (s *Service) loadSeries(ctx context.Context, seriesID *string) *Series {
+	if s.seriesRepo == nil || seriesID == nil {
 		return nil
 	}
-	series, err := service.seriesRepo.FindByID(ctx, *seriesID)
+	series, err := s.seriesRepo.FindByID(ctx, *seriesID)
 	if err != nil {
 		slog.Error("loading chore series", "series_id", *seriesID, "error", err)
 		return nil
@@ -288,7 +304,7 @@ func (service *ChoreService) loadSeries(ctx context.Context, seriesID *string) *
 
 // applySeriesRule returns the chore with its series' rule, end and timing.
 // Historical task names and owners remain unchanged.
-func applySeriesRule(chore Chore, series *ChoreSeries) Chore {
+func applySeriesRule(chore Chore, series *Series) Chore {
 	if series == nil {
 		return chore
 	}
@@ -304,19 +320,19 @@ func applySeriesRule(chore Chore, series *ChoreSeries) Chore {
 
 // findCandidates lists who can be assigned. The series' pool wins over the
 // chore's own, so that an edit applies to every occurrence.
-func (service *ChoreService) findCandidates(ctx context.Context, choreID string, series *ChoreSeries) ([]string, error) {
+func (s *Service) findCandidates(ctx context.Context, choreID string, series *Series) ([]string, error) {
 	var eligibleIDs []string
 	if series != nil {
 		eligibleIDs = series.EligibleAssignees
 	} else {
-		ids, err := service.choreRepo.GetEligibleAssignees(ctx, choreID)
+		ids, err := s.choreRepo.EligibleAssignees(ctx, choreID)
 		if err != nil {
 			return nil, fmt.Errorf("getting eligible assignees: %w", err)
 		}
 		eligibleIDs = ids
 	}
 
-	allUsers, err := service.userRepo.FindCandidateIDs(ctx)
+	allUsers, err := s.userRepo.FindCandidateIDs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("finding users: %w", err)
 	}
@@ -342,37 +358,37 @@ func (service *ChoreService) findCandidates(ctx context.Context, choreID string,
 	return candidates, nil
 }
 
-func (service *ChoreService) copyEligibleAssignees(ctx context.Context, sourceChoreID, targetChoreID string) error {
-	eligibleIDs, err := service.choreRepo.GetEligibleAssignees(ctx, sourceChoreID)
+func (s *Service) copyEligibleAssignees(ctx context.Context, sourceChoreID, targetChoreID string) error {
+	eligibleIDs, err := s.choreRepo.EligibleAssignees(ctx, sourceChoreID)
 	if err != nil {
 		return fmt.Errorf("getting eligible assignees for recurrence: %w", err)
 	}
 	if len(eligibleIDs) > 0 {
-		if err := service.choreRepo.SetEligibleAssignees(ctx, targetChoreID, eligibleIDs); err != nil {
+		if err := s.choreRepo.SetEligibleAssignees(ctx, targetChoreID, eligibleIDs); err != nil {
 			return fmt.Errorf("copying eligible assignees: %w", err)
 		}
 	}
 	return nil
 }
 
-func (service *ChoreService) ensureSeriesID(ctx context.Context, chore *Chore) error {
+func (s *Service) ensureSeriesID(ctx context.Context, chore *Chore) error {
 	if chore.SeriesID != nil {
 		// A series row must exist before chores.series_id can reference it (FK).
-		return service.ensureSeriesRow(ctx, *chore)
+		return s.ensureSeriesRow(ctx, *chore)
 	}
 	chore.SeriesID = &chore.ID
-	if err := service.ensureSeriesRow(ctx, *chore); err != nil {
+	if err := s.ensureSeriesRow(ctx, *chore); err != nil {
 		return err
 	}
-	return service.choreRepo.Update(ctx, *chore)
+	return s.choreRepo.Update(ctx, *chore)
 }
 
 // ensureSeriesRow creates the chore's series definition when it does not exist.
-func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore Chore) error {
-	if service.seriesRepo == nil || chore.SeriesID == nil {
+func (s *Service) ensureSeriesRow(ctx context.Context, chore Chore) error {
+	if s.seriesRepo == nil || chore.SeriesID == nil {
 		return nil
 	}
-	existing, err := service.seriesRepo.FindByID(ctx, *chore.SeriesID)
+	existing, err := s.seriesRepo.FindByID(ctx, *chore.SeriesID)
 	if err != nil {
 		return fmt.Errorf("checking series row: %w", err)
 	}
@@ -381,7 +397,7 @@ func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore Chore) e
 	}
 	definition := definitionFor(chore)
 	definition.RotationCursorUserID = chore.AssignedToUserID
-	_, err = service.seriesRepo.Create(ctx, definition)
+	_, err = s.seriesRepo.Create(ctx, definition)
 	if err != nil {
 		return fmt.Errorf("creating series row: %w", err)
 	}
@@ -389,8 +405,8 @@ func (service *ChoreService) ensureSeriesRow(ctx context.Context, chore Chore) e
 }
 
 // definitionFor copies the repeating parts of a chore, which must have a series ID.
-func definitionFor(chore Chore) ChoreSeries {
-	return ChoreSeries{
+func definitionFor(chore Chore) Series {
+	return Series{
 		ID:              *chore.SeriesID,
 		Name:            chore.Name,
 		Description:     chore.Description,
@@ -424,31 +440,31 @@ func newChoreFromTemplate(template Chore, dueDate *time.Time, lastAssignedIndex 
 	}
 }
 
-func (service *ChoreService) SyncSeriesDefinition(ctx context.Context, chore Chore, eligibleIDs []string) error {
-	if service.seriesRepo == nil || chore.SeriesID == nil {
+func (s *Service) SyncSeriesDefinition(ctx context.Context, chore Chore, eligibleIDs []string) error {
+	if s.seriesRepo == nil || chore.SeriesID == nil {
 		return nil
 	}
 	seriesID := *chore.SeriesID
 
-	existing, err := service.seriesRepo.FindByID(ctx, seriesID)
+	existing, err := s.seriesRepo.FindByID(ctx, seriesID)
 	if err != nil {
 		return fmt.Errorf("loading series for sync: %w", err)
 	}
 
-	if err := service.saveDefinition(ctx, definitionFor(chore), existing, chore.AssignedToUserID); err != nil {
+	if err := s.saveDefinition(ctx, definitionFor(chore), existing, chore.AssignedToUserID); err != nil {
 		return err
 	}
 
-	if err := service.seriesRepo.SetEligibleAssignees(ctx, seriesID, eligibleIDs); err != nil {
+	if err := s.seriesRepo.SetEligibleAssignees(ctx, seriesID, eligibleIDs); err != nil {
 		return fmt.Errorf("setting series eligible assignees: %w", err)
 	}
 	return nil
 }
 
-func (service *ChoreService) saveDefinition(ctx context.Context, definition ChoreSeries, existing *ChoreSeries, owner *string) error {
+func (s *Service) saveDefinition(ctx context.Context, definition Series, existing *Series, owner *string) error {
 	if existing == nil {
 		definition.RotationCursorUserID = owner
-		if _, err := service.seriesRepo.Create(ctx, definition); err != nil {
+		if _, err := s.seriesRepo.Create(ctx, definition); err != nil {
 			return fmt.Errorf("creating series definition: %w", err)
 		}
 		return nil
@@ -456,32 +472,32 @@ func (service *ChoreService) saveDefinition(ctx context.Context, definition Chor
 	definition.CreatedAt = existing.CreatedAt
 	definition.RotationCursorUserID = existing.RotationCursorUserID
 	definition.DeletedAt = existing.DeletedAt
-	if err := service.seriesRepo.Update(ctx, definition); err != nil {
+	if err := s.seriesRepo.Update(ctx, definition); err != nil {
 		return fmt.Errorf("updating series definition: %w", err)
 	}
 	return nil
 }
 
 // Retain the series definition for the audit trail.
-func (service *ChoreService) DeleteSeriesDefinition(ctx context.Context, seriesID string) error {
-	if service.seriesRepo == nil {
+func (s *Service) DeleteSeriesDefinition(ctx context.Context, seriesID string) error {
+	if s.seriesRepo == nil {
 		return nil
 	}
-	return service.seriesRepo.MarkDeleted(ctx, seriesID)
+	return s.seriesRepo.MarkDeleted(ctx, seriesID)
 }
 
-func (service *ChoreService) UpdateOverdueChores(ctx context.Context) error {
-	overdueChores, err := service.choreRepo.FindOverdueChores(ctx, service.now())
+func (s *Service) UpdateOverdue(ctx context.Context) error {
+	overdueChores, err := s.choreRepo.FindOverdue(ctx, s.now())
 	if err != nil {
 		return fmt.Errorf("finding overdue chores: %w", err)
 	}
 
 	for _, chore := range overdueChores {
-		// FindOverdueChores also returns chores that are already marked.
+		// FindOverdue also returns chores that are already marked.
 		if chore.Status == choredomain.StatusOverdue {
 			continue
 		}
-		if err := service.choreRepo.MarkOverdue(ctx, chore.ID); err != nil {
+		if err := s.choreRepo.MarkOverdue(ctx, chore.ID); err != nil {
 			return fmt.Errorf("updating overdue chore %s: %w", chore.ID, err)
 		}
 	}
@@ -489,53 +505,65 @@ func (service *ChoreService) UpdateOverdueChores(ctx context.Context) error {
 	return nil
 }
 
-func (service *ChoreService) CreateChore(ctx context.Context, task Chore, eligible []string) (Chore, error) {
+func (s *Service) Create(ctx context.Context, task Chore, eligible []string) (Chore, error) {
 	var created Chore
-	err := service.choreRepo.Transact(ctx, func(chores ChoreRepository, assignments ChoreAssignmentRepository, users UserRepository, definitions ChoreSeriesRepository) error {
-		scoped := *service
-		scoped.choreRepo = chores
-		scoped.assignmentRepo = assignments
-		scoped.userRepo = users
-		scoped.seriesRepo = definitions
-		identifier := service.newID()
-		task.ID = identifier
-		task.SeriesID = &identifier
-		task.LastAssignedIndex = -1
-		if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
+	err := s.choreRepo.Transact(
+		ctx,
+		func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
+			scoped := *s
+			scoped.choreRepo = chores
+			scoped.assignmentRepo = assignments
+			scoped.userRepo = users
+			scoped.seriesRepo = definitions
+			identifier := s.newID()
+			task.ID = identifier
+			task.SeriesID = &identifier
+			task.LastAssignedIndex = -1
+			if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
+				return err
+			}
+			var err error
+			created, err = chores.Create(ctx, task)
+			if err != nil {
+				return err
+			}
+			created, err = scoped.AssignNextUser(ctx, created)
 			return err
-		}
-		var err error
-		created, err = chores.Create(ctx, task)
-		if err != nil {
-			return err
-		}
-		created, err = scoped.AssignNextUser(ctx, created)
-		return err
-	})
+		},
+	)
 	return created, err
 }
 
-func (service *ChoreService) UpdateDefinition(ctx context.Context, task Chore, eligible []string) error {
-	return service.choreRepo.Transact(ctx, func(chores ChoreRepository, assignments ChoreAssignmentRepository, users UserRepository, definitions ChoreSeriesRepository) error {
-		scoped := *service
-		scoped.choreRepo = chores
-		scoped.seriesRepo = definitions
-		if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
-			return err
-		}
-		current, err := chores.FindAll(ctx, ChoreFilter{SeriesID: task.SeriesID, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
-		if err != nil {
-			return err
-		}
-		for _, item := range current {
-			item.Name = task.Name
-			item.Description = task.Description
-			item.CategoryID = task.CategoryID
-			item.DueTime = task.DueTime
-			if err := chores.Update(ctx, item); err != nil {
+func (s *Service) UpdateDefinition(ctx context.Context, task Chore, eligible []string) error {
+	return s.choreRepo.Transact(
+		ctx,
+		func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
+			scoped := *s
+			scoped.choreRepo = chores
+			scoped.seriesRepo = definitions
+			if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
 				return err
 			}
-		}
-		return nil
-	})
+			current, err := chores.FindAll(
+				ctx,
+				Filter{
+					SeriesID: task.SeriesID,
+					Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue},
+				},
+			)
+			if err != nil {
+				return err
+			}
+			for _, item := range current {
+				item.Name = task.Name
+				item.Description = task.Description
+				item.CategoryID = task.CategoryID
+				item.DueTime = task.DueTime
+				if err := chores.Update(ctx, item); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	)
 }

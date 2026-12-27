@@ -53,21 +53,30 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	return &Server{router: router, httpServer: httpServer, calendar: app.calendar}, newWorkers(database, stores, app, dependencies)
+	return &Server{
+		router:     router,
+		httpServer: httpServer,
+		calendar:   app.calendar,
+	}, newWorkers(
+		database,
+		stores,
+		app,
+		dependencies,
+	)
 }
 
-func (server *Server) Start() error {
-	slog.Info("starting server", "address", server.httpServer.Addr)
-	return server.httpServer.ListenAndServe()
+func (s *Server) Start() error {
+	slog.Info("starting server", "address", s.httpServer.Addr)
+	return s.httpServer.ListenAndServe()
 }
 
-func (server *Server) Shutdown(ctx context.Context) error {
-	httpError := server.httpServer.Shutdown(ctx)
-	calendarError := server.calendar.Shutdown(ctx)
+func (s *Server) Shutdown(ctx context.Context) error {
+	httpError := s.httpServer.Shutdown(ctx)
+	calendarError := s.calendar.Shutdown(ctx)
 	return errors.Join(httpError, calendarError)
 }
-func (server *Server) Close() error { return server.httpServer.Close() }
+func (s *Server) Close() error { return s.httpServer.Close() }
 
-func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
-	server.router.ServeHTTP(writer, request)
+func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	s.router.ServeHTTP(writer, request)
 }

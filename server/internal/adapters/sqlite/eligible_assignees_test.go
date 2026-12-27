@@ -33,7 +33,7 @@ func TestChoreRepository_SetEligibleAssignees_ReplaceExisting(t *testing.T) {
 	assert.NoError(t, choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user.ID, user2.ID}))
 	assert.NoError(t, choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user2.ID}))
 
-	assignees, err := choreRepo.GetEligibleAssignees(ctx, chore.ID)
+	assignees, err := choreRepo.EligibleAssignees(ctx, chore.ID)
 	if err != nil {
 		t.Fatalf("getting eligible assignees: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestChoreRepository_SetEligibleAssignees_ClearAll(t *testing.T) {
 	assert.NoError(t, choreRepo.SetEligibleAssignees(ctx, chore.ID, []string{user.ID}))
 	assert.NoError(t, choreRepo.SetEligibleAssignees(ctx, chore.ID, nil))
 
-	assignees, err := choreRepo.GetEligibleAssignees(ctx, chore.ID)
+	assignees, err := choreRepo.EligibleAssignees(ctx, chore.ID)
 	if err != nil {
 		t.Fatalf("getting eligible assignees: %v", err)
 	}

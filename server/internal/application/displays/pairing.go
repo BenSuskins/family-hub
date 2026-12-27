@@ -30,32 +30,38 @@ type Pairing struct {
 	now    func() time.Time
 }
 
-func NewPairing(store PairingStore, secret func() (string, error), hash func(string) string, id func() string, now func() time.Time) *Pairing {
+func NewPairing(
+	store PairingStore,
+	secret func() (string, error),
+	hash func(string) string,
+	id func() string,
+	now func() time.Time,
+) *Pairing {
 	return &Pairing{store: store, secret: secret, hash: hash, id: id, now: now}
 }
 
-func (service *Pairing) Create(ctx context.Context) (Challenge, error) {
-	secret, err := service.secret()
+func (p *Pairing) Create(ctx context.Context) (Challenge, error) {
+	secret, err := p.secret()
 	if err != nil {
 		return Challenge{}, fmt.Errorf("%w: %w", ErrSecretGeneration, err)
 	}
-	challenge := Challenge{ID: service.id(), Code: secret, ExpiresAt: service.now().UTC().Add(5 * time.Minute)}
-	if err := service.store.CreateChallenge(ctx, challenge.ID, service.hash(secret), challenge.ExpiresAt); err != nil {
+	challenge := Challenge{ID: p.id(), Code: secret, ExpiresAt: p.now().UTC().Add(5 * time.Minute)}
+	if err := p.store.CreateChallenge(ctx, challenge.ID, p.hash(secret), challenge.ExpiresAt); err != nil {
 		return Challenge{}, err
 	}
 	return challenge, nil
 }
 
-func (service *Pairing) Approve(ctx context.Context, id, code, name, userID string) error {
-	return service.store.ApproveChallenge(ctx, id, service.hash(code), name, userID)
+func (p *Pairing) Approve(ctx context.Context, id, code, name, userID string) error {
+	return p.store.ApproveChallenge(ctx, id, p.hash(code), name, userID)
 }
 
-func (service *Pairing) Claim(ctx context.Context, id, code string) (string, error) {
-	secret, err := service.secret()
+func (p *Pairing) Claim(ctx context.Context, id, code string) (string, error) {
+	secret, err := p.secret()
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrSecretGeneration, err)
 	}
-	if err := service.store.ClaimChallenge(ctx, id, service.hash(code), service.hash(secret)); err != nil {
+	if err := p.store.ClaimChallenge(ctx, id, p.hash(code), p.hash(secret)); err != nil {
 		return "", err
 	}
 	return secret, nil

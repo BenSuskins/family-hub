@@ -63,7 +63,7 @@ func (emptyManagedTokenStore) Delete(context.Context, string) error { return nil
 
 func TestEmptyTokenListJSON(t *testing.T) {
 	service := identityapp.NewTokenAdministration(emptyManagedTokenStore{}, nil, nil)
-	handler := httpapi.NewAPIHandler(nil, nil, nil, service, nil, nil, nil, nil, nil, nil, nil, nil, nil, "", "")
+	handler := httpapi.NewAPIHandler(httpapi.APIDependencies{Tokens: service})
 	response := httptest.NewRecorder()
 	handler.ListTokens(response, httptest.NewRequest(http.MethodGet, "/api/tokens", nil))
 	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != "[]" {

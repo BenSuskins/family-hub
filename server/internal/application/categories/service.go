@@ -30,8 +30,8 @@ type Store interface {
 type Service struct{ store Store }
 
 func New(store Store) *Service { return &Service{store: store} }
-func (service *Service) List(ctx context.Context) ([]Category, error) {
-	items, err := service.store.FindAll(ctx)
+func (s *Service) List(ctx context.Context) ([]Category, error) {
+	items, err := s.store.FindAll(ctx)
 	if err != nil || items == nil {
 		return items, err
 	}
@@ -40,21 +40,21 @@ func (service *Service) List(ctx context.Context) ([]Category, error) {
 	return result, nil
 }
 
-func (service *Service) Create(ctx context.Context, name, creatorID string) (Category, error) {
-	return service.store.Create(ctx, Category{Name: name, CreatedByUserID: creatorID})
+func (s *Service) Create(ctx context.Context, name, creatorID string) (Category, error) {
+	return s.store.Create(ctx, Category{Name: name, CreatedByUserID: creatorID})
 }
 
-func (service *Service) Update(ctx context.Context, id, name string) (Category, error) {
-	if err := service.store.Update(ctx, id, name); err != nil {
+func (s *Service) Update(ctx context.Context, id, name string) (Category, error) {
+	if err := s.store.Update(ctx, id, name); err != nil {
 		return Category{}, err
 	}
-	category, err := service.store.FindByID(ctx, id)
+	category, err := s.store.FindByID(ctx, id)
 	if err != nil {
 		return Category{}, fmt.Errorf("%w: %w", ErrReload, err)
 	}
 	return category, nil
 }
 
-func (service *Service) Delete(ctx context.Context, id string) error {
-	return service.store.Delete(ctx, id)
+func (s *Service) Delete(ctx context.Context, id string) error {
+	return s.store.Delete(ctx, id)
 }

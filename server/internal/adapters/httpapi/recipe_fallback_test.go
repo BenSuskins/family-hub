@@ -15,9 +15,9 @@ import (
 
 type recipeReloadFailureStore struct{ reads int }
 
-func (s *recipeReloadFailureStore) FindByID(context.Context, string) (app.SavedRecipe, error) {
-	s.reads++
-	if s.reads > 1 {
+func (r *recipeReloadFailureStore) FindByID(context.Context, string) (app.SavedRecipe, error) {
+	r.reads++
+	if r.reads > 1 {
 		return app.SavedRecipe{}, errors.New("reload failed")
 	}
 	return app.SavedRecipe{ID: "recipe", Title: "Before"}, nil

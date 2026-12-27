@@ -13,8 +13,8 @@ import (
 
 type huxleyClockTransport func(*http.Request) (*http.Response, error)
 
-func (transport huxleyClockTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	return transport(request)
+func (h huxleyClockTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return h(request)
 }
 
 func TestHuxleyClientUsesInjectedFetchClock(t *testing.T) {
@@ -22,7 +22,7 @@ func TestHuxleyClientUsesInjectedFetchClock(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"generatedAt":"2026-11-21T10:00:00Z","trainServices":[]}`)), Header: make(http.Header), Request: request}, nil
 	})}
 	instant := time.Date(2026, 11, 21, 12, 34, 0, 0, time.FixedZone("offset", 2*60*60))
-	provider := huxley.NewHuxleyClient("https://rail.example", "token", client, func() time.Time { return instant })
+	provider := huxley.NewClient("https://rail.example", "token", client, func() time.Time { return instant })
 	board, err := provider.FetchTrains(context.Background(), "ABC", "DEF", 1)
 	if err != nil {
 		t.Fatal(err)

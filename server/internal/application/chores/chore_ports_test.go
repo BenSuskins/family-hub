@@ -16,8 +16,8 @@ import (
 
 type choreUsersFake struct{ ids []string }
 
-func (fake choreUsersFake) FindCandidateIDs(context.Context) ([]string, error) {
-	return append([]string(nil), fake.ids...), nil
+func (c choreUsersFake) FindCandidateIDs(context.Context) ([]string, error) {
+	return append([]string(nil), c.ids...), nil
 }
 
 func TestChoreAssignmentUsesUserCapability(t *testing.T) {
@@ -32,7 +32,7 @@ func TestChoreAssignmentUsesUserCapability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := choreapp.NewChoreService(choreapp.Dependencies{
+	service := choreapp.New(choreapp.Dependencies{
 		Chores: chores, Assignments: sqlite.NewChoreAssignmentRepository(database), Users: choreUsersFake{ids: []string{user.ID}},
 		ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: time.Now, Timezone: testutil.HouseholdTimezone,
 	})

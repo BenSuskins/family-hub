@@ -23,7 +23,7 @@ type PushError struct {
 	Retry         bool
 }
 
-func (failure *PushError) Error() string { return "push rejected: " + failure.Reason }
+func (p *PushError) Error() string { return "push rejected: " + p.Reason }
 
 // pushOutcome says whether a failed send is worth retrying and whether the
 // device should be dropped. Failures that Apple did not explain are retried.
@@ -84,12 +84,16 @@ func NewBroadcastService(broadcasts BroadcastStore, devices DeviceInvalidator, s
 	return &BroadcastService{broadcasts: broadcasts, devices: devices, sender: sender}
 }
 
-func (service *BroadcastService) Send(ctx context.Context, identifier, userID, message string, now time.Time) (BroadcastResult, error) {
-	expires, err := service.broadcasts.Prepare(ctx, identifier, userID, message, now)
+func (b *BroadcastService) Send(
+	ctx context.Context,
+	identifier, userID, message string,
+	now time.Time,
+) (BroadcastResult, error) {
+	expires, err := b.broadcasts.Prepare(ctx, identifier, userID, message, now)
 	if err != nil {
 		return BroadcastResult{}, err
 	}
-	deliveries, err := service.broadcasts.Deliveries(ctx, identifier)
+	deliveries, err := b.broadcasts.Deliveries(ctx, identifier)
 	if err != nil {
 		return BroadcastResult{}, err
 	}
@@ -97,31 +101,36 @@ func (service *BroadcastService) Send(ctx context.Context, identifier, userID, m
 		if !now.Before(expires) || delivery.Device.ID == "" {
 			continue
 		}
-		if err := service.deliver(ctx, delivery, message, now, expires); err != nil {
+		if err := b.deliver(ctx, delivery, message, now, expires); err != nil {
 			return BroadcastResult{}, err
 		}
 	}
-	deliveries, err = service.broadcasts.Deliveries(ctx, identifier)
+	deliveries, err = b.broadcasts.Deliveries(ctx, identifier)
 	if err != nil {
 		return BroadcastResult{}, err
 	}
 	return countDeliveries(deliveries), nil
 }
 
-func (service *BroadcastService) deliver(ctx context.Context, delivery BroadcastDelivery, message string, now, expires time.Time) error {
-	claimed, err := service.broadcasts.Claim(ctx, delivery.ID, now)
+func (b *BroadcastService) deliver(
+	ctx context.Context,
+	delivery BroadcastDelivery,
+	message string,
+	now, expires time.Time,
+) error {
+	claimed, err := b.broadcasts.Claim(ctx, delivery.ID, now)
 	if err != nil || !claimed {
 		return err
 	}
 	push := PushMessage{Title: "Family message", Body: message, URL: "familyhub://today", ThreadID: "family-broadcasts"}
-	sendError := service.sender.SendMessage(ctx, delivery.Device, push, delivery.ID, expires)
+	sendError := b.sender.SendMessage(ctx, delivery.Device, push, delivery.ID, expires)
 	retry, invalidDevice := pushOutcome(sendError)
 	if invalidDevice {
-		if err := service.devices.Invalidate(ctx, delivery.Device); err != nil {
+		if err := b.devices.Invalidate(ctx, delivery.Device); err != nil {
 			return err
 		}
 	}
-	return service.broadcasts.Finish(ctx, delivery.ID, deliveryState(sendError, retry))
+	return b.broadcasts.Finish(ctx, delivery.ID, deliveryState(sendError, retry))
 }
 
 func countDeliveries(deliveries []BroadcastDelivery) BroadcastResult {

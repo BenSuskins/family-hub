@@ -7,22 +7,22 @@ import (
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 )
 
-type ChoreHistory struct {
+type History struct {
 	Items      []Chore
 	NextCursor string
 }
 
-func (service *ChoreService) History(ctx context.Context, limit int, cursor, definitionID string) (ChoreHistory, error) {
+func (s *Service) History(ctx context.Context, limit int, cursor, definitionID string) (History, error) {
 	if limit < 1 || limit > 100 {
-		return ChoreHistory{}, errors.New("limit must be between 1 and 100")
+		return History{}, errors.New("limit must be between 1 and 100")
 	}
-	filter := ChoreFilter{IncludeHistory: true, HistoryOnly: true, OrderBy: OrderHistory, Limit: limit + 1, AfterID: cursor}
+	filter := Filter{IncludeHistory: true, HistoryOnly: true, OrderBy: OrderHistory, Limit: limit + 1, AfterID: cursor}
 	if definitionID != "" {
 		filter.SeriesID = &definitionID
 	}
-	items, err := service.choreRepo.FindAll(ctx, filter)
+	items, err := s.choreRepo.FindAll(ctx, filter)
 	if err != nil {
-		return ChoreHistory{}, err
+		return History{}, err
 	}
 	if items == nil {
 		items = []Chore{}
@@ -32,40 +32,40 @@ func (service *ChoreService) History(ctx context.Context, limit int, cursor, def
 		items = items[:limit]
 		next = items[len(items)-1].ID
 	}
-	return ChoreHistory{Items: items, NextCursor: next}, nil
+	return History{Items: items, NextCursor: next}, nil
 }
 
-func (service *ChoreService) UpdateExistingChore(ctx context.Context, task Chore, eligible []string) (Chore, error) {
+func (s *Service) UpdateExistingChore(ctx context.Context, task Chore, eligible []string) (Chore, error) {
 	if task.Status == choredomain.StatusSkipped || task.Status == choredomain.StatusSuperseded {
-		return Chore{}, ErrChoreAlreadyComplete
+		return Chore{}, ErrAlreadyComplete
 	}
 	if task.SeriesID == nil {
 		task.SeriesID = &task.ID
 	}
 	if eligible == nil {
-		definition, err := service.Definition(ctx, *task.SeriesID)
+		definition, err := s.Definition(ctx, *task.SeriesID)
 		if err != nil {
 			return Chore{}, err
 		}
 		eligible = definition.Chore.EligibleAssignees
 	}
-	if err := service.UpdateDefinition(ctx, task, eligible); err != nil {
+	if err := s.UpdateDefinition(ctx, task, eligible); err != nil {
 		return Chore{}, err
 	}
-	return service.choreRepo.FindByID(ctx, task.ID)
+	return s.choreRepo.FindByID(ctx, task.ID)
 }
 
-func (service *ChoreService) DeleteExistingChore(ctx context.Context, task Chore) error {
+func (s *Service) DeleteExistingChore(ctx context.Context, task Chore) error {
 	if task.SeriesID != nil {
-		return service.DeleteSeriesDefinition(ctx, *task.SeriesID)
+		return s.DeleteSeriesDefinition(ctx, *task.SeriesID)
 	}
 	return nil
 }
 
-func (service *ChoreService) FindChore(ctx context.Context, id string) (Chore, error) {
-	return service.choreRepo.FindByID(ctx, id)
+func (s *Service) FindChore(ctx context.Context, id string) (Chore, error) {
+	return s.choreRepo.FindByID(ctx, id)
 }
 
-func (service *ChoreService) FindChores(ctx context.Context, filter ChoreFilter) ([]Chore, error) {
-	return service.choreRepo.FindAll(ctx, filter)
+func (s *Service) FindChores(ctx context.Context, filter Filter) ([]Chore, error) {
+	return s.choreRepo.FindAll(ctx, filter)
 }

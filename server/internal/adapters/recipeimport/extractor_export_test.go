@@ -6,30 +6,30 @@ import (
 )
 
 // Skip URL validation so loopback httptest servers can be used.
-func NewRecipeExtractorForTest(client *http.Client) *RecipeExtractor {
-	return &RecipeExtractor{
+func NewExtractorForTest(client *http.Client) *Extractor {
+	return &Extractor{
 		client:      client,
 		validateURL: func(context.Context, string) error { return nil },
 	}
 }
 
-func (extractor *RecipeExtractor) WithOEmbedProvider(host, endpoint string) *RecipeExtractor {
-	if extractor.oembedProviders == nil {
-		extractor.oembedProviders = map[string]string{}
+func (e *Extractor) WithOEmbedProvider(host, endpoint string) *Extractor {
+	if e.oembedProviders == nil {
+		e.oembedProviders = map[string]string{}
 	}
-	extractor.oembedProviders[host] = endpoint
-	return extractor
+	e.oembedProviders[host] = endpoint
+	return e
 }
 
 // WithCaptionEmbedOrigin enables the Instagram-style embed fallback for a stub
 // host, pointing it at a stub origin (which must end in "/"), so the fallback
 // can be exercised without leaving the test.
-func (extractor *RecipeExtractor) WithCaptionEmbedOrigin(host, origin string) *RecipeExtractor {
-	if extractor.captionEmbedOrigins == nil {
-		extractor.captionEmbedOrigins = map[string]string{}
+func (e *Extractor) WithCaptionEmbedOrigin(host, origin string) *Extractor {
+	if e.captionEmbedOrigins == nil {
+		e.captionEmbedOrigins = map[string]string{}
 	}
-	extractor.captionEmbedOrigins[host] = origin
-	return extractor
+	e.captionEmbedOrigins[host] = origin
+	return e
 }
 
 func ShortLinkRequestURLForTest(rawURL string) (string, bool) {

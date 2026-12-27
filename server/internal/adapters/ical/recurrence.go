@@ -36,15 +36,24 @@ func eventUID(event *ical.VEvent) string {
 
 // expandICalEvent returns the event's occurrences that may overlap the period
 // from start to end. An event that does not repeat is returned as it is.
-func expandICalEvent(source *ical.VEvent, event calendarapp.Event, replaced map[occurrenceKey]bool, start, end time.Time) []calendarapp.Event {
+func expandICalEvent(
+	source *ical.VEvent,
+	event calendarapp.Event,
+	replaced map[occurrenceKey]bool,
+	start, end time.Time,
+) []calendarapp.Event {
 	if original, err := source.GetRecurrenceID(); err == nil {
-		if strings.EqualFold(eventPropertyValue(source, ical.ComponentPropertyStatus, ""), string(ical.ObjectStatusCancelled)) {
+		if strings.EqualFold(
+			eventPropertyValue(source, ical.ComponentPropertyStatus, ""),
+			string(ical.ObjectStatusCancelled),
+		) {
 			return nil
 		}
 		event.ID = occurrenceID(event.ID, original)
 		return []calendarapp.Event{event}
 	}
-	if source.GetProperty(ical.ComponentPropertyRrule) == nil && source.GetProperty(ical.ComponentPropertyRdate) == nil {
+	if source.GetProperty(ical.ComponentPropertyRrule) == nil &&
+		source.GetProperty(ical.ComponentPropertyRdate) == nil {
 		return []calendarapp.Event{event}
 	}
 	starts, err := occurrenceStarts(source, event, start, end)

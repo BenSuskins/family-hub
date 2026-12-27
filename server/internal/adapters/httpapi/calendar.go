@@ -9,8 +9,8 @@ import (
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 )
 
-func (handler *APIHandler) DashboardStats(writer http.ResponseWriter, request *http.Request) {
-	stats, err := handler.dashboard.Stats(request.Context(), request.URL.Query().Get("departures") == "true")
+func (a *APIHandler) DashboardStats(writer http.ResponseWriter, request *http.Request) {
+	stats, err := a.dashboard.Stats(request.Context(), request.URL.Query().Get("departures") == "true")
 	if err != nil {
 		if len(stats.Unavailable) == 0 {
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load household dashboard", err)
@@ -21,24 +21,17 @@ func (handler *APIHandler) DashboardStats(writer http.ResponseWriter, request *h
 	writeJSON(writer, http.StatusOK, mapDashboard(stats))
 }
 
-func (handler *APIHandler) ListCalendar(writer http.ResponseWriter, request *http.Request) {
-	query := calendarapp.ViewQuery{View: request.URL.Query().Get("view"), Date: request.URL.Query().Get("date"), Month: request.URL.Query().Get("month"), Year: request.URL.Query().Get("year")}
-	query.OnFailure = func(source calendarapp.ViewFailureSource, failure error) {
-		switch source {
-		case calendarapp.ViewFailureLocation:
-			message := "loading household timezone for calendar API"
-			if errors.Is(failure, calendarapp.ErrViewLocationDecode) {
-				message = "decoding household timezone for calendar API"
-			}
-			slog.Error(message, "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", failure)
-		case calendarapp.ViewFailureEvents:
-			observability.RecordDependencyFailure(request, "calendar_feed")
-			slog.Error("fetching calendar events for API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", failure)
-		case calendarapp.ViewFailureMeals:
-			slog.Error("fetching meals for calendar API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", failure)
-		}
+func (a *APIHandler) ListCalendar(writer http.ResponseWriter, request *http.Request) {
+	query := calendarapp.ViewQuery{
+		View:  request.URL.Query().Get("view"),
+		Date:  request.URL.Query().Get("date"),
+		Month: request.URL.Query().Get("month"),
+		Year:  request.URL.Query().Get("year"),
 	}
-	result, err := handler.calendarView.List(request.Context(), query)
+	query.OnFailure = func(source calendarapp.ViewFailureSource, failure error) {
+		logCalendarFailure(request, source, failure)
+	}
+	result, err := a.calendarView.List(request.Context(), query)
 	if err != nil {
 		switch {
 		case errors.Is(err, calendarapp.ErrViewDate):
@@ -55,6 +48,24 @@ func (handler *APIHandler) ListCalendar(writer http.ResponseWriter, request *htt
 		return
 	}
 	writeJSON(writer, http.StatusOK, mapCalendarView(result))
+}
+
+// logCalendarFailure records a failed source. The response still has the others.
+func logCalendarFailure(request *http.Request, source calendarapp.ViewFailureSource, failure error) {
+	var message string
+	switch source {
+	case calendarapp.ViewFailureLocation:
+		message = "loading household timezone for calendar API"
+		if errors.Is(failure, calendarapp.ErrViewLocationDecode) {
+			message = "decoding household timezone for calendar API"
+		}
+	case calendarapp.ViewFailureEvents:
+		observability.RecordDependencyFailure(request, "calendar_feed")
+		message = "fetching calendar events for API"
+	case calendarapp.ViewFailureMeals:
+		message = "fetching meals for calendar API"
+	}
+	observability.LogFailure(request, http.StatusOK, message, "error", failure)
 }
 
 func availabilityStatus(available bool) string {

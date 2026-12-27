@@ -15,19 +15,37 @@ func NewShoppingInventory(transaction *sql.Tx) shopping.Inventory {
 	return &shoppingInventory{transaction: transaction}
 }
 
-func (inventory *shoppingInventory) TrackingMode(ctx context.Context, id string) (string, error) {
+func (s *shoppingInventory) TrackingMode(ctx context.Context, id string) (string, error) {
 	var mode string
-	if err := inventory.transaction.QueryRowContext(ctx, "SELECT tracking_mode FROM inventory_items WHERE id=?", id).Scan(&mode); err != nil {
+	if err := s.transaction.QueryRowContext(ctx, "SELECT tracking_mode FROM inventory_items WHERE id=?", id).
+		Scan(&mode); err != nil {
 		return "", shoppingError(err)
 	}
 	return mode, nil
 }
 
-func (inventory *shoppingInventory) ApplyRestock(ctx context.Context, id, mode string, quantity, level *int, at time.Time) error {
+func (s *shoppingInventory) ApplyRestock(
+	ctx context.Context,
+	identifier, mode string,
+	quantity, level *int,
+	updatedAt time.Time,
+) error {
 	if mode == inventorydomain.TrackingModeCount {
-		_, err := inventory.transaction.ExecContext(ctx, "UPDATE inventory_items SET quantity=quantity+?,updated_at=? WHERE id=?", *quantity, at, id)
+		_, err := s.transaction.ExecContext(
+			ctx,
+			"UPDATE inventory_items SET quantity=quantity+?,updated_at=? WHERE id=?",
+			*quantity,
+			updatedAt,
+			identifier,
+		)
 		return err
 	}
-	_, err := inventory.transaction.ExecContext(ctx, "UPDATE inventory_items SET level=?,updated_at=? WHERE id=?", *level, at, id)
+	_, err := s.transaction.ExecContext(
+		ctx,
+		"UPDATE inventory_items SET level=?,updated_at=? WHERE id=?",
+		*level,
+		updatedAt,
+		identifier,
+	)
 	return err
 }

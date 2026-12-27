@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -14,14 +13,14 @@ import (
 )
 
 type CommuteHandler struct {
-	service *commuteapp.CommuteService
+	service *commuteapp.Service
 }
 
-func NewCommuteHandler(service *commuteapp.CommuteService) *CommuteHandler {
+func NewCommuteHandler(service *commuteapp.Service) *CommuteHandler {
 	return &CommuteHandler{service: service}
 }
 
-func (handler *CommuteHandler) ListTrains(writer http.ResponseWriter, request *http.Request) {
+func (c *CommuteHandler) ListTrains(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
 	query, err := url.ParseQuery(request.URL.RawQuery)
 	if err != nil {
@@ -40,9 +39,16 @@ func (handler *CommuteHandler) ListTrains(writer http.ResponseWriter, request *h
 			return
 		}
 	}
-	board, err := handler.service.FetchTrains(request.Context(), chi.URLParam(request, "origin"), chi.URLParam(request, "destination"), count)
+	board, err := c.service.FetchTrains(
+		request.Context(),
+		chi.URLParam(request, "origin"),
+		chi.URLParam(request, "destination"),
+		count,
+	)
 	if err != nil {
-		if errors.Is(err, commuteapp.ErrCommuteTimeout) || !errors.Is(err, commuteapp.ErrInvalidCommuteRequest) && !errors.Is(err, commuteapp.ErrCommuteUnavailable) && !errors.Is(err, context.Canceled) {
+		if errors.Is(err, commuteapp.ErrCommuteTimeout) ||
+			!errors.Is(err, commuteapp.ErrInvalidCommuteRequest) && !errors.Is(err, commuteapp.ErrCommuteUnavailable) &&
+				!errors.Is(err, context.Canceled) {
 			observability.RecordDependencyFailure(request, "rail")
 		}
 		switch {
@@ -50,7 +56,13 @@ func (handler *CommuteHandler) ListTrains(writer http.ResponseWriter, request *h
 			writeJSONError(writer, http.StatusBadRequest, "origin and destination must be three-letter station codes")
 		case errors.Is(err, commuteapp.ErrCommuteUnavailable):
 			observability.RecordDependencyFailure(request, "rail")
-			slog.Error("train provider unavailable", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusServiceUnavailable, "reason", "provider_token_not_configured")
+			observability.LogFailure(
+				request,
+				http.StatusServiceUnavailable,
+				"train provider unavailable",
+				"reason",
+				"provider_token_not_configured",
+			)
 			writeJSONError(writer, http.StatusServiceUnavailable, "train provider is not configured")
 		case errors.Is(err, commuteapp.ErrCommuteTimeout):
 			writeAPIError(writer, request, http.StatusGatewayTimeout, "train provider timed out", err)

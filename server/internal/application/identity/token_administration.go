@@ -35,24 +35,31 @@ type TokenAdministration struct {
 	hash   func(string) string
 }
 
-func NewTokenAdministration(store TokenStore, secret func() (string, error), hash func(string) string) *TokenAdministration {
+func NewTokenAdministration(
+	store TokenStore,
+	secret func() (string, error),
+	hash func(string) string,
+) *TokenAdministration {
 	return &TokenAdministration{store: store, secret: secret, hash: hash}
 }
 
-func (service *TokenAdministration) Create(ctx context.Context, name, userID string) (CreatedToken, error) {
-	secret, err := service.secret()
+func (t *TokenAdministration) Create(ctx context.Context, name, userID string) (CreatedToken, error) {
+	secret, err := t.secret()
 	if err != nil {
 		return CreatedToken{}, fmt.Errorf("%w: %w", ErrGenerateToken, err)
 	}
-	record, err := service.store.Create(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: userID})
+	record, err := t.store.Create(
+		ctx,
+		TokenRecord{Name: name, TokenHash: t.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: userID},
+	)
 	if err != nil {
 		return CreatedToken{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}
 	return CreatedToken{ID: record.ID, Name: record.Name, Token: secret}, nil
 }
 
-func (service *TokenAdministration) List(ctx context.Context) ([]TokenRecord, error) {
-	records, err := service.store.FindAll(ctx)
+func (t *TokenAdministration) List(ctx context.Context) ([]TokenRecord, error) {
+	records, err := t.store.FindAll(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +74,6 @@ func (service *TokenAdministration) List(ctx context.Context) ([]TokenRecord, er
 	return result, nil
 }
 
-func (service *TokenAdministration) Delete(ctx context.Context, id string) error {
-	return service.store.Delete(ctx, id)
+func (t *TokenAdministration) Delete(ctx context.Context, id string) error {
+	return t.store.Delete(ctx, id)
 }

@@ -9,16 +9,16 @@ import (
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 )
 
-func (repository *SQLiteUserRepository) LookupIdentityUser(ctx context.Context, subject string) (app.User, bool, error) {
-	record, err := repository.FindByOIDCSubject(ctx, subject)
+func (u *UserRepository) LookupIdentityUser(ctx context.Context, subject string) (app.User, bool, error) {
+	record, err := u.FindByOIDCSubject(ctx, subject)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.User{}, false, nil
 	}
 	return identityUser(record), err == nil, err
 }
 
-func (repository *SQLiteUserRepository) CreateIdentityUser(ctx context.Context, user app.User) (app.User, error) {
-	record, err := repository.Create(ctx, userapp.User{
+func (u *UserRepository) CreateIdentityUser(ctx context.Context, user app.User) (app.User, error) {
+	record, err := u.Create(ctx, userapp.User{
 		ID: user.ID, OIDCSubject: user.OIDCSubject, Email: user.Email,
 		Name: user.Name, AvatarURL: user.AvatarURL, Role: userapp.Role(user.Role),
 		CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt, OnboardedAt: user.OnboardedAt,

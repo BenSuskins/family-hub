@@ -26,28 +26,28 @@ type userHandlerFake struct {
 	writes, reads     int
 }
 
-func (fake *userHandlerFake) List(context.Context) ([]app.User, error) {
-	return []app.User{fake.user}, fake.readErr
+func (u *userHandlerFake) List(context.Context) ([]app.User, error) {
+	return []app.User{u.user}, u.readErr
 }
 
-func (fake *userHandlerFake) Find(context.Context, string) (app.User, error) {
-	fake.reads++
-	return fake.user, fake.readErr
+func (u *userHandlerFake) Find(context.Context, string) (app.User, error) {
+	u.reads++
+	return u.user, u.readErr
 }
 
-func (fake *userHandlerFake) SetRole(context.Context, string, app.Role) error {
-	fake.writes++
-	return fake.writeErr
+func (u *userHandlerFake) SetRole(context.Context, string, app.Role) error {
+	u.writes++
+	return u.writeErr
 }
 
-func (fake *userHandlerFake) SetAvatar(context.Context, string, string) error {
-	fake.writes++
-	return fake.writeErr
+func (u *userHandlerFake) SetAvatar(context.Context, string, string) error {
+	u.writes++
+	return u.writeErr
 }
 
-func (fake *userHandlerFake) ClearAvatar(context.Context, string) error {
-	fake.writes++
-	return fake.writeErr
+func (u *userHandlerFake) ClearAvatar(context.Context, string) error {
+	u.writes++
+	return u.writeErr
 }
 
 func avatarRequest(t *testing.T) *http.Request {

@@ -16,7 +16,17 @@ type userResponse struct {
 }
 
 func mapUser(user userapp.User) userResponse {
-	return userResponse{user.ID, user.OIDCSubject, user.Email, user.Name, user.AvatarURL, user.Role, user.CreatedAt, user.UpdatedAt, user.OnboardedAt}
+	return userResponse{
+		user.ID,
+		user.OIDCSubject,
+		user.Email,
+		user.Name,
+		user.AvatarURL,
+		user.Role,
+		user.CreatedAt,
+		user.UpdatedAt,
+		user.OnboardedAt,
+	}
 }
 
 func mapIdentityUser(user identityapp.User) userResponse {
@@ -67,7 +77,15 @@ type tokenResponse struct {
 func mapTokens(tokens []identityapp.TokenRecord) []tokenResponse {
 	result := make([]tokenResponse, len(tokens))
 	for index, token := range tokens {
-		result[index] = tokenResponse{token.ID, token.Name, token.TokenHash, token.Scope, token.CreatedByUserID, token.ExpiresAt, token.CreatedAt}
+		result[index] = tokenResponse{
+			token.ID,
+			token.Name,
+			token.TokenHash,
+			token.Scope,
+			token.CreatedByUserID,
+			token.ExpiresAt,
+			token.CreatedAt,
+		}
 	}
 	return result
 }

@@ -26,23 +26,23 @@ func cloneMeal(meal app.Meal) app.Meal {
 	return meal
 }
 
-func (fake *mealStoreFake) FindByDateAndType(ctx context.Context, date string, typ app.Type) (app.Meal, error) {
+func (m *mealStoreFake) FindByDateAndType(ctx context.Context, date string, typ app.Type) (app.Meal, error) {
 	if err := ctx.Err(); err != nil {
 		return app.Meal{}, err
 	}
-	meal, ok := fake.meals[mealKey(date, typ)]
+	meal, ok := m.meals[mealKey(date, typ)]
 	if !ok {
 		return app.Meal{}, app.ErrNotFound
 	}
 	return cloneMeal(meal), nil
 }
 
-func (fake *mealStoreFake) FindAll(ctx context.Context, filter app.Filter) ([]app.Meal, error) {
+func (m *mealStoreFake) FindAll(ctx context.Context, filter app.Filter) ([]app.Meal, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var result []app.Meal
-	for _, meal := range fake.meals {
+	for _, meal := range m.meals {
 		if (filter.DateFrom == "" || meal.Date >= filter.DateFrom) && (filter.DateTo == "" || meal.Date <= filter.DateTo) {
 			result = append(result, cloneMeal(meal))
 		}
@@ -67,7 +67,7 @@ func (fake *mealStoreFake) FindAll(ctx context.Context, filter app.Filter) ([]ap
 	return result, nil
 }
 
-func (fake *mealStoreFake) Upsert(ctx context.Context, meal app.Meal) error {
+func (m *mealStoreFake) Upsert(ctx context.Context, meal app.Meal) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -76,34 +76,34 @@ func (fake *mealStoreFake) Upsert(ctx context.Context, meal app.Meal) error {
 	}
 	key := mealKey(meal.Date, meal.MealType)
 	now := time.Now()
-	if existing, ok := fake.meals[key]; ok {
+	if existing, ok := m.meals[key]; ok {
 		meal.CreatedByUserID = existing.CreatedByUserID
 		meal.CreatedAt = existing.CreatedAt
 	} else {
 		meal.CreatedAt = now
 	}
 	meal.UpdatedAt = now
-	fake.meals[key] = cloneMeal(meal)
+	m.meals[key] = cloneMeal(meal)
 	return nil
 }
 
-func (fake *mealStoreFake) Delete(ctx context.Context, date string, typ app.Type) error {
+func (m *mealStoreFake) Delete(ctx context.Context, date string, typ app.Type) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	delete(fake.meals, mealKey(date, typ))
+	delete(m.meals, mealKey(date, typ))
 	return nil
 }
 
-func (fake *mealStoreFake) ClearRecipeID(ctx context.Context, id string) error {
+func (m *mealStoreFake) ClearRecipeID(ctx context.Context, id string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	for key, meal := range fake.meals {
+	for key, meal := range m.meals {
 		if meal.RecipeID != nil && *meal.RecipeID == id {
 			meal.RecipeID = nil
 			meal.UpdatedAt = time.Now()
-			fake.meals[key] = meal
+			m.meals[key] = meal
 		}
 	}
 	return nil

@@ -19,26 +19,30 @@ type ReminderManagement struct {
 	hash     func(string) string
 }
 
-func NewReminderManagement(settings ReminderSettings, devices DeviceRegistry, hash func(string) string) *ReminderManagement {
+func NewReminderManagement(
+	settings ReminderSettings,
+	devices DeviceRegistry,
+	hash func(string) string,
+) *ReminderManagement {
 	return &ReminderManagement{settings: settings, devices: devices, hash: hash}
 }
 
-func (service *ReminderManagement) Settings(ctx context.Context) (ChoreSettings, error) {
-	return service.settings.ChoreSettings(ctx)
+func (r *ReminderManagement) Settings(ctx context.Context) (ChoreSettings, error) {
+	return r.settings.ChoreSettings(ctx)
 }
 
-func (service *ReminderManagement) SaveSettings(ctx context.Context, enabled bool, times []string) error {
-	return service.settings.SaveChoreSettings(ctx, enabled, times)
+func (r *ReminderManagement) SaveSettings(ctx context.Context, enabled bool, times []string) error {
+	return r.settings.SaveChoreSettings(ctx, enabled, times)
 }
 
-func (service *ReminderManagement) Register(ctx context.Context, device Device, bearer *string) error {
+func (r *ReminderManagement) Register(ctx context.Context, device Device, bearer *string) error {
 	if bearer != nil {
-		hash := service.hash(*bearer)
+		hash := r.hash(*bearer)
 		device.APITokenHash = &hash
 	}
-	return service.devices.Register(ctx, device)
+	return r.devices.Register(ctx, device)
 }
 
-func (service *ReminderManagement) Remove(ctx context.Context, id, user string) error {
-	return service.devices.Remove(ctx, id, user)
+func (r *ReminderManagement) Remove(ctx context.Context, id, user string) error {
+	return r.devices.Remove(ctx, id, user)
 }

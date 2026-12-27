@@ -10,15 +10,15 @@ import (
 
 var ErrChoreNotFound = errors.New("chore not found")
 
-type ChoreOrder string
+type Order string
 
 const (
-	OrderDueDate   ChoreOrder = "due_date"
-	OrderCompleted ChoreOrder = "completed"
-	OrderHistory   ChoreOrder = "history"
+	OrderDueDate   Order = "due_date"
+	OrderCompleted Order = "completed"
+	OrderHistory   Order = "history"
 )
 
-type ChoreFilter struct {
+type Filter struct {
 	Status            *choredomain.Status
 	Statuses          []choredomain.Status
 	RecurrenceTypes   []choredomain.RecurrenceType
@@ -26,7 +26,7 @@ type ChoreFilter struct {
 	CategoryID        *string
 	DueBefore         *time.Time
 	DueAfter          *time.Time
-	OrderBy           ChoreOrder
+	OrderBy           Order
 	Limit             int
 	OnlyNextPerSeries bool
 	IncludeHistory    bool
@@ -35,22 +35,22 @@ type ChoreFilter struct {
 	AfterID           string
 }
 
-type ChoreRepository interface {
-	Transact(context.Context, func(ChoreRepository, ChoreAssignmentRepository, UserRepository, ChoreSeriesRepository) error) error
+type Repository interface {
+	Transact(context.Context, func(Repository, AssignmentRepository, UserRepository, SeriesRepository) error) error
 
 	FindByID(ctx context.Context, id string) (Chore, error)
-	FindAll(ctx context.Context, filter ChoreFilter) ([]Chore, error)
+	FindAll(ctx context.Context, filter Filter) ([]Chore, error)
 	Create(ctx context.Context, chore Chore) (Chore, error)
 	Update(ctx context.Context, chore Chore) error
-	FindOverdueChores(ctx context.Context, now time.Time) ([]Chore, error)
+	FindOverdue(ctx context.Context, now time.Time) ([]Chore, error)
 	MarkOverdue(ctx context.Context, choreID string) error
 	SetEligibleAssignees(ctx context.Context, choreID string, userIDs []string) error
-	GetEligibleAssignees(ctx context.Context, choreID string) ([]string, error)
+	EligibleAssignees(ctx context.Context, choreID string) ([]string, error)
 	CountBySeries(ctx context.Context, seriesID string) (int, error)
 }
 
-type ChoreAssignmentRepository interface {
-	Create(context.Context, ChoreAssignment) (ChoreAssignment, error)
+type AssignmentRepository interface {
+	Create(context.Context, Assignment) (Assignment, error)
 	MarkReassigned(context.Context, string) error
 }
 
@@ -58,12 +58,12 @@ type UserRepository interface {
 	FindCandidateIDs(context.Context) ([]string, error)
 }
 
-type ChoreSeriesRepository interface {
-	FindAll(context.Context) ([]ChoreSeries, error)
+type SeriesRepository interface {
+	FindAll(context.Context) ([]Series, error)
 	// FindByID returns nil without an error when the series does not exist.
-	FindByID(ctx context.Context, id string) (*ChoreSeries, error)
-	Create(ctx context.Context, series ChoreSeries) (ChoreSeries, error)
-	Update(ctx context.Context, series ChoreSeries) error
+	FindByID(ctx context.Context, id string) (*Series, error)
+	Create(ctx context.Context, series Series) (Series, error)
+	Update(ctx context.Context, series Series) error
 	SetRotationCursor(ctx context.Context, seriesID string, userID string) error
 	MarkDeleted(ctx context.Context, seriesID string) error
 	SetEligibleAssignees(ctx context.Context, seriesID string, userIDs []string) error

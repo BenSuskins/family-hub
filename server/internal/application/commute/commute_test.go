@@ -14,11 +14,11 @@ type trainProvider struct {
 	platform            string
 }
 
-func (provider *trainProvider) FetchTrains(_ context.Context, origin, destination string, count int) (commute.Board, error) {
-	provider.calls++
-	provider.origin = origin
-	provider.destination = destination
-	return commute.Board{Trains: []commute.Train{{ServiceID: "first", Platform: &provider.platform}}}, nil
+func (t *trainProvider) FetchTrains(_ context.Context, origin, destination string, count int) (commute.Board, error) {
+	t.calls++
+	t.origin = origin
+	t.destination = destination
+	return commute.Board{Trains: []commute.Train{{ServiceID: "first", Platform: &t.platform}}}, nil
 }
 
 func TestFetchTrainsCachesNormalizedRouteForThirtySeconds(t *testing.T) {

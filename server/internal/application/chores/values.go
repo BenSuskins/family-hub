@@ -49,9 +49,9 @@ type Chore struct {
 	UpdatedAt time.Time
 }
 
-// ChoreSeries is what the occurrences of a recurring chore share, including who
+// Series is what the occurrences of a recurring chore share, including who
 // can be assigned and who was assigned last.
-type ChoreSeries struct {
+type Series struct {
 	ID              string
 	Name            string
 	Description     string
@@ -75,7 +75,7 @@ type ChoreSeries struct {
 	UpdatedAt time.Time
 }
 
-type ChoreAssignment struct {
+type Assignment struct {
 	ID          string
 	ChoreID     string
 	UserID      string

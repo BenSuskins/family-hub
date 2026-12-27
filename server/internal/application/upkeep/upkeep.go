@@ -28,21 +28,26 @@ type Service struct {
 	now      func() time.Time
 }
 
-func New(store Store, location func(context.Context) (*time.Location, error), newID func() string, now func() time.Time) *Service {
+func New(
+	store Store,
+	location func(context.Context) (*time.Location, error),
+	newID func() string,
+	now func() time.Time,
+) *Service {
 	return &Service{store: store, location: location, newID: newID, now: now}
 }
 
-func (service *Service) Book(ctx context.Context) (domain.Book, error) {
-	return service.store.Book(ctx)
+func (s *Service) Book(ctx context.Context) (domain.Book, error) {
+	return s.store.Book(ctx)
 }
 
-func (service *Service) Create(ctx context.Context, job domain.Job) (domain.Job, error) {
-	job.ID = service.newID()
-	return save(ctx, job, service.store.InsertJob)
+func (s *Service) Create(ctx context.Context, job domain.Job) (domain.Job, error) {
+	job.ID = s.newID()
+	return save(ctx, job, s.store.InsertJob)
 }
 
-func (service *Service) Update(ctx context.Context, job domain.Job) (domain.Job, error) {
-	return save(ctx, job, service.store.UpdateJob)
+func (s *Service) Update(ctx context.Context, job domain.Job) (domain.Job, error) {
+	return save(ctx, job, s.store.UpdateJob)
 }
 
 func save(ctx context.Context, job domain.Job, write func(context.Context, domain.Job) error) (domain.Job, error) {
@@ -53,28 +58,28 @@ func save(ctx context.Context, job domain.Job, write func(context.Context, domai
 	return job, write(ctx, job)
 }
 
-func (service *Service) Delete(ctx context.Context, id string) error {
-	return service.store.DeleteJob(ctx, id)
+func (s *Service) Delete(ctx context.Context, id string) error {
+	return s.store.DeleteJob(ctx, id)
 }
 
-func (service *Service) Complete(ctx context.Context, entry domain.Entry) error {
-	location, err := service.location(ctx)
+func (s *Service) Complete(ctx context.Context, entry domain.Entry) error {
+	location, err := s.location(ctx)
 	if err != nil {
 		return err
 	}
-	if err := entry.Validate(service.now().In(location).Format("2006-01-02")); err != nil {
+	if err := entry.Validate(s.now().In(location).Format("2006-01-02")); err != nil {
 		return err
 	}
-	return service.store.Complete(ctx, entry)
+	return s.store.Complete(ctx, entry)
 }
 
-func (service *Service) Undo(ctx context.Context, entryID string) error {
-	return service.store.Undo(ctx, entryID)
+func (s *Service) Undo(ctx context.Context, entryID string) error {
+	return s.store.Undo(ctx, entryID)
 }
 
-func (service *Service) SaveReminders(ctx context.Context, reminders domain.Reminders) error {
+func (s *Service) SaveReminders(ctx context.Context, reminders domain.Reminders) error {
 	if err := reminders.Validate(); err != nil {
 		return err
 	}
-	return service.store.SaveReminders(ctx, reminders)
+	return s.store.SaveReminders(ctx, reminders)
 }

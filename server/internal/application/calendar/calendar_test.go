@@ -30,7 +30,7 @@ func (feed *feedFake) Fetch(context.Context, string) (string, error) {
 	return "", errors.New("offline")
 }
 
-func (feed *feedFake) Parse(string, string, string) ([]calendar.Event, error) {
+func (feed *feedFake) Parse(string, string, string, time.Time, time.Time) ([]calendar.Event, error) {
 	return feed.events, nil
 }
 

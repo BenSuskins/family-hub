@@ -307,7 +307,7 @@ func (handler *APIHandler) ListMeals(writer http.ResponseWriter, request *http.R
 }
 
 func (handler *APIHandler) ListCalendar(writer http.ResponseWriter, request *http.Request) {
-	query := calendarapp.ViewQuery{View: request.URL.Query().Get("view"), Date: request.URL.Query().Get("date"), Month: request.URL.Query().Get("month")}
+	query := calendarapp.ViewQuery{View: request.URL.Query().Get("view"), Date: request.URL.Query().Get("date"), Month: request.URL.Query().Get("month"), Year: request.URL.Query().Get("year")}
 	query.OnFailure = func(source calendarapp.ViewFailureSource, failure error) {
 		switch source {
 		case calendarapp.ViewFailureLocation:
@@ -330,6 +330,8 @@ func (handler *APIHandler) ListCalendar(writer http.ResponseWriter, request *htt
 			writeJSONError(writer, http.StatusBadRequest, "invalid date format, use YYYY-MM-DD")
 		case errors.Is(err, calendarapp.ErrViewMonth):
 			writeJSONError(writer, http.StatusBadRequest, "invalid month format, use YYYY-MM")
+		case errors.Is(err, calendarapp.ErrViewYear):
+			writeJSONError(writer, http.StatusBadRequest, "invalid year format, use YYYY")
 		case errors.Is(err, calendarapp.ErrViewForecast):
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chore forecast", err)
 		default:

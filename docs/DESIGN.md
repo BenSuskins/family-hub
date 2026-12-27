@@ -174,6 +174,15 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Use absolute event dates for ordering and skip all-day events when selecting
   “Up next.” Apply WidgetKit privacy redaction to event and meal titles.
 
+## Wall display calendar
+
+- Open the calendar on Week. Year is a planner grid that fits the screen: months
+  down the left, days 1 to 31 across, weekends shaded and today in green.
+- Draw events in Year as bars in their calendar color, across the days they
+  cover. Show two bars on a day, longest events first, and count the rest.
+- Tap a day in Year to open its week. Each week of a month is one target, because
+  a single day is too narrow.
+
 ## Wall display meal timing
 
 - Show breakfast as the next meal before 11:00, lunch from 11:00, and dinner

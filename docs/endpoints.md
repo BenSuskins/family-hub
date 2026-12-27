@@ -232,7 +232,7 @@ These routes accept only a display-scoped Bearer token. The token cannot authent
 | `GET /api/display/scratchpad` | Read the shared drawing. | Wall display | Display token |
 | `PUT /api/display/scratchpad` | Save a shared drawing with the fixed palette and normalized points. | Wall display | Display token |
 
-All routes use the same JSON shapes as their member API equivalents. Calendar feed cache behavior also applies to display calendar and departure routes. Calendar accepts `view=week|day|month` and the corresponding `date` or `month` query parameters. Scratchpad saves have a 1 MiB request limit.
+All routes use the same JSON shapes as their member API equivalents. Calendar feed cache behavior also applies to display calendar and departure routes. Calendar accepts `view=week|day|month|year` and the corresponding `date`, `month` or `year` query parameters. The year view returns only events. Scratchpad saves have a 1 MiB request limit.
 
 ```bash
 curl -s "$BASE_URL/api/display/dashboard" -H "Authorization: Bearer $DISPLAY_TOKEN" | jq
@@ -638,10 +638,13 @@ curl -s -o /dev/null -w "%{http_code}\n" $BASE_URL/api/recipes/<recipeID>/image 
   -H "Authorization: Bearer $API_TOKEN" -H 'If-None-Match: "full-<hash>"'
 ```
 
-### `GET /api/calendar?view=month|week|day&date=YYYY-MM-DD|month=YYYY-MM`
+### `GET /api/calendar?view=year|month|week|day&date=YYYY-MM-DD|month=YYYY-MM|year=YYYY`
 - **Usecase:** Unified view: chores + iCal events + meals for the range.
   Periods use UTC dates, with an inclusive start and an exclusive end.
   Events include any overlap with the period. Month results include the full last day.
+  Repeating feed events appear on each date they repeat, with cancelled and moved
+  occurrences applied. Each occurrence has its own stable `ID`.
+  Year results contain only events: `chores` and `meals` are always empty lists.
   When a feed cache is more than 30 minutes old, the response uses the cached
   events and starts a background refresh. A later request sees the refreshed
   events. If refresh fails, the old cache remains available. A feed without a

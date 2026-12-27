@@ -114,6 +114,83 @@
         "EndTime": "{{dateAt:4:18:00}}",
         "Location": "Home",
         "Color": "#8b503c"
+      },
+      {
+        "ID": "event-spring-half-term",
+        "Title": "Half-term break",
+        "StartTime": "{{allDay:-312}}",
+        "EndTime": "{{allDay:-305}}",
+        "AllDay": true,
+        "Color": "#748a66"
+      },
+      {
+        "ID": "event-spring-weekend",
+        "Title": "Weekend away",
+        "StartTime": "{{allDay:-250}}",
+        "EndTime": "{{allDay:-247}}",
+        "AllDay": true,
+        "Color": "#9b7754"
+      },
+      {
+        "ID": "event-sports-day",
+        "Title": "Sports day",
+        "StartTime": "{{dateAt:-190:13:00}}",
+        "EndTime": "{{dateAt:-190:15:00}}",
+        "Color": "#748a66"
+      },
+      {
+        "ID": "event-summer-holiday",
+        "Title": "Summer holiday",
+        "StartTime": "{{allDay:-140}}",
+        "EndTime": "{{allDay:-126}}",
+        "AllDay": true,
+        "Color": "#9b7754"
+      },
+      {
+        "ID": "event-summer-gala",
+        "Title": "Swimming gala",
+        "StartTime": "{{dateAt:-133:10:00}}",
+        "EndTime": "{{dateAt:-133:12:00}}",
+        "Color": "#718da6"
+      },
+      {
+        "ID": "event-autumn-half-term",
+        "Title": "Half-term break",
+        "StartTime": "{{allDay:-62}}",
+        "EndTime": "{{allDay:-55}}",
+        "AllDay": true,
+        "Color": "#748a66"
+      },
+      {
+        "ID": "event-autumn-fireworks",
+        "Title": "Fireworks",
+        "StartTime": "{{dateAt:-51:18:00}}",
+        "EndTime": "{{dateAt:-51:20:00}}",
+        "Color": "#8b503c"
+      },
+      {
+        "ID": "event-winter-birthday",
+        "Title": "Maya’s birthday",
+        "StartTime": "{{allDay:45}}",
+        "EndTime": "{{allDay:46}}",
+        "AllDay": true,
+        "Color": "#8b503c"
+      },
+      {
+        "ID": "event-next-weekend",
+        "Title": "Weekend away",
+        "StartTime": "{{allDay:96}}",
+        "EndTime": "{{allDay:99}}",
+        "AllDay": true,
+        "Color": "#9b7754"
+      },
+      {
+        "ID": "event-next-camp",
+        "Title": "School camp",
+        "StartTime": "{{allDay:170}}",
+        "EndTime": "{{allDay:174}}",
+        "AllDay": true,
+        "Color": "#748a66"
       }
     ],
     "chores": [

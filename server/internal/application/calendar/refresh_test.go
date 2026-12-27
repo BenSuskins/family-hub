@@ -61,7 +61,7 @@ func (f *refreshFeed) Fetch(ctx context.Context, _ string) (string, error) {
 	}
 }
 
-func (f *refreshFeed) Parse(data, _, _ string) ([]calendar.Event, error) {
+func (f *refreshFeed) Parse(data, _, _ string, _, _ time.Time) ([]calendar.Event, error) {
 	return []calendar.Event{{ID: data, StartTime: f.now}}, nil
 }
 

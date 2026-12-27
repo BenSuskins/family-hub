@@ -34,6 +34,58 @@ export function eventOverlapsDays(
   return first <= lastDay && last >= firstDay;
 }
 
+export type EventSpan = { event: DisplayEvent; first: string; last: string };
+type EventBar = EventSpan & { lane: number };
+
+/** Events with the days they cover, longest first so long bars stay on top. */
+export function eventSpans(
+  events: DisplayEvent[],
+  timezone: string,
+): EventSpan[] {
+  const length = ({ first, last }: EventSpan) =>
+    Date.parse(last) - Date.parse(first);
+  return events
+    .map((event) => ({ event, ...eventDays(event, timezone) }))
+    .sort(
+      (one, other) =>
+        length(other) - length(one) ||
+        one.event.StartTime.localeCompare(other.event.StartTime),
+    );
+}
+
+/**
+ * Places spans as bars that never overlap in a lane, cut to a range of days.
+ * Spans that find no free lane are counted on each day they cover.
+ */
+export function spanBars(
+  spans: EventSpan[],
+  firstDay: string,
+  lastDay: string,
+  laneCount: number,
+) {
+  const bars: EventBar[] = [];
+  const hiddenByDay = new Map<string, number>();
+  for (const span of spans) {
+    if (span.first > lastDay || span.last < firstDay) continue;
+    const first = span.first > firstDay ? span.first : firstDay;
+    const last = span.last < lastDay ? span.last : lastDay;
+    const isFree = (lane: number) =>
+      !bars.some(
+        (bar) => bar.lane === lane && bar.first <= last && bar.last >= first,
+      );
+    const lane = Array.from({ length: laneCount }, (_, index) => index).find(
+      isFree,
+    );
+    if (lane !== undefined) {
+      bars.push({ event: span.event, first, last, lane });
+      continue;
+    }
+    for (let day = first; day <= last; day = addDaysKey(day, 1))
+      hiddenByDay.set(day, (hiddenByDay.get(day) ?? 0) + 1);
+  }
+  return { bars, hiddenByDay };
+}
+
 /** Describes an event's time as seen on one of the days it covers. */
 export function eventTimeOnDay(
   event: EventTimes,

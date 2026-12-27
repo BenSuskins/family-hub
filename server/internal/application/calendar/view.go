@@ -11,6 +11,7 @@ var (
 	ErrViewLocationDecode = errors.New("decode household timezone")
 	ErrViewDate           = errors.New("invalid date")
 	ErrViewMonth          = errors.New("invalid month")
+	ErrViewYear           = errors.New("invalid year")
 	ErrViewChores         = errors.New("load chores")
 	ErrViewForecast       = errors.New("load chore forecast")
 )
@@ -63,8 +64,8 @@ const (
 )
 
 type ViewQuery struct {
-	View, Date, Month string
-	OnFailure         func(ViewFailureSource, error)
+	View, Date, Month, Year string
+	OnFailure               func(ViewFailureSource, error)
 }
 
 func (query ViewQuery) report(source ViewFailureSource, err error) {
@@ -97,6 +98,11 @@ func (service *ViewService) List(ctx context.Context, query ViewQuery) (ViewResu
 	start, end, err := query.period(service.now().In(location))
 	if err != nil {
 		return result, err
+	}
+	if query.View == "year" {
+		// A year of daily chores and meals is large, and year views only mark events.
+		service.addEvents(ctx, query, start, end, &result)
+		return result, nil
 	}
 	chores, err := service.chores.Chores(ctx, start, end.Add(-time.Nanosecond))
 	if err != nil {
@@ -135,6 +141,9 @@ func (service *ViewService) viewLocation(ctx context.Context, query ViewQuery, r
 }
 
 func (query ViewQuery) period(now time.Time) (start, end time.Time, err error) {
+	if query.View == "year" {
+		return query.yearPeriod(now)
+	}
 	if query.View != "week" && query.View != "day" {
 		return query.monthPeriod(now)
 	}
@@ -163,6 +172,18 @@ func (query ViewQuery) monthPeriod(now time.Time) (start, end time.Time, err err
 		return time.Time{}, time.Time{}, ErrViewMonth
 	}
 	return start, start.AddDate(0, 1, 0), nil
+}
+
+func (query ViewQuery) yearPeriod(now time.Time) (start, end time.Time, err error) {
+	year := query.Year
+	if year == "" {
+		year = now.Format("2006")
+	}
+	start, err = time.ParseInLocation("2006", year, now.Location())
+	if err != nil {
+		return time.Time{}, time.Time{}, ErrViewYear
+	}
+	return start, start.AddDate(1, 0, 0), nil
 }
 
 func (service *ViewService) addEvents(ctx context.Context, query ViewQuery, start, end time.Time, result *ViewResult) {

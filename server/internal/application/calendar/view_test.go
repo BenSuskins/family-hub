@@ -90,6 +90,38 @@ func TestViewDefensivelyCopiesResults(t *testing.T) {
 	}
 }
 
+type viewYear struct {
+	viewFake
+	eventsStart, eventsEnd time.Time
+}
+
+func (fake *viewYear) Events(_ context.Context, start, end time.Time) ([]Event, error) {
+	fake.eventsStart, fake.eventsEnd = start, end
+	return []Event{{ID: "event"}}, nil
+}
+
+func TestViewYearListsOnlyEventsInHouseholdYear(t *testing.T) {
+	location, err := time.LoadLocation("Pacific/Auckland")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// This is already 2027 in Auckland.
+	now := func() time.Time { return time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC) }
+	for year, first := range map[string]int{"": 2027, "2024": 2024} {
+		fake := &viewYear{viewFake: viewFake{forecastErr: errors.New("forecast must not run")}}
+		result, err := NewView(viewFixedLocation{location}, fake, fake, fake, now).List(context.Background(), ViewQuery{View: "year", Year: year})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Events) != 1 || result.Chores == nil || len(result.Chores) != 0 || result.Meals == nil || len(result.Meals) != 0 {
+			t.Fatalf("year %q: result=%+v", year, result)
+		}
+		if !fake.eventsStart.Equal(time.Date(first, 1, 1, 0, 0, 0, 0, location)) || !fake.eventsEnd.Equal(time.Date(first+1, 1, 1, 0, 0, 0, 0, location)) {
+			t.Fatalf("year %q: range %v to %v", year, fake.eventsStart, fake.eventsEnd)
+		}
+	}
+}
+
 func TestViewRangeAndInvalidInputs(t *testing.T) {
 	location, err := time.LoadLocation("Europe/London")
 	if err != nil {
@@ -105,9 +137,10 @@ func TestViewRangeAndInvalidInputs(t *testing.T) {
 		{ViewQuery{View: "unknown", Month: "2026-04"}, "2026-03-31T23:00:00Z", "2026-04-30T22:59:59.999999999Z", nil},
 		{ViewQuery{View: "day", Date: "wrong"}, "", "", ErrViewDate},
 		{ViewQuery{Month: "wrong"}, "", "", ErrViewMonth},
+		{ViewQuery{View: "year", Year: "wrong"}, "", "", ErrViewYear},
 	}
 	for _, test := range tests {
-		t.Run(test.query.View+test.query.Date+test.query.Month, func(t *testing.T) {
+		t.Run(test.query.View+test.query.Date+test.query.Month+test.query.Year, func(t *testing.T) {
 			fake := &viewFake{}
 			_, err := NewView(viewFixedLocation{location}, fake, nil, nil, func() time.Time { return time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC) }).List(context.Background(), test.query)
 			if !errors.Is(err, test.wantError) {

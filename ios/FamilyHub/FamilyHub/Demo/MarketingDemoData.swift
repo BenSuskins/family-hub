@@ -264,9 +264,9 @@ enum MarketingDemoData {
 
 extension DemoGoals {
     /// Part-grown goals, so the screenshots show flowers at different stages.
-    mutating func addMarketingProgress() {
+    mutating func addMarketingProgress(sharedBy assigneeIDs: [String]) {
         let walks = create(GoalRequest(title: "Family walks", target: 4, unit: "walks", flower: "sunflower",
-                                       assigneeIDs: [DemoData.alexID, DemoData.samID], period: .monthly, measure: .count, repeating: true))
+                                       assigneeIDs: assigneeIDs, period: .monthly, measure: .count, repeating: true))
         let progress = [
             ("demo-goal-run", GoalProgressRequest(periodID: "demo-goal-run-period", amount: 1)),
             ("demo-goal-room", GoalProgressRequest(periodID: "demo-goal-room-period", milestoneID: "demo-step-0")),

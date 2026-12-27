@@ -15,7 +15,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bensuskins/family-hub/internal/apidocs"
+	"github.com/bensuskins/family-hub/internal/adapters/apidocs"
+	"github.com/bensuskins/family-hub/internal/adapters/credentials"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
@@ -23,7 +25,6 @@ import (
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -55,19 +56,19 @@ func newContractFixture(t *testing.T) *contractFixture {
 		t.Fatal(err)
 	}
 	database := testutil.NewTestDatabase(t)
-	users := repository.NewUserRepository(database)
-	tokens := repository.NewAPITokenRepository(database)
+	users := sqlite.NewUserRepository(database)
+	tokens := sqlite.NewAPITokenRepository(database)
 	for _, role := range []userapp.Role{userapp.RoleMember, userapp.RoleAdmin} {
 		user, err := users.Create(context.Background(), userapp.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = tokens.Create(context.Background(), identityapp.TokenRecord{Name: string(role), TokenHash: repository.HashToken(string(role)), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
+		_, err = tokens.Create(context.Background(), identityapp.TokenRecord{Name: string(role), TokenHash: credentials.Hash(string(role)), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if role == userapp.RoleAdmin {
-			_, err = tokens.Create(context.Background(), identityapp.TokenRecord{Name: "display", TokenHash: repository.HashToken("display"), Scope: identityapp.TokenScopeDisplay, CreatedByUserID: user.ID})
+			_, err = tokens.Create(context.Background(), identityapp.TokenRecord{Name: "display", TokenHash: credentials.Hash("display"), Scope: identityapp.TokenScopeDisplay, CreatedByUserID: user.ID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -315,7 +316,7 @@ func TestOpenAPIIdentityExchangeContract(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	record, err := repository.NewUserRepository(fixture.database).FindByOIDCSubject(context.Background(), "contract-identity")
+	record, err := sqlite.NewUserRepository(fixture.database).FindByOIDCSubject(context.Background(), "contract-identity")
 	if err != nil {
 		t.Fatal(err)
 	}

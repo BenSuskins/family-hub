@@ -26,7 +26,7 @@ flowchart LR
 
 | Component | Responsibility | Location |
 |-----------|---------------|----------|
-| Go API | Chi router, authentication, JSON and media routes | `server/internal/server/`, `server/internal/handlers/` |
+| Go API | Chi router, authentication, JSON and media routes | `server/internal/server/`, `server/internal/adapters/httpapi/` |
 | Chore application | Chore operations, transaction and storage ports | `server/internal/application/chores/` |
 | Chore domain | Resolution, recurrence, overdue and assignment rules | `server/internal/domain/chores/` |
 | Household applications | Meal, inventory, shopping, scratchpad and home settings operations and storage ports | `server/internal/application/` |
@@ -38,9 +38,10 @@ flowchart LR
 | Dashboard and bins | Dashboard read orchestration, bin schedule and parser ports | `server/internal/application/dashboard/`, `bins/` |
 | Identity | OIDC exchange, account setup and token administration operations and ports | `server/internal/application/identity/` |
 | Displays and notifications | Pairing, settings, broadcasts and reminder delivery ports | `server/internal/application/displays/`, `notifications/` |
-| Services | Reminder configuration adapters, external URL guards and provider clients | `server/internal/services/` |
-| Repositories | SQLite adapters and interfaces for other features | `server/internal/repository/` |
-| Database | SQLite connection and startup migrations | `server/internal/database/` |
+| Backups | Port for copying and replacing the database | `server/internal/application/backups/` |
+| Storage | SQLite implementations of the storage ports, connection and startup migrations | `server/internal/adapters/sqlite/` |
+| Providers | One package per provider: APNs, Google Maps, Huxley, OIDC, Open-Meteo, iCal and recipe import | `server/internal/adapters/` |
+| Feature connections | Adapters that let one feature use another through its own port | `server/internal/adapters/features/` |
 | iOS app and extensions | Native household client, widgets, Watch app, and shared models | `ios/` |
 | Web client | QR pairing state and household wall display | `web/` |
 
@@ -50,8 +51,9 @@ The chore application exposes operations for creation, resolution, definitions,
 forecasting, and assignment. HTTP handlers and the overdue worker call those
 operations. The application defines the storage and transaction interfaces in
 `server/internal/application/chores/ports.go`. SQLite adapters implement them in
-`server/internal/repository/`; startup connects them in `server/internal/server/`
-and `server/main.go`. A timezone function and operation clock are injected at startup.
+`server/internal/adapters/sqlite/`; startup connects them in `server/internal/server/`
+and `server/main.go`. A timezone function, operation clock, ID source and recurrence parser are
+injected at startup.
 
 Chore completion and skipping use immutable resolution transitions. Recurrence,
 overdue checks, and assignee rotation use domain rules in
@@ -96,7 +98,7 @@ and recipe catalogue storage.
 Dashboard operations combine chores, meals, household time zone and bin
 schedules through consumer-owned ports. Bin operations validate imports, save
 schedules and manage reminders through parser and storage ports. Adapters in
-`server/internal/services/` connect these capabilities at startup. Shared
+`server/internal/adapters/features/` connect these capabilities at startup. Shared
 fake and SQLite contracts cover bin schedule storage; router tests cover the
 HTTP responses and access rules.
 
@@ -127,9 +129,9 @@ follow-up reviews track their concurrency and failure behavior.
 
 User, category, token and general settings operations use application-owned
 ports. HTTP handlers map their responses and SQLite adapters implement storage.
-Shared fake and SQLite contracts cover these storage capabilities. Some features
-still use shared model types, and some handlers call repositories directly.
-Reminder settings parsing remains in an adapter.
+Shared fake and SQLite contracts cover these storage capabilities. The
+profile and image handlers read binary data through small interfaces of their own.
+Reminder settings are parsed in `server/internal/adapters/storedsettings/`.
 
 `server/internal/server/` composes shared HTTP and worker dependencies.
 `server/main.go` configures push and starts them. Operation clocks and external
@@ -185,8 +187,8 @@ exchange. Other member routes require a Family Hub Bearer token. See the
 ## External URL guard
 
 Handlers that fetch user-provided URLs, including iCal subscriptions and recipe
-imports, use `services.ValidateExternalURL` and
-`services.NewSafeHTTPClient` in `services/safenet.go`. This blocks private IP
+imports, use `safehttp.ValidateExternalURL` and
+`safehttp.NewClient` in `server/internal/adapters/safehttp/`. This blocks private IP
 ranges and non-HTTP(S) schemes.
 
 ## Data and client state

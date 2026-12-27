@@ -9,20 +9,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/credentials"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
 func TestChoreDefinitionsSeparateSetupTasksAndHistory(t *testing.T) {
 	connection := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(connection).Create(context.Background(), userapp.User{OIDCSubject: "chores", Email: "chores@x", Name: "Ben", Role: userapp.RoleMember})
+	user, err := sqlite.NewUserRepository(connection).Create(context.Background(), userapp.User{OIDCSubject: "chores", Email: "chores@x", Name: "Ben", Role: userapp.RoleMember})
 	assert.NoError(t, err)
-	_, err = repository.NewAPITokenRepository(connection).Create(context.Background(), identityapp.TokenRecord{Name: "test", TokenHash: repository.HashToken("chores"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
+	_, err = sqlite.NewAPITokenRepository(connection).Create(context.Background(), identityapp.TokenRecord{Name: "test", TokenHash: credentials.Hash("chores"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
 	assert.NoError(t, err)
 	server := New(connection, config.Config{}, nil)
 	call := func(method, path, body string, status int) []byte {

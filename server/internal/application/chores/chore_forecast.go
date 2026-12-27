@@ -40,11 +40,11 @@ func (service *ChoreService) forecastTask(ctx context.Context, task Chore, now, 
 	if err != nil {
 		return nil, err
 	}
-	date, err := nextTaskDate(task, now)
+	date, err := service.nextTaskDate(task, now)
 	if err != nil {
 		return nil, err
 	}
-	config, err := choredomain.ParseConfig(task.RecurrenceValue)
+	config, err := service.parseRecurrence(task.RecurrenceValue)
 	if err != nil {
 		return nil, err
 	}

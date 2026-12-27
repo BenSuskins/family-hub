@@ -2,41 +2,33 @@ package notifications
 
 import (
 	"context"
-	"encoding/json"
 )
 
-type ReminderSettingsWriter interface {
-	Set(context.Context, string, string) error
+// ReminderSettings keeps the household's chore reminder schedule.
+type ReminderSettings interface {
+	ChoreConfig
+	SaveChoreSettings(ctx context.Context, enabled bool, times []string) error
 }
 type DeviceRegistry interface {
 	Register(context.Context, Device) error
 	Remove(context.Context, string, string) error
 }
 type ReminderManagement struct {
-	config   ChoreConfig
-	settings ReminderSettingsWriter
+	settings ReminderSettings
 	devices  DeviceRegistry
 	hash     func(string) string
 }
 
-func NewReminderManagement(config ChoreConfig, settings ReminderSettingsWriter, devices DeviceRegistry, hash func(string) string) *ReminderManagement {
-	return &ReminderManagement{config: config, settings: settings, devices: devices, hash: hash}
+func NewReminderManagement(settings ReminderSettings, devices DeviceRegistry, hash func(string) string) *ReminderManagement {
+	return &ReminderManagement{settings: settings, devices: devices, hash: hash}
 }
 
 func (service *ReminderManagement) Settings(ctx context.Context) (ChoreSettings, error) {
-	return service.config.ChoreSettings(ctx)
+	return service.settings.ChoreSettings(ctx)
 }
 
 func (service *ReminderManagement) SaveSettings(ctx context.Context, enabled bool, times []string) error {
-	body := struct {
-		Enabled bool     `json:"enabled"`
-		Times   []string `json:"times"`
-	}{Enabled: enabled, Times: times}
-	value, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-	return service.settings.Set(ctx, "chore_reminders", string(value))
+	return service.settings.SaveChoreSettings(ctx, enabled, times)
 }
 
 func (service *ReminderManagement) Register(ctx context.Context, device Device, bearer *string) error {

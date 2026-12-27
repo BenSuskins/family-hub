@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
-
+	"github.com/bensuskins/family-hub/internal/adapters/credentials"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/google/uuid"
@@ -39,13 +39,13 @@ func (sender *fakeBroadcastSender) SendMessage(ctx context.Context, device notif
 func TestAdminBroadcastIsValidatedAndDoesNotRepeatOnRetry(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	users := repository.NewUserRepository(database)
-	tokens := repository.NewAPITokenRepository(database)
+	users := sqlite.NewUserRepository(database)
+	tokens := sqlite.NewAPITokenRepository(database)
 	for _, role := range []userapp.Role{userapp.RoleAdmin, userapp.RoleMember} {
 		user, err := users.Create(ctx, userapp.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
 		assert.NoError(t, err)
-		assert.Must(tokens.Create(ctx, identityapp.TokenRecord{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID}))(t)
-		assert.NoError(t, repository.NewNotificationRepository(database).Register(ctx, notifications.Device{ID: string(role), UserID: user.ID, Token: string(role), Environment: "sandbox"}))
+		assert.Must(tokens.Create(ctx, identityapp.TokenRecord{Name: "test", TokenHash: credentials.Hash(string(role)), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID}))(t)
+		assert.NoError(t, sqlite.NewNotificationRepository(database).Register(ctx, notifications.Device{ID: string(role), UserID: user.ID, Token: string(role), Environment: "sandbox"}))
 	}
 	sender := &fakeBroadcastSender{attempts: map[string]int{}}
 	started := time.Date(2026, time.April, 8, 17, 0, 0, 0, time.UTC)

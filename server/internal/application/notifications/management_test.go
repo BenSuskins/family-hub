@@ -15,16 +15,13 @@ func (s *managementStoreFake) Register(_ context.Context, device app.Device) err
 }
 func (s *managementStoreFake) Remove(context.Context, string, string) error { return nil }
 
-type settingsWriterFake struct{ value string }
+type reminderSettingsFake struct{ reminderConfigFake }
 
-func (s *settingsWriterFake) Set(_ context.Context, _, value string) error {
-	s.value = value
-	return nil
-}
+func (reminderSettingsFake) SaveChoreSettings(context.Context, bool, []string) error { return nil }
 
 func TestRegisterDeviceStoresHashedCredential(t *testing.T) {
 	store := &managementStoreFake{}
-	service := app.NewReminderManagement(reminderConfigFake{}, &settingsWriterFake{}, store, func(string) string { return "hashed" })
+	service := app.NewReminderManagement(reminderSettingsFake{}, store, func(string) string { return "hashed" })
 	token := "token"
 	if err := service.Register(context.Background(), app.Device{ID: "device", UserID: "user"}, &token); err != nil {
 		t.Fatal(err)

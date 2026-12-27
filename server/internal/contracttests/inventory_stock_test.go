@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/inventory"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/inventory"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -49,9 +49,9 @@ func TestStockOperationContract(t *testing.T) {
 		"sqlite": func(t *testing.T) (*app.StockService, string) {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "stock-contract", Email: "stock@example.com", Name: "Member", Role: userapp.RoleMember})
+			user, err := sqlite.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "stock-contract", Email: "stock@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
-			store := repository.NewInventoryRepository(database)
+			store := sqlite.NewInventoryRepository(database)
 			area, err := store.CreateArea(ctx, domain.Area{Name: "Pantry", CreatedByUserID: user.ID})
 			assert.NoError(t, err)
 			item, err := store.CreateItem(ctx, domain.Item{AreaID: area.ID, Name: "Rice", TrackingMode: domain.TrackingModeCount, Quantity: 5, CreatedByUserID: user.ID})

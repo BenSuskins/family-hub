@@ -9,12 +9,11 @@ import (
 	"testing"
 	"time"
 
-	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/shopping"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
+	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 	domain "github.com/bensuskins/family-hub/internal/domain/shopping"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/google/uuid"
@@ -328,14 +327,14 @@ func TestShoppingRestockContract(t *testing.T) {
 		"sqlite": func(t *testing.T) shoppingFixture {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "shop-contract", Email: "shop@example.com", Name: "Member", Role: userapp.RoleMember})
+			user, err := sqlite.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "shop-contract", Email: "shop@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
-			inventory := repository.NewInventoryRepository(database)
+			inventory := sqlite.NewInventoryRepository(database)
 			area, err := inventory.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})
 			assert.NoError(t, err)
 			item, err := inventory.CreateItem(ctx, inventorydomain.Item{AreaID: area.ID, Name: "Milk", TrackingMode: inventorydomain.TrackingModeCount, Quantity: 5, CreatedByUserID: user.ID})
 			assert.NoError(t, err)
-			return shoppingFixture{app.New(repository.NewShoppingRepository(database, repository.NewShoppingInventory), uuid.NewString, time.Now), item.ID, func() (inventorydomain.Item, error) { return inventory.FindItemByID(ctx, item.ID) }}
+			return shoppingFixture{app.New(sqlite.NewShoppingRepository(database, sqlite.NewShoppingInventory), uuid.NewString, time.Now), item.ID, func() (inventorydomain.Item, error) { return inventory.FindItemByID(ctx, item.ID) }}
 		},
 		"fake": func(t *testing.T) shoppingFixture {
 			fake := newShoppingFake(inventorydomain.Item{ID: "stock", Name: "Milk", TrackingMode: inventorydomain.TrackingModeCount, Quantity: 5})
@@ -477,16 +476,16 @@ func transactionFixtureFor(t *testing.T, backend string) transactionFixture {
 	}
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "tx-contract", Email: "tx@example.com", Name: "Member", Role: userapp.RoleMember})
+	user, err := sqlite.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "tx-contract", Email: "tx@example.com", Name: "Member", Role: userapp.RoleMember})
 	assert.NoError(t, err)
-	inventory := repository.NewInventoryRepository(database)
+	inventory := sqlite.NewInventoryRepository(database)
 	area, err := inventory.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})
 	assert.NoError(t, err)
 	first, err := inventory.CreateItem(ctx, inventorydomain.Item{AreaID: area.ID, Name: "Milk", TrackingMode: inventorydomain.TrackingModeCount, Quantity: 5, CreatedByUserID: user.ID})
 	assert.NoError(t, err)
 	second, err := inventory.CreateItem(ctx, inventorydomain.Item{AreaID: area.ID, Name: "Bread", TrackingMode: inventorydomain.TrackingModeCount, Quantity: 2, CreatedByUserID: user.ID})
 	assert.NoError(t, err)
-	store := repository.NewShoppingRepository(database, repository.NewShoppingInventory)
+	store := sqlite.NewShoppingRepository(database, sqlite.NewShoppingInventory)
 	return transactionFixture{store: store, service: app.New(store, uuid.NewString, time.Now), firstID: first.ID, secondID: second.ID, stock: func(id string) (inventorydomain.Item, error) { return inventory.FindItemByID(ctx, id) }, fail: func(stage string) error {
 		table := "shopping_items"
 		if stage == "claim" {

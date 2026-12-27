@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/scratchpad"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/scratchpad"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -57,9 +57,9 @@ func TestScratchpadStoreContract(t *testing.T) {
 		},
 		"sqlite": func(t *testing.T) (app.Store, string) {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "scratch-contract", Email: "scratch@example.com", Name: "Member", Role: userapp.RoleMember})
+			user, err := sqlite.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "scratch-contract", Email: "scratch@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
-			return repository.NewScratchpadRepository(db), user.ID
+			return sqlite.NewScratchpadRepository(db), user.ID
 		},
 	}
 	for name, factory := range factories {

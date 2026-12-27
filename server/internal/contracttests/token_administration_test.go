@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/identity"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -65,9 +65,9 @@ func TestTokenAdministrationStoreContract(t *testing.T) {
 		"fake": func(*testing.T) (app.TokenStore, string) { return &managedTokenFake{}, "user" },
 		"sqlite": func(t *testing.T) (app.TokenStore, string) {
 			database := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "token-contract", Name: "Family", Role: userapp.RoleAdmin})
+			user, err := sqlite.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "token-contract", Name: "Family", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
-			return repository.NewAPITokenRepository(database), user.ID
+			return sqlite.NewAPITokenRepository(database), user.ID
 		},
 	}
 	for name, factory := range factories {

@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/household"
 	domain "github.com/bensuskins/family-hub/internal/domain/household"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -61,7 +61,7 @@ func TestHomeStoreContract(t *testing.T) {
 			return homeFixture{fake, func(value string) error { fake.value = value; fake.found = true; return nil }, func() (string, error) { return fake.value, nil }}
 		},
 		"sqlite": func(t *testing.T) homeFixture {
-			settings := repository.NewSettingsRepository(testutil.NewTestDatabase(t))
+			settings := sqlite.NewSettingsRepository(testutil.NewTestDatabase(t))
 			return homeFixture{settings, func(value string) error { return settings.Set(context.Background(), "home_info", value) }, func() (string, error) { return settings.Get(context.Background(), "home_info") }}
 		},
 	}

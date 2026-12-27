@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/notifications"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -65,10 +65,10 @@ func TestBroadcastStoreContract(t *testing.T) {
 		"sqlite": func(t *testing.T) (app.BroadcastStore, string) {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "broadcast-contract", Email: "broadcast@example.com", Name: "Admin", Role: userapp.RoleAdmin})
+			user, err := sqlite.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "broadcast-contract", Email: "broadcast@example.com", Name: "Admin", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
-			assert.NoError(t, repository.NewNotificationRepository(database).Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}))
-			return repository.NewBroadcastRepository(database), user.ID
+			assert.NoError(t, sqlite.NewNotificationRepository(database).Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}))
+			return sqlite.NewBroadcastRepository(database), user.ID
 		},
 	}
 	for name, factory := range factories {

@@ -1,10 +1,6 @@
 package chores
 
-import (
-	"encoding/json"
-	"fmt"
-	"time"
-)
+import "time"
 
 type RecurrenceType string
 
@@ -17,29 +13,11 @@ const (
 	RecurrenceCalendar RecurrenceType = "calendar"
 )
 
-type Schedule struct {
-	RecurrenceType  RecurrenceType
-	RecurrenceValue string
-	DueDate         *time.Time
-	RecurOnComplete bool
-}
-
 type RecurrenceConfig struct {
-	Interval   int      `json:"interval,omitempty"`
-	Unit       string   `json:"unit,omitempty"`
-	Days       []string `json:"days,omitempty"`
-	DayOfMonth int      `json:"day_of_month,omitempty"`
-	Pattern    string   `json:"pattern,omitempty"`
-}
-
-func ParseConfig(recurrenceValue string) (RecurrenceConfig, error) {
-	var config RecurrenceConfig
-	if recurrenceValue != "" {
-		if err := json.Unmarshal([]byte(recurrenceValue), &config); err != nil {
-			return config, fmt.Errorf("parsing recurrence config: %w", err)
-		}
-	}
-	return config, nil
+	Interval   int
+	Unit       string
+	Days       []string
+	DayOfMonth int
 }
 
 func intervalOrDefault(interval int) int {
@@ -87,26 +65,6 @@ func AdvanceToNextOccurrence(from time.Time, recurrenceType RecurrenceType, conf
 	default:
 		return from
 	}
-}
-
-// Fixed schedules retain their due date as the anchor even if completed late.
-func CalculateNextDueDate(schedule Schedule, completedAt time.Time) (*time.Time, error) {
-	if schedule.RecurrenceType == RecurrenceNone {
-		return nil, nil
-	}
-
-	baseDate := completedAt
-	if !schedule.RecurOnComplete && schedule.DueDate != nil {
-		baseDate = *schedule.DueDate
-	}
-
-	config, err := ParseConfig(schedule.RecurrenceValue)
-	if err != nil {
-		return nil, err
-	}
-
-	nextDate := AdvanceToNextOccurrence(baseDate, schedule.RecurrenceType, config)
-	return &nextDate, nil
 }
 
 const MaxExpansionIterations = 366

@@ -1,21 +1,22 @@
 package testutil
 
 import (
+	"context"
 	"database/sql"
 	"testing"
 
-	"github.com/bensuskins/family-hub/internal/database"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 )
 
 func NewTestDatabase(t *testing.T) *sql.DB {
 	t.Helper()
 
-	connection, err := database.Open(":memory:")
+	connection, err := sqlite.Open(":memory:")
 	if err != nil {
 		t.Fatalf("opening test database: %v", err)
 	}
 
-	if err := database.Migrate(connection); err != nil {
+	if err := sqlite.Migrate(connection); err != nil {
 		t.Fatalf("migrating test database: %v", err)
 	}
 
@@ -27,3 +28,6 @@ func NewTestDatabase(t *testing.T) *sql.DB {
 
 	return connection
 }
+
+// HouseholdTimezone stands in for the time zone that the home settings hold.
+func HouseholdTimezone(context.Context) (string, error) { return "Europe/London", nil }

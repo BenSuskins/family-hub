@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/goals"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/goals"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
 
@@ -19,16 +19,16 @@ type goalFixture struct {
 	service   *app.Service
 	now       time.Time
 	ben, alex string
-	devices   *repository.SQLiteNotificationRepository
-	notices   *repository.SQLiteGoalAssignmentRepository
+	devices   *sqlite.SQLiteNotificationRepository
+	notices   *sqlite.SQLiteGoalAssignmentRepository
 }
 
 func newGoalFixture(t *testing.T) *goalFixture {
 	t.Helper()
 	database := testutil.NewTestDatabase(t)
-	fixture := &goalFixture{now: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC), devices: repository.NewNotificationRepository(database), notices: repository.NewGoalAssignmentRepository(database)}
+	fixture := &goalFixture{now: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC), devices: sqlite.NewNotificationRepository(database), notices: sqlite.NewGoalAssignmentRepository(database)}
 	for name, id := range map[string]*string{"ben": &fixture.ben, "alex": &fixture.alex} {
-		user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: userapp.RoleMember})
+		user, err := sqlite.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: userapp.RoleMember})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +39,7 @@ func newGoalFixture(t *testing.T) *goalFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture.service = app.New(repository.NewGoalRepository(database), func(context.Context) (*time.Location, error) { return location, nil }, func() string { next++; return fmt.Sprint("id", next) }, func() time.Time { return fixture.now })
+	fixture.service = app.New(sqlite.NewGoalRepository(database), func(context.Context) (*time.Location, error) { return location, nil }, func() string { next++; return fmt.Sprint("id", next) }, func() time.Time { return fixture.now })
 	return fixture
 }
 

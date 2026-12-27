@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/google/uuid"
@@ -213,9 +213,9 @@ func TestInventoryCatalogueContract(t *testing.T) {
 		},
 		"sqlite": func(t *testing.T) (inventoryapp.Store, string) {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "inventory-catalogue", Email: "catalogue@example.com", Name: "Member", Role: userapp.RoleMember})
+			user, err := sqlite.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "inventory-catalogue", Email: "catalogue@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
-			return repository.NewInventoryRepository(db), user.ID
+			return sqlite.NewInventoryRepository(db), user.ID
 		},
 	}
 	for name, factory := range factories {

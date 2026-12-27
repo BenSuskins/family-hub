@@ -10,7 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/bensuskins/family-hub/internal/repository"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/getkin/kin-openapi/openapi3filter"
 )
@@ -98,7 +98,7 @@ func TestOpenAPIBinCollectionsContract(t *testing.T) {
 	if err := json.Unmarshal(display.Body.Bytes(), &data); err != nil || len(data.Collections) != 1 || data.Collections[0].Name != "Food caddy" || data.Collections[0].Date != "2099-01-01" {
 		t.Fatalf("display response: %s: %v", display.Body.String(), err)
 	}
-	assert.NoError(t, repository.NewSettingsRepository(fixture.database).Set(context.Background(), "bin_schedule", "{"))
+	assert.NoError(t, sqlite.NewSettingsRepository(fixture.database).Set(context.Background(), "bin_schedule", "{"))
 	for _, test := range []struct{ path, token string }{{path, "member"}, {"/api/display/bin-collections", "display"}} {
 		response := fixture.request(t, http.MethodGet, test.path, test.token, "", true)
 		var failure map[string]string

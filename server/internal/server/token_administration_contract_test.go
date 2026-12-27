@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/credentials"
+	"github.com/bensuskins/family-hub/internal/adapters/httpapi"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
-	"github.com/bensuskins/family-hub/internal/handlers"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
@@ -44,7 +44,7 @@ func TestTokenAdministrationHTTPContract(t *testing.T) {
 	var hash, scope string
 	assert.NoError(t, json.Unmarshal(record["TokenHash"], &hash))
 	assert.NoError(t, json.Unmarshal(record["Scope"], &scope))
-	if hash != repository.HashToken(created["token"]) || scope != "api" {
+	if hash != credentials.Hash(created["token"]) || scope != "api" {
 		t.Fatalf("hash=%q scope=%q", hash, scope)
 	}
 	fixture.expect(t, http.StatusForbidden, http.MethodGet, "/api/tokens", "member", "", true)
@@ -63,7 +63,7 @@ func (emptyManagedTokenStore) Delete(context.Context, string) error { return nil
 
 func TestEmptyTokenListJSON(t *testing.T) {
 	service := identityapp.NewTokenAdministration(emptyManagedTokenStore{}, nil, nil)
-	handler := handlers.NewAPIHandler(nil, nil, nil, service, nil, nil, nil, nil, nil, nil, nil, nil, nil, "", "")
+	handler := httpapi.NewAPIHandler(nil, nil, nil, service, nil, nil, nil, nil, nil, nil, nil, nil, nil, "", "")
 	response := httptest.NewRecorder()
 	handler.ListTokens(response, httptest.NewRequest(http.MethodGet, "/api/tokens", nil))
 	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != "[]" {

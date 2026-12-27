@@ -137,7 +137,7 @@ To check the live provider outside CI, set the token in the environment and run:
 
 ```bash
 cd server
-COMMUTE_LIVE_TEST=true go test ./internal/services -run TestHuxleyLive -count=1 -v
+COMMUTE_LIVE_TEST=true go test ./internal/adapters/huxley -run TestHuxleyLive -count=1 -v
 ```
 
 ### `GET /api/scratchpad` / `PUT /api/scratchpad`

@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/credentials"
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/identity"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -69,7 +70,7 @@ func TestIdentityExchangeContract(t *testing.T) {
 		},
 		"sqlite": func(t *testing.T) (app.Users, app.Tokens) {
 			db := testutil.NewTestDatabase(t)
-			return repository.NewUserRepository(db), repository.NewAPITokenRepository(db)
+			return sqlite.NewUserRepository(db), sqlite.NewAPITokenRepository(db)
 		},
 	}
 	for name, factory := range factories {
@@ -81,7 +82,7 @@ func checkIdentityExchangeContract(t *testing.T, factory func(*testing.T) (app.U
 	users, tokens := factory(t)
 	provider := &identityProviderFake{subject: "first"}
 	next := 0
-	service := app.New(provider, users, tokens, func() (string, error) { next++; return fmt.Sprintf("secret-%d", next), nil }, repository.HashToken)
+	service := app.New(provider, users, tokens, func() (string, error) { next++; return fmt.Sprintf("secret-%d", next), nil }, credentials.Hash)
 	first, err := service.Exchange(context.Background(), "oidc", "")
 	if err != nil || first.User.Role != app.RoleAdmin {
 		t.Fatalf("first=%+v err=%v", first, err)
@@ -93,11 +94,11 @@ func checkIdentityExchangeContract(t *testing.T, factory func(*testing.T) (app.U
 	_, err = service.Exchange(context.Background(), "oidc", "web")
 	assert.NoError(t, err)
 	ios, err := tokens.FindByUserIDAndName(context.Background(), first.User.ID, "iOS App")
-	if err != nil || len(ios) != 1 || ios[0].TokenHash != repository.HashToken(first.Token) {
+	if err != nil || len(ios) != 1 || ios[0].TokenHash != credentials.Hash(first.Token) {
 		t.Fatalf("ios=%+v err=%v", ios, err)
 	}
 	webTokens, err := tokens.FindByUserIDAndName(context.Background(), first.User.ID, "Web App")
-	if err != nil || len(webTokens) != 1 || webTokens[0].TokenHash == repository.HashToken(web.Token) {
+	if err != nil || len(webTokens) != 1 || webTokens[0].TokenHash == credentials.Hash(web.Token) {
 		t.Fatalf("web=%+v err=%v", webTokens, err)
 	}
 	provider.subject = "second"

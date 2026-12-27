@@ -7,9 +7,9 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/recipes"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -144,9 +144,9 @@ func TestRecipeCatalogueStoreContract(t *testing.T) {
 		},
 		"sqlite": func(t *testing.T) (app.CatalogueStore, string) {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "recipe-contract", Email: "recipe-contract@example.com", Name: "Cook", Role: userapp.RoleAdmin})
+			user, err := sqlite.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "recipe-contract", Email: "recipe-contract@example.com", Name: "Cook", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
-			return repository.NewRecipeRepository(db), user.ID
+			return sqlite.NewRecipeRepository(db), user.ID
 		},
 	}
 	for name, factory := range factories {

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/displays"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -55,9 +55,9 @@ func TestPairingClaimContract(t *testing.T) {
 		"fake": func(*testing.T) (app.PairingStore, string) { return &pairingFake{}, "user" },
 		"sqlite": func(t *testing.T) (app.PairingStore, string) {
 			database := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "pairing-contract", Email: "pairing@example.com", Name: "Admin", Role: userapp.RoleAdmin})
+			user, err := sqlite.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "pairing-contract", Email: "pairing@example.com", Name: "Admin", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
-			return repository.NewDisplayPairingRepository(database), user.ID
+			return sqlite.NewDisplayPairingRepository(database), user.ID
 		},
 	}
 	for name, factory := range factories {

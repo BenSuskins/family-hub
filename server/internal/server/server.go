@@ -9,10 +9,10 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
-
+	"github.com/bensuskins/family-hub/internal/adapters/credentials"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
-
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/config"
 	"github.com/go-chi/chi/v5"
 )
@@ -45,7 +45,8 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	dependencies = dependencies.withDefaults()
 	stores := newRepositories(database)
 	app := newApplication(ctx, database, cfg, stores, dependencies)
-	router := newRouter(cfg, stores, newEndpoints(database, cfg, stores, app, dependencies))
+	authenticator := identityapp.NewAuthenticator(stores.tokens, credentials.Hash, dependencies.Now)
+	router := newRouter(cfg, authenticator, stores.users, newEndpoints(database, cfg, stores, app, dependencies))
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           router,

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/bensuskins/family-hub/internal/application/calendar"
+	"github.com/google/uuid"
 )
 
 type subscriptionStoreFake struct {
@@ -54,7 +55,7 @@ func TestSubscriptionCreateReportsReadFailure(t *testing.T) {
 func TestSubscriptionsReturnIndependentCachedValues(t *testing.T) {
 	cached := "original"
 	store := &subscriptionStoreFake{item: calendar.Subscription{ID: "school", CachedData: &cached}}
-	service := calendar.NewSubscriptions(store, nil, nil)
+	service := calendar.NewSubscriptions(store, nil, uuid.NewString)
 	subscriptions, err := service.List(context.Background())
 	if err != nil {
 		t.Fatal(err)

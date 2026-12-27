@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -69,7 +69,7 @@ type subscriptionContractStore interface {
 func TestCalendarSubscriptionStoreContract(t *testing.T) {
 	factories := map[string]func(*testing.T) subscriptionContractStore{
 		"sqlite": func(t *testing.T) subscriptionContractStore {
-			return repository.NewICalSubscriptionRepository(testutil.NewTestDatabase(t))
+			return sqlite.NewICalSubscriptionRepository(testutil.NewTestDatabase(t))
 		},
 		"fake": func(t *testing.T) subscriptionContractStore {
 			return &subscriptionFake{items: map[string]calendarapp.Subscription{}}

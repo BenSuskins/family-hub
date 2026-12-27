@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	app "github.com/bensuskins/family-hub/internal/application/notifications"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -68,9 +68,9 @@ func TestReminderDeliveryStoreContract(t *testing.T) {
 		"sqlite": func(t *testing.T) app.ReminderDevices {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "reminder-contract", Email: "reminder@example.com", Name: "Admin", Role: userapp.RoleAdmin})
+			user, err := sqlite.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "reminder-contract", Email: "reminder@example.com", Name: "Admin", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
-			store := repository.NewNotificationRepository(database)
+			store := sqlite.NewNotificationRepository(database)
 			assert.NoError(t, store.Register(ctx, app.Device{ID: "device", UserID: user.ID, Token: "token", Environment: "sandbox"}))
 			return store
 		},

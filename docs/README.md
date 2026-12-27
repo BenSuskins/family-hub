@@ -124,7 +124,7 @@ The Go API production stack uses Docker Compose:
 cd server && docker compose -f docker-compose.prod.yml up -d
 ```
 
-Migrations run automatically on startup from `server/internal/database/migrations/`.
+Migrations run automatically on startup from `server/internal/adapters/sqlite/migrations/`.
 The image is pure Go (no CGO required). Deploy the web client as a separate
 service; see the [web deployment notes](../web/README.md#deployment).
 

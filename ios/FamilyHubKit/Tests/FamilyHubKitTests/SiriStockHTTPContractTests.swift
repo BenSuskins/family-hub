@@ -10,7 +10,7 @@ final class SiriStockHTTPContractTests: XCTestCase {
     func testStockChangesAgainstTheGoAPI() async throws {
         guard let address = ProcessInfo.processInfo.environment["FAMILY_HUB_STOCK_CONTRACT_URL"],
               let baseURL = URL(string: address), baseURL.host == "127.0.0.1" else {
-            throw XCTSkip("Run RUN_SWIFT_STOCK_CONTRACT=1 go test ./internal/handlers -run TestInventoryStockSwiftContract from server/.")
+            throw XCTSkip("Run RUN_SWIFT_STOCK_CONTRACT=1 go test ./internal/adapters/httpapi -run TestInventoryStockSwiftContract from server/.")
         }
         let provider = StaticTokenProvider(token: "siri-contract-token")
         let client = APIClient(baseURL: baseURL, tokenProvider: provider)

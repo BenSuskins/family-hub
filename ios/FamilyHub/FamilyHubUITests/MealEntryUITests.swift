@@ -22,6 +22,45 @@ final class MealEntryUITests: XCTestCase {
     }
 
     @MainActor
+    func testFillMyWeekPlansMealsOnlyAfterSavingAndCanBeUndone() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
+        app.buttons["Try Demo"].tap()
+        selectFamilyTab("Food", in: app)
+        if UIDevice.current.userInterfaceIdiom == .phone { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Meal plan")).firstMatch.tap() }
+        app.buttons["Next week"].tap()
+        if UIDevice.current.userInterfaceIdiom == .pad { app.buttons["View week"].tap() }
+
+        let fill = app.buttons["Fill my week"]
+        XCTAssertTrue(fill.waitForExistence(timeout: 5))
+        fill.tap()
+        let save = app.buttons["Save filled week"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertTrue(save.isEnabled)
+        let review = XCTAttachment(screenshot: app.screenshot())
+        review.name = "fill-week-review"
+        review.lifetime = .keepAlways
+        add(review)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Undo Fill my week"].exists)
+
+        fill.tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        let undo = app.buttons["Undo Fill my week"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        let plan = XCTAttachment(screenshot: app.screenshot())
+        plan.name = "fill-week-saved"
+        plan.lifetime = .keepAlways
+        add(plan)
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testReturnSavesCustomMealAndRecipeSelectionKeepsTheLink() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -124,19 +124,30 @@ struct HomeView: View {
         }
         .task(id: navigation.rootRefreshID(for: .today)) { await viewModel.load() }
         .task(id: navigation.rootRefreshID(for: .today)) { await goals.load() }
+        .task(id: navigation.rootRefreshID(for: .today)) { await mealsViewModel.load() }
         .onChange(of: navigation.selectedTab) { _, tab in
-            if tab == .today { Task { await viewModel.load() } }
+            if tab == .today {
+                Task { await viewModel.load() }
+                Task { await showCurrentMealWeek() }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { commuteViewModel.stop() }
             if phase == .active && isVisible {
                 Task { await viewModel.load() }
                 Task { await goals.load() }
+                Task { await showCurrentMealWeek() }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             commuteViewModel.tick()
         }
+    }
+
+    /// Moves on when a new meal week has started since Home last loaded.
+    private func showCurrentMealWeek() async {
+        await mealsViewModel.selectDay(Date())
+        await mealsViewModel.load()
     }
 
     private func refreshNotice(_ title: String, retry: @escaping () async -> Void) -> some View {
@@ -392,17 +403,42 @@ struct HomeView: View {
             let layout = UIDevice.current.userInterfaceIdiom == .pad && !dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(HStackLayout(spacing: 12))
                 : AnyLayout(VStackLayout(spacing: 0))
-            layout {
-                ForEach(["breakfast", "lunch", "dinner"], id: \.self) { mealType in
-                    if mealType != "breakfast" && UIDevice.current.userInterfaceIdiom == .phone { Divider().padding(.leading, 16) }
-                    let plan = stats.todayMeals.first(where: { $0.mealType == mealType })
-                    TodayMealCard(mealType: mealType, isCurrent: mealType == focus, mealPlan: plan, apiClient: apiClient) {
-                        openMeal(plan, type: mealType, date: todayKey)
+            VStack(spacing: 0) {
+                layout {
+                    ForEach(["breakfast", "lunch", "dinner"], id: \.self) { mealType in
+                        if mealType != "breakfast" && UIDevice.current.userInterfaceIdiom == .phone { Divider().padding(.leading, 16) }
+                        let plan = stats.todayMeals.first(where: { $0.mealType == mealType })
+                        TodayMealCard(mealType: mealType, isCurrent: mealType == focus, mealPlan: plan, apiClient: apiClient) {
+                            openMeal(plan, type: mealType, date: todayKey)
+                        }
                     }
                 }
+                fillWeekRow
             }
             .groupedCard()
             .padding(.horizontal, 20)
+        }
+    }
+
+    @ViewBuilder
+    private var fillWeekRow: some View {
+        if let count = mealsViewModel.dinnersToPlan, count > 0 {
+            Divider().padding(.leading, 16)
+            Button { navigation.openFillWeek() } label: {
+                HStack {
+                    Label(count == 1 ? "1 dinner still to plan" : "\(count) dinners still to plan", systemImage: "sparkles")
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.accentColor)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Fill my week")
+            .accessibilityIdentifier("home-fill-week")
         }
     }
 

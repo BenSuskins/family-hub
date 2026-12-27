@@ -135,6 +135,10 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
   when a user selects a recipe.
 - Let people sort the recipe picker by name or by most planned, and remember the
   choice on that iPhone. Show how often each recipe was planned only in that sort.
+- Fill my week suggests recipes for a week's empty meals from today onwards. Show the
+  suggestions for review, and plan nothing until the user saves. Start with the most
+  planned recipes, never repeat one in a week, and say so when nothing fits. Offer Undo
+  after saving, and never replace a meal that someone has already planned.
 - Open More to Shopping List, Inventory and Chores, and show admins Send family
   message. Show what needs buying or restocking in the row, not a second list.
 - Hide purchased items after five seconds and offer Undo during that period.

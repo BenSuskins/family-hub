@@ -87,6 +87,7 @@ final class MealsViewModel {
     }
 
     private func displayWeek(_ week: Date, invalidatingLoad: Bool = true) {
+        if week != currentWeek { filledMeals = [] }
         currentWeek = week
         if invalidatingLoad { loadIdentifier = UUID() }
         refreshError = nil
@@ -108,6 +109,42 @@ final class MealsViewModel {
             actionError = .from(error)
             return false
         }
+    }
+
+    /// Meals from the last "Fill my week", so they can be undone together.
+    private(set) var filledMeals: [MealPlan] = []
+
+    /// Dinners in the shown week that are still to plan. Nil until the week has loaded.
+    var dinnersToPlan: Int? { emptyMeals(["dinner"])?.count }
+
+    var hasEmptyMeals: Bool { emptyMeals(Set(MealSlot.mealTypes))?.isEmpty == false }
+
+    private func emptyMeals(_ mealTypes: Set<String>) -> [MealSlot]? {
+        guard case .loaded(let meals) = state else { return nil }
+        return FillWeekViewModel.emptySlots(days: weekDays, meals: meals, mealTypes: mealTypes, today: APIDate.dayString(Date()))
+    }
+
+    func finishFilling(_ meals: [MealPlan]) async {
+        guard !meals.isEmpty else { return }
+        filledMeals = meals
+        await load()
+    }
+
+    /// Removes the filled meals, except any that have been changed since.
+    func undoFill() async {
+        actionError = nil
+        do {
+            let current = try await apiClient.fetchMeals(week: currentWeek, forceRefresh: true)
+            for meal in filledMeals {
+                if current.contains(where: { $0.id == meal.id && $0.recipeID == meal.recipeID }) {
+                    try await apiClient.deleteMeal(date: meal.date, mealType: meal.mealType)
+                }
+                filledMeals.removeAll { $0.id == meal.id }
+            }
+        } catch {
+            actionError = .from(error)
+        }
+        await load()
     }
 
     func deleteMeal(date: String, mealType: String) async -> Bool {

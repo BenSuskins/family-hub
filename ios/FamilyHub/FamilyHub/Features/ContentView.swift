@@ -16,6 +16,8 @@ final class AppNavigation {
     var goalsPath: [GoalsDestination] = []
     /// Set when a notification asks for the check-in, and cleared once it opens.
     var goalCheckInID: UUID?
+    /// Set when Home asks for "Fill my week", and cleared once it opens.
+    var fillWeekID: UUID?
     var morePath: [MoreDestination] = []
     private(set) var rootRefreshIDs: [AppTab: UUID] = [:]
 
@@ -42,6 +44,11 @@ final class AppNavigation {
     func openMealPlan() {
         foodPath = [.mealPlan]
         selectedTab = .food
+    }
+
+    func openFillWeek() {
+        openMealPlan()
+        fillWeekID = UUID()
     }
 
     func open(_ url: URL) {
@@ -92,14 +99,14 @@ struct ContentView: View {
                 HomeView(apiClient: apiClient, navigation: navigation, goals: goalsModel)
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
-                CalendarView(apiClient: apiClient)
+                CalendarView(apiClient: apiClient, navigation: navigation)
             }
             Tab("Food", systemImage: "fork.knife", value: AppTab.food) {
                 NavigationStack(path: $navigation.foodPath) {
                     MealsView(apiClient: apiClient, isFoodHome: true)
                     .navigationDestination(for: FoodDestination.self) { destination in
                         switch destination {
-                        case .mealPlan: MealsView(apiClient: apiClient)
+                        case .mealPlan: MealsView(apiClient: apiClient, navigation: navigation)
                         case .recipes: RecipesView(apiClient: apiClient)
                         }
                     }

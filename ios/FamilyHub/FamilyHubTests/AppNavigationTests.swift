@@ -11,6 +11,14 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertEqual(navigation.foodPath, [.mealPlan])
     }
 
+    func testFillWeekOpensTheMealPlanAndAsksForTheSheet() {
+        let navigation = AppNavigation()
+        navigation.openFillWeek()
+        XCTAssertEqual(navigation.selectedTab, .food)
+        XCTAssertEqual(navigation.foodPath, [.mealPlan])
+        XCTAssertNotNil(navigation.fillWeekID)
+    }
+
     func testTodayAndCalendarLinksPreserveOtherGroups() {
         let navigation = AppNavigation()
         navigation.foodPath = [.recipes]

@@ -112,7 +112,9 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
   the standard slide, back button and back swipe. Do not use the system zoom
   transition: its pinch turns and shrinks the whole screen.
 - Pinching only resizes: hours in Day and Week, rows in Month. It never leaves the
-  screen.
+  screen, and the day or hour under the fingers stays there.
+- Tapping the Calendar tab again goes to today and keeps the current view. Do not
+  scroll to the top, which is years ago.
 - Page days and weeks sideways with system scrolling, so the next page follows the
   finger. Keep the hour axis still.
 - In Month, draw multi-day events as one bar and give events filled chips. Show meals
@@ -135,8 +137,12 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
   when a user selects a recipe.
 - Let people sort the recipe picker by name or by most planned, and remember the
   choice on that iPhone. Show how often each recipe was planned only in that sort.
-- Open More to Shopping List, Inventory, Chores and Bills, and show admins Send family
-  message. Show what needs buying or restocking in the row, not a second list.
+- Fill my week suggests recipes for a week's empty meals from today onwards. Show the
+  suggestions for review, and plan nothing until the user saves. Start with the most
+  planned recipes, never repeat one in a week, and say so when nothing fits. Offer Undo
+  after saving, and never replace a meal that someone has already planned.
+- Open More to Shopping List, Inventory, Chores and Bills, and show admins
+  Send family message. Show what needs buying or restocking in the row, not a second list.
 - Bills are direct debits. Show what is left after them and where the money goes,
   monthly or yearly. Do not show paid states, reminders or who owes whom.
 - Hide purchased items after five seconds and offer Undo during that period.

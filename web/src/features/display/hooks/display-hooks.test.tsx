@@ -1,35 +1,25 @@
-import { dayKeyAt } from "@/lib/display-logic";
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
-import { Profiler } from "react";
-import { useRef } from "react";
-import { Window } from "happy-dom";
+import { test } from "node:test";
+import { Profiler, useRef } from "react";
+import { browser, fireEvent, render, screen, waitFor } from "@/test/browser";
 import { KioskScratchpad } from "@/components/kiosk-scratchpad";
 import { InventoryApp } from "@/features/display/apps/inventory-app";
 import { useDisplaySnapshot } from "@/features/display/hooks/use-display-snapshot";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
+import { dayKeyAt } from "@/lib/display-logic";
 
-const browser = new Window({ url: "http://localhost:3000" });
-Object.assign(globalThis, {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
-  Element: browser.Element,
-  PointerEvent: browser.PointerEvent,
-  localStorage: browser.localStorage,
-  IS_REACT_ACT_ENVIRONMENT: true,
-});
-
-const { cleanup, fireEvent, render, screen, waitFor } =
-  await import("@testing-library/react");
-const originalFetch = globalThis.fetch;
 const doNothing = () => {};
 
-afterEach(() => {
-  cleanup();
-  globalThis.fetch = originalFetch;
-});
+/** Holds every request open, so a test chooses when each path answers. */
+function holdRequests() {
+  const requests = new Map<string, (response: Response) => void>();
+  globalThis.fetch = (input) =>
+    new Promise((resolve) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      requests.set(path, resolve);
+    });
+  return requests;
+}
 
 function ResourceProbe({ path }: { path: string }) {
   const { data, error } = useKioskResource<{ name: string }>(
@@ -71,12 +61,7 @@ function SnapshotRefreshProbe({
 }
 
 test("snapshot settings and home information load concurrently", async () => {
-  const requests = new Map<string, (response: Response) => void>();
-  globalThis.fetch = (input) =>
-    new Promise((resolve) => {
-      const path = new URL(String(input), "http://localhost").pathname;
-      requests.set(path, (response) => resolve(response));
-    });
+  const requests = holdRequests();
 
   render(<SnapshotProbe />);
   await waitFor(() => {
@@ -167,12 +152,7 @@ test("inventory stock changes refresh the dashboard inventory resource", async (
 });
 
 test("a response for an old kiosk resource path cannot replace the current resource", async () => {
-  const requests = new Map<string, (response: Response) => void>();
-  globalThis.fetch = (input) =>
-    new Promise((resolve) => {
-      const path = new URL(String(input), "http://localhost").pathname;
-      requests.set(path, (response) => resolve(response));
-    });
+  const requests = holdRequests();
 
   const view = render(<ResourceProbe path="/old-resource" />);
   await waitFor(() => assert.equal(requests.has("/old-resource"), true));

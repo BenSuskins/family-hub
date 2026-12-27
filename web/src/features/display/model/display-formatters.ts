@@ -1,13 +1,4 @@
 import type { CommuteBoard } from "@/features/display/model/display-types";
-import { dayKeyAt } from "@/lib/display-logic";
-
-export function weekStartAt(date: Date, timezone: string) {
-  const weekStart = new Date(`${dayKeyAt(date, timezone)}T12:00:00Z`);
-  weekStart.setUTCDate(
-    weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7),
-  );
-  return weekStart.toISOString().slice(0, 10);
-}
 
 export function hourAt(value: string | Date, timezone: string) {
   const hour = new Intl.DateTimeFormat("en-GB", {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
-import { Window } from "happy-dom";
+import { test } from "node:test";
+import { fireEvent, render, screen, within } from "@/test/browser";
 import type { DisplayDashboardProps } from "@/features/display/components/display-dashboard";
 import { DisplayDashboard } from "@/features/display/components/display-dashboard";
 import { useDisplayShoppingActions } from "@/features/display/hooks/use-display-shopping-actions";
@@ -8,25 +8,6 @@ import type {
   DisplayShoppingItem,
   Snapshot,
 } from "@/features/display/model/display-types";
-
-const browser = new Window({ url: "http://localhost:3000" });
-Object.assign(globalThis, {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
-  Element: browser.Element,
-  IS_REACT_ACT_ENVIRONMENT: true,
-});
-
-const { cleanup, fireEvent, render, screen, within } =
-  await import("@testing-library/react");
-const originalFetch = globalThis.fetch;
-
-afterEach(() => {
-  cleanup();
-  globalThis.fetch = originalFetch;
-});
 
 const clock = new Date("2026-10-27T17:30:00Z");
 

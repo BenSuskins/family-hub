@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { updateShoppingItem } from "@/features/display/api/display-api";
 import type { DisplayShoppingItem } from "@/features/display/model/display-types";
 
-export type DisplayShoppingFeedback = {
+type DisplayShoppingFeedback = {
   message: string;
   undoItem?: DisplayShoppingItem;
 };

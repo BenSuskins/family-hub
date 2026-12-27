@@ -1,7 +1,7 @@
 import { setupWorker } from "msw/browser";
 import { handlers, setMockAutoApproval, setMockClock } from "./handlers";
 
-export const worker = setupWorker(...handlers);
+const worker = setupWorker(...handlers);
 
 let startPromise: Promise<void> | undefined;
 

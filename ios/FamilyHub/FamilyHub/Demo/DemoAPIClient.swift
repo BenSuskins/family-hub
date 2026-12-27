@@ -229,6 +229,7 @@ final class DemoAPIClient: APIClientProtocol {
             chores = MarketingDemoData.chores
             meals = MarketingDemoData.meals
             recipes = MarketingDemoData.recipes
+            demoGoals.addMarketingProgress(sharedBy: [DemoData.alexID, DemoData.samID])
             shoppingItems = [
                 ShoppingItem(id: "marketing-shopping-1", name: "Milk"),
                 ShoppingItem(id: "marketing-shopping-2", name: "Apples"),

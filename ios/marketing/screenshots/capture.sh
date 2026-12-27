@@ -16,12 +16,22 @@ if [[ -z "${SIMULATOR_UDID:-}" ]]; then
     exit 1
   fi
   SIMULATOR_UDID="$(printf '%s' "$SIMULATOR_LIST" | python3 -c '
-import json, sys
+import json, re, sys
+
+def version(text):
+    return tuple(int(part) for part in re.findall(r"\d+", text.rsplit(".iOS-", 1)[-1])[:2])
+
 try:
     simulator_data = json.load(sys.stdin)
 except json.JSONDecodeError:
     raise SystemExit("Could not read simulator data. Check that CoreSimulatorService is running.")
-devices = [device for group in simulator_data["devices"].values() for device in group if device["isAvailable"] and "iPhone" in device.get("deviceTypeIdentifier", "")]
+sdk = version(sys.argv[1])
+# Runtimes newer than the SDK of the selected Xcode cannot run the tests.
+runtimes = sorted(
+    (runtime for runtime in simulator_data["devices"] if ".iOS-" in runtime and version(runtime) <= sdk),
+    key=version, reverse=True,
+)
+devices = [device for runtime in runtimes for device in simulator_data["devices"][runtime] if device["isAvailable"] and "iPhone" in device.get("deviceTypeIdentifier", "")]
 preferred = [
     device for device in devices
     if "Pro" in device.get("deviceTypeIdentifier", "") and "Pro-Max" not in device.get("deviceTypeIdentifier", "")
@@ -30,7 +40,7 @@ choices = preferred or devices
 if not choices:
     raise SystemExit("No available iPhone simulator. Set SIMULATOR_UDID explicitly or install an iOS Simulator runtime.")
 print(choices[0]["udid"])
-')"
+' "$(xcrun --sdk iphonesimulator --show-sdk-version)")"
 fi
 
 if [[ -e "$RESULT_BUNDLE" ]]; then
@@ -74,8 +84,8 @@ output_dir = Path(sys.argv[2])
 manifest_path = export_dir / "manifest.json"
 manifest = json.loads(manifest_path.read_text())
 expected = {
-    "01-home", "02-recipe-detail", "03-meals", "04-recipes-book",
-    "05-inventory", "06-calendar", "07-chores", "08-household", "09-shopping", "10-commute",
+    "01-home", "02-recipe-detail", "03-meals", "04-goals",
+    "05-upkeep", "06-calendar", "07-chores", "08-household", "09-bills", "10-commute",
 }
 found = {}
 

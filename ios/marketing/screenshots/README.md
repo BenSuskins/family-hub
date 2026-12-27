@@ -15,9 +15,9 @@ the app's Warm Sage palette.
 
 ### GitHub Actions
 
-Open the [Marketing screenshots workflow](https://github.com/BenSuskins/family-hub/actions/workflows/marketing-screenshots.yml) and select **Run workflow** on `main`. It reads `MARKETING_VERSION` from the FamilyHub Release build settings, captures all three device sizes, and renders the full set in `screenshots/<version>/`.
+Open the [Marketing screenshots workflow](https://github.com/BenSuskins/family-hub/actions/workflows/marketing-screenshots.yml) and select **Run workflow** on `main`, or on a release branch to review the images with the rest of the release. It reads `MARKETING_VERSION` from the FamilyHub Release build settings, captures the three devices in parallel, and renders the full set in `screenshots/<version>/`.
 
-The workflow opens a draft PR for that version with the images and the updated [repository README](../../../docs/README.md). Another run of the same version updates its open PR. Review the images before merging. GitHub may require approval to start CI on a workflow-generated PR.
+The workflow opens a draft PR into the branch it ran on, with the images and the updated [repository README](../../../docs/README.md). Another run of the same version updates its open PR. If the Apple Watch capture fails, the existing Watch images stay. Review the images before merging. GitHub may require approval to start CI on a workflow-generated PR.
 
 ### Local generation
 
@@ -27,8 +27,8 @@ From this directory, capture each device and render a versioned set:
 ./capture.sh
 ./capture-ipad.sh
 ./capture-watch.sh
-./render.sh 1.3
-python3 update-readme.py 1.3
+./render.sh 1.4
+python3 update-readme.py 1.4
 ```
 
 `capture.sh` selects an available iPhone Pro simulator when possible, which
@@ -85,12 +85,12 @@ Create or refresh a versioned image set with `./render.sh <version>` after captu
 | `01-home.png` | Today overview |
 | `02-recipe-detail.png` | Recipe details and cooking action |
 | `03-meals.png` | Weekly meal plan |
-| `04-recipes-book.png` | Recipe collection |
-| `05-inventory.png` | Inventory overview |
+| `04-goals.png` | Goals and their flowers |
+| `05-upkeep.png` | Home upkeep jobs, soonest first |
 | `06-calendar.png` | Family calendar |
 | `07-chores.png` | Chore list |
-| `08-household.png` | More tab with shopping, inventory and chores |
-| `09-shopping.png` | Shared shopping list |
+| `08-household.png` | More tab with shopping, inventory, chores, home upkeep and bills |
+| `09-bills.png` | Household bills and what is left |
 | `10-commute.png` | Sample Southend Central → London Liverpool Street train board |
 
 The simulator flow records deterministic demo content. It does not change the normal demo data unless the app is launched with `-marketing-screenshots`.

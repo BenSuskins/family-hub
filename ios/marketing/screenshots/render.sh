@@ -29,12 +29,12 @@ captures=(
   "01-home"
   "02-recipe-detail"
   "03-meals"
-  "04-recipes-book"
-  "05-inventory"
+  "04-goals"
+  "05-upkeep"
   "06-calendar"
   "07-chores"
   "08-household"
-  "09-shopping"
+  "09-bills"
   "10-commute"
 )
 
@@ -49,9 +49,16 @@ for capture in "${captures[@]}"; do
   fi
 done
 
+watch_slides=()
+if [[ -d "$RAW_WATCH" ]]; then
+  watch_slides=(ingredients step)
+else
+  echo "Warning: no Apple Watch captures in '$RAW_WATCH', so the existing Watch images stay as they are." >&2
+fi
+
 watch_captures=("01-watch-ingredients.png" "02-watch-step.png")
 for capture in "${watch_captures[@]}"; do
-  if [[ ! -s "$RAW_WATCH/$capture" ]]; then
+  if ((${#watch_slides[@]})) && [[ ! -s "$RAW_WATCH/$capture" ]]; then
     echo "Missing Apple Watch capture '$RAW_WATCH/$capture'; run ./capture-watch.sh first." >&2
     exit 1
   fi
@@ -91,7 +98,7 @@ for capture in "${captures[@]}"; do
   fi
 done
 
-for slide in ingredients step; do
+for slide in ${watch_slides[@]+"${watch_slides[@]}"}; do
   watch_html="$TEMP_OUTPUT/watch-$slide.html"
   watch_output="$TEMP_OUTPUT/watch-$slide-series-12.png"
   python3 render-watch-slide.py \
@@ -119,10 +126,10 @@ for capture in "${captures[@]}"; do
   echo "Saved $iphone_output and $ipad_output"
 done
 
-for slide in ingredients step; do
+for slide in ${watch_slides[@]+"${watch_slides[@]}"}; do
   output="$VERSION_DIRECTORY/$(basename "$TEMP_OUTPUT/watch-$slide-series-12.png")"
   cp "$TEMP_OUTPUT/watch-$slide-series-12.png" "$output"
   echo "Saved $output"
 done
 
-echo "Updated ten iPhone, ten iPad, and two Apple Watch screenshots in $VERSION_DIRECTORY/ for version $VERSION."
+echo "Updated ten iPhone, ten iPad, and ${#watch_slides[@]} Apple Watch screenshots in $VERSION_DIRECTORY/ for version $VERSION."

@@ -1,8 +1,9 @@
 # Privacy Policy
 
 Family Hub connects to a server you host and control. Your server stores users,
-chores, meals, recipes, calendar events, inventory, shopping items, and the home
-location. The app developer has no access to this server data.
+chores, meals, recipes, calendar events, goals, inventory, shopping items, home
+upkeep records, household bills, the take-home pay people choose to add, and the
+home location. The app developer has no access to this server data.
 
 An admin can use the device location to set the home location. The app requests
 location access for that action. It does not track household members or send
@@ -22,4 +23,4 @@ Google Maps Platform use is subject to the [Google Maps terms of service](https:
 and the [Google Privacy Policy](https://policies.google.com/privacy).
 Weather data comes from [Open-Meteo](https://open-meteo.com/).
 
-Last updated: 18 October 2026
+Last updated: 27 December 2026

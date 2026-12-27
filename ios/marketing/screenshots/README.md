@@ -15,9 +15,9 @@ the app's Warm Sage palette.
 
 ### GitHub Actions
 
-Open the [Marketing screenshots workflow](https://github.com/BenSuskins/family-hub/actions/workflows/marketing-screenshots.yml) and select **Run workflow** on `main`, or on a release branch to review the images with the rest of the release. It reads `MARKETING_VERSION` from the FamilyHub Release build settings, captures all three device sizes, and renders the full set in `screenshots/<version>/`.
+Open the [Marketing screenshots workflow](https://github.com/BenSuskins/family-hub/actions/workflows/marketing-screenshots.yml) and select **Run workflow** on `main`, or on a release branch to review the images with the rest of the release. It reads `MARKETING_VERSION` from the FamilyHub Release build settings, captures the three devices in parallel, and renders the full set in `screenshots/<version>/`.
 
-The workflow opens a draft PR into the branch it ran on, with the images and the updated [repository README](../../../docs/README.md). Another run of the same version updates its open PR. Review the images before merging. GitHub may require approval to start CI on a workflow-generated PR.
+The workflow opens a draft PR into the branch it ran on, with the images and the updated [repository README](../../../docs/README.md). Another run of the same version updates its open PR. If the Apple Watch capture fails, the existing Watch images stay. Review the images before merging. GitHub may require approval to start CI on a workflow-generated PR.
 
 ### Local generation
 

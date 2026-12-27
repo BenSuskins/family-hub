@@ -12,9 +12,29 @@ permissions:
   pull-requests: write
 
 jobs:
-  generate:
-    runs-on: xcode-27
-    timeout-minutes: 60
+  capture:
+    name: Capture ${{ matrix.device }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone
+            runner: macos-26
+            script: ./capture.sh
+            output: generated
+          - device: iPad
+            runner: macos-26
+            script: ./capture-ipad.sh
+            output: generated-ipad
+          # Series 12 needs the watchOS 27 simulator. The existing Watch images stay if this fails.
+          - device: Apple Watch
+            runner: xcode-27
+            script: ./capture-watch.sh
+            output: generated-watch
+            optional: true
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.optional || false }}
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: ios/marketing/screenshots
@@ -22,10 +42,41 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Prepare Xcode
+      - name: Capture
+        env:
+          RESULT_BUNDLE: ${{ runner.temp }}/marketing.xcresult
+          DERIVED_DATA: ${{ runner.temp }}/family-hub-marketing-derived
         run: |
           xcodebuild -version
-          echo "DERIVED_DATA=$RUNNER_TEMP/family-hub-marketing-derived" >> "$GITHUB_ENV"
+          ${{ matrix.script }}
+
+      - name: Upload captures
+        uses: actions/upload-artifact@v7
+        with:
+          name: capture-${{ matrix.output }}
+          path: ios/marketing/screenshots/raw/${{ matrix.output }}/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload failed capture diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diagnostics-${{ matrix.output }}
+          path: ${{ runner.temp }}/marketing.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+  render:
+    needs: capture
+    runs-on: macos-26
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios/marketing/screenshots
+
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Resolve app version
         id: version
@@ -36,34 +87,22 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Generating screenshots for Family Hub $version"
 
-      - name: Capture iPhone
-        env:
-          RESULT_BUNDLE: ${{ runner.temp }}/marketing-iphone.xcresult
-        run: ./capture.sh
-
-      - name: Capture iPad
-        env:
-          RESULT_BUNDLE: ${{ runner.temp }}/marketing-ipad.xcresult
-        run: ./capture-ipad.sh
-
-      - name: Capture Apple Watch
-        run: ./capture-watch.sh
+      - name: Download captures
+        uses: actions/download-artifact@v8
+        with:
+          pattern: capture-*
+          path: ${{ runner.temp }}/captures
 
       - name: Render and update README
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
         run: |
+          mkdir -p raw
+          for capture in "$RUNNER_TEMP"/captures/capture-*; do
+            cp -R "$capture" "raw/${capture##*/capture-}"
+          done
           ./render.sh "$APP_VERSION"
           python3 update-readme.py "$APP_VERSION"
-
-      - name: Upload failed capture diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: marketing-capture-diagnostics
-          path: ${{ runner.temp }}/marketing-*.xcresult
-          retention-days: 7
-          if-no-files-found: ignore
 
       - name: Open screenshot pull request
         uses: peter-evans/create-pull-request@v8

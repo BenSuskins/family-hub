@@ -11316,6 +11316,602 @@
           }
         ]
       }
+    },
+    "/api/upkeep": {
+      "get": {
+        "operationId": "get_api_upkeep",
+        "summary": "Read upkeep jobs, history and reminders",
+        "tags": [
+          "upkeep"
+        ],
+        "x-access": "member",
+        "x-handler": "UpkeepHandler.List",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpkeepBook"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ]
+      }
+    },
+    "/api/upkeep/jobs": {
+      "post": {
+        "operationId": "post_api_upkeep_jobs",
+        "summary": "Add an upkeep job",
+        "tags": [
+          "upkeep"
+        ],
+        "x-access": "member",
+        "x-handler": "UpkeepHandler.Create",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpkeepJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpkeepJobRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upkeep/jobs/{id}": {
+      "put": {
+        "operationId": "put_api_upkeep_jobs__id_",
+        "summary": "Edit an upkeep job",
+        "tags": [
+          "upkeep"
+        ],
+        "x-access": "member",
+        "x-handler": "UpkeepHandler.Update",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpkeepJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpkeepJobRequest"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_api_upkeep_jobs__id_",
+        "summary": "Delete an upkeep job and keep its history",
+        "tags": [
+          "upkeep"
+        ],
+        "x-access": "member",
+        "x-handler": "UpkeepHandler.Delete",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/upkeep/jobs/{id}/complete": {
+      "post": {
+        "operationId": "post_api_upkeep_jobs__id__complete",
+        "summary": "Mark an upkeep job as done",
+        "tags": [
+          "upkeep"
+        ],
+        "x-access": "member",
+        "x-handler": "UpkeepHandler.Complete",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpkeepCompletionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upkeep/history/{id}": {
+      "delete": {
+        "operationId": "delete_api_upkeep_history__id_",
+        "summary": "Remove a completion",
+        "tags": [
+          "upkeep"
+        ],
+        "x-access": "member",
+        "x-handler": "UpkeepHandler.Undo",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/upkeep/reminders": {
+      "put": {
+        "operationId": "put_api_upkeep_reminders",
+        "summary": "Choose upkeep reminders",
+        "tags": [
+          "upkeep"
+        ],
+        "x-access": "admin",
+        "x-handler": "UpkeepHandler.SaveReminders",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpkeepRemindersRequest"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -14951,6 +15547,207 @@
               "income",
               "custom"
             ]
+          }
+        }
+      },
+      "UpkeepJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "dueDate",
+          "repeatMonths",
+          "costPence",
+          "contact"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "repeatMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "0 means it happens once."
+          },
+          "costPence": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000,
+            "description": "The usual cost."
+          },
+          "contact": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "UpkeepJobRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "dueDate"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "repeatMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "0 means it happens once."
+          },
+          "costPence": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000,
+            "description": "The usual cost."
+          },
+          "contact": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "UpkeepCompletionRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "doneOn"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Chosen by the client. A repeated request with the same ID changes nothing."
+          },
+          "doneOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "costPence": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
+          }
+        }
+      },
+      "UpkeepRemindersRequest": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "leadDays"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "leadDays": {
+            "type": "integer",
+            "enum": [
+              7,
+              14,
+              30
+            ]
+          }
+        }
+      },
+      "UpkeepBook": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "jobs",
+          "history",
+          "reminders"
+        ],
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpkeepJob"
+            }
+          },
+          "history": {
+            "type": "array",
+            "description": "Newest first.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "jobID",
+                "name",
+                "doneOn",
+                "costPence"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "jobID": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Null once the job is deleted."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "doneOn": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "costPence": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000
+                }
+              }
+            }
+          },
+          "reminders": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "enabled",
+              "leadDays",
+              "pushAvailable"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "leadDays": {
+                "type": "integer",
+                "enum": [
+                  7,
+                  14,
+                  30
+                ]
+              },
+              "pushAvailable": {
+                "type": "boolean"
+              }
+            }
           }
         }
       }

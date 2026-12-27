@@ -27,6 +27,7 @@ type endpoints struct {
 	backups        *handlers.BackupHandler
 	goals          *handlers.GoalHandler
 	bills          *handlers.BillHandler
+	upkeep         *handlers.UpkeepHandler
 	profiles       *handlers.ProfileHandler
 	images         *handlers.ImageHandler
 	calendars      *handlers.CalendarSubscriptionsAPIHandler
@@ -74,6 +75,7 @@ func newRouter(cfg config.Config, stores repositories, endpoints endpoints) *chi
 		endpoints.choreRoutes(routes)
 		endpoints.goalRoutes(routes)
 		endpoints.billRoutes(routes)
+		endpoints.upkeepRoutes(routes)
 		endpoints.foodRoutes(routes)
 		endpoints.inventoryRoutes(routes)
 		routes.Group(func(routes chi.Router) {
@@ -156,6 +158,15 @@ func (endpoints endpoints) billRoutes(routes chi.Router) {
 	routes.Delete("/api/bills/{id}", endpoints.bills.Delete)
 }
 
+func (endpoints endpoints) upkeepRoutes(routes chi.Router) {
+	routes.Get("/api/upkeep", endpoints.upkeep.List)
+	routes.Post("/api/upkeep/jobs", endpoints.upkeep.Create)
+	routes.Put("/api/upkeep/jobs/{id}", endpoints.upkeep.Update)
+	routes.Delete("/api/upkeep/jobs/{id}", endpoints.upkeep.Delete)
+	routes.Post("/api/upkeep/jobs/{id}/complete", endpoints.upkeep.Complete)
+	routes.Delete("/api/upkeep/history/{id}", endpoints.upkeep.Undo)
+}
+
 func (endpoints endpoints) foodRoutes(routes chi.Router) {
 	routes.Get("/api/meals", endpoints.api.ListMeals)
 	routes.Post("/api/meals", endpoints.api.SaveMeal)
@@ -187,6 +198,7 @@ func (endpoints endpoints) adminRoutes(routes chi.Router) {
 	routes.Patch("/api/chore-reminders", endpoints.reminders.Update)
 	routes.Post("/api/bin-collections", endpoints.bins.Upload)
 	routes.Patch("/api/bin-collections", endpoints.bins.Update)
+	routes.Put("/api/upkeep/reminders", endpoints.upkeep.SaveReminders)
 	routes.With(limitByAddress(5)).Post("/api/notifications/broadcast", endpoints.broadcasts.Send)
 	routes.Patch("/api/home-info", endpoints.household.UpdateHomeInfo)
 	routes.Post("/api/categories", endpoints.api.CreateCategory)

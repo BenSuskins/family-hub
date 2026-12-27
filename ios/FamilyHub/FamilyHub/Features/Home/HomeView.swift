@@ -27,9 +27,11 @@ struct HomeView: View {
     private let apiClient: any APIClientProtocol
 
     private let goals: GoalsViewModel
+    private let upkeep: UpkeepViewModel
 
-    init(apiClient: any APIClientProtocol, navigation: AppNavigation, goals: GoalsViewModel) {
+    init(apiClient: any APIClientProtocol, navigation: AppNavigation, goals: GoalsViewModel, upkeep: UpkeepViewModel) {
         self.goals = goals
+        self.upkeep = upkeep
         self.apiClient = apiClient
         self.navigation = navigation
         _viewModel = State(wrappedValue: HomeViewModel(apiClient: apiClient))
@@ -63,7 +65,8 @@ struct HomeView: View {
                     async let dashboard: Void = viewModel.load(forceRefresh: true)
                     async let commute: Void = commuteViewModel.refresh(force: true)
                     async let goalsRefresh: Void = goals.load()
-                    _ = await (dashboard, commute, goalsRefresh)
+                    async let upkeepRefresh: Void = upkeep.load()
+                    _ = await (dashboard, commute, goalsRefresh, upkeepRefresh)
                 }
                 .onAppear { isVisible = true }
                 .onDisappear {
@@ -109,6 +112,7 @@ struct HomeView: View {
                 commuteRefreshID += 1
                 avatarRefreshID = UUID()
                 Task { await viewModel.load() }
+                Task { await upkeep.load() }
             }) { sheet in
                 switch sheet {
                 case .profile: ProfileView(apiClient: apiClient)
@@ -124,6 +128,7 @@ struct HomeView: View {
         }
         .task(id: navigation.rootRefreshID(for: .today)) { await viewModel.load() }
         .task(id: navigation.rootRefreshID(for: .today)) { await goals.load() }
+        .task(id: navigation.rootRefreshID(for: .today)) { await upkeep.load() }
         .task(id: navigation.rootRefreshID(for: .today)) { await mealsViewModel.load() }
         .onChange(of: navigation.selectedTab) { _, tab in
             if tab == .today {
@@ -136,6 +141,7 @@ struct HomeView: View {
             if phase == .active && isVisible {
                 Task { await viewModel.load() }
                 Task { await goals.load() }
+                Task { await upkeep.load() }
                 Task { await showCurrentMealWeek() }
             }
         }
@@ -257,18 +263,24 @@ struct HomeView: View {
                     .padding(.top, 16)
             }
             ForEach(TodaySection.order(hour: hour), id: \.self) { section in
-                switch section {
-                case .commute: CommuteCardsView(model: commuteViewModel)
-                case .agenda: agendaSection
-                case .chores:
-                    if !stats.unavailable.contains("chores") { choresSection(stats, focus: focus) }
-                case .meals:
-                    if !stats.unavailable.contains("meals") { mealsSection(stats, hour: hour) }
-                case .goals: TodayGoalsCard(model: goals, navigation: navigation)
-                case .bins: binsSection(stats)
-                case .tomorrow: tomorrowSection(stats, now: now)
-                }
+                daySection(section, stats: stats, focus: focus, at: now)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func daySection(_ section: TodaySection, stats: DashboardStats, focus: TodayFocus?, at now: Date) -> some View {
+        switch section {
+        case .commute: CommuteCardsView(model: commuteViewModel)
+        case .agenda: agendaSection
+        case .chores:
+            if !stats.unavailable.contains("chores") { choresSection(stats, focus: focus) }
+        case .meals:
+            if !stats.unavailable.contains("meals") { mealsSection(stats, hour: stats.householdHour(at: now)) }
+        case .goals: TodayGoalsCard(model: goals, navigation: navigation)
+        case .upkeep: TodayUpkeepCard(model: upkeep, navigation: navigation)
+        case .bins: binsSection(stats)
+        case .tomorrow: tomorrowSection(stats, now: now)
         }
     }
 

@@ -1299,3 +1299,55 @@ curl -s -X PUT "$BASE_URL/api/bills/people/$USER_ID" -H "Authorization: Bearer $
 curl -s -X PUT "$BASE_URL/api/bills/split" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
   -d '{"split":"income"}'
 ```
+
+## Home upkeep
+
+Services, checks and renewals such as a boiler service or a car MOT. All routes
+require a Bearer API token. Only an admin can change the reminders. Dates are
+household dates (`YYYY-MM-DD`) and costs are whole pence.
+
+Errors are 400 for invalid values, 404 for a missing job or history entry, and
+409 when a completion ID belongs to another job.
+
+### `GET /api/upkeep`
+
+- **Usecase:** Read the jobs still to do, the history (newest first) and the reminder choice.
+- **Used by:** iOS Home upkeep in More, Home and Notifications.
+- **Security:** Bearer API token.
+
+```sh
+curl -s "$BASE_URL/api/upkeep" -H "Authorization: Bearer $API_TOKEN" | jq
+```
+
+### `POST /api/upkeep/jobs` / `PUT /api/upkeep/jobs/{id}` / `DELETE /api/upkeep/jobs/{id}`
+
+- **Usecase:** Add, replace or delete a job. `repeatMonths` is 0 when it happens once. `costPence` is the usual cost. Deleting a job keeps its history.
+- **Used by:** iOS upkeep form.
+- **Security:** Bearer API token.
+
+```sh
+curl -s -X POST "$BASE_URL/api/upkeep/jobs" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Boiler service","dueDate":"2027-01-08","repeatMonths":12,"costPence":9500,"contact":"Local gas engineer"}' | jq
+```
+
+### `POST /api/upkeep/jobs/{id}/complete` / `DELETE /api/upkeep/history/{id}`
+
+- **Usecase:** Mark a job as done, or undo that. The next due date counts from `doneOn`, which cannot be in the future. A job that happens once leaves the list. The client chooses `id`, so a repeated request does not count twice. Undoing the latest completion restores the earlier due date.
+- **Used by:** iOS upkeep detail.
+- **Security:** Bearer API token.
+
+```sh
+curl -s -X POST "$BASE_URL/api/upkeep/jobs/$JOB_ID/complete" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"id":"'"$(uuidgen)"'","doneOn":"2026-12-27","costPence":9500}'
+```
+
+### `PUT /api/upkeep/reminders`
+
+- **Usecase:** Choose whether upkeep appears on Home and in notifications, and how early: 7, 14 or 30 days. Notifications go out at 09:00 household time when a job reaches that point, and again on the day it is due.
+- **Used by:** iOS Notifications settings.
+- **Security:** Bearer API token for an admin.
+
+```sh
+curl -s -X PUT "$BASE_URL/api/upkeep/reminders" -H "Authorization: Bearer $API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"enabled":true,"leadDays":14}'
+```

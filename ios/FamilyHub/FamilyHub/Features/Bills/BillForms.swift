@@ -30,7 +30,7 @@ struct BillFormView: View {
                         .listRowBackground(AppTheme.surface)
                 }
             }
-            .billForm(title: bill == nil ? "Add a bill" : "Edit bill", isSaving: isSaving, canSave: draft.request != nil, save: save)
+            .sheetForm(title: bill == nil ? "Add a bill" : "Edit bill", isSaving: isSaving, canSave: draft.request != nil, save: save)
             .confirmationDialog("Delete \(bill?.name ?? "this bill")?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete bill", role: .destructive, action: delete)
             }
@@ -108,7 +108,7 @@ struct PayFormView: View {
                         .listRowBackground(AppTheme.surface)
                 }
             }
-            .billForm(title: isNew ? "Add pay" : "Edit pay", isSaving: isSaving, canSave: Money.pence(from: amount) != nil, save: save)
+            .sheetForm(title: isNew ? "Add pay" : "Edit pay", isSaving: isSaving, canSave: Money.pence(from: amount) != nil, save: save)
             .confirmationDialog("Remove \(model.name(userID)) from bills?", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Remove from bills", role: .destructive) { submit { await model.removePerson(userID: userID) } }
             } message: {
@@ -174,7 +174,7 @@ struct BillSplitView: View {
                     .listRowBackground(AppTheme.surface)
                 }
             }
-            .billForm(title: "Split shared bills", isSaving: isSaving, canSave: true, save: save)
+            .sheetForm(title: "Split shared bills", isSaving: isSaving, canSave: true, save: save)
             .errorAlert($model.actionError)
         }
     }
@@ -199,54 +199,12 @@ private struct AmountSection: View {
     var body: some View {
         Section {
             SegmentedControl(options: BillPeriod.allCases, selection: $period, label: \.title).labelsHidden()
-            LabeledContent("Amount") {
-                HStack(spacing: 2) {
-                    Text("£").accessibilityHidden(true)
-                    TextField("0", text: $amount)
-                        .keyboardType(.decimalPad)
-                        .fixedSize()
-                        .accessibilityLabel("Amount in pounds")
-                }
-            }
+            PoundsField(title: "Amount", amount: $amount)
         } header: {
             Text(title)
         } footer: {
             if let footer { Text(footer) }
         }
         .listRowBackground(AppTheme.surface)
-    }
-}
-
-private extension View {
-    func billForm(title: String, isSaving: Bool, canSave: Bool, save: @escaping () -> Void) -> some View {
-        modifier(BillFormStyle(title: title, isSaving: isSaving, canSave: canSave, save: save))
-    }
-}
-
-private struct BillFormStyle: ViewModifier {
-    let title: String
-    let isSaving: Bool
-    let canSave: Bool
-    let save: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    func body(content: Content) -> some View {
-        content
-            .disabled(isSaving)
-            .appListStyle()
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSaving) }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isSaving {
-                        ProgressView()
-                    } else {
-                        Button("Save", action: save).buttonStyle(AppCommitButtonStyle()).disabled(!canSave)
-                    }
-                }
-            }
-            .interactiveDismissDisabled(isSaving)
     }
 }

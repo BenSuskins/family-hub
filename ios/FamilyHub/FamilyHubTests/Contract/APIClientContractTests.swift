@@ -38,6 +38,24 @@ final class DemoAPIClientContractTests: XCTestCase {
         XCTAssertTrue(fetched.first { $0.id == first.id }?.restocked == true)
     }
 
+    func test_upkeepMovesOnOnceAndUndoRestoresIt() async throws {
+        let client = makeClient()
+        let today = APIDate.dayString(Date())
+        let request = UpkeepJobRequest(name: "Boiler", dueDate: today, repeatMonths: 12)
+        let job = try await client.createUpkeepJob(request)
+        let completion = UpkeepCompletion(id: UUID().uuidString, doneOn: today, costPence: 9_000)
+        try await client.completeUpkeepJob(id: job.id, completion)
+        try await client.completeUpkeepJob(id: job.id, completion)
+        var book = try await client.fetchUpkeep()
+        XCTAssertEqual(book.history.filter { $0.jobID == job.id }.count, 1)
+        XCTAssertEqual(book.jobs.first { $0.id == job.id }?.dueDate, UpkeepDates.adding(months: 12, to: today))
+        try await client.undoUpkeepCompletion(id: completion.id)
+        book = try await client.fetchUpkeep()
+        XCTAssertEqual(book.jobs.first { $0.id == job.id }, job)
+        try await client.deleteUpkeepJob(id: job.id)
+        await assertThrows { try await client.deleteUpkeepJob(id: job.id) }
+    }
+
     func test_removingSomeoneSharesTheirBillsEqually() async throws {
         let client = makeClient()
         let userID = try await client.fetchMe().id

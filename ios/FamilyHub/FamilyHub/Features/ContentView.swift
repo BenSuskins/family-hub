@@ -6,7 +6,7 @@ enum AppTab: CaseIterable {
 }
 enum FoodDestination: Hashable { case mealPlan, recipes }
 enum GoalsDestination: Hashable { case detail(String), past }
-enum MoreDestination: Hashable { case shopping, inventory, chores, bills, familyMessage }
+enum MoreDestination: Hashable { case shopping, inventory, chores, upkeep, bills, familyMessage }
 
 @Observable
 final class AppNavigation {
@@ -51,6 +51,11 @@ final class AppNavigation {
         fillWeekID = UUID()
     }
 
+    func openUpkeep() {
+        morePath = [.upkeep]
+        selectedTab = .more
+    }
+
     func open(_ url: URL) {
         guard url.scheme == "familyhub" else { return }
         switch url.host {
@@ -73,6 +78,9 @@ final class AppNavigation {
                 goalsPath = [.detail(id)]
             }
         case "meals": openMealPlan()
+        case "upkeep":
+            dismissSettingsID = UUID()
+            openUpkeep()
         default: break
         }
     }
@@ -82,6 +90,7 @@ struct ContentView: View {
     @State private var shoppingModel: ShoppingViewModel
     @State private var goalsModel: GoalsViewModel
     @State private var billsModel: BillsViewModel
+    @State private var upkeepModel: UpkeepViewModel
     @State private var navigation = AppNavigation()
     @State private var notifications = ChoreNotificationManager.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -91,12 +100,13 @@ struct ContentView: View {
         _shoppingModel = State(wrappedValue: ShoppingViewModel(apiClient: apiClient))
         _goalsModel = State(wrappedValue: GoalsViewModel(apiClient: apiClient))
         _billsModel = State(wrappedValue: BillsViewModel(apiClient: apiClient))
+        _upkeepModel = State(wrappedValue: UpkeepViewModel(apiClient: apiClient))
     }
 
     var body: some View {
         TabView(selection: Binding(get: { navigation.selectedTab }, set: { navigation.select($0) })) {
             Tab("Home", systemImage: "house", value: AppTab.today) {
-                HomeView(apiClient: apiClient, navigation: navigation, goals: goalsModel)
+                HomeView(apiClient: apiClient, navigation: navigation, goals: goalsModel, upkeep: upkeepModel)
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
                 CalendarView(apiClient: apiClient, navigation: navigation)
@@ -117,12 +127,13 @@ struct ContentView: View {
             }
             Tab("More", systemImage: "ellipsis.circle", value: AppTab.more) {
                 NavigationStack(path: $navigation.morePath) {
-                    MoreView(apiClient: apiClient, shopping: shoppingModel, bills: billsModel)
+                    MoreView(apiClient: apiClient, shopping: shoppingModel, bills: billsModel, upkeep: upkeepModel)
                     .navigationDestination(for: MoreDestination.self) { destination in
                         switch destination {
                         case .shopping: ShoppingListView(apiClient: apiClient, model: shoppingModel)
                         case .inventory: InventoryHomeView(apiClient: apiClient)
                         case .chores: ChoresListView(apiClient: apiClient)
+                        case .upkeep: UpkeepView(model: upkeepModel)
                         case .bills: BillsView(apiClient: apiClient, model: billsModel)
                         case .familyMessage: FamilyBroadcastView(apiClient: apiClient)
                         }

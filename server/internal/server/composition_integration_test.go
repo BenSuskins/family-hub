@@ -122,6 +122,7 @@ func checkWorkerSchedule(t *testing.T, workers []server.Worker) {
 		"sending bin reminders":    {30 * time.Second, 25 * time.Second},
 		"sending goal check-ins":   {30 * time.Second, 25 * time.Second},
 		"sending goal assignments": {30 * time.Second, 25 * time.Second},
+		"sending upkeep reminders": {30 * time.Second, 25 * time.Second},
 		"updating goal periods":    {5 * time.Minute, 0},
 		"updating overdue chores":  {5 * time.Minute, 0},
 	}

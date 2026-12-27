@@ -141,10 +141,13 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
   suggestions for review, and plan nothing until the user saves. Start with the most
   planned recipes, never repeat one in a week, and say so when nothing fits. Offer Undo
   after saving, and never replace a meal that someone has already planned.
-- Open More to Shopping List, Inventory, Chores and Bills, and show admins
-  Send family message. Show what needs buying or restocking in the row, not a second list.
+- Open More to Shopping List, Inventory, Chores, Home upkeep and Bills, and show
+  admins Send family message. Show what needs buying or restocking in the row, not a second list.
 - Bills are direct debits. Show what is left after them and where the money goes,
   monthly or yearly. Do not show paid states, reminders or who owes whom.
+- Home upkeep covers services, checks and renewals. Count the next date from the day
+  something was done, and offer Undo. Show it on Home only when something is overdue or
+  due soon. Do not add paperwork or link it to Bills.
 - Hide purchased items after five seconds and offer Undo during that period.
 - Keep inventory restock actions linked to their source shopping item.
 

@@ -90,7 +90,7 @@ struct ContentView: View {
                 HomeView(apiClient: apiClient, navigation: navigation, goals: goalsModel)
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
-                CalendarView(apiClient: apiClient)
+                CalendarView(apiClient: apiClient, navigation: navigation)
             }
             Tab("Food", systemImage: "fork.knife", value: AppTab.food) {
                 NavigationStack(path: $navigation.foodPath) {

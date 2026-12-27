@@ -93,6 +93,7 @@ private struct CalendarMonthsScroll: View {
                 }
             }
             .frame(height: layout.totalHeight, alignment: .top)
+            .background { ScrollToTopDisabler() }
         }
         .scrollPosition($position)
         .scrollDisabled(isPinching)
@@ -371,7 +372,7 @@ struct CalendarYearView: View {
                             }
                         }.id(year)
                     }
-                }.padding().scrollTargetLayout()
+                }.padding().scrollTargetLayout().background { ScrollToTopDisabler() }
             }
             .scrollPosition(id: $visibleYear, anchor: .top)
             .onScrollPhaseChange { previousPhase, phase in

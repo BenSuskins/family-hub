@@ -97,6 +97,38 @@ final class CalendarUITests: XCTestCase {
     }
 
     @MainActor
+    func testTappingTheTabAgainReturnsToToday() throws {
+        let app = launchCalendar()
+        let tab = app.tabBars.buttons["Calendar"]
+        try XCTSkipUnless(tab.exists && tab.isHittable, "This layout has no tab bar")
+        let months = app.otherElements["calendar-months"]
+        XCTAssertTrue(months.waitForExistence(timeout: 5))
+        months.swipeUp()
+        months.swipeUp()
+        tab.tap()
+        let date = app.buttons["calendar-date-2026-03-15"]
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        XCTAssertTrue(months.waitForExistence(timeout: 5))
+        XCTAssertTrue(date.isHittable)
+        date.tap()
+        let timeline = app.otherElements["calendar-timeline"]
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.swipeLeft()
+        XCTAssertTrue(app.navigationBars[dayTitle(16)].waitForExistence(timeout: 5))
+        tab.tap()
+        XCTAssertTrue(app.navigationBars[dayTitle(15)].waitForExistence(timeout: 5))
+        app.buttons["calendar-view-menu"].tap()
+        app.buttons["calendar-mode-Year"].tap()
+        let years = app.scrollViews["calendar-years"]
+        XCTAssertTrue(years.waitForExistence(timeout: 5))
+        years.swipeUp()
+        tab.tap()
+        let march = app.buttons["March 2026"]
+        XCTAssertTrue(march.waitForExistence(timeout: 5))
+        XCTAssertTrue(march.isHittable)
+    }
+
+    @MainActor
     func testMonthsDoNotOverlapAfterRepeatedPinches() {
         let app = launchCalendar()
         let months = app.otherElements["calendar-months"]

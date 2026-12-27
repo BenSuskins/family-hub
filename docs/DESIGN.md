@@ -113,6 +113,8 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
   transition: its pinch turns and shrinks the whole screen.
 - Pinching only resizes: hours in Day and Week, rows in Month. It never leaves the
   screen, and the day or hour under the fingers stays there.
+- Tapping the Calendar tab again goes to today and keeps the current view. Do not
+  scroll to the top, which is years ago.
 - Page days and weeks sideways with system scrolling, so the next page follows the
   finger. Keep the hour axis still.
 - In Month, draw multi-day events as one bar and give events filled chips. Show meals

@@ -60,19 +60,11 @@ func (handler *HouseholdHandler) UpdateShopping(writer http.ResponseWriter, requ
 }
 
 func (handler *HouseholdHandler) DeleteShopping(writer http.ResponseWriter, request *http.Request) {
-	if err := handler.shopping.Delete(request.Context(), chi.URLParam(request, "id")); err != nil {
-		shoppingFailure(writer, request, err)
-		return
-	}
-	writer.WriteHeader(http.StatusNoContent)
+	finishChange(writer, request, handler.shopping.Delete(request.Context(), chi.URLParam(request, "id")), shoppingFailure)
 }
 
 func (handler *HouseholdHandler) ClearShopping(writer http.ResponseWriter, request *http.Request) {
-	if err := handler.shopping.ClearPurchased(request.Context()); err != nil {
-		shoppingFailure(writer, request, err)
-		return
-	}
-	writer.WriteHeader(http.StatusNoContent)
+	finishChange(writer, request, handler.shopping.ClearPurchased(request.Context()), shoppingFailure)
 }
 
 func (handler *HouseholdHandler) RestockShopping(writer http.ResponseWriter, request *http.Request) {

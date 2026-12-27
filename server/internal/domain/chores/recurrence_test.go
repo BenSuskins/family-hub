@@ -18,177 +18,37 @@ func TestCalculateNextDueDate_None(t *testing.T) {
 	}
 }
 
-func TestCalculateNextDueDate_Daily(t *testing.T) {
+func TestCalculateNextDueDate(t *testing.T) {
+	day := func(month time.Month, day int) time.Time {
+		return time.Date(2025, month, day, 10, 0, 0, 0, time.UTC)
+	}
+	dueDate, completedAt := day(time.January, 15), day(time.January, 15)
+
 	tests := []struct {
-		name            string
-		recurrenceValue string
-		recurOnComplete bool
-		dueDate         time.Time
-		completedAt     time.Time
-		expectedDate    time.Time
+		name        string
+		schedule    Schedule
+		completedAt time.Time
+		want        time.Time
 	}{
-		{
-			name:            "daily default interval",
-			recurrenceValue: `{}`,
-			recurOnComplete: true,
-			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDate:    time.Date(2025, 1, 16, 10, 0, 0, 0, time.UTC),
-		},
-		{
-			name:            "every 3 days",
-			recurrenceValue: `{"interval": 3}`,
-			recurOnComplete: true,
-			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDate:    time.Date(2025, 1, 18, 10, 0, 0, 0, time.UTC),
-		},
-		{
-			name:            "daily fixed schedule from due date",
-			recurrenceValue: `{"interval": 1}`,
-			recurOnComplete: false,
-			dueDate:         time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			completedAt:     time.Date(2025, 1, 16, 10, 0, 0, 0, time.UTC),
-			expectedDate:    time.Date(2025, 1, 16, 10, 0, 0, 0, time.UTC),
-		},
+		{"daily default interval", Schedule{RecurrenceType: RecurrenceDaily, RecurrenceValue: `{}`, RecurOnComplete: true}, completedAt, day(time.January, 16)},
+		{"every 3 days", Schedule{RecurrenceType: RecurrenceDaily, RecurrenceValue: `{"interval": 3}`, RecurOnComplete: true}, completedAt, day(time.January, 18)},
+		{"daily fixed schedule from due date", Schedule{RecurrenceType: RecurrenceDaily, RecurrenceValue: `{"interval": 1}`, DueDate: &dueDate}, day(time.January, 16), day(time.January, 16)},
+		{"weekly default", Schedule{RecurrenceType: RecurrenceWeekly, RecurrenceValue: `{}`, RecurOnComplete: true}, completedAt, day(time.January, 22)},
+		{"specific days", Schedule{RecurrenceType: RecurrenceWeekly, RecurrenceValue: `{"days": ["monday", "friday"]}`, RecurOnComplete: true}, completedAt, day(time.January, 17)},
+		{"following Monday", Schedule{RecurrenceType: RecurrenceWeekly, RecurrenceValue: `{"days": ["monday"]}`, RecurOnComplete: true}, completedAt, day(time.January, 20)},
+		{"monthly", Schedule{RecurrenceType: RecurrenceMonthly, RecurrenceValue: `{"interval": 1}`, RecurOnComplete: true}, completedAt, day(time.February, 15)},
+		{"every 5 days", Schedule{RecurrenceType: RecurrenceCustom, RecurrenceValue: `{"interval": 5, "unit": "days"}`, RecurOnComplete: true}, completedAt, day(time.January, 20)},
+		{"every 2 weeks", Schedule{RecurrenceType: RecurrenceCustom, RecurrenceValue: `{"interval": 2, "unit": "weeks"}`, RecurOnComplete: true}, completedAt, day(time.January, 29)},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			dueDate := test.dueDate
-			chore := Schedule{
-				RecurrenceType:  RecurrenceDaily,
-				RecurrenceValue: test.recurrenceValue,
-				RecurOnComplete: test.recurOnComplete,
-			}
-			if !dueDate.IsZero() {
-				chore.DueDate = &dueDate
-			}
-
-			result, err := CalculateNextDueDate(chore, test.completedAt)
+			got, err := CalculateNextDueDate(test.schedule, test.completedAt)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if result == nil {
-				t.Fatalf("expected non-nil result")
-			}
-
-			if !result.Equal(test.expectedDate) {
-				t.Errorf("expected %v, got %v", test.expectedDate, *result)
-			}
-		})
-	}
-}
-
-func TestCalculateNextDueDate_Weekly(t *testing.T) {
-	tests := []struct {
-		name            string
-		recurrenceValue string
-		completedAt     time.Time
-		expectedDate    time.Time
-	}{
-		{
-			name:            "weekly default",
-			recurrenceValue: `{}`,
-			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDate:    time.Date(2025, 1, 22, 10, 0, 0, 0, time.UTC),
-		},
-		{
-			name:            "specific days",
-			recurrenceValue: `{"days": ["monday", "friday"]}`,
-			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDate:    time.Date(2025, 1, 17, 10, 0, 0, 0, time.UTC),
-		},
-		{
-			name:            "following Monday",
-			recurrenceValue: `{"days": ["monday"]}`,
-			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDate:    time.Date(2025, 1, 20, 10, 0, 0, 0, time.UTC),
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			chore := Schedule{
-				RecurrenceType:  RecurrenceWeekly,
-				RecurrenceValue: test.recurrenceValue,
-				RecurOnComplete: true,
-			}
-
-			result, err := CalculateNextDueDate(chore, test.completedAt)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if result == nil {
-				t.Fatalf("expected non-nil result")
-			}
-
-			if !result.Equal(test.expectedDate) {
-				t.Errorf("expected %v, got %v", test.expectedDate, *result)
-			}
-		})
-	}
-}
-
-func TestCalculateNextDueDate_Monthly(t *testing.T) {
-	chore := Schedule{
-		RecurrenceType:  RecurrenceMonthly,
-		RecurrenceValue: `{"interval": 1}`,
-		RecurOnComplete: true,
-	}
-	completedAt := time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC)
-
-	result, err := CalculateNextDueDate(chore, completedAt)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result == nil {
-		t.Fatalf("expected non-nil result")
-	}
-
-	expected := time.Date(2025, 2, 15, 10, 0, 0, 0, time.UTC)
-	if !result.Equal(expected) {
-		t.Errorf("expected %v, got %v", expected, *result)
-	}
-}
-
-func TestCalculateNextDueDate_Custom(t *testing.T) {
-	tests := []struct {
-		name            string
-		recurrenceValue string
-		completedAt     time.Time
-		expectedDate    time.Time
-	}{
-		{
-			name:            "every 5 days",
-			recurrenceValue: `{"interval": 5, "unit": "days"}`,
-			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDate:    time.Date(2025, 1, 20, 10, 0, 0, 0, time.UTC),
-		},
-		{
-			name:            "every 2 weeks",
-			recurrenceValue: `{"interval": 2, "unit": "weeks"}`,
-			completedAt:     time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC),
-			expectedDate:    time.Date(2025, 1, 29, 10, 0, 0, 0, time.UTC),
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			chore := Schedule{
-				RecurrenceType:  RecurrenceCustom,
-				RecurrenceValue: test.recurrenceValue,
-				RecurOnComplete: true,
-			}
-
-			result, err := CalculateNextDueDate(chore, test.completedAt)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if result == nil {
-				t.Fatalf("expected non-nil result")
-			}
-
-			if !result.Equal(test.expectedDate) {
-				t.Errorf("expected %v, got %v", test.expectedDate, *result)
+			if got == nil || !got.Equal(test.want) {
+				t.Errorf("got %v, want %v", got, test.want)
 			}
 		})
 	}

@@ -78,9 +78,7 @@ func AdvanceToNextOccurrence(from time.Time, recurrenceType RecurrenceType, conf
 		}
 
 	case RecurrenceCalendar:
-		// Intentional alias of daily for now. Real ICS/calendar-driven
-		// scheduling is not yet implemented.
-		// TODO: drive `calendar` occurrences from a linked iCal feed.
+		// TODO: follow a linked iCal feed. Until then, this repeats daily.
 		return from.AddDate(0, 0, 1)
 
 	case RecurrenceNone:
@@ -113,11 +111,9 @@ func CalculateNextDueDate(schedule Schedule, completedAt time.Time) (*time.Time,
 
 const MaxExpansionIterations = 366
 
-// findNextWeekday returns the next occurrence on one of targetDays after `from`.
-// interval applies a multi-week gap: when the next matching weekday falls into a
-// later calendar week than `from`, the result is pushed forward interval-1 extra
-// weeks. This makes "every 2 weeks on Mon & Thu" yield Mon, Thu, then a one-week
-// gap, then Mon, Thu again.
+// findNextWeekday returns the next of targetDays after from. The interval applies
+// only on moving into a new week, so "every 2 weeks on Mon and Thu" gives Mon,
+// Thu, a week without any, then Mon and Thu again.
 func findNextWeekday(from time.Time, targetDays []string, interval int) time.Time {
 	interval = intervalOrDefault(interval)
 
@@ -166,10 +162,8 @@ func daysInMonth(year int, month time.Month) int {
 	return time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
 
-// addMonthsClamped advances `from` by the given number of months without the
-// month-overflow that time.AddDate produces (e.g. Jan 31 + 1 month -> Mar 3).
-// The target day is dayOfMonth when positive, otherwise from's day, and is
-// clamped to the last valid day of the target month.
+// addMonthsClamped stops at the end of a short month, where time.AddDate would
+// turn 31 January into 3 March. A dayOfMonth of 0 keeps the day of from.
 func addMonthsClamped(from time.Time, months, dayOfMonth int) time.Time {
 	total := int(from.Month()) - 1 + months
 	year := from.Year() + total/12

@@ -42,11 +42,8 @@ func setupChoreService(t *testing.T) (
 	return service, choreRepo, assignmentRepo, userRepo
 }
 
-// newRecurringChore creates an anchor occurrence and a chore_series definition
-// wired together (series.ID = occurrence.ID), as production code does. The
-// recurrence rule comes from `series`; occurrence state (due date, assignee,
-// status) from `occ`. Required now that the rule and the series_id foreign key
-// live in chore_series.
+// newRecurringChore saves an occurrence with a series of the same ID, as the
+// service does.
 func newRecurringChore(t *testing.T, choreRepo *repository.SQLiteChoreRepository, seriesRepo *repository.SQLiteChoreSeriesRepository, series choreapp.ChoreSeries, occ choreapp.Chore) choreapp.Chore {
 	t.Helper()
 	ctx := context.Background()
@@ -94,7 +91,6 @@ func TestChoreService_AssignNextUser_RoundRobin(t *testing.T) {
 	ctx := context.Background()
 
 	users := createUsers(t, userRepo, 3)
-	_ = users
 
 	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:              "Test Chore",
@@ -126,32 +122,6 @@ func TestChoreService_AssignNextUser_RoundRobin(t *testing.T) {
 	}
 }
 
-func TestChoreService_CompleteChore(t *testing.T) {
-	service, choreRepo, _, userRepo := setupChoreService(t)
-	ctx := context.Background()
-
-	users := createUsers(t, userRepo, 2)
-
-	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
-		Name:             "Complete Me",
-		CreatedByUserID:  users[0].ID,
-		AssignedToUserID: &users[0].ID,
-		Status:           choredomain.StatusPending,
-	}))(t)
-
-	if err := service.CompleteChore(ctx, chore.ID, users[0].ID); err != nil {
-		t.Fatalf("completing chore: %v", err)
-	}
-
-	completed := assert.Must(choreRepo.FindByID(ctx, chore.ID))(t)
-	if completed.Status != choredomain.StatusCompleted {
-		t.Errorf("expected completed status, got '%s'", completed.Status)
-	}
-	if completed.CompletedAt == nil {
-		t.Error("expected CompletedAt to be set")
-	}
-}
-
 func TestChoreService_CompleteChore_AnyUser(t *testing.T) {
 	service, choreRepo, _, userRepo := setupChoreService(t)
 	ctx := context.Background()
@@ -172,6 +142,9 @@ func TestChoreService_CompleteChore_AnyUser(t *testing.T) {
 	completed := assert.Must(choreRepo.FindByID(ctx, chore.ID))(t)
 	if completed.Status != choredomain.StatusCompleted {
 		t.Errorf("expected completed status, got '%s'", completed.Status)
+	}
+	if completed.CompletedAt == nil {
+		t.Error("expected CompletedAt to be set")
 	}
 	if completed.CompletedByUserID == nil || *completed.CompletedByUserID != users[1].ID {
 		t.Error("expected CompletedByUserID to be users[1]")
@@ -369,8 +342,7 @@ func TestChoreService_CompleteChore_UsesSeriesRule(t *testing.T) {
 
 	now := time.Now()
 	uid := users[0].ID
-	// The occurrence's own rule columns are stale (look non-recurring); only the
-	// series says it recurs. Completion must honor the series rule.
+	// Only the series says that the chore recurs.
 	occ := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
 		Name:             "Daily",
 		CreatedByUserID:  users[0].ID,
@@ -497,8 +469,6 @@ func TestChoreService_UpdateOverdueChores_DoesNotRewriteAlreadyOverdue(t *testin
 		t.Fatalf("expected overdue after first pass, got %s", afterFirst.Status)
 	}
 
-	// Second pass must be a no-op: the row is already overdue, so updated_at
-	// must not move (no write amplification).
 	if err := service.UpdateOverdueChores(ctx); err != nil {
 		t.Fatalf("second pass: %v", err)
 	}

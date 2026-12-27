@@ -34,9 +34,8 @@ type Chore struct {
 	RecurOnComplete bool
 	SeriesID        *string
 
-	// Optional end conditions for a recurring series. RecurrenceUntil stops
-	// generating occurrences due after the given instant; RecurrenceCount caps
-	// the number of completed or skipped tasks in the series. Nil means no limit.
+	// RecurrenceUntil is the latest due date, and RecurrenceCount the most
+	// completed or skipped tasks. Nil means no limit.
 	RecurrenceUntil *time.Time
 	RecurrenceCount *int
 
@@ -50,10 +49,8 @@ type Chore struct {
 	UpdatedAt time.Time
 }
 
-// ChoreSeries is the definition/template for a recurring chore. It owns the
-// recurrence rule, end conditions, eligible-assignee pool and a durable rotation
-// cursor (the last user assigned within the series). Individual occurrences in
-// the chores table reference it via their SeriesID.
+// ChoreSeries is what the occurrences of a recurring chore share, including who
+// can be assigned and who was assigned last.
 type ChoreSeries struct {
 	ID              string
 	Name            string

@@ -108,7 +108,7 @@ func (handler *UpkeepHandler) Update(writer http.ResponseWriter, request *http.R
 }
 
 func (handler *UpkeepHandler) Delete(writer http.ResponseWriter, request *http.Request) {
-	finishUpkeepChange(writer, request, handler.service.Delete(request.Context(), chi.URLParam(request, "id")))
+	finishChange(writer, request, handler.service.Delete(request.Context(), chi.URLParam(request, "id")), upkeepFailure)
 }
 
 func (handler *UpkeepHandler) Complete(writer http.ResponseWriter, request *http.Request) {
@@ -120,11 +120,11 @@ func (handler *UpkeepHandler) Complete(writer http.ResponseWriter, request *http
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishUpkeepChange(writer, request, handler.service.Complete(request.Context(), upkeepdomain.Entry{ID: body.ID, JobID: chi.URLParam(request, "id"), DoneOn: body.DoneOn, CostPence: body.CostPence}))
+	finishChange(writer, request, handler.service.Complete(request.Context(), upkeepdomain.Entry{ID: body.ID, JobID: chi.URLParam(request, "id"), DoneOn: body.DoneOn, CostPence: body.CostPence}), upkeepFailure)
 }
 
 func (handler *UpkeepHandler) Undo(writer http.ResponseWriter, request *http.Request) {
-	finishUpkeepChange(writer, request, handler.service.Undo(request.Context(), chi.URLParam(request, "id")))
+	finishChange(writer, request, handler.service.Undo(request.Context(), chi.URLParam(request, "id")), upkeepFailure)
 }
 
 func (handler *UpkeepHandler) SaveReminders(writer http.ResponseWriter, request *http.Request) {
@@ -135,15 +135,7 @@ func (handler *UpkeepHandler) SaveReminders(writer http.ResponseWriter, request 
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishUpkeepChange(writer, request, handler.service.SaveReminders(request.Context(), upkeepdomain.Reminders{Enabled: body.Enabled, LeadDays: body.LeadDays}))
-}
-
-func finishUpkeepChange(writer http.ResponseWriter, request *http.Request, err error) {
-	if err != nil {
-		upkeepFailure(writer, request, err)
-		return
-	}
-	writer.WriteHeader(http.StatusNoContent)
+	finishChange(writer, request, handler.service.SaveReminders(request.Context(), upkeepdomain.Reminders{Enabled: body.Enabled, LeadDays: body.LeadDays}), upkeepFailure)
 }
 
 func upkeepFailure(writer http.ResponseWriter, request *http.Request, err error) {

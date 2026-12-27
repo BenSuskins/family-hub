@@ -126,12 +126,7 @@ func TestCalendarSubscriptionAPIUpdatesColorRefreshesAndDeletes(t *testing.T) {
 
 func handlerRouter(handler *CalendarSubscriptionsAPIHandler, user userapp.User) *chi.Mux {
 	router := chi.NewRouter()
-	router.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			ctx := context.WithValue(request.Context(), middleware.UserContextKey, user)
-			next.ServeHTTP(writer, request.WithContext(ctx))
-		})
-	})
+	router.Use(signedInAs(user))
 	router.Use(middleware.RequireAdmin)
 	router.Get("/api/calendars", handler.List)
 	router.Post("/api/calendars", handler.Create)

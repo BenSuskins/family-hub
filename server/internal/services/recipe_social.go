@@ -269,14 +269,7 @@ func resolveURL(baseURL, reference string) string {
 // extractFromVideoJSONLD handles pages whose only structured data describes a
 // video (common on TikTok, Instagram Reels and YouTube).
 func extractFromVideoJSONLD(document *html.Node) (recipeapp.Recipe, bool) {
-	var scripts []string
-	findJSONLDScripts(document, &scripts)
-
-	for _, scriptContent := range scripts {
-		var raw any
-		if err := json.Unmarshal([]byte(scriptContent), &raw); err != nil {
-			continue
-		}
+	for _, raw := range jsonLDValues(document) {
 		video, found := findObjectOfType(raw, "VideoObject")
 		if !found {
 			continue

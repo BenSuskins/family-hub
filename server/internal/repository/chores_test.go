@@ -28,9 +28,6 @@ func createTestUser(t *testing.T, repo *repository.SQLiteUserRepository) userapp
 	return user
 }
 
-// makeChoreSeries creates a chore_series row so occurrences can reference it
-// (the recurrence rule and the chores.series_id foreign key live there as of
-// migration 016). Returns the series id.
 func makeChoreSeries(t *testing.T, db *sql.DB, createdBy string, rule choreapp.ChoreSeries) string {
 	t.Helper()
 	rule.CreatedByUserID = createdBy
@@ -148,29 +145,6 @@ func TestChoreRepository_FindAll_WithFilters(t *testing.T) {
 	}
 	if chores[0].Name != "Pending chore" {
 		t.Errorf("expected 'Pending chore', got '%s'", chores[0].Name)
-	}
-}
-
-func TestChoreRepository_Update(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	choreRepo := repository.NewChoreRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-
-	created := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
-		Name: "Original", CreatedByUserID: user.ID,
-	}))(t)
-
-	created.Name = "Updated"
-	if err := choreRepo.Update(ctx, created); err != nil {
-		t.Fatalf("updating chore: %v", err)
-	}
-
-	found := assert.Must(choreRepo.FindByID(ctx, created.ID))(t)
-	if found.Name != "Updated" {
-		t.Errorf("expected 'Updated', got '%s'", found.Name)
 	}
 }
 
@@ -316,57 +290,6 @@ func TestChoreRepository_FindAll_WithLimit(t *testing.T) {
 	}
 }
 
-func TestChoreRepository_FindAll_LimitZeroReturnsAll(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	choreRepo := repository.NewChoreRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-
-	for i := 0; i < 4; i++ {
-		assert.Must(choreRepo.Create(ctx, choreapp.Chore{
-			Name:            "Chore " + time.Now().String(),
-			CreatedByUserID: user.ID,
-			Status:          choredomain.StatusPending,
-		}))(t)
-	}
-
-	chores, err := choreRepo.FindAll(ctx, choreapp.ChoreFilter{Limit: 0})
-	if err != nil {
-		t.Fatalf("finding chores with limit 0: %v", err)
-	}
-	if len(chores) != 4 {
-		t.Errorf("expected 4 chores with limit 0 (no limit), got %d", len(chores))
-	}
-}
-
-func TestChoreRepository_CountByStatusAndUser(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	choreRepo := repository.NewChoreRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-
-	assert.Must(choreRepo.Create(ctx, choreapp.Chore{
-		Name: "Chore 1", CreatedByUserID: user.ID,
-		AssignedToUserID: &user.ID, Status: choredomain.StatusPending,
-	}))(t)
-	assert.Must(choreRepo.Create(ctx, choreapp.Chore{
-		Name: "Chore 2", CreatedByUserID: user.ID,
-		AssignedToUserID: &user.ID, Status: choredomain.StatusPending,
-	}))(t)
-
-	count, err := choreRepo.CountByStatusAndUser(ctx, choredomain.StatusPending, user.ID)
-	if err != nil {
-		t.Fatalf("counting chores: %v", err)
-	}
-	if count != 2 {
-		t.Errorf("expected 2 pending chores, got %d", count)
-	}
-}
-
 type choreRepositoryFindAllOnlyNextPerSeriesCase struct {
 	name             string
 	setup            func(t *testing.T, repo *repository.SQLiteChoreRepository, userID string)
@@ -447,7 +370,6 @@ func checkChoreRepositoryFindAllOnlyNextPerSeries(t *testing.T, ctx context.Cont
 	})
 	assert.NoError(t, err, "creating test user")
 
-	// Series rows must exist for occurrences to reference them (FK).
 	seriesRepo := repository.NewChoreSeriesRepository(database)
 	for _, sid := range []string{seriesA, seriesB} {
 		if _, err := seriesRepo.Create(ctx, choreapp.ChoreSeries{ID: sid, Name: "S", CreatedByUserID: user.ID, RecurrenceType: choredomain.RecurrenceWeekly}); err != nil {

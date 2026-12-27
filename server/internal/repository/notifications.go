@@ -12,16 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type NotificationRepository interface {
-	Register(context.Context, notifications.Device) error
-	Remove(context.Context, string, string) error
-	Devices(context.Context) ([]notifications.Device, error)
-	Claim(context.Context, string, string, int, time.Time) (string, error)
-	Finish(context.Context, string, bool) error
-	Invalidate(context.Context, notifications.Device) error
-	Prune(context.Context, string) error
-}
-
 type SQLiteNotificationRepository struct{ database *sql.DB }
 
 func NewNotificationRepository(database *sql.DB) *SQLiteNotificationRepository {

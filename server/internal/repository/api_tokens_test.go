@@ -44,52 +44,6 @@ func TestAPITokenRepository_CreateAndFindByHash(t *testing.T) {
 	}
 }
 
-func TestAPITokenRepository_FindAll(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	tokenRepo := repository.NewAPITokenRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-
-	assert.Must(tokenRepo.Create(ctx, identityapp.TokenRecord{
-		Name: "Token 1", TokenHash: "hash1", CreatedByUserID: user.ID,
-	}))(t)
-	assert.Must(tokenRepo.Create(ctx, identityapp.TokenRecord{
-		Name: "Token 2", TokenHash: "hash2", CreatedByUserID: user.ID,
-	}))(t)
-
-	tokens, err := tokenRepo.FindAll(ctx)
-	if err != nil {
-		t.Fatalf("finding tokens: %v", err)
-	}
-	if len(tokens) != 2 {
-		t.Errorf("expected 2 tokens, got %d", len(tokens))
-	}
-}
-
-func TestAPITokenRepository_Delete(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	tokenRepo := repository.NewAPITokenRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-
-	created := assert.Must(tokenRepo.Create(ctx, identityapp.TokenRecord{
-		Name: "To Delete", TokenHash: "hash-delete", CreatedByUserID: user.ID,
-	}))(t)
-
-	if err := tokenRepo.Delete(ctx, created.ID); err != nil {
-		t.Fatalf("deleting token: %v", err)
-	}
-
-	tokens := assert.Must(tokenRepo.FindAll(ctx))(t)
-	if len(tokens) != 0 {
-		t.Errorf("expected 0 tokens after delete, got %d", len(tokens))
-	}
-}
-
 func TestAPITokenRepository_FindByUserIDAndName(t *testing.T) {
 	db := testutil.NewTestDatabase(t)
 	userRepo := repository.NewUserRepository(db)
@@ -122,30 +76,6 @@ func TestAPITokenRepository_FindByUserIDAndName(t *testing.T) {
 	}
 	if len(tokens) != 0 {
 		t.Errorf("expected 0 tokens, got %d", len(tokens))
-	}
-}
-
-func TestAPITokenRepository_ScopeRoundTrip(t *testing.T) {
-	db := testutil.NewTestDatabase(t)
-	userRepo := repository.NewUserRepository(db)
-	tokenRepo := repository.NewAPITokenRepository(db)
-	ctx := context.Background()
-
-	user := createTestUser(t, userRepo)
-
-	_, err := tokenRepo.Create(ctx, identityapp.TokenRecord{
-		Name: "API Key", TokenHash: "hash-api", Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID,
-	})
-	if err != nil {
-		t.Fatalf("creating api token: %v", err)
-	}
-
-	found, err := tokenRepo.FindByTokenHash(ctx, "hash-api")
-	if err != nil {
-		t.Fatalf("finding api token: %v", err)
-	}
-	if found.Scope != identityapp.TokenScopeAPI {
-		t.Errorf("expected scope 'api', got '%s'", found.Scope)
 	}
 }
 

@@ -103,7 +103,7 @@ func (handler *BillHandler) Update(writer http.ResponseWriter, request *http.Req
 }
 
 func (handler *BillHandler) Delete(writer http.ResponseWriter, request *http.Request) {
-	finishBillChange(writer, request, handler.service.Delete(request.Context(), chi.URLParam(request, "id")))
+	finishChange(writer, request, handler.service.Delete(request.Context(), chi.URLParam(request, "id")), billFailure)
 }
 
 func (handler *BillHandler) SavePay(writer http.ResponseWriter, request *http.Request) {
@@ -114,11 +114,11 @@ func (handler *BillHandler) SavePay(writer http.ResponseWriter, request *http.Re
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishBillChange(writer, request, handler.service.SavePay(request.Context(), billdomain.Person{UserID: chi.URLParam(request, "userID"), PayPence: body.PayPence, Period: billdomain.Period(body.Period)}))
+	finishChange(writer, request, handler.service.SavePay(request.Context(), billdomain.Person{UserID: chi.URLParam(request, "userID"), PayPence: body.PayPence, Period: billdomain.Period(body.Period)}), billFailure)
 }
 
 func (handler *BillHandler) RemovePerson(writer http.ResponseWriter, request *http.Request) {
-	finishBillChange(writer, request, handler.service.RemovePerson(request.Context(), chi.URLParam(request, "userID")))
+	finishChange(writer, request, handler.service.RemovePerson(request.Context(), chi.URLParam(request, "userID")), billFailure)
 }
 
 func (handler *BillHandler) SaveSplit(writer http.ResponseWriter, request *http.Request) {
@@ -129,15 +129,7 @@ func (handler *BillHandler) SaveSplit(writer http.ResponseWriter, request *http.
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishBillChange(writer, request, handler.service.SaveSplit(request.Context(), billdomain.Split(body.Split), body.Shares))
-}
-
-func finishBillChange(writer http.ResponseWriter, request *http.Request, err error) {
-	if err != nil {
-		billFailure(writer, request, err)
-		return
-	}
-	writer.WriteHeader(http.StatusNoContent)
+	finishChange(writer, request, handler.service.SaveSplit(request.Context(), billdomain.Split(body.Split), body.Shares), billFailure)
 }
 
 func billFailure(writer http.ResponseWriter, request *http.Request, err error) {

@@ -44,8 +44,7 @@ server/
 │   ├── domain/          # Feature rules
 │   ├── config/          # Environment parsing
 │   ├── database/        # DB connection and migration runner
-│   ├── models/          # Domain types
-│   ├── repository/      # Interfaces and SQLite implementations
+│   ├── repository/      # SQLite implementations of the storage ports
 │   ├── services/        # Business logic and external URL guards
 │   ├── handlers/        # JSON and binary API handlers
 │   ├── middleware/      # Bearer auth and admin enforcement
@@ -55,9 +54,9 @@ server/
 
 ## Key Patterns
 
-**Repositories** — SQLite adapters live in `internal/repository/`. Migrated feature ports
-live in their application packages; other repository interfaces remain beside
-their implementations. Repository tests use in-memory SQLite (`:memory:`).
+**Repositories** — SQLite adapters live in `internal/repository/`. The ports they satisfy
+live in the application packages.
+Repository tests use in-memory SQLite (`:memory:`).
 
 **Chores** — Chore operations and storage ports live in
 `internal/application/chores/`. Chore rules live in `internal/domain/chores/`.

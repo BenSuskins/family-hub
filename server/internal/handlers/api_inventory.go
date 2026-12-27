@@ -64,15 +64,8 @@ func (handler *APIHandler) CreateInventoryArea(writer http.ResponseWriter, reque
 
 func (handler *APIHandler) UpdateInventoryArea(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	areaID := chi.URLParam(request, "id")
-
-	area, err := handler.inventoryService.FindAreaByID(ctx, areaID)
-	if err != nil {
-		if errors.Is(err, inventorydomain.ErrAreaNotFound) {
-			writeJSONError(writer, http.StatusNotFound, "area not found")
-		} else {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load area", err)
-		}
+	area, found := handler.findArea(writer, request)
+	if !found {
 		return
 	}
 
@@ -103,18 +96,12 @@ func (handler *APIHandler) UpdateInventoryArea(writer http.ResponseWriter, reque
 
 func (handler *APIHandler) DeleteInventoryArea(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	areaID := chi.URLParam(request, "id")
-
-	if _, err := handler.inventoryService.FindAreaByID(ctx, areaID); err != nil {
-		if errors.Is(err, inventorydomain.ErrAreaNotFound) {
-			writeJSONError(writer, http.StatusNotFound, "area not found")
-		} else {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load area", err)
-		}
+	area, found := handler.findArea(writer, request)
+	if !found {
 		return
 	}
 
-	if err := handler.inventoryService.DeleteArea(ctx, areaID); err != nil {
+	if err := handler.inventoryService.DeleteArea(ctx, area.ID); err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete area", err)
 		return
 	}
@@ -124,14 +111,8 @@ func (handler *APIHandler) DeleteInventoryArea(writer http.ResponseWriter, reque
 func (handler *APIHandler) CreateInventoryItem(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	user := middleware.GetUser(ctx)
-	areaID := chi.URLParam(request, "id")
-
-	if _, err := handler.inventoryService.FindAreaByID(ctx, areaID); err != nil {
-		if errors.Is(err, inventorydomain.ErrAreaNotFound) {
-			writeJSONError(writer, http.StatusNotFound, "area not found")
-		} else {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load area", err)
-		}
+	area, found := handler.findArea(writer, request)
+	if !found {
 		return
 	}
 
@@ -145,7 +126,7 @@ func (handler *APIHandler) CreateInventoryItem(writer http.ResponseWriter, reque
 	}
 
 	created, err := handler.inventoryService.CreateItem(ctx, inventorydomain.Item{
-		AreaID:          areaID,
+		AreaID:          area.ID,
 		Name:            body.Name,
 		TrackingMode:    body.TrackingMode,
 		Quantity:        body.Quantity,
@@ -163,15 +144,8 @@ func (handler *APIHandler) CreateInventoryItem(writer http.ResponseWriter, reque
 
 func (handler *APIHandler) UpdateInventoryItem(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	itemID := chi.URLParam(request, "id")
-
-	item, err := handler.inventoryService.FindItemByID(ctx, itemID)
-	if err != nil {
-		if errors.Is(err, inventorydomain.ErrItemNotFound) {
-			writeJSONError(writer, http.StatusNotFound, "item not found")
-		} else {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load item", err)
-		}
+	item, found := handler.findItem(writer, request)
+	if !found {
 		return
 	}
 
@@ -201,18 +175,12 @@ func (handler *APIHandler) UpdateInventoryItem(writer http.ResponseWriter, reque
 
 func (handler *APIHandler) DeleteInventoryItem(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
-	itemID := chi.URLParam(request, "id")
-
-	if _, err := handler.inventoryService.FindItemByID(ctx, itemID); err != nil {
-		if errors.Is(err, inventorydomain.ErrItemNotFound) {
-			writeJSONError(writer, http.StatusNotFound, "item not found")
-		} else {
-			writeAPIError(writer, request, http.StatusInternalServerError, "failed to load item", err)
-		}
+	item, found := handler.findItem(writer, request)
+	if !found {
 		return
 	}
 
-	if err := handler.inventoryService.DeleteItem(ctx, itemID); err != nil {
+	if err := handler.inventoryService.DeleteItem(ctx, item.ID); err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to delete item", err)
 		return
 	}
@@ -241,4 +209,26 @@ func (handler *APIHandler) UpdateInventoryStock(writer http.ResponseWriter, requ
 		return
 	}
 	writeJSON(writer, http.StatusOK, inventoryItemResponseFor(item))
+}
+
+// findArea loads the area in the path, or writes the error and reports false.
+func (handler *APIHandler) findArea(writer http.ResponseWriter, request *http.Request) (inventorydomain.Area, bool) {
+	area, err := handler.inventoryService.FindAreaByID(request.Context(), chi.URLParam(request, "id"))
+	if errors.Is(err, inventorydomain.ErrAreaNotFound) {
+		writeJSONError(writer, http.StatusNotFound, "area not found")
+	} else if err != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load area", err)
+	}
+	return area, err == nil
+}
+
+// findItem loads the item in the path, or writes the error and reports false.
+func (handler *APIHandler) findItem(writer http.ResponseWriter, request *http.Request) (inventorydomain.Item, bool) {
+	item, err := handler.inventoryService.FindItemByID(request.Context(), chi.URLParam(request, "id"))
+	if errors.Is(err, inventorydomain.ErrItemNotFound) {
+		writeJSONError(writer, http.StatusNotFound, "item not found")
+	} else if err != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load item", err)
+	}
+	return item, err == nil
 }

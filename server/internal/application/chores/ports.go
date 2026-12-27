@@ -60,8 +60,7 @@ type UserRepository interface {
 
 type ChoreSeriesRepository interface {
 	FindAll(context.Context) ([]ChoreSeries, error)
-	// FindByID returns the series, or (nil, nil) when no such series exists, so
-	// callers can fall back to per-occurrence fields during the migration window.
+	// FindByID returns nil without an error when the series does not exist.
 	FindByID(ctx context.Context, id string) (*ChoreSeries, error)
 	Create(ctx context.Context, series ChoreSeries) (ChoreSeries, error)
 	Update(ctx context.Context, series ChoreSeries) error

@@ -80,11 +80,7 @@ func (handler *GoalHandler) Update(writer http.ResponseWriter, request *http.Req
 }
 
 func (handler *GoalHandler) Archive(writer http.ResponseWriter, request *http.Request) {
-	if err := handler.service.Archive(request.Context(), chi.URLParam(request, "id")); err != nil {
-		goalFailure(writer, request, err)
-		return
-	}
-	writer.WriteHeader(http.StatusNoContent)
+	finishChange(writer, request, handler.service.Archive(request.Context(), chi.URLParam(request, "id")), goalFailure)
 }
 
 func (handler *GoalHandler) Pause(writer http.ResponseWriter, request *http.Request) {

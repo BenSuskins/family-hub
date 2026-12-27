@@ -2,13 +2,7 @@ import FamilyHubKit
 import Foundation
 import WatchConnectivity
 
-/// What the link has actually done, so a failure shows on the wrist instead of
-/// presenting as a permanently empty screen.
-///
-/// There is no console on a watch in a kitchen. The first version of this file
-/// swallowed every decode failure with `try?`, so a payload the phone happily
-/// reported as sent looked identical to one that was never sent at all — which
-/// is exactly how the `NSNull` transport bug hid.
+/// What the link has done, so a failure shows on the wrist instead of as an empty screen.
 struct WatchLinkDiagnostics: Equatable {
     var activation = "not started"
     var handoffsReceived = 0

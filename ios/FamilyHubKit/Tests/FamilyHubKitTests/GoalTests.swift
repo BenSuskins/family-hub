@@ -5,41 +5,30 @@ import FoundationNetworking
 #endif
 @testable import FamilyHubKit
 
-private final class GoalURLProtocol: URLProtocol, @unchecked Sendable {
+private final class GoalURLProtocol: StubURLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var requests: [String] = []
     static let goal = #"{"id":"goal","title":"Run","notes":"","period":"weekly","measure":"count","repeating":true,"target":3,"startValue":0,"unit":"runs","flower":"tulip","status":"active","archived":false,"createdByUserID":"ben","assigneeIDs":["ben"],"milestones":[],"streak":1,"bestStreak":4,"wins":5,"lastCompletedAt":null,"recent":[{"start":"2026-12-14","state":"completed"},{"start":"2026-12-21","state":"active"}],"openPeriods":[{"id":"period","start":"2026-12-21","lastDay":"2026-12-27","closesAt":"2026-12-30T00:00:00Z","current":true,"target":3,"startValue":0,"progress":1,"fraction":0.333,"state":"active","completedAt":null,"pace":{"status":"on_track","delta":0.1,"remaining":2,"daysLeft":5},"entries":[{"id":"entry","userID":"ben","amount":1,"milestoneID":"","createdAt":"2026-12-21T09:00:00Z"}]}]}"#
     static let preferences = #"{"checkInEnabled":true,"checkInWeekday":1,"checkInTime":"18:00","pushAvailable":true}"#
 
-    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "goals.example" }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
+    override class func respond(to request: URLRequest) throws -> Response {
         let path = request.url!.path
         let method = request.httpMethod ?? "GET"
-        Self.requests.append("\(method) \(path)")
+        requests.append("\(method) \(path)")
         let body: String
         switch (method, path) {
-        case (_, "/api/goals"): body = "[\(Self.goal)]"
-        case (_, "/api/goal-preferences"): body = Self.preferences
+        case (_, "/api/goals"): body = "[\(goal)]"
+        case (_, "/api/goal-preferences"): body = preferences
         case ("DELETE", "/api/goals/goal"): body = ""
         case (_, "/api/goals/goal/history"): body = "[]"
-        default: body = Self.goal
+        default: body = goal
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: body.isEmpty ? 204 : 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        return (body.isEmpty ? 204 : 200, Data(body.utf8), [:])
     }
-    override func stopLoading() {}
 }
 
 final class GoalTests: XCTestCase {
     func testClientUsesTheGoalRoutes() async throws {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [GoalURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
-        let provider = StaticTokenProvider(token: "fixture-token")
-        let client = APIClient(baseURL: URL(string: "https://goals.example")!, session: session, tokenProvider: provider, retryPolicy: .none)
+        let client = GoalURLProtocol.makeClient(host: "goals.example")
 
         let goals = try await client.fetchGoals()
         XCTAssertEqual(goals.first?.openPeriods.first?.pace.status, .onTrack)

@@ -310,7 +310,7 @@ final class CalendarUITests: XCTestCase {
         event.pinch(withScale: 0.6, velocity: -1)
         let screens = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
         XCTAssertTrue(app.navigationBars[dayTitle(15)].exists, "A pinch must stay on the day, but it opened \(screens)")
-        // A hard pinch used to shrink the whole screen and close the day.
+        // A hard pinch must not shrink the screen or close the day.
         event.pinch(withScale: 0.2, velocity: -4)
         capture(app, "calendar-day-pinched")
         XCTAssertTrue(app.navigationBars[dayTitle(15)].exists)
@@ -342,40 +342,14 @@ final class CalendarUITests: XCTestCase {
     private func launchCalendar(largeText: Bool = false, layoutFixtures: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
-        let app = XCUIApplication()
-        app.launchArguments = ["-calendar-fixtures"]
-        if layoutFixtures { app.launchArguments.append("-calendar-layout-fixtures") }
-        if largeText {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        }
-        app.launch()
-        let demo = app.buttons["Try Demo"]
-        for _ in 0..<6 where !demo.exists || !demo.isHittable { app.swipeUp() }
-        XCTAssertTrue(demo.waitForExistence(timeout: 5))
-        demo.tap()
-        let tab = app.tabBars.buttons["Calendar"]
-        if tab.exists && tab.isHittable { tab.tap() }
-        else if let button = app.buttons.matching(identifier: "Calendar").allElementsBoundByIndex.first(where: { $0.isHittable }) {
-            button.tap()
-        } else {
-            let sidebar = app.buttons["ToggleSidebar"]
-            let calendar = app.collectionViews.staticTexts["Calendar"]
-            if !calendar.isHittable && sidebar.exists { sidebar.tap() }
-            calendar.tap()
-        }
+        let fixtures = ["-calendar-fixtures"] + (layoutFixtures ? ["-calendar-layout-fixtures"] : [])
+        let app = launchDemo(arguments: fixtures, largeText: largeText)
+        selectFamilyTab("Calendar", in: app)
         return app
     }
 
     private func dayTitle(_ day: Int) -> String {
         Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: day))!
             .formatted(.dateTime.month(.wide).day())
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

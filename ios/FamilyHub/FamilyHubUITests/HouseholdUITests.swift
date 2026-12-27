@@ -4,27 +4,16 @@ import UIKit
 final class HouseholdUITests: XCTestCase {
     @MainActor
     func testWeatherAndShoppingInDemo() {
-        let app = XCUIApplication()
-        app.launch()
-        let demo = app.buttons["Try Demo"]
-        reveal(demo, in: app)
-        XCTAssertTrue(demo.waitForExistence(timeout: 10))
-        demo.tap()
+        let app = launchDemo()
         let weather = app.buttons["home-weather"]
         reveal(weather, in: app)
         XCTAssertTrue(weather.waitForExistence(timeout: 10))
-        let home = XCTAttachment(screenshot: app.screenshot())
-        home.name = "household-home"
-        home.lifetime = .keepAlways
-        add(home)
+        capture(app, "household-home")
         weather.tap()
         XCTAssertTrue(app.navigationBars["Home weather"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Take a raincoat."].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Next 24 hours"].exists)
-        let forecast = XCTAttachment(screenshot: app.screenshot())
-        forecast.name = "household-weather"
-        forecast.lifetime = .keepAlways
-        add(forecast)
+        capture(app, "household-weather")
         app.navigationBars.buttons["BackButton"].tap()
         selectFamilyTab("More", in: app)
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
@@ -50,10 +39,7 @@ final class HouseholdUITests: XCTestCase {
         XCTAssertTrue(itemName.waitForExistence(timeout: 5))
         app.buttons["Purchase Test bread"].tap()
         XCTAssertTrue(app.buttons["Restore Test bread"].waitForExistence(timeout: 5))
-        let list = XCTAttachment(screenshot: app.screenshot())
-        list.name = "household-shopping"
-        list.lifetime = .keepAlways
-        add(list)
+        capture(app, "household-shopping")
     }
 }
 
@@ -61,10 +47,7 @@ extension HouseholdUITests {
     @MainActor
     func testDeniedLocationKeepsHomeSettingsAvailable() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo()
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 5))
         app.buttons["Open profile"].tap()
         let details = app.buttons["Family details"]
@@ -79,10 +62,9 @@ extension HouseholdUITests {
         // A busy simulator sometimes drops this tap and stays on Family details.
         if !homeLocation.waitForExistence(timeout: 5) { homeInfo.tap() }
         XCTAssertTrue(homeLocation.waitForExistence(timeout: 5))
-        let capture = app.buttons["Use device location"]
-        reveal(capture, in: app)
-        XCTAssertTrue(capture.waitForExistence(timeout: 5))
-        capture.tap()
+        let useLocation = app.buttons["Use device location"]
+        reveal(useLocation, in: app)
+        useLocation.tap()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let deny = springboard.alerts.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Don")).firstMatch
         if deny.waitForExistence(timeout: 3) { deny.tap() }
@@ -94,13 +76,7 @@ extension HouseholdUITests {
     @MainActor
     func testWeatherWithLargeText() {
         defer { XCUIDevice.shared.orientation = .portrait }
-        let app = XCUIApplication()
-        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
-        let demo = app.buttons["Try Demo"]
-        reveal(demo, in: app)
-        XCTAssertTrue(demo.waitForExistence(timeout: 10))
-        demo.tap()
+        let app = launchDemo(largeText: true)
         let weather = app.buttons["home-weather"]
         reveal(weather, in: app)
         XCTAssertTrue(weather.waitForExistence(timeout: 10))
@@ -110,28 +86,11 @@ extension HouseholdUITests {
         XCTAssertGreaterThanOrEqual(weather.frame.minX, 0)
         XCTAssertLessThanOrEqual(weather.frame.maxX, app.windows.firstMatch.frame.maxX)
         if !weather.isHittable { app.swipeUp() }
-        let home = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        home.name = "household-large-text"
-        home.lifetime = .keepAlways
-        add(home)
+        capture(app, "household-large-text")
         weather.tap()
         XCTAssertTrue(app.navigationBars["Home weather"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Take a raincoat."].waitForExistence(timeout: 5))
-        let forecast = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        forecast.name = "weather-large-text"
-        forecast.lifetime = .keepAlways
-        add(forecast)
-    }
-}
-
-@MainActor
-private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-    for _ in 0..<12 {
-        if element.exists && element.isHittable && element.frame.midY > 130 && element.frame.midY < app.frame.height - 80 { return }
-        let towardTop = element.exists && element.frame.midY < 130
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardTop ? 0.45 : 0.75))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardTop ? 0.75 : 0.45))
-        start.press(forDuration: 0.05, thenDragTo: end)
+        capture(app, "weather-large-text")
     }
 }
 
@@ -139,10 +98,7 @@ extension HouseholdUITests {
     @MainActor
     func testBillsShowWhatIsLeftAndUpdateWhenABillIsAdded() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo()
         selectFamilyTab("More", in: app)
         let bills = app.buttons["Bills"]
         reveal(bills, in: app)
@@ -150,7 +106,7 @@ extension HouseholdUITests {
         XCTAssertTrue(app.navigationBars["Bills"].waitForExistence(timeout: 5))
         let left = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "£3,309")).firstMatch
         XCTAssertTrue(left.waitForExistence(timeout: 5))
-        capture("bills", app)
+        capture(app, "bills")
         app.buttons["New bill"].tap()
         let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -159,43 +115,40 @@ extension HouseholdUITests {
         let amount = app.textFields.matching(NSPredicate(format: "label CONTAINS %@", "Amount")).firstMatch
         amount.tap()
         amount.typeText("25")
-        capture("bills-form", app)
+        capture(app, "bills-form")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "£3,284")).firstMatch.waitForExistence(timeout: 5))
         app.buttons["Change how shared bills are split"].tap()
         XCTAssertTrue(app.navigationBars["Split shared bills"].waitForExistence(timeout: 5))
         app.buttons["Your own split"].tap()
         XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: 5))
-        capture("bills-split", app)
+        capture(app, "bills-split")
         app.buttons["Cancel"].tap()
         app.buttons["Open all"].tap()
         XCTAssertTrue(app.buttons["Close all"].waitForExistence(timeout: 5))
-        capture("bills-open", app)
+        capture(app, "bills-open")
     }
 
     @MainActor
     func testUpkeepCanBeMarkedAsDoneAndUndone() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo()
         let viewAll = app.buttons["View all home upkeep"]
         reveal(viewAll, in: app)
-        capture("upkeep-home", app)
+        capture(app, "upkeep-home")
         viewAll.tap()
         XCTAssertTrue(app.navigationBars["Home upkeep"].waitForExistence(timeout: 5))
-        capture("upkeep-list", app)
+        capture(app, "upkeep-list")
         let alarms = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Test smoke alarms")).firstMatch
         XCTAssertTrue(alarms.waitForExistence(timeout: 5))
         alarms.tap()
         app.buttons["Mark as done"].tap()
         XCTAssertTrue(app.textFields.matching(NSPredicate(format: "label CONTAINS %@", "Cost")).firstMatch.waitForExistence(timeout: 5))
-        capture("upkeep-done-form", app)
+        capture(app, "upkeep-done-form")
         app.buttons["Save"].tap()
         let undo = app.buttons["Undo Test smoke alarms"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
-        capture("upkeep-detail", app)
+        capture(app, "upkeep-detail")
         undo.tap()
         XCTAssertTrue(undo.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["3 days overdue"].exists)
@@ -203,16 +156,8 @@ extension HouseholdUITests {
         app.buttons["New upkeep"].tap()
         XCTAssertTrue(app.buttons["Chimney sweep"].waitForExistence(timeout: 5))
         app.buttons["Chimney sweep"].tap()
-        capture("upkeep-form", app)
+        capture(app, "upkeep-form")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Chimney sweep")).firstMatch.waitForExistence(timeout: 5))
-    }
-
-    @MainActor
-    private func capture(_ name: String, _ app: XCUIApplication) {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
     }
 }

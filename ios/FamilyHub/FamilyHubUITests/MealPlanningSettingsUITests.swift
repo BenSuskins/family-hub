@@ -5,16 +5,11 @@ final class MealPlanningSettingsUITests: XCTestCase {
     @MainActor
     func testAdminChangesMealWeekAndPlannerUsesTheNewRange() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo(arguments: ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 10))
         app.buttons["Open profile"].tap()
         let entry = app.buttons["Family details"]
-        for _ in 0..<5 where !entry.isHittable { app.swipeUp() }
-        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        reveal(entry, in: app)
         entry.tap()
         XCTAssertTrue(app.navigationBars["Family details"].waitForExistence(timeout: 5))
         let save = app.buttons["Save"]
@@ -22,10 +17,7 @@ final class MealPlanningSettingsUITests: XCTestCase {
         app.buttons["Meal week starts on"].tap()
         app.buttons["Monday"].tap()
         XCTAssertTrue(save.isEnabled)
-        let picker = XCTAttachment(screenshot: app.screenshot())
-        picker.name = "Meal planning weekday setting"
-        picker.lifetime = .keepAlways
-        add(picker)
+        capture(app, "Meal planning weekday setting")
         save.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
@@ -40,9 +32,6 @@ final class MealPlanningSettingsUITests: XCTestCase {
         XCTAssertTrue(range.waitForExistence(timeout: 5))
         XCTAssertTrue(range.label.contains("Monday"), range.label)
         XCTAssertTrue(range.label.contains("Sunday"), range.label)
-        let planner = XCTAttachment(screenshot: app.screenshot())
-        planner.name = "Configured meal week"
-        planner.lifetime = .keepAlways
-        add(planner)
+        capture(app, "Configured meal week")
     }
 }

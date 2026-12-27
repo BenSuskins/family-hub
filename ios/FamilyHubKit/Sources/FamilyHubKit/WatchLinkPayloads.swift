@@ -40,20 +40,8 @@ public struct CookHandoff: Codable, Equatable, Sendable {
 
 // MARK: - Dictionary bridging
 
-// WatchConnectivity speaks `[String: Any]`, and accepts **property-list types
-// only**. An earlier version of this file decomposed the encoded JSON into a
-// dictionary of plain values with `JSONSerialization.jsonObject`, which looks
-// right and is not: JSON `null` decodes to `NSNull`, and `NSNull` is not a
-// property-list type.
-//
-// `Recipe.stepDurations` is `[Int?]` — a step with no recognisable timing
-// encodes as `null` — so virtually every real recipe produced a payload
-// WatchConnectivity would not carry, and the handoff was dropped in transit
-// while the phone reported success.
-//
-// So the JSON travels as a single `Data` value instead. `Data` *is* a
-// property-list type, which makes the payload valid by construction and
-// independent of whatever optionality the models grow later.
+// WatchConnectivity carries property-list types only, and JSON `null` decodes to `NSNull`, which is
+// not one. `Recipe.stepDurations` is `[Int?]`, so the JSON travels as a single `Data` value.
 
 nonisolated private let watchPayloadKey = "json"
 

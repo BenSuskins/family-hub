@@ -305,9 +305,7 @@ struct RecipeDetailView: View {
     /// the possibly-stub one the row passed in, so the steps and the server's
     /// step timings travel with it.
     private func sendToWatch() {
-        // Always confirm, even on failure. The previous version set the flag
-        // from the return value, so a refused send produced no feedback at all
-        // and looked identical to a successful one.
+        // Always confirm, even on failure, so a refused send does not look like nothing happened.
         watchLink.send(recipe: displayRecipe)
         sentToWatch = true
     }

@@ -183,9 +183,7 @@ struct CategoriesView: View {
                 }
             }
         }
-        .confirmationDialog("Delete \(deletionName)?", isPresented: Binding(
-            get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }
-        ), titleVisibility: .visible) {
+        .confirmationDialog("Delete \(deletionName)?", isPresented: $pendingDeletion.isPresent(), titleVisibility: .visible) {
             if let offsets = pendingDeletion {
                 Button("Delete", role: .destructive) { Task { await viewModel.delete(at: offsets) } }
             }

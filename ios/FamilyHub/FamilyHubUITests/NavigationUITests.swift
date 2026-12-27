@@ -3,10 +3,7 @@ import XCTest
 final class NavigationUITests: XCTestCase {
     @MainActor
     func testTaskGroupsKeepTheirDestinations() {
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo()
 
         XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.tabBars.buttons["Chores"].exists)
@@ -42,8 +39,7 @@ final class NavigationUITests: XCTestCase {
     private func openTodayGoal(in app: XCUIApplication) {
         selectFamilyTab("Home", in: app)
         let run = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Go for a run")).firstMatch
-        for _ in 0..<5 where !run.exists || !run.isHittable { app.swipeUp() }
-        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        reveal(run, in: app)
         run.tap()
         XCTAssertTrue(app.navigationBars["Go for a run"].waitForExistence(timeout: 5))
     }
@@ -71,8 +67,7 @@ final class NavigationUITests: XCTestCase {
 
         let wins = app.buttons["Goal wins"]
         XCTAssertTrue(checkIn.waitForExistence(timeout: 5))
-        if !wins.exists || !wins.isHittable { app.swipeUp() }
-        XCTAssertTrue(wins.waitForExistence(timeout: 5))
+        reveal(wins, in: app)
         wins.tap()
         XCTAssertTrue(app.navigationBars["Wins"].waitForExistence(timeout: 5))
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Hit 6 times")).firstMatch.tap()

@@ -1,18 +1,11 @@
 import Foundation
 
-/// The app group shared by the iOS app, the share extension and the widget
-/// extension.
+/// The app group shared by the iOS app, the share extension and the widget extension.
 ///
-/// The app is the only process that can sign a user in, so it mirrors the
-/// server URL and the long-lived API token into this group for the extensions
-/// to read. Those keys used to be spelled out at each call site — in
-/// `KeychainStore`, in `ConfigStore`, and soon in the widget — which is exactly
-/// the kind of string that drifts silently and leaves an extension reading a
-/// key nobody writes. They live here instead.
+/// The app is the only process that can sign a user in, so it mirrors the server URL and the
+/// long-lived API token here for the extensions to read.
 ///
-/// Everything is `nonisolated`: this is plumbing over `UserDefaults` with no
-/// mutable state of its own, and a widget timeline provider must be able to
-/// read it without hopping to the main actor.
+/// `nonisolated` throughout, so a widget timeline provider can read it off the main actor.
 public enum SharedContainer {
     public nonisolated static let appGroupID = "group.uk.co.suskins.familyhub"
 

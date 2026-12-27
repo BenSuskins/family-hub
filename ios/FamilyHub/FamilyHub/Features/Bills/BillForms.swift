@@ -62,20 +62,12 @@ struct BillFormView: View {
 
     private func save() {
         guard let request = draft.request else { return }
-        submit { await model.save(request, id: bill?.id) }
+        submitForm($isSaving, dismiss: dismiss) { await model.save(request, id: bill?.id) }
     }
 
     private func delete() {
         guard let bill else { return }
-        submit { await model.delete(id: bill.id) }
-    }
-
-    private func submit(_ operation: @escaping () async -> Bool) {
-        isSaving = true
-        Task {
-            if await operation() { dismiss() }
-            isSaving = false
-        }
+        submitForm($isSaving, dismiss: dismiss) { await model.delete(id: bill.id) }
     }
 }
 
@@ -110,7 +102,7 @@ struct PayFormView: View {
             }
             .sheetForm(title: isNew ? "Add pay" : "Edit pay", isSaving: isSaving, canSave: Money.pence(from: amount) != nil, save: save)
             .confirmationDialog("Remove \(model.name(userID)) from bills?", isPresented: $confirmRemove, titleVisibility: .visible) {
-                Button("Remove from bills", role: .destructive) { submit { await model.removePerson(userID: userID) } }
+                Button("Remove from bills", role: .destructive) { submitForm($isSaving, dismiss: dismiss) { await model.removePerson(userID: userID) } }
             } message: {
                 Text("This deletes their pay. Bills that were only theirs become shared, and shared bills are split equally.")
             }
@@ -120,15 +112,7 @@ struct PayFormView: View {
 
     private func save() {
         guard let pence = Money.pence(from: amount) else { return }
-        submit { await model.savePay(PayRequest(payPence: pence, period: period), userID: userID) }
-    }
-
-    private func submit(_ operation: @escaping () async -> Bool) {
-        isSaving = true
-        Task {
-            if await operation() { dismiss() }
-            isSaving = false
-        }
+        submitForm($isSaving, dismiss: dismiss) { await model.savePay(PayRequest(payPence: pence, period: period), userID: userID) }
     }
 }
 
@@ -181,11 +165,7 @@ struct BillSplitView: View {
 
     private func save() {
         let shares = split == .custom ? [people[0].userID: Int(share), people[1].userID: 100 - Int(share)] : nil
-        isSaving = true
-        Task {
-            if await model.saveSplit(BillSplitRequest(split: split, shares: shares)) { dismiss() }
-            isSaving = false
-        }
+        submitForm($isSaving, dismiss: dismiss) { await model.saveSplit(BillSplitRequest(split: split, shares: shares)) }
     }
 }
 

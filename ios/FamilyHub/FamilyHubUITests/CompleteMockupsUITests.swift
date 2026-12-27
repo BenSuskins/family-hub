@@ -4,7 +4,7 @@ final class CompleteMockupsUITests: XCTestCase {
     @MainActor
     func testRepeatRuleDraftReturnsToTheChoreFormAndSaves() {
         continueAfterFailure = false
-        let app = demo()
+        let app = launchDemo()
         openChores(in: app)
         app.buttons["New Chore"].tap()
         let name = app.textFields["Name"]
@@ -34,7 +34,7 @@ final class CompleteMockupsUITests: XCTestCase {
     @MainActor
     func testMessageResultReturnsToTheDraft() {
         continueAfterFailure = false
-        let app = demo()
+        let app = launchDemo()
         selectFamilyTab("More", in: app)
         reveal(app.buttons["Family message"], in: app)
         app.buttons["Family message"].tap()
@@ -65,7 +65,7 @@ final class CompleteMockupsUITests: XCTestCase {
     @MainActor
     func testTokenCreationShowsTheOneTimeResultAndCopies() {
         continueAfterFailure = false
-        let app = demo()
+        let app = launchDemo()
         app.buttons["Open profile"].tap()
         openServerSettings(in: app)
         reveal(app.buttons["API Tokens"], in: app)
@@ -91,7 +91,7 @@ final class CompleteMockupsUITests: XCTestCase {
     @MainActor
     func testRoleSelectionNeedsSaveAndProtectsYourOwnRole() {
         continueAfterFailure = false
-        let app = demo()
+        let app = launchDemo()
         app.buttons["Open profile"].tap()
         reveal(app.buttons["Family Members"], in: app)
         app.buttons["Family Members"].tap()
@@ -121,7 +121,7 @@ final class CompleteMockupsUITests: XCTestCase {
     @MainActor
     func testCategoryRowSupportsRenameAndConfirmedDelete() {
         continueAfterFailure = false
-        let app = demo()
+        let app = launchDemo()
         openChores(in: app)
         reveal(app.buttons["Categories"], in: app)
         app.buttons["Categories"].tap()
@@ -143,37 +143,5 @@ final class CompleteMockupsUITests: XCTestCase {
         app.buttons.matching(identifier: "Delete category").allElementsBoundByIndex.last(where: \.isHittable)!.tap()
         XCTAssertTrue(renamed.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Garden"].exists)
-    }
-
-    @MainActor
-    private func demo(largeText: Bool = false) -> XCUIApplication {
-        let app = XCUIApplication()
-        if largeText { app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
-        app.launch()
-        let button = app.buttons["Try Demo"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
-        reveal(button, in: app)
-        button.tap()
-        return app
-    }
-
-    @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
-        _ = element.waitForExistence(timeout: 3)
-        for _ in 0..<16 {
-            if element.exists && element.isHittable { return }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardTop ? 0.45 : 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: towardTop ? 0.75 : 0.45))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        Thread.sleep(forTimeInterval: 0.4)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

@@ -7,10 +7,7 @@ private struct ErrorAlertModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.alert(
             "Something went wrong",
-            isPresented: Binding(
-                get: { error != nil },
-                set: { if !$0 { error = nil } }
-            ),
+            isPresented: $error.isPresent(),
             presenting: error
         ) { _ in
             Button("OK", role: .cancel) { error = nil }

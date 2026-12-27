@@ -43,12 +43,6 @@ public struct CookState: Equatable, Sendable {
 
     public var pageCount: Int { 1 + steps.count }
 
-    public var isOnIngredients: Bool { currentPage == 0 }
-
-    /// A recipe with no steps cannot be cooked — the caller should say so rather
-    /// than presenting an empty carousel.
-    public var isCookable: Bool { !steps.isEmpty }
-
     // MARK: - Navigation
 
     public func stepIndex(forPage page: Int) -> Int? {
@@ -58,23 +52,11 @@ public struct CookState: Equatable, Sendable {
 
     public var currentStepIndex: Int? { stepIndex(forPage: currentPage) }
 
-    public var currentStepText: String? {
-        currentStepIndex.map { steps[$0] }
-    }
-
     /// Timer length for a step, in seconds, when the server recognised one.
     /// Positional with `steps`, and tolerant of a short or absent array.
     public func duration(forStep index: Int) -> Int? {
         guard let durations = recipe.stepDurations, durations.indices.contains(index) else { return nil }
         return durations[index]
-    }
-
-    public var currentStepDuration: Int? {
-        currentStepIndex.flatMap { duration(forStep: $0) }
-    }
-
-    public var isOnLastStep: Bool {
-        currentStepIndex.map { $0 == steps.count - 1 } ?? false
     }
 
     /// Clamped so a swipe past either end is a no-op rather than a crash.
@@ -83,7 +65,6 @@ public struct CookState: Equatable, Sendable {
     }
 
     public mutating func advance() { go(to: currentPage + 1) }
-    public mutating func goBack() { go(to: currentPage - 1) }
 
     // MARK: - Ingredient checklist
 
@@ -102,8 +83,4 @@ public struct CookState: Equatable, Sendable {
     }
 
     public var checkedIngredientCount: Int { checked.count }
-
-    public var allIngredientsChecked: Bool {
-        totalIngredientCount > 0 && checkedIngredientCount == totalIngredientCount
-    }
 }

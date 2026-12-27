@@ -1,14 +1,10 @@
 import XCTest
-import UIKit
 
 final class CommuteUITests: XCTestCase {
     @MainActor
     func testCommuteSettingsAndHomeOnlyProfileButton() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-demo-commute"]
-        app.launch()
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo(arguments: ["-demo-commute"])
         XCTAssertTrue(app.buttons["Open profile"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["To work"].waitForExistence(timeout: 5))
         capture(app, "commute-today")
@@ -39,36 +35,22 @@ final class CommuteUITests: XCTestCase {
     @MainActor
     func testCommuteAtAccessibilityTextSize() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-demo-commute", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
-        let demo = app.buttons["Try Demo"]
-        for _ in 0..<6 where !demo.isHittable { app.swipeUp() }
-        demo.tap()
+        let app = launchDemo(arguments: ["-demo-commute"], largeText: true)
         XCTAssertTrue(app.staticTexts["To work"].waitForExistence(timeout: 5))
         let train = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "expected departure")).firstMatch
         XCTAssertTrue(train.waitForExistence(timeout: 5))
-        for _ in 0..<20 where !train.isHittable { app.swipeUp() }
+        reveal(train, in: app)
         XCTAssertTrue(train.isHittable)
         XCTAssertLessThanOrEqual(train.frame.maxX, app.windows.firstMatch.frame.maxX)
         capture(app, "commute-large-text")
         app.buttons["Open profile"].tap()
         let settings = app.buttons["Commute settings"]
-        for _ in 0..<8 where !settings.isHittable { app.swipeUp() }
+        reveal(settings, in: app)
         settings.tap()
         XCTAssertTrue(app.navigationBars["Commute"].waitForExistence(timeout: 5))
         // At this size the station fields fill the screen, and the form only creates rows near it.
         let enabled = app.switches["commute-to_work-enabled"]
-        for _ in 0..<8 where !enabled.exists { app.swipeUp() }
-        XCTAssertTrue(enabled.waitForExistence(timeout: 5))
+        reveal(enabled, in: app)
         capture(app, "commute-large-settings")
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

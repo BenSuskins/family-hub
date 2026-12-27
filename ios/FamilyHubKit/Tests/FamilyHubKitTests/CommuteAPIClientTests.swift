@@ -5,26 +5,19 @@ import FoundationNetworking
 #endif
 @testable import FamilyHubKit
 
-private final class CommuteURLProtocol: URLProtocol, @unchecked Sendable {
-    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "commute.example" }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
+private final class CommuteURLProtocol: StubURLProtocol, @unchecked Sendable {
+    override class func respond(to request: URLRequest) throws -> Response {
         let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let count = query.first { $0.name == "count" }?.value
         let pathComponents = request.url!.path.split(separator: "/")
         let origin = pathComponents.count == 7 ? String(pathComponents[4]) : ""
         let destination = pathComponents.count == 7 ? String(pathComponents[6]) : ""
-        let authorized = request.value(forHTTPHeaderField: "Authorization") == "Bearer commute-fixture"
+        let authorized = request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token"
         let valid = request.httpMethod == "GET" && request.url?.path == "/api/commute/trains/from/\(origin)/to/\(destination)" && count == "3"
-        let status = !authorized ? 401 : valid ? 200 : 503
-        let response = Self.fixture.replacingOccurrences(of: "ORIGIN_CODE", with: origin)
+        let response = fixture.replacingOccurrences(of: "ORIGIN_CODE", with: origin)
             .replacingOccurrences(of: "DESTINATION_CODE", with: destination)
-        let data = Data(response.utf8)
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: data)
-        client?.urlProtocolDidFinishLoading(self)
+        return (!authorized ? 401 : valid ? 200 : 503, Data(response.utf8), [:])
     }
-    override func stopLoading() {}
 
     private static let fixture = #"""
     {"origin":{"code":"ORIGIN_CODE"},"destination":{"code":"DESTINATION_CODE"},"generatedAt":"2026-10-21T07:30:00+01:00","fetchedAt":"2026-10-21T06:30:01.123456Z","timezone":"Europe/London","trains":[
@@ -38,12 +31,7 @@ private final class CommuteURLProtocol: URLProtocol, @unchecked Sendable {
 final class CommuteAPIClientTests: XCTestCase {
     @MainActor
     func testBothDirectionsUseTheAuthenticatedTrainContract() async throws {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [CommuteURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
-        let provider = StaticTokenProvider(token: "commute-fixture")
-        let client = APIClient(baseURL: URL(string: "https://commute.example")!, session: session, tokenProvider: provider, retryPolicy: .none)
+        let client = CommuteURLProtocol.makeClient(host: "commute.example")
         for (origin, destination) in [("KEL", "LST"), ("LST", "KEL")] {
             let board = try await client.fetchCommuteTrains(from: origin, to: destination, count: 3)
             XCTAssertEqual(board.origin.code, origin)

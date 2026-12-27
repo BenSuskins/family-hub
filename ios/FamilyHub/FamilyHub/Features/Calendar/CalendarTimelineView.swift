@@ -74,10 +74,7 @@ struct CalendarTimelineView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar-timeline")
-        .sheet(isPresented: Binding(
-            get: { state.allDaySheetDate != nil },
-            set: { if !$0 { state.allDaySheetDate = nil } }
-        )) {
+        .sheet(isPresented: $state.allDaySheetDate.isPresent()) {
             if let day = state.allDaySheetDate {
                 CalendarAllDaySheet(viewModel: viewModel, day: day, apiClient: apiClient)
                     .presentationDetents([.medium, .large])

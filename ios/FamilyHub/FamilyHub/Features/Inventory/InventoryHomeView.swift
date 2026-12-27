@@ -107,20 +107,25 @@ struct InventoryHomeView: View {
             case .editArea(let area): AreaFormView(mode: .edit(area), viewModel: viewModel)
             }
         }
-        .confirmationDialog("Delete \(deletingArea?.name ?? "area") and its items?", isPresented: Binding(
-            get: { deletingArea != nil }, set: { if !$0 { deletingArea = nil } }
-        ), titleVisibility: .visible) {
+        .confirmationDialog("Delete \(deletingArea?.name ?? "area") and its items?", isPresented: $deletingArea.isPresent(), titleVisibility: .visible) {
             if let area = deletingArea {
                 Button("Delete Area", role: .destructive) { Task { await viewModel.deleteArea(id: area.id) } }
             }
         }
         .errorAlert($viewModel.actionError)
-        .alert("Shopping List", isPresented: Binding(
-            get: { viewModel.shoppingMessage != nil }, set: { if !$0 { viewModel.shoppingMessage = nil } }
-        )) { Button("OK") { viewModel.shoppingMessage = nil } }
-        message: { Text(viewModel.shoppingMessage ?? "") }
+        .shoppingMessageAlert($viewModel.shoppingMessage)
         .task { await viewModel.load() }
         .onReceive(NotificationCenter.default.publisher(for: .familyHubIntentChanged)) { _ in Task { await viewModel.load() } }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await viewModel.load() } } }
+    }
+}
+
+extension View {
+    func shoppingMessageAlert(_ message: Binding<String?>) -> some View {
+        alert("Shopping List", isPresented: message.isPresent()) {
+            Button("OK") {}
+        } message: {
+            Text(message.wrappedValue ?? "")
+        }
     }
 }

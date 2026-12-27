@@ -30,7 +30,7 @@ struct TodayView: View {
             case .chores: chores
             }
         }
-        .foregroundStyle(WidgetPalette.ink)
+        .foregroundStyle(AppTheme.ink)
     }
 
     private var today: some View {
@@ -57,7 +57,7 @@ struct TodayView: View {
                 } else {
                 HStack(alignment: .top, spacing: 8) {
                     EventHighlight(item: entry.nextEvent)
-                    Rectangle().fill(WidgetPalette.border).frame(width: 1)
+                    Rectangle().fill(AppTheme.border).frame(width: 1)
                     MealHighlight(meal: entry.data.dinner, title: "Tonight")
                 }
                 .frame(maxHeight: .infinity)
@@ -65,12 +65,12 @@ struct TodayView: View {
                 if entry.failedChoreID != nil {
                     Text("Could not complete the chore. It stays unchecked.")
                         .font(.caption2)
-                        .foregroundStyle(WidgetPalette.clay)
+                        .foregroundStyle(AppTheme.clay)
                 }
                 if entry.pendingChoreID != nil {
                     Text("Saving chore…")
                         .font(.caption2)
-                        .foregroundStyle(WidgetPalette.secondary)
+                        .foregroundStyle(AppTheme.secondary)
                 }
                 }
             }
@@ -94,7 +94,7 @@ struct TodayView: View {
                 if events.isEmpty {
                     Text("Nothing else scheduled today")
                         .font(.caption)
-                        .foregroundStyle(WidgetPalette.secondary)
+                        .foregroundStyle(AppTheme.secondary)
                 } else {
                     ForEach(Array(events)) { item in
                         EventRow(item: item)
@@ -105,7 +105,7 @@ struct TodayView: View {
                 if chores.isEmpty {
                     Text("No chores due today")
                         .font(.caption)
-                        .foregroundStyle(WidgetPalette.secondary)
+                        .foregroundStyle(AppTheme.secondary)
                 } else {
                     ForEach(chores) { item in
                         ChoreRow(
@@ -143,9 +143,9 @@ struct TodayView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Image(systemName: "fork.knife")
                             .font(.title2.weight(.medium))
-                            .foregroundStyle(WidgetPalette.accent)
+                            .foregroundStyle(AppTheme.accent)
                             .frame(width: 42, height: 42)
-                            .background(WidgetPalette.sage, in: Circle())
+                            .background(AppTheme.sage, in: Circle())
                         Text(dinner.name)
                             .font(.title3.weight(.semibold))
                             .lineLimit(3)
@@ -157,7 +157,7 @@ struct TodayView: View {
             } else {
                 Text("No dinner planned")
                     .font(.subheadline)
-                    .foregroundStyle(WidgetPalette.secondary)
+                    .foregroundStyle(AppTheme.secondary)
                 Spacer(minLength: 0)
             }
         }
@@ -171,7 +171,7 @@ struct TodayView: View {
             } else if entry.data.meals.isEmpty {
                 Text("No meals planned today")
                     .font(.subheadline)
-                    .foregroundStyle(WidgetPalette.secondary)
+                    .foregroundStyle(AppTheme.secondary)
                 Spacer(minLength: 0)
             } else {
                 let meals = largeText
@@ -182,11 +182,11 @@ struct TodayView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "fork.knife")
                                 .font(.caption)
-                                .foregroundStyle(WidgetPalette.accent)
+                                .foregroundStyle(AppTheme.accent)
                                 .frame(width: 22)
                             Text(meal.slot.label)
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(WidgetPalette.secondary)
+                                .foregroundStyle(AppTheme.secondary)
                                 .frame(width: 66, alignment: .leading)
                             Text(meal.name)
                                 .font(meal.slot == .dinner ? .subheadline.weight(.semibold) : .subheadline)
@@ -196,13 +196,13 @@ struct TodayView: View {
                         }
                         .frame(minHeight: 36)
                         .padding(.horizontal, meal.slot == .dinner ? 8 : 0)
-                        .background(meal.slot == .dinner ? WidgetPalette.sage : .clear, in: RoundedRectangle(cornerRadius: 10))
+                        .background(meal.slot == .dinner ? AppTheme.sage : .clear, in: RoundedRectangle(cornerRadius: 10))
                     }
                 }
                 if largeText && entry.data.meals.count > meals.count {
                     Text("+\(entry.data.meals.count - meals.count) more meals")
                         .font(.caption)
-                        .foregroundStyle(WidgetPalette.secondary)
+                        .foregroundStyle(AppTheme.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -220,7 +220,7 @@ struct TodayView: View {
             } else {
                 Text("Nothing else today")
                     .font(.subheadline)
-                    .foregroundStyle(WidgetPalette.secondary)
+                    .foregroundStyle(AppTheme.secondary)
                 Spacer(minLength: 0)
             }
         }
@@ -244,19 +244,19 @@ struct TodayView: View {
             } else {
                 Text("\(entry.data.choreCount)")
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .foregroundStyle(WidgetPalette.accent)
+                    .foregroundStyle(AppTheme.accent)
                 Text(entry.data.overdueCount > 0 ? "to do · \(entry.data.overdueCount) overdue" : "chores to do")
                     .font(.caption)
-                    .foregroundStyle(WidgetPalette.secondary)
+                    .foregroundStyle(AppTheme.secondary)
                 if entry.failedChoreID != nil {
                     Text("Could not complete · still open")
                         .font(.caption2)
-                        .foregroundStyle(WidgetPalette.clay)
+                        .foregroundStyle(AppTheme.clay)
                 }
                 if entry.pendingChoreID != nil {
                     Text("Saving chore…")
                         .font(.caption2)
-                        .foregroundStyle(WidgetPalette.secondary)
+                        .foregroundStyle(AppTheme.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -271,7 +271,7 @@ struct TodayView: View {
             } else if entry.chores.isEmpty {
                 Text("No chores to do")
                     .font(.subheadline)
-                    .foregroundStyle(WidgetPalette.secondary)
+                    .foregroundStyle(AppTheme.secondary)
                 Spacer(minLength: 0)
             } else {
                 ForEach(entry.chores.prefix(2)) { item in
@@ -284,7 +284,7 @@ struct TodayView: View {
                 if entry.data.choreCount > 2 {
                     Text("+\(entry.data.choreCount - 2) more")
                         .font(.caption)
-                        .foregroundStyle(WidgetPalette.secondary)
+                        .foregroundStyle(AppTheme.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -311,7 +311,7 @@ struct TodayView: View {
             } else {
                 Text("\(entry.data.choreCount)")
                     .font(.system(.title2, design: .rounded, weight: .bold))
-                    .foregroundStyle(WidgetPalette.accent)
+                    .foregroundStyle(AppTheme.accent)
                     .accessibilityLabel("\(entry.data.choreCount) chores to do")
             }
         }
@@ -325,10 +325,10 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(event.eventStart ?? entry.date, format: .dateTime.hour().minute())
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(WidgetPalette.accent)
+                        .foregroundStyle(AppTheme.accent)
                     Text(event.title).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
                     if let location = event.subtitle {
-                        Text(location).font(.caption2).lineLimit(1).foregroundStyle(WidgetPalette.secondary).privacySensitive()
+                        Text(location).font(.caption2).lineLimit(1).foregroundStyle(AppTheme.secondary).privacySensitive()
                     }
                 }
             } else {
@@ -345,7 +345,7 @@ struct TodayView: View {
             if presentation == .today || presentation == .tonight {
                 Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
                     .font(.caption)
-                    .foregroundStyle(WidgetPalette.secondary)
+                    .foregroundStyle(AppTheme.secondary)
             }
             Spacer(minLength: 0)
             if entry.status == .cached {
@@ -354,7 +354,7 @@ struct TodayView: View {
                     Text(entry.data.capturedAt, style: .time)
                 }
                 .font(.caption2)
-                .foregroundStyle(WidgetPalette.secondary)
+                .foregroundStyle(AppTheme.secondary)
                 .accessibilityLabel("Saved at \(entry.data.capturedAt.formatted(date: .omitted, time: .shortened))")
             }
         }
@@ -363,7 +363,7 @@ struct TodayView: View {
     private func sectionTitle(_ title: String) -> some View {
         Text(title.uppercased())
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(WidgetPalette.secondary)
+            .foregroundStyle(AppTheme.secondary)
             .padding(.top, 2)
     }
 }
@@ -384,7 +384,7 @@ private struct ProblemMessage: View {
     var body: some View {
         Text(text)
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(WidgetPalette.secondary)
+            .foregroundStyle(AppTheme.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -395,10 +395,10 @@ private struct EmptyDayMessage: View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.title3)
-                .foregroundStyle(WidgetPalette.accent)
+                .foregroundStyle(AppTheme.accent)
             Text("Nothing on today")
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(WidgetPalette.secondary)
+                .foregroundStyle(AppTheme.secondary)
             Spacer(minLength: 0)
         }
     }
@@ -414,11 +414,11 @@ private struct EventHighlight: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Label("Up next", systemImage: "calendar")
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(WidgetPalette.accent)
+                            .foregroundStyle(AppTheme.accent)
                         if let start = item.eventStart {
                             Text(start, format: .dateTime.hour().minute())
                                 .font(.caption2.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(WidgetPalette.secondary)
+                                .foregroundStyle(AppTheme.secondary)
                         }
                         Text(item.title)
                             .font(.subheadline.weight(.semibold))
@@ -427,27 +427,27 @@ private struct EventHighlight: View {
                         if let subtitle = item.subtitle {
                             Text(subtitle)
                                 .font(.caption)
-                                .foregroundStyle(WidgetPalette.secondary)
+                                .foregroundStyle(AppTheme.secondary)
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .padding(8)
-                    .background(WidgetPalette.sage, in: RoundedRectangle(cornerRadius: 12))
+                    .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: 12))
                 }
             } else {
                 VStack(alignment: .leading, spacing: 5) {
                     Label("Up next", systemImage: "calendar")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(WidgetPalette.accent)
+                        .foregroundStyle(AppTheme.accent)
                     Text("Nothing else today")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(WidgetPalette.secondary)
+                        .foregroundStyle(AppTheme.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(8)
-                .background(WidgetPalette.sage, in: RoundedRectangle(cornerRadius: 12))
+                .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: 12))
             }
         }
     }
@@ -462,7 +462,7 @@ private struct MealHighlight: View {
             VStack(alignment: .leading, spacing: 5) {
                 Label(title, systemImage: "fork.knife")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(WidgetPalette.clay)
+                    .foregroundStyle(AppTheme.clay)
                 if let meal {
                     Text(meal.name)
                         .font(.subheadline.weight(.semibold))
@@ -471,13 +471,13 @@ private struct MealHighlight: View {
                 } else {
                     Text("No dinner planned")
                         .font(.subheadline)
-                        .foregroundStyle(WidgetPalette.secondary)
+                        .foregroundStyle(AppTheme.secondary)
                 }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(8)
-            .background(WidgetPalette.departure, in: RoundedRectangle(cornerRadius: 12))
+            .background(AppTheme.departure, in: RoundedRectangle(cornerRadius: 12))
         }
     }
 }
@@ -493,12 +493,12 @@ private struct ChoreSummary: View {
                     Text("\(entry.data.choreCount) chores to do")
                     if entry.data.overdueCount > 0 {
                         Text("· \(entry.data.overdueCount) overdue")
-                            .foregroundStyle(WidgetPalette.clay)
+                            .foregroundStyle(AppTheme.clay)
                     }
                     Spacer(minLength: 0)
                 }
                 .font(.caption.weight(.medium))
-                .foregroundStyle(WidgetPalette.secondary)
+                .foregroundStyle(AppTheme.secondary)
             }
         }
     }
@@ -513,13 +513,13 @@ private struct EventRow: View {
                 if let start = item.eventStart {
                     Text(start, format: .dateTime.hour().minute())
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(WidgetPalette.accent)
+                        .foregroundStyle(AppTheme.accent)
                         .frame(width: 48, alignment: .leading)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.caption.weight(.medium)).lineLimit(1).privacySensitive()
                     if let subtitle = item.subtitle {
-                        Text(subtitle).font(.caption2).foregroundStyle(WidgetPalette.secondary).lineLimit(1).privacySensitive()
+                        Text(subtitle).font(.caption2).foregroundStyle(AppTheme.secondary).lineLimit(1).privacySensitive()
                     }
                 }
                 Spacer(minLength: 0)
@@ -540,21 +540,21 @@ private struct ChoreRow: View {
                 HStack(spacing: 7) {
                     Image(systemName: "circle")
                         .font(.body)
-                        .foregroundStyle(WidgetPalette.clay)
+                        .foregroundStyle(AppTheme.clay)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.title).font(.caption.weight(.medium)).lineLimit(1)
                         if let subtitle = item.subtitle {
-                            Text(subtitle).font(.caption2).foregroundStyle(WidgetPalette.secondary).lineLimit(1)
+                            Text(subtitle).font(.caption2).foregroundStyle(AppTheme.secondary).lineLimit(1)
                         }
                         if failed {
                             Text("Could not save · still open")
                                 .font(.caption2)
-                                .foregroundStyle(WidgetPalette.clay)
+                                .foregroundStyle(AppTheme.clay)
                         }
                         if pending {
                             Text("Saving…")
                                 .font(.caption2)
-                                .foregroundStyle(WidgetPalette.secondary)
+                                .foregroundStyle(AppTheme.secondary)
                         }
                     }
                     Spacer(minLength: 0)
@@ -566,11 +566,11 @@ private struct ChoreRow: View {
                     Group {
                         if pending {
                             ProgressView()
-                                .tint(WidgetPalette.accent)
+                                .tint(AppTheme.accent)
                         } else {
                             Image(systemName: "checkmark.circle")
                                 .font(.title3)
-                                .foregroundStyle(WidgetPalette.accent)
+                                .foregroundStyle(AppTheme.accent)
                         }
                     }
                     .frame(width: 44, height: 44)

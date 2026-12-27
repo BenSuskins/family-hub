@@ -1,13 +1,10 @@
 import XCTest
-import UIKit
 
 final class RedesignUITests: XCTestCase {
     @MainActor
     func testShoppingRenameStaysInlineAndPurchaseCanBeUndoneBeforeItHides() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo()
         capture(app, "small-today")
         selectFamilyTab("More", in: app)
         capture(app, "small-household")
@@ -45,15 +42,11 @@ final class RedesignUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Rename Oat milk"].exists)
         XCTAssertFalse(app.navigationBars["Restock inventory"].exists)
     }
+
     @MainActor
     func testShoppingRenameCanBeCancelledAtLargestText() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
-        let demo = app.buttons["Try Demo"]
-        reveal(demo, in: app)
-        demo.tap()
+        let app = launchDemo(largeText: true)
         selectFamilyTab("More", in: app)
         openShoppingListIfNeeded(in: app)
         let rename = app.buttons["Rename Milk"]
@@ -82,11 +75,7 @@ final class RedesignUITests: XCTestCase {
     @MainActor
     func testEmptyTokensAndInventoryRemainReadableAtLargestText() {
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
-        reveal(app.buttons["Try Demo"], in: app)
-        app.buttons["Try Demo"].tap()
+        let app = launchDemo(largeText: true)
         app.buttons["Open profile"].tap()
         openServerSettings(in: app)
         reveal(app.buttons["API Tokens"], in: app)
@@ -105,24 +94,5 @@ final class RedesignUITests: XCTestCase {
         reveal(areaName, in: app)
         XCTAssertGreaterThanOrEqual(areaName.frame.width, 200)
         capture(app, "large-inventory-rows")
-    }
-
-    @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        _ = element.waitForExistence(timeout: 3)
-        for _ in 0..<12 {
-            if element.exists && element.isHittable { return }
-            app.swipeUp()
-        }
-        XCTAssertTrue(element.exists)
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        Thread.sleep(forTimeInterval: 0.4)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

@@ -10,16 +10,19 @@ struct UpkeepUndo: Equatable {
 @Observable
 @MainActor
 final class UpkeepViewModel {
-    private(set) var state: ViewState<UpkeepBook> = .idle
-    var actionError: APIError?
     /// The latest completion, offered for undo.
     private(set) var undo: UpkeepUndo?
-    /// Only the newest load may change the screen.
-    private var latestLoad = 0
+    private let loader = LoadedValue<UpkeepBook>()
     private let apiClient: any APIClientProtocol
 
     init(apiClient: any APIClientProtocol) {
         self.apiClient = apiClient
+    }
+
+    var state: ViewState<UpkeepBook> { loader.state }
+    var actionError: APIError? {
+        get { loader.actionError }
+        set { loader.actionError = newValue }
     }
 
     var book: UpkeepBook {
@@ -42,25 +45,8 @@ final class UpkeepViewModel {
     func history(jobID: String) -> [UpkeepEntry] { book.history.filter { $0.jobID == jobID } }
 
     func load() async {
-        latestLoad += 1
-        let load = latestLoad
-        if case .loaded = state {} else { state = .loading }
-        do {
-            let book = try await apiClient.fetchUpkeep()
-            guard load == latestLoad else { return }
-            state = .loaded(book)
-            actionError = nil
-            if let undo, !book.history.contains(where: { $0.id == undo.entryID }) { self.undo = nil }
-        } catch {
-            guard load == latestLoad else { return }
-            if Task.isCancelled {
-                if case .loading = state { state = .idle }
-            } else if case .loaded = state {
-                actionError = .from(error)
-            } else {
-                state = .failed(.from(error))
-            }
-        }
+        let isLoaded = await loader.load { try await apiClient.fetchUpkeep() }
+        if isLoaded, let undo, !book.history.contains(where: { $0.id == undo.entryID }) { self.undo = nil }
     }
 
     func save(_ request: UpkeepJobRequest, id: String?) async -> Bool {
@@ -92,16 +78,8 @@ final class UpkeepViewModel {
         }
     }
 
-    /// Returns true once the server has saved the change, even if the reload after it fails.
     private func change(_ operation: () async throws -> Void) async -> Bool {
-        do {
-            try await operation()
-        } catch {
-            actionError = .from(error)
-            return false
-        }
-        await load()
-        return true
+        await loader.change(operation, reload: load)
     }
 }
 

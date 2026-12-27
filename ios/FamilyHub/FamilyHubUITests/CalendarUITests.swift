@@ -96,6 +96,30 @@ final class CalendarUITests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testMonthsDoNotOverlapAfterRepeatedPinches() {
+        let app = launchCalendar()
+        let months = app.otherElements["calendar-months"]
+        XCTAssertTrue(months.waitForExistence(timeout: 5))
+        // A day in the middle of the screen, because the whole view runs under the tab bar.
+        let day = app.buttons["calendar-date-2026-03-25"]
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        for (step, scale) in [0.6, 1.6, 0.7].enumerated() {
+            day.pinch(withScale: scale, velocity: scale < 1 ? -1 : 1)
+            capture(app, "calendar-month-overlap-\(step)")
+            XCTAssertTrue(day.isHittable, "The day under the fingers must stay on screen")
+            var compared = 0
+            for (lastDay, heading) in [("03-31", "April"), ("04-30", "May"), ("05-31", "June")] {
+                let last = app.buttons["calendar-date-2026-\(lastDay)"]
+                let next = app.staticTexts[heading]
+                guard last.exists, next.exists else { continue }
+                compared += 1
+                XCTAssertLessThanOrEqual(last.frame.maxY, next.frame.minY + 1, "\(heading) overlaps the month before it")
+            }
+            XCTAssertGreaterThan(compared, 0)
+        }
+    }
+
     private func titleInkHeight(in image: UIImage) -> CGFloat {
         guard let source = image.cgImage else { return 0 }
         let width = source.width

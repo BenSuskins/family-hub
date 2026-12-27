@@ -156,8 +156,9 @@ final class DesignUITests: XCTestCase {
             defer { previousFrames = frames }
             return !frames.isEmpty && frames == previousFrames
         }
+        // Each check reads the whole screen, which takes seconds at the largest text size.
         let settled = XCTNSPredicateExpectation(predicate: stableLayout, object: app)
-        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 15), .completed)
         capture(app, name)
     }
 }

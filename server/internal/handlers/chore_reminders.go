@@ -10,9 +10,15 @@ import (
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/go-chi/chi/v5"
 )
+
+type choreRemindersResponse struct {
+	Enabled       bool      `json:"enabled"`
+	Times         [2]string `json:"times"`
+	Timezone      string    `json:"timezone"`
+	PushAvailable bool      `json:"pushAvailable"`
+}
 
 type ChoreReminderHandler struct {
 	service       *notifications.ReminderManagement
@@ -29,7 +35,7 @@ func (handler *ChoreReminderHandler) Settings(writer http.ResponseWriter, reques
 		writeAPIError(writer, request, 500, "failed to load chore reminders", err)
 		return
 	}
-	writeJSON(writer, 200, models.ChoreReminders{Enabled: settings.Enabled, Times: settings.Times, Timezone: settings.Timezone, PushAvailable: handler.pushAvailable})
+	writeJSON(writer, 200, choreRemindersResponse{Enabled: settings.Enabled, Times: settings.Times, Timezone: settings.Timezone, PushAvailable: handler.pushAvailable})
 }
 
 func (handler *ChoreReminderHandler) Update(writer http.ResponseWriter, request *http.Request) {

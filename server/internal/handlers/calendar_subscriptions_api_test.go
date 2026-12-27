@@ -12,8 +12,8 @@ import (
 
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/go-chi/chi/v5"
@@ -41,7 +41,7 @@ func TestCalendarSubscriptionAPIListsWithoutCachedData(t *testing.T) {
 	}
 	handler := NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(repo, &calendarRefreshFake{}, nil))
 	recorder := httptest.NewRecorder()
-	handlerRouter(handler, models.User{ID: "admin", Role: models.RoleAdmin}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/calendars", nil))
+	handlerRouter(handler, userapp.User{ID: "admin", Role: userapp.RoleAdmin}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/calendars", nil))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", recorder.Code, recorder.Body.String())
 	}
@@ -61,7 +61,7 @@ func TestCalendarSubscriptionAPICreatesAndRejectsInvalidFeed(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	repo := repository.NewICalSubscriptionRepository(database)
 	handler := NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(repo, &calendarRefreshFake{}, nil))
-	router := handlerRouter(handler, models.User{ID: "admin", Role: models.RoleAdmin})
+	router := handlerRouter(handler, userapp.User{ID: "admin", Role: userapp.RoleAdmin})
 
 	request := httptest.NewRequest(http.MethodPost, "/api/calendars", bytes.NewBufferString(`{"name":"School","url":"https://8.8.8.8/calendar.ics","color":"teal"}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -95,7 +95,7 @@ func TestCalendarSubscriptionAPIUpdatesColorRefreshesAndDeletes(t *testing.T) {
 	}
 	refresher := &calendarRefreshFake{}
 	handler := NewCalendarSubscriptionsAPIHandler(calendarapp.NewSubscriptions(repo, refresher, nil))
-	router := handlerRouter(handler, models.User{ID: "admin", Role: models.RoleAdmin})
+	router := handlerRouter(handler, userapp.User{ID: "admin", Role: userapp.RoleAdmin})
 
 	request := httptest.NewRequest(http.MethodPatch, "/api/calendars/school/color", strings.NewReader(`{"color":"rose"}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -124,7 +124,7 @@ func TestCalendarSubscriptionAPIUpdatesColorRefreshesAndDeletes(t *testing.T) {
 	}
 }
 
-func handlerRouter(handler *CalendarSubscriptionsAPIHandler, user models.User) *chi.Mux {
+func handlerRouter(handler *CalendarSubscriptionsAPIHandler, user userapp.User) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

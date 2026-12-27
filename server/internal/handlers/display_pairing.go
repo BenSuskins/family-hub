@@ -10,7 +10,6 @@ import (
 	displayapp "github.com/bensuskins/family-hub/internal/application/displays"
 
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -24,14 +23,18 @@ func validateDisplayCommutePreferences(preferences displayCommuteResponse) strin
 		}
 	}
 	for _, station := range []string{preferences.HomeStationCode, preferences.WorkStationCode} {
-		if station != "" && !models.IsDisplayStationCode(station) {
+		if station != "" && !isStationCode(station) {
 			return "station codes must use three letters"
 		}
 	}
-	if (preferences.ToWork.Enabled || preferences.ToHome.Enabled) && (!models.IsDisplayStationCode(preferences.HomeStationCode) || !models.IsDisplayStationCode(preferences.WorkStationCode)) {
+	if (preferences.ToWork.Enabled || preferences.ToHome.Enabled) && (!isStationCode(preferences.HomeStationCode) || !isStationCode(preferences.WorkStationCode)) {
 		return "valid home and work station codes are required to enable commute trains"
 	}
 	return ""
+}
+
+func isStationCode(value string) bool {
+	return len(value) == 3 && strings.Trim(value, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") == ""
 }
 
 func validateDisplaySchedule(schedule displayScheduleResponse) string {
@@ -206,8 +209,8 @@ func (handler *DisplayPairingHandler) UpdateCommutePreferences(writer http.Respo
 		writeJSONError(writer, http.StatusBadRequest, message)
 		return
 	}
-	preferences.HomeStationCode = models.NormalizeDisplayStationCode(preferences.HomeStationCode)
-	preferences.WorkStationCode = models.NormalizeDisplayStationCode(preferences.WorkStationCode)
+	preferences.HomeStationCode = strings.ToUpper(strings.TrimSpace(preferences.HomeStationCode))
+	preferences.WorkStationCode = strings.ToUpper(strings.TrimSpace(preferences.WorkStationCode))
 	if err := handler.settings.UpdateCommutePreferences(request.Context(), chi.URLParam(request, "id"), preferences.value()); errors.Is(err, displayapp.ErrDisplayNotFound) {
 		writeJSONError(writer, http.StatusNotFound, "display not found")
 	} else if err != nil {

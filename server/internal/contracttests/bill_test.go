@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	app "github.com/bensuskins/family-hub/internal/application/bills"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/bills"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -23,7 +23,7 @@ func newBillFixture(t *testing.T) *billFixture {
 	database := testutil.NewTestDatabase(t)
 	fixture := &billFixture{}
 	for name, id := range map[string]*string{"ben": &fixture.ben, "alex": &fixture.alex} {
-		user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: models.RoleMember})
+		user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: name, Email: name + "@example.com", Name: name, Role: userapp.RoleMember})
 		if err != nil {
 			t.Fatal(err)
 		}

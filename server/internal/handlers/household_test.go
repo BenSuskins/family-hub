@@ -18,8 +18,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -29,18 +29,18 @@ func TestHomeInfoAdminAndValidation(t *testing.T) {
 	settings := repository.NewSettingsRepository(testutil.NewTestDatabase(t))
 	handler := NewHouseholdHandler(householdapp.New(settings, settings), nil, nil, nil)
 	for _, example := range []struct {
-		role   models.Role
+		role   userapp.Role
 		body   string
 		status int
 	}{
-		{models.RoleMember, `{"latitude":51.8,"longitude":0.7,"timezone":"Europe/London","arrivalMarginMinutes":10}`, 403},
-		{models.RoleAdmin, `{"latitude":91,"longitude":0.7,"timezone":"Europe/London","arrivalMarginMinutes":10}`, 400},
-		{models.RoleAdmin, `{"latitude":51.8,"longitude":0.7,"timezone":"invalid","arrivalMarginMinutes":10}`, 400},
-		{models.RoleAdmin, `{"latitude":51.8,"longitude":0.7,"timezone":"Europe/London","arrivalMarginMinutes":121}`, 400},
-		{models.RoleAdmin, `{"latitude":51.8,"longitude":0.7,"timezone":"Europe/London","arrivalMarginMinutes":10}`, 200},
+		{userapp.RoleMember, `{"latitude":51.8,"longitude":0.7,"timezone":"Europe/London","arrivalMarginMinutes":10}`, 403},
+		{userapp.RoleAdmin, `{"latitude":91,"longitude":0.7,"timezone":"Europe/London","arrivalMarginMinutes":10}`, 400},
+		{userapp.RoleAdmin, `{"latitude":51.8,"longitude":0.7,"timezone":"invalid","arrivalMarginMinutes":10}`, 400},
+		{userapp.RoleAdmin, `{"latitude":51.8,"longitude":0.7,"timezone":"Europe/London","arrivalMarginMinutes":121}`, 400},
+		{userapp.RoleAdmin, `{"latitude":51.8,"longitude":0.7,"timezone":"Europe/London","arrivalMarginMinutes":10}`, 200},
 	} {
 		request := httptest.NewRequest(http.MethodPatch, "/api/home-info", strings.NewReader(example.body))
-		request = request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, models.User{Role: example.role}))
+		request = request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, userapp.User{Role: example.role}))
 		response := httptest.NewRecorder()
 		handler.UpdateHomeInfo(response, request)
 		if response.Code != example.status {
@@ -61,7 +61,7 @@ func TestHomeInfoAdminAndValidation(t *testing.T) {
 	if displaySettings.FamilyName != "Willow" {
 		t.Fatalf("household name = %q", displaySettings.FamilyName)
 	}
-	var home models.HomeInfo
+	var home homeResponse
 	if err := json.Unmarshal(response.Body.Bytes(), &home); err != nil {
 		t.Fatal(err)
 	}
@@ -77,13 +77,13 @@ func TestHomeInfoPartialUpdatePreservesStoredFields(t *testing.T) {
 	}
 	handler := NewHouseholdHandler(householdapp.New(settings, settings), nil, nil, nil)
 	request := httptest.NewRequest(http.MethodPatch, "/api/home-info", strings.NewReader(`{"arrivalMarginMinutes":20}`))
-	request = request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, models.User{Role: models.RoleAdmin}))
+	request = request.WithContext(context.WithValue(request.Context(), middleware.UserContextKey, userapp.User{Role: userapp.RoleAdmin}))
 	response := httptest.NewRecorder()
 	handler.UpdateHomeInfo(response, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("partial update: %d: %s", response.Code, response.Body.String())
 	}
-	var home models.HomeInfo
+	var home homeResponse
 	if err := json.Unmarshal(response.Body.Bytes(), &home); err != nil {
 		t.Fatal(err)
 	}

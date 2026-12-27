@@ -40,7 +40,7 @@ type tokensFake struct {
 	createErr error
 }
 
-func (s *tokensFake) FindClientTokens(_ context.Context, user, name string) ([]app.TokenRecord, error) {
+func (s *tokensFake) FindByUserIDAndName(_ context.Context, user, name string) ([]app.TokenRecord, error) {
 	var result []app.TokenRecord
 	for _, token := range s.tokens {
 		if token.CreatedByUserID == user && token.Name == name {
@@ -60,7 +60,7 @@ func (s *tokensFake) Delete(_ context.Context, id string) error {
 	return nil
 }
 
-func (s *tokensFake) CreateManagedToken(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
+func (s *tokensFake) Create(_ context.Context, token app.TokenRecord) (app.TokenRecord, error) {
 	if s.createErr != nil {
 		return app.TokenRecord{}, s.createErr
 	}

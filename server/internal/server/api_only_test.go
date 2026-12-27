@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -19,17 +20,17 @@ func TestRetiredWebRoutesReturnJSONNotFound(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	user, err := users.Create(context.Background(), models.User{
+	user, err := users.Create(context.Background(), userapp.User{
 		OIDCSubject: "api-user",
 		Email:       "api-user@example.com",
 		Name:        "API user",
-		Role:        models.RoleAdmin,
+		Role:        userapp.RoleAdmin,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tokens.Create(context.Background(), models.APIToken{
-		Name: "test", TokenHash: repository.HashToken("valid-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID,
+	if _, err := tokens.Create(context.Background(), identityapp.TokenRecord{
+		Name: "test", TokenHash: repository.HashToken("valid-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -59,15 +60,15 @@ func TestAPIAuthenticationAndRoutingErrorsAreJSON(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	member, err := users.Create(context.Background(), models.User{
+	member, err := users.Create(context.Background(), userapp.User{
 		OIDCSubject: "member",
 		Email:       "member@example.com",
 		Name:        "Member",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	})
 	assert.NoError(t, err)
-	assert.Must(tokens.Create(context.Background(), models.APIToken{
-		Name: "test", TokenHash: repository.HashToken("member-token"), Scope: models.TokenScopeAPI, CreatedByUserID: member.ID,
+	assert.Must(tokens.Create(context.Background(), identityapp.TokenRecord{
+		Name: "test", TokenHash: repository.HashToken("member-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: member.ID,
 	}))(t)
 
 	application := New(database, config.Config{}, nil)
@@ -112,17 +113,17 @@ func TestAuthenticatedAPIEndpointReturnsJSON(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	user, err := users.Create(context.Background(), models.User{
+	user, err := users.Create(context.Background(), userapp.User{
 		OIDCSubject: "valid-api-user",
 		Email:       "valid-api-user@example.com",
 		Name:        "Valid API user",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tokens.Create(context.Background(), models.APIToken{
-		Name: "test", TokenHash: repository.HashToken("valid-api-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID,
+	if _, err := tokens.Create(context.Background(), identityapp.TokenRecord{
+		Name: "test", TokenHash: repository.HashToken("valid-api-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID,
 	}); err != nil {
 		t.Fatal(err)
 	}

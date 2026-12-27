@@ -11,7 +11,7 @@ import (
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -29,8 +29,8 @@ func TestCalendarIncludesTheLastDayAndOverlappingEvents(t *testing.T) {
 		"BEGIN:VEVENT\r\nUID:next\r\nSUMMARY:Next month\r\nDTSTART:20260501T000000Z\r\nEND:VEVENT\r\n" +
 		"BEGIN:VEVENT\r\nUID:ended\r\nSUMMARY:Ends at start\r\nDTSTART:20260331T220000Z\r\nDTEND:20260401T000000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 	assert.NoError(t, subscriptions.UpdateCache(ctx, "calendar", feed, time.Now()))
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{
-		OIDCSubject: "calendar-test", Email: "calendar@example.com", Name: "Calendar User", Role: models.RoleAdmin,
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{
+		OIDCSubject: "calendar-test", Email: "calendar@example.com", Name: "Calendar User", Role: userapp.RoleAdmin,
 	})
 	assert.NoError(t, err)
 	chores := repository.NewChoreRepository(database)

@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -19,10 +20,10 @@ func TestReminderRoutesAndDeviceOwnership(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	for _, role := range []models.Role{models.RoleAdmin, models.RoleMember} {
-		user, err := users.Create(context.Background(), models.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
+	for _, role := range []userapp.Role{userapp.RoleAdmin, userapp.RoleMember} {
+		user, err := users.Create(context.Background(), userapp.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
 		assert.NoError(t, err)
-		assert.Must(tokens.Create(context.Background(), models.APIToken{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}))(t)
+		assert.Must(tokens.Create(context.Background(), identityapp.TokenRecord{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID}))(t)
 	}
 	server := New(database, config.Config{}, nil)
 	call := func(method, path, body, token string, status int) []byte {
@@ -39,7 +40,11 @@ func TestReminderRoutesAndDeviceOwnership(t *testing.T) {
 		return response.Body.Bytes()
 	}
 	call("GET", "/api/chore-reminders", "", "invalid", http.StatusUnauthorized)
-	var settings models.ChoreReminders
+	var settings struct {
+		Enabled  bool
+		Times    [2]string
+		Timezone string
+	}
 	assert.NoError(t, json.Unmarshal(call("GET", "/api/chore-reminders", "", "member", 200), &settings))
 	if settings.Enabled || settings.Times != [2]string{"10:00", "16:30"} || settings.Timezone != "Europe/London" {
 		t.Fatalf("defaults: %+v", settings)
@@ -71,12 +76,12 @@ func TestRevokingAPITokenRemovesItsNotificationDevice(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "revoke", Email: "revoke@example.com", Name: "Revoke", Role: models.RoleMember})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "revoke", Email: "revoke@example.com", Name: "Revoke", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tokens := repository.NewAPITokenRepository(database)
-	token, err := tokens.Create(ctx, models.APIToken{Name: "phone", TokenHash: repository.HashToken("phone-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID})
+	token, err := tokens.Create(ctx, identityapp.TokenRecord{Name: "phone", TokenHash: repository.HashToken("phone-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

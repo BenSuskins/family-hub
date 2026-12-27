@@ -10,8 +10,8 @@ import (
 	"time"
 
 	inventoryapp "github.com/bensuskins/family-hub/internal/application/inventory"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -213,7 +213,7 @@ func TestInventoryCatalogueContract(t *testing.T) {
 		},
 		"sqlite": func(t *testing.T) (inventoryapp.Store, string) {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), models.User{OIDCSubject: "inventory-catalogue", Email: "catalogue@example.com", Name: "Member", Role: models.RoleMember})
+			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "inventory-catalogue", Email: "catalogue@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			return repository.NewInventoryRepository(db), user.ID
 		},

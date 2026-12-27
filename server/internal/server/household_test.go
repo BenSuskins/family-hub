@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -17,11 +18,11 @@ func TestHouseholdRoutesRequireAuthenticationAndAdmin(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	user, err := users.Create(context.Background(), models.User{OIDCSubject: "member", Email: "member@example.com", Name: "Member", Role: models.RoleMember})
+	user, err := users.Create(context.Background(), userapp.User{OIDCSubject: "member", Email: "member@example.com", Name: "Member", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tokens.Create(context.Background(), models.APIToken{Name: "test", TokenHash: repository.HashToken("member-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
+	if _, err := tokens.Create(context.Background(), identityapp.TokenRecord{Name: "test", TokenHash: repository.HashToken("member-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
 		t.Fatal(err)
 	}
 	server := New(database, config.Config{}, nil)

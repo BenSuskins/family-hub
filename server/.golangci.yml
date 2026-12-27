@@ -38,8 +38,6 @@ linters:
               desc: Dependencies point inwards. Domain code must not import use cases.
             - pkg: github.com/bensuskins/family-hub/internal/handlers
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
-            - pkg: github.com/bensuskins/family-hub/internal/models
-              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
             - pkg: github.com/bensuskins/family-hub/internal/repository
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
             - pkg: github.com/bensuskins/family-hub/internal/server
@@ -56,8 +54,6 @@ linters:
             - pkg: net/http
               desc: Transport belongs in internal/handlers and internal/services.
             - pkg: github.com/bensuskins/family-hub/internal/handlers
-              desc: Dependencies point inwards. Use a port and connect the adapter at startup.
-            - pkg: github.com/bensuskins/family-hub/internal/models
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
             - pkg: github.com/bensuskins/family-hub/internal/repository
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.

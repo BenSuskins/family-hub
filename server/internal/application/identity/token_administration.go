@@ -6,7 +6,10 @@ import (
 	"time"
 )
 
-const tokenScopeAPI = "api"
+const (
+	TokenScopeAPI     = "api"
+	TokenScopeDisplay = "display"
+)
 
 type TokenRecord struct {
 	ID              string
@@ -19,9 +22,9 @@ type TokenRecord struct {
 }
 
 type TokenStore interface {
-	CreateManagedToken(context.Context, TokenRecord) (TokenRecord, error)
-	ListManagedTokens(context.Context) ([]TokenRecord, error)
-	DeleteManagedToken(context.Context, string) error
+	Create(context.Context, TokenRecord) (TokenRecord, error)
+	FindAll(context.Context) ([]TokenRecord, error)
+	Delete(context.Context, string) error
 }
 
 type CreatedToken struct{ ID, Name, Token string }
@@ -41,7 +44,7 @@ func (service *TokenAdministration) Create(ctx context.Context, name, userID str
 	if err != nil {
 		return CreatedToken{}, fmt.Errorf("%w: %w", ErrGenerateToken, err)
 	}
-	record, err := service.store.CreateManagedToken(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: tokenScopeAPI, CreatedByUserID: userID})
+	record, err := service.store.Create(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: userID})
 	if err != nil {
 		return CreatedToken{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}
@@ -49,7 +52,7 @@ func (service *TokenAdministration) Create(ctx context.Context, name, userID str
 }
 
 func (service *TokenAdministration) List(ctx context.Context) ([]TokenRecord, error) {
-	records, err := service.store.ListManagedTokens(ctx)
+	records, err := service.store.FindAll(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -65,5 +68,5 @@ func (service *TokenAdministration) List(ctx context.Context) ([]TokenRecord, er
 }
 
 func (service *TokenAdministration) Delete(ctx context.Context, id string) error {
-	return service.store.DeleteManagedToken(ctx, id)
+	return service.store.Delete(ctx, id)
 }

@@ -2,11 +2,8 @@ package services
 
 import (
 	"context"
-	"reflect"
 	"testing"
-	"time"
 
-	"github.com/bensuskins/family-hub/internal/application/bins"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -31,14 +28,5 @@ func TestBinScheduleAdapterReadsLegacyValuesWithoutRewriting(t *testing.T) {
 	}
 	if _, err := NewBinScheduleAdapter(settings).Load(ctx); err == nil {
 		t.Fatal("invalid stored JSON accepted")
-	}
-}
-
-func TestBinCalendarParserMapsLegacyCollectionTypes(t *testing.T) {
-	data := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:food\r\nDTSTART;VALUE=DATE:20990101\r\nSUMMARY:Food Waste\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-	got, err := (BinCalendarParser{}).Parse(data, time.Date(2098, 12, 31, 0, 0, 0, 0, time.UTC))
-	want := []bins.Collection{{Date: "2099-01-01", Type: "food_caddy", Name: "Food caddy"}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("parse %+v, %v", got, err)
 	}
 }

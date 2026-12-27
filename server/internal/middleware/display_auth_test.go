@@ -6,8 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 )
@@ -16,12 +17,12 @@ func TestDisplayTokenCannotUseMemberRoutes(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(ctx, models.User{OIDCSubject: "display-auth", Email: "display-auth@example.com", Name: "Display", Role: models.RoleMember})
+	user, err := users.Create(ctx, userapp.User{OIDCSubject: "display-auth", Email: "display-auth@example.com", Name: "Display", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatalf("creating user: %v", err)
 	}
 	tokens := repository.NewAPITokenRepository(database)
-	if _, err := tokens.Create(ctx, models.APIToken{Name: "display", TokenHash: repository.HashToken("display-token"), Scope: models.TokenScopeDisplay, CreatedByUserID: user.ID}); err != nil {
+	if _, err := tokens.Create(ctx, identityapp.TokenRecord{Name: "display", TokenHash: repository.HashToken("display-token"), Scope: identityapp.TokenScopeDisplay, CreatedByUserID: user.ID}); err != nil {
 		t.Fatalf("creating display token: %v", err)
 	}
 	if _, err := database.ExecContext(ctx, `DELETE FROM users WHERE id=?`, user.ID); err != nil {

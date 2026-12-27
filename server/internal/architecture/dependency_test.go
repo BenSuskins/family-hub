@@ -36,8 +36,6 @@ func importProblem(layer, name string) string {
 	switch {
 	case layer == "application" && application:
 		return "another application package"
-	case strings.HasSuffix(name, "/internal/models"):
-		return "shared transport models"
 	case layer == "domain" && application, slices.Contains([]string{"database/sql", "net/http"}, name):
 		return "adapter or transport package"
 	}

@@ -7,43 +7,36 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	"github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/repository"
 )
 
-func LoadChoreReminders(ctx context.Context, settings repository.SettingsRepository) (models.ChoreReminders, error) {
-	result := models.ChoreReminders{Times: [2]string{"10:00", "16:30"}, Timezone: "Europe/London"}
+func loadChoreReminders(ctx context.Context, settings repository.SettingsRepository) (notifications.ChoreSettings, error) {
+	record := struct {
+		Enabled  bool      `json:"enabled"`
+		Times    [2]string `json:"times"`
+		Timezone string    `json:"timezone"`
+	}{Times: [2]string{"10:00", "16:30"}, Timezone: defaultTimezone}
 	value, err := settings.Get(ctx, "chore_reminders")
+	if err == nil {
+		err = json.Unmarshal([]byte(value), &record)
+	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return result, err
+		return notifications.ChoreSettings(record), err
+	}
+	timezone, err := homeTimezone(ctx, settings)
+	if timezone != "" {
+		record.Timezone = timezone
 	}
 	if err == nil {
-		if err := json.Unmarshal([]byte(value), &result); err != nil {
-			return result, err
-		}
+		_, err = time.LoadLocation(record.Timezone)
 	}
-	home, err := settings.Get(ctx, "home_info")
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return result, err
-	}
-	if err == nil {
-		var info models.HomeInfo
-		if err := json.Unmarshal([]byte(home), &info); err != nil {
-			return result, err
-		}
-		if info.Timezone != "" {
-			result.Timezone = info.Timezone
-		}
-	}
-	if _, err := time.LoadLocation(result.Timezone); err != nil {
-		return result, err
-	}
-	return result, nil
+	return notifications.ChoreSettings(record), err
 }
 
 func ChoreTimezone(settings repository.SettingsRepository) func(context.Context) (string, error) {
 	return func(ctx context.Context) (string, error) {
-		reminders, err := LoadChoreReminders(ctx, settings)
+		reminders, err := loadChoreReminders(ctx, settings)
 		return reminders.Timezone, err
 	}
 }

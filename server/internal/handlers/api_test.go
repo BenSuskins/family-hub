@@ -18,7 +18,6 @@ import (
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/services"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -32,18 +31,18 @@ func TestRequireUser_RejectsNonAPIScopedToken(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, err := userRepo.Create(ctx, models.User{
+	user, err := userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-" + time.Now().String(),
 		Email:       "scope-test@example.com",
 		Name:        "Scope Test User",
-		Role:        models.RoleAdmin,
+		Role:        userapp.RoleAdmin,
 	})
 	if err != nil {
 		t.Fatalf("creating test user: %v", err)
 	}
 
 	rawToken := "non-api-scoped-test-token"
-	_, err = tokenRepo.Create(ctx, models.APIToken{
+	_, err = tokenRepo.Create(ctx, identityapp.TokenRecord{
 		Name:            "Stale Token",
 		TokenHash:       repository.HashToken(rawToken),
 		Scope:           "ical", // legacy value from before scope removal
@@ -77,17 +76,17 @@ func TestDeleteToken(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, err := userRepo.Create(ctx, models.User{
+	user, err := userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-" + time.Now().String(),
 		Email:       "test@example.com",
 		Name:        "Test User",
-		Role:        models.RoleAdmin,
+		Role:        userapp.RoleAdmin,
 	})
 	if err != nil {
 		t.Fatalf("creating test user: %v", err)
 	}
 
-	created, err := tokenRepo.Create(ctx, models.APIToken{
+	created, err := tokenRepo.Create(ctx, identityapp.TokenRecord{
 		Name:            "To Revoke",
 		TokenHash:       "hash-revoke",
 		CreatedByUserID: user.ID,
@@ -125,11 +124,11 @@ func TestCompleteChore_API(t *testing.T) {
 	assignmentRepo := repository.NewChoreAssignmentRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-complete",
 		Email:       "complete@example.com",
 		Name:        "Complete User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
@@ -171,11 +170,11 @@ func TestCompleteChore_API_NotFound(t *testing.T) {
 	assignmentRepo := repository.NewChoreAssignmentRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-notfound",
 		Email:       "notfound@example.com",
 		Name:        "Not Found User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	choreService := choreapp.NewChoreService(choreRepo, assignmentRepo, userRepo, repository.NewChoreSeriesRepository(database))
@@ -206,11 +205,11 @@ func TestCompleteChore_API_AlreadyComplete(t *testing.T) {
 	assignmentRepo := repository.NewChoreAssignmentRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-alreadycomplete",
 		Email:       "alreadycomplete@example.com",
 		Name:        "Already Complete User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	chore := assert.Must(choreRepo.Create(ctx, choreapp.Chore{
@@ -246,11 +245,11 @@ func TestListMeals_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-meals",
 		Email:       "meals@example.com",
 		Name:        "Meals User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	assert.NoError(t, mealPlanRepo.Upsert(ctx, mealapp.Meal{
@@ -286,11 +285,11 @@ func TestListMeals_API_UsesWeekParamAsStartDate(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-meals-start",
 		Email:       "meals-start@example.com",
 		Name:        "Meals Start User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	assert.NoError(t, mealPlanRepo.Upsert(ctx, mealapp.Meal{
@@ -374,11 +373,11 @@ func TestListRecipes_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-recipes",
 		Email:       "recipes@example.com",
 		Name:        "Recipe User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
@@ -399,7 +398,7 @@ func TestListRecipes_API(t *testing.T) {
 		t.Fatalf("expected 200, got %d", recorder.Code)
 	}
 
-	var recipes []models.Recipe
+	var recipes []recipeapp.SavedRecipe
 	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipes))
 	if len(recipes) != 1 {
 		t.Errorf("expected 1 recipe, got %d", len(recipes))
@@ -412,11 +411,11 @@ func TestGetRecipe_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-recipe-detail",
 		Email:       "detail@example.com",
 		Name:        "Detail User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
@@ -437,14 +436,14 @@ func TestGetRecipe_API(t *testing.T) {
 		t.Fatalf("expected 200, got %d", recorder.Code)
 	}
 
-	var recipe models.Recipe
+	var recipe recipeapp.SavedRecipe
 	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if recipe.Title != "Fish Pie" {
 		t.Errorf("expected title Fish Pie, got %s", recipe.Title)
 	}
 }
 
-func getRecipeJSON(t *testing.T, seed recipeapp.SavedRecipe) models.Recipe {
+func getRecipeJSON(t *testing.T, seed recipeapp.SavedRecipe) recipeapp.SavedRecipe {
 	t.Helper()
 
 	database := testutil.NewTestDatabase(t)
@@ -452,11 +451,11 @@ func getRecipeJSON(t *testing.T, seed recipeapp.SavedRecipe) models.Recipe {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, err := userRepo.Create(ctx, models.User{
+	user, err := userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-" + seed.Title,
 		Email:       "cook@example.com",
 		Name:        "Cook",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	})
 	if err != nil {
 		t.Fatalf("creating user: %v", err)
@@ -480,7 +479,7 @@ func getRecipeJSON(t *testing.T, seed recipeapp.SavedRecipe) models.Recipe {
 		t.Fatalf("expected 200, got %d", recorder.Code)
 	}
 
-	var recipe models.Recipe
+	var recipe recipeapp.SavedRecipe
 	if err := json.NewDecoder(recorder.Body).Decode(&recipe); err != nil {
 		t.Fatalf("decoding response: %v", err)
 	}
@@ -544,11 +543,11 @@ func TestListRecipes_API_OmitsStepDurations(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-list-durations",
 		Email:       "list@example.com",
 		Name:        "List User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
 		Title:           "Timed Pasta",
@@ -561,7 +560,7 @@ func TestListRecipes_API_OmitsStepDurations(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	handler.ListRecipes(recorder, request)
 
-	var recipes []models.Recipe
+	var recipes []recipeapp.SavedRecipe
 	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipes))
 	if len(recipes) != 1 {
 		t.Fatalf("got %d recipes, want 1", len(recipes))
@@ -642,11 +641,11 @@ func TestListCalendar_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-calendar",
 		Email:       "calendar@example.com",
 		Name:        "Calendar User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	dueDate := assert.Must(time.Parse("2006-01-02", "2026-03-15"))(t)
@@ -819,7 +818,7 @@ func TestDashboardStatsIncludesCollectionsDueTomorrow(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", recorder.Code, recorder.Body.String())
 	}
 	var body struct {
-		Collections []models.BinCollection `json:"bin_collections_tomorrow"`
+		Collections []dashboardBinResponse `json:"bin_collections_tomorrow"`
 	}
 	if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
 		t.Fatal(err)
@@ -835,11 +834,11 @@ func TestListRecipes_NilIngredientItemsAreEmptyArray(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-recipe-items",
 		Email:       "items@example.com",
 		Name:        "Items User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
@@ -929,11 +928,11 @@ func TestDashboardStats_IncludesChores(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-dashboard",
 		Email:       "dashboard@example.com",
 		Name:        "Dashboard User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	today := time.Now().Truncate(24 * time.Hour)
@@ -1009,11 +1008,11 @@ func TestCreateRecipe_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-create-recipe",
 		Email:       "create@example.com",
 		Name:        "Creator",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
@@ -1034,7 +1033,7 @@ func TestCreateRecipe_API(t *testing.T) {
 		t.Fatalf("expected 201, got %d: %s", recorder.Code, recorder.Body.String())
 	}
 
-	var recipe models.Recipe
+	var recipe recipeapp.SavedRecipe
 	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if recipe.Title != "Pasta Carbonara" {
 		t.Errorf("expected title Pasta Carbonara, got %s", recipe.Title)
@@ -1056,11 +1055,11 @@ func TestCreateRecipe_API_MissingTitle(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-create-recipe-notitle",
 		Email:       "notitle@example.com",
 		Name:        "No Title",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
@@ -1088,11 +1087,11 @@ func TestCreateRecipe_API_WithImage(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-create-recipe-img",
 		Email:       "img@example.com",
 		Name:        "Img User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	handler := NewAPIHandler(nil, nil, nil, nil, nil, nil, nil, recipeapp.NewCatalogue(recipeRepo, recipeRepo, nil), nil, nil, nil, nil, nil, "", "")
@@ -1113,7 +1112,7 @@ func TestCreateRecipe_API_WithImage(t *testing.T) {
 		t.Fatalf("expected 201, got %d: %s", recorder.Code, recorder.Body.String())
 	}
 
-	var recipe models.Recipe
+	var recipe recipeapp.SavedRecipe
 	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if !recipe.HasImage {
 		t.Error("expected HasImage to be true after uploading image data")
@@ -1131,11 +1130,11 @@ func TestUpdateRecipe_API(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-update-recipe",
 		Email:       "update@example.com",
 		Name:        "Updater",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
@@ -1158,7 +1157,7 @@ func TestUpdateRecipe_API(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", recorder.Code, recorder.Body.String())
 	}
 
-	var recipe models.Recipe
+	var recipe recipeapp.SavedRecipe
 	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if recipe.Title != "New Title" {
 		t.Errorf("expected title New Title, got %s", recipe.Title)
@@ -1194,11 +1193,11 @@ func TestUpdateRecipe_API_ImageHandling(t *testing.T) {
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-update-recipe-img",
 		Email:       "updimg@example.com",
 		Name:        "Img Updater",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	created := assert.Must(recipeRepo.Create(ctx, recipeapp.SavedRecipe{
@@ -1221,7 +1220,7 @@ func TestUpdateRecipe_API_ImageHandling(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", recorder.Code, recorder.Body.String())
 	}
 
-	var recipe models.Recipe
+	var recipe recipeapp.SavedRecipe
 	assert.NoError(t, json.NewDecoder(recorder.Body).Decode(&recipe))
 	if !recipe.HasImage {
 		t.Error("expected HasImage true after setting image")
@@ -1252,11 +1251,11 @@ func TestCreateChore_API_FullOptions(t *testing.T) {
 	seriesRepo := repository.NewChoreSeriesRepository(database)
 	ctx := context.Background()
 
-	user := assert.Must(userRepo.Create(ctx, models.User{
+	user := assert.Must(userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-fullopts",
 		Email:       "fullopts@example.com",
 		Name:        "Full Options User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	}))(t)
 
 	category := assert.Must(categoryRepo.Create(ctx, categoryapp.Category{Name: "Kitchen", CreatedByUserID: user.ID}))(t)
@@ -1335,11 +1334,11 @@ func TestExchangeTokenForWebDoesNotRevokeIOSToken(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	userRepo := repository.NewUserRepository(database)
 	tokenRepo := repository.NewAPITokenRepository(database)
-	user, err := userRepo.Create(context.Background(), models.User{OIDCSubject: "web-login-subject", Email: "web@example.com", Name: "Web User", Role: models.RoleAdmin})
+	user, err := userRepo.Create(context.Background(), userapp.User{OIDCSubject: "web-login-subject", Email: "web@example.com", Name: "Web User", Role: userapp.RoleAdmin})
 	if err != nil {
 		t.Fatalf("creating user: %v", err)
 	}
-	existing, err := tokenRepo.Create(context.Background(), models.APIToken{Name: "iOS App", TokenHash: repository.HashToken("ios-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID})
+	existing, err := tokenRepo.Create(context.Background(), identityapp.TokenRecord{Name: "iOS App", TokenHash: repository.HashToken("ios-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
 	if err != nil {
 		t.Fatalf("creating iOS token: %v", err)
 	}

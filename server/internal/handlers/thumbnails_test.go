@@ -13,7 +13,7 @@ import (
 
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/go-chi/chi/v5"
@@ -44,11 +44,11 @@ func serveRecipeImage(t *testing.T, dataURI, query string, headers map[string]st
 	userRepo := repository.NewUserRepository(database)
 	ctx := context.Background()
 
-	user, err := userRepo.Create(ctx, models.User{
+	user, err := userRepo.Create(ctx, userapp.User{
 		OIDCSubject: "sub-image",
 		Email:       "image@example.com",
 		Name:        "Image User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	})
 	if err != nil {
 		t.Fatalf("creating user: %v", err)

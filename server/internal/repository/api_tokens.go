@@ -10,17 +10,9 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/cleanup"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/google/uuid"
 )
-
-type APITokenRepository interface {
-	Create(ctx context.Context, token models.APIToken) (models.APIToken, error)
-	FindByTokenHash(ctx context.Context, tokenHash string) (models.APIToken, error)
-	FindByUserIDAndName(ctx context.Context, userID string, name string) ([]models.APIToken, error)
-	FindAll(ctx context.Context) ([]models.APIToken, error)
-	Delete(ctx context.Context, id string) error
-}
 
 type SQLiteAPITokenRepository struct {
 	database *sql.DB
@@ -35,7 +27,7 @@ func HashToken(token string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-func (repository *SQLiteAPITokenRepository) Create(ctx context.Context, token models.APIToken) (models.APIToken, error) {
+func (repository *SQLiteAPITokenRepository) Create(ctx context.Context, token identityapp.TokenRecord) (identityapp.TokenRecord, error) {
 	if token.ID == "" {
 		token.ID = uuid.New().String()
 	}
@@ -47,50 +39,54 @@ func (repository *SQLiteAPITokenRepository) Create(ctx context.Context, token mo
 		token.ID, token.Name, token.TokenHash, token.Scope, token.CreatedByUserID, token.ExpiresAt, token.CreatedAt,
 	)
 	if err != nil {
-		return models.APIToken{}, fmt.Errorf("creating api token: %w", err)
+		return identityapp.TokenRecord{}, fmt.Errorf("creating api token: %w", err)
 	}
 	return token, nil
 }
 
-func (repository *SQLiteAPITokenRepository) FindByTokenHash(ctx context.Context, tokenHash string) (models.APIToken, error) {
-	var token models.APIToken
-	var createdBy sql.NullString
+const tokenColumns = "id, name, token_hash, scope, COALESCE(created_by_user_id, ''), expires_at, created_at"
+
+func (repository *SQLiteAPITokenRepository) FindByTokenHash(ctx context.Context, tokenHash string) (identityapp.TokenRecord, error) {
+	var token identityapp.TokenRecord
 	err := repository.database.QueryRowContext(ctx,
-		`SELECT id, name, token_hash, scope, created_by_user_id, expires_at, created_at
-		FROM api_tokens WHERE token_hash = ?`, tokenHash,
-	).Scan(&token.ID, &token.Name, &token.TokenHash, &token.Scope, &createdBy, &token.ExpiresAt, &token.CreatedAt)
+		"SELECT "+tokenColumns+" FROM api_tokens WHERE token_hash = ?", tokenHash,
+	).Scan(tokenFields(&token)...)
 	if err != nil {
-		return models.APIToken{}, fmt.Errorf("finding token by hash: %w", err)
+		return identityapp.TokenRecord{}, fmt.Errorf("finding token by hash: %w", err)
 	}
-	token.CreatedByUserID = createdBy.String
 	return token, nil
 }
 
-func (repository *SQLiteAPITokenRepository) FindByUserIDAndName(ctx context.Context, userID string, name string) ([]models.APIToken, error) {
-	rows, err := repository.database.QueryContext(ctx,
-		`SELECT id, name, token_hash, scope, created_by_user_id, expires_at, created_at
-		FROM api_tokens WHERE created_by_user_id = ? AND name = ? ORDER BY created_at DESC`,
-		userID, name,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("finding tokens by user and name: %w", err)
-	}
-	defer cleanup.Close(rows)
-
-	return scanAPITokens(rows)
+func (repository *SQLiteAPITokenRepository) FindByUserIDAndName(ctx context.Context, userID string, name string) ([]identityapp.TokenRecord, error) {
+	return repository.find(ctx, "WHERE created_by_user_id = ? AND name = ?", userID, name)
 }
 
-func (repository *SQLiteAPITokenRepository) FindAll(ctx context.Context) ([]models.APIToken, error) {
+func (repository *SQLiteAPITokenRepository) FindAll(ctx context.Context) ([]identityapp.TokenRecord, error) {
+	return repository.find(ctx, "")
+}
+
+func (repository *SQLiteAPITokenRepository) find(ctx context.Context, condition string, arguments ...any) ([]identityapp.TokenRecord, error) {
 	rows, err := repository.database.QueryContext(ctx,
-		`SELECT id, name, token_hash, scope, created_by_user_id, expires_at, created_at
-		FROM api_tokens ORDER BY created_at DESC`,
+		"SELECT "+tokenColumns+" FROM api_tokens "+condition+" ORDER BY created_at DESC", arguments...,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("finding all tokens: %w", err)
+		return nil, fmt.Errorf("finding tokens: %w", err)
 	}
 	defer cleanup.Close(rows)
 
-	return scanAPITokens(rows)
+	var tokens []identityapp.TokenRecord
+	for rows.Next() {
+		var token identityapp.TokenRecord
+		if err := rows.Scan(tokenFields(&token)...); err != nil {
+			return nil, fmt.Errorf("scanning token: %w", err)
+		}
+		tokens = append(tokens, token)
+	}
+	return tokens, rows.Err()
+}
+
+func tokenFields(token *identityapp.TokenRecord) []any {
+	return []any{&token.ID, &token.Name, &token.TokenHash, &token.Scope, &token.CreatedByUserID, &token.ExpiresAt, &token.CreatedAt}
 }
 
 func (repository *SQLiteAPITokenRepository) Delete(ctx context.Context, id string) error {
@@ -99,21 +95,4 @@ func (repository *SQLiteAPITokenRepository) Delete(ctx context.Context, id strin
 		return fmt.Errorf("deleting token: %w", err)
 	}
 	return nil
-}
-
-func scanAPITokens(rows *sql.Rows) ([]models.APIToken, error) {
-	var tokens []models.APIToken
-	for rows.Next() {
-		var token models.APIToken
-		var createdBy sql.NullString
-		if err := rows.Scan(
-			&token.ID, &token.Name, &token.TokenHash, &token.Scope,
-			&createdBy, &token.ExpiresAt, &token.CreatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scanning token: %w", err)
-		}
-		token.CreatedByUserID = createdBy.String
-		tokens = append(tokens, token)
-	}
-	return tokens, rows.Err()
 }

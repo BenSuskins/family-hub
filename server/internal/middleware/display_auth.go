@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/bensuskins/family-hub/internal/httpresponse"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/observability"
 	"github.com/bensuskins/family-hub/internal/repository"
 )
 
-func RequireDisplay(tokenRepo repository.APITokenRepository) func(http.Handler) http.Handler {
+func RequireDisplay(tokens Tokens) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			authorization := request.Header.Get("Authorization")
@@ -24,7 +24,7 @@ func RequireDisplay(tokenRepo repository.APITokenRepository) func(http.Handler) 
 				httpresponse.Error(writer, http.StatusUnauthorized, "missing bearer token")
 				return
 			}
-			token, err := tokenRepo.FindByTokenHash(request.Context(), repository.HashToken(strings.TrimPrefix(authorization, "Bearer ")))
+			token, err := tokens.FindByTokenHash(request.Context(), repository.HashToken(strings.TrimPrefix(authorization, "Bearer ")))
 			if err != nil {
 				if !errors.Is(err, sql.ErrNoRows) {
 					slog.Error("display authentication lookup failed", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusInternalServerError, "error", fmt.Errorf("looking up display credential: %w", err))
@@ -34,7 +34,7 @@ func RequireDisplay(tokenRepo repository.APITokenRepository) func(http.Handler) 
 				httpresponse.Error(writer, http.StatusUnauthorized, "invalid display credential")
 				return
 			}
-			if token.Scope != models.TokenScopeDisplay || (token.ExpiresAt != nil && token.ExpiresAt.Before(time.Now())) {
+			if token.Scope != identityapp.TokenScopeDisplay || (token.ExpiresAt != nil && token.ExpiresAt.Before(time.Now())) {
 				httpresponse.Error(writer, http.StatusUnauthorized, "invalid display credential")
 				return
 			}

@@ -3,28 +3,15 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/cleanup"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/google/uuid"
 )
-
-type UserRepository interface {
-	FindByID(ctx context.Context, id string) (models.User, error)
-	FindByOIDCSubject(ctx context.Context, subject string) (models.User, error)
-	FindAll(ctx context.Context) ([]models.User, error)
-	Create(ctx context.Context, user models.User) (models.User, error)
-	UpdateRole(ctx context.Context, id string, role models.Role) error
-	UpdateProfile(ctx context.Context, id string, name string, email string, avatarURL string) error
-	FindAvatarData(ctx context.Context, userID string) (string, error)
-	UpdateAvatar(ctx context.Context, userID string, dataURI string) error
-	ClearAvatar(ctx context.Context, userID string) error
-	Count(ctx context.Context) (int, error)
-	MarkOnboarded(ctx context.Context, id string) error
-}
 
 type SQLiteUserRepository struct {
 	database queryConnection
@@ -36,29 +23,32 @@ func NewUserRepository(database *sql.DB) *SQLiteUserRepository {
 
 const userColumns = "id, oidc_subject, email, name, avatar_url, role, created_at, updated_at, onboarded_at"
 
-func (repository *SQLiteUserRepository) FindByID(ctx context.Context, id string) (models.User, error) {
-	var user models.User
+func (repository *SQLiteUserRepository) Find(ctx context.Context, id string) (userapp.User, error) {
+	var user userapp.User
 	err := repository.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s FROM users WHERE id = ?", userColumns), id,
 	).Scan(scanUserFields(&user)...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return userapp.User{}, userapp.ErrNotFound
+	}
 	if err != nil {
-		return models.User{}, fmt.Errorf("finding user by id: %w", err)
+		return userapp.User{}, fmt.Errorf("finding user by id: %w", err)
 	}
 	return user, nil
 }
 
-func (repository *SQLiteUserRepository) FindByOIDCSubject(ctx context.Context, subject string) (models.User, error) {
-	var user models.User
+func (repository *SQLiteUserRepository) FindByOIDCSubject(ctx context.Context, subject string) (userapp.User, error) {
+	var user userapp.User
 	err := repository.database.QueryRowContext(ctx,
 		fmt.Sprintf("SELECT %s FROM users WHERE oidc_subject = ?", userColumns), subject,
 	).Scan(scanUserFields(&user)...)
 	if err != nil {
-		return models.User{}, fmt.Errorf("finding user by oidc subject: %w", err)
+		return userapp.User{}, fmt.Errorf("finding user by oidc subject: %w", err)
 	}
 	return user, nil
 }
 
-func (repository *SQLiteUserRepository) FindAll(ctx context.Context) ([]models.User, error) {
+func (repository *SQLiteUserRepository) List(ctx context.Context) ([]userapp.User, error) {
 	rows, err := repository.database.QueryContext(ctx,
 		fmt.Sprintf("SELECT %s FROM users ORDER BY name, id", userColumns),
 	)
@@ -67,9 +57,9 @@ func (repository *SQLiteUserRepository) FindAll(ctx context.Context) ([]models.U
 	}
 	defer cleanup.Close(rows)
 
-	var users []models.User
+	var users []userapp.User
 	for rows.Next() {
-		var user models.User
+		var user userapp.User
 		if err := rows.Scan(scanUserFields(&user)...); err != nil {
 			return nil, fmt.Errorf("scanning user: %w", err)
 		}
@@ -78,7 +68,7 @@ func (repository *SQLiteUserRepository) FindAll(ctx context.Context) ([]models.U
 	return users, rows.Err()
 }
 
-func scanUserFields(user *models.User) []any {
+func scanUserFields(user *userapp.User) []any {
 	return []any{
 		&user.ID, &user.OIDCSubject, &user.Email, &user.Name,
 		&user.AvatarURL, &user.Role, &user.CreatedAt, &user.UpdatedAt,
@@ -87,7 +77,7 @@ func scanUserFields(user *models.User) []any {
 }
 
 func (repository *SQLiteUserRepository) FindCandidateIDs(ctx context.Context) ([]string, error) {
-	users, err := repository.FindAll(ctx)
+	users, err := repository.List(ctx)
 	if users == nil {
 		return nil, err
 	}
@@ -98,7 +88,7 @@ func (repository *SQLiteUserRepository) FindCandidateIDs(ctx context.Context) ([
 	return ids, err
 }
 
-func (repository *SQLiteUserRepository) Create(ctx context.Context, user models.User) (models.User, error) {
+func (repository *SQLiteUserRepository) Create(ctx context.Context, user userapp.User) (userapp.User, error) {
 	if user.ID == "" {
 		user.ID = uuid.New().String()
 	}
@@ -111,12 +101,12 @@ func (repository *SQLiteUserRepository) Create(ctx context.Context, user models.
 		user.ID, user.OIDCSubject, user.Email, user.Name, user.AvatarURL, user.Role, user.CreatedAt, user.UpdatedAt,
 	)
 	if err != nil {
-		return models.User{}, fmt.Errorf("creating user: %w", err)
+		return userapp.User{}, fmt.Errorf("creating user: %w", err)
 	}
 	return user, nil
 }
 
-func (repository *SQLiteUserRepository) UpdateRole(ctx context.Context, id string, role models.Role) error {
+func (repository *SQLiteUserRepository) SetRole(ctx context.Context, id string, role userapp.Role) error {
 	_, err := repository.database.ExecContext(ctx,
 		"UPDATE users SET role = ?, updated_at = ? WHERE id = ?",
 		role, time.Now(), id,
@@ -149,7 +139,7 @@ func (repository *SQLiteUserRepository) FindAvatarData(ctx context.Context, user
 	return avatarData, nil
 }
 
-func (repository *SQLiteUserRepository) UpdateAvatar(ctx context.Context, userID string, dataURI string) error {
+func (repository *SQLiteUserRepository) SetAvatar(ctx context.Context, userID string, dataURI string) error {
 	avatarURL := "/avatar/" + userID
 	_, err := repository.database.ExecContext(ctx,
 		"UPDATE users SET avatar_data = ?, avatar_url = ?, updated_at = ? WHERE id = ?",

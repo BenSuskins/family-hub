@@ -12,21 +12,21 @@ import (
 
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/middleware"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 	"github.com/go-chi/chi/v5"
 )
 
-func newInventoryTestUser(t *testing.T, userRepo *repository.SQLiteUserRepository) models.User {
+func newInventoryTestUser(t *testing.T, userRepo *repository.SQLiteUserRepository) userapp.User {
 	t.Helper()
-	user, err := userRepo.Create(context.Background(), models.User{
+	user, err := userRepo.Create(context.Background(), userapp.User{
 		OIDCSubject: "sub-inventory",
 		Email:       "inventory@example.com",
 		Name:        "Inventory User",
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	})
 	if err != nil {
 		t.Fatalf("creating test user: %v", err)

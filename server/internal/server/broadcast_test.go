@@ -11,8 +11,9 @@ import (
 
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -40,17 +41,17 @@ func TestAdminBroadcastIsValidatedAndDoesNotRepeatOnRetry(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	for _, role := range []models.Role{models.RoleAdmin, models.RoleMember} {
-		user, err := users.Create(ctx, models.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
+	for _, role := range []userapp.Role{userapp.RoleAdmin, userapp.RoleMember} {
+		user, err := users.Create(ctx, userapp.User{OIDCSubject: string(role), Email: string(role) + "@example.com", Name: string(role), Role: role})
 		assert.NoError(t, err)
-		assert.Must(tokens.Create(ctx, models.APIToken{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}))(t)
+		assert.Must(tokens.Create(ctx, identityapp.TokenRecord{Name: "test", TokenHash: repository.HashToken(string(role)), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID}))(t)
 		assert.NoError(t, repository.NewNotificationRepository(database).Register(ctx, notifications.Device{ID: string(role), UserID: user.ID, Token: string(role), Environment: "sandbox"}))
 	}
 	sender := &fakeBroadcastSender{attempts: map[string]int{}}
 	started := time.Date(2026, time.April, 8, 17, 0, 0, 0, time.UTC)
 	now := started
 	server, _ := Compose(ctx, database, config.Config{}, Dependencies{MessageSender: sender, Now: func() time.Time { return now }})
-	call := func(body, token string, status int) models.BroadcastResult {
+	call := func(body, token string, status int) notifications.BroadcastResult {
 		t.Helper()
 		request := httptest.NewRequest(http.MethodPost, "/api/notifications/broadcast", strings.NewReader(body))
 		request.Header.Set("Authorization", "Bearer "+token)
@@ -59,7 +60,7 @@ func TestAdminBroadcastIsValidatedAndDoesNotRepeatOnRetry(t *testing.T) {
 		if response.Code != status {
 			t.Fatalf("got %d want %d: %s", response.Code, status, response.Body.String())
 		}
-		var result models.BroadcastResult
+		var result notifications.BroadcastResult
 		if status == 200 {
 			assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
 		}

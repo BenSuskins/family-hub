@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -21,7 +21,7 @@ func TestAPITokenRepository_CreateAndFindByHash(t *testing.T) {
 	rawToken := "test-token-12345"
 	tokenHash := repository.HashToken(rawToken)
 
-	token := models.APIToken{
+	token := identityapp.TokenRecord{
 		Name:            "Test Token",
 		TokenHash:       tokenHash,
 		CreatedByUserID: user.ID,
@@ -52,10 +52,10 @@ func TestAPITokenRepository_FindAll(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	assert.Must(tokenRepo.Create(ctx, models.APIToken{
+	assert.Must(tokenRepo.Create(ctx, identityapp.TokenRecord{
 		Name: "Token 1", TokenHash: "hash1", CreatedByUserID: user.ID,
 	}))(t)
-	assert.Must(tokenRepo.Create(ctx, models.APIToken{
+	assert.Must(tokenRepo.Create(ctx, identityapp.TokenRecord{
 		Name: "Token 2", TokenHash: "hash2", CreatedByUserID: user.ID,
 	}))(t)
 
@@ -76,7 +76,7 @@ func TestAPITokenRepository_Delete(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	created := assert.Must(tokenRepo.Create(ctx, models.APIToken{
+	created := assert.Must(tokenRepo.Create(ctx, identityapp.TokenRecord{
 		Name: "To Delete", TokenHash: "hash-delete", CreatedByUserID: user.ID,
 	}))(t)
 
@@ -98,10 +98,10 @@ func TestAPITokenRepository_FindByUserIDAndName(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	assert.Must(tokenRepo.Create(ctx, models.APIToken{
+	assert.Must(tokenRepo.Create(ctx, identityapp.TokenRecord{
 		Name: "iCal Feed", TokenHash: "hash-ical-1", CreatedByUserID: user.ID,
 	}))(t)
-	assert.Must(tokenRepo.Create(ctx, models.APIToken{
+	assert.Must(tokenRepo.Create(ctx, identityapp.TokenRecord{
 		Name: "Other Token", TokenHash: "hash-other", CreatedByUserID: user.ID,
 	}))(t)
 
@@ -133,8 +133,8 @@ func TestAPITokenRepository_ScopeRoundTrip(t *testing.T) {
 
 	user := createTestUser(t, userRepo)
 
-	_, err := tokenRepo.Create(ctx, models.APIToken{
-		Name: "API Key", TokenHash: "hash-api", Scope: models.TokenScopeAPI, CreatedByUserID: user.ID,
+	_, err := tokenRepo.Create(ctx, identityapp.TokenRecord{
+		Name: "API Key", TokenHash: "hash-api", Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID,
 	})
 	if err != nil {
 		t.Fatalf("creating api token: %v", err)
@@ -144,7 +144,7 @@ func TestAPITokenRepository_ScopeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("finding api token: %v", err)
 	}
-	if found.Scope != models.TokenScopeAPI {
+	if found.Scope != identityapp.TokenScopeAPI {
 		t.Errorf("expected scope 'api', got '%s'", found.Scope)
 	}
 }

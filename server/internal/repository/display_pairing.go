@@ -12,9 +12,11 @@ import (
 
 	displayapp "github.com/bensuskins/family-hub/internal/application/displays"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/google/uuid"
 )
+
+var defaultDisplaySections = []string{"calendar", "meals", "chores", "weather", "departures", "trains", "bins", "shopping", "inventory"}
 
 type SQLiteDisplayPairingRepository struct{ database *sql.DB }
 
@@ -61,10 +63,10 @@ func (repository *SQLiteDisplayPairingRepository) ClaimChallenge(ctx context.Con
 	}
 	tokenID := uuid.NewString()
 	now := time.Now()
-	if _, err = transaction.ExecContext(ctx, `INSERT INTO api_tokens (id,name,token_hash,scope,created_by_user_id,expires_at,created_at) VALUES (?,?,?,?,NULL,NULL,?)`, tokenID, "Wall display: "+name, tokenHash, models.TokenScopeDisplay, now); err != nil {
+	if _, err = transaction.ExecContext(ctx, `INSERT INTO api_tokens (id,name,token_hash,scope,created_by_user_id,expires_at,created_at) VALUES (?,?,?,?,NULL,NULL,?)`, tokenID, "Wall display: "+name, tokenHash, identityapp.TokenScopeDisplay, now); err != nil {
 		return fmt.Errorf("creating display token: %w", err)
 	}
-	sections, err := json.Marshal(models.DisplayDefaultSections)
+	sections, err := json.Marshal(defaultDisplaySections)
 	if err != nil {
 		return fmt.Errorf("encoding display sections: %w", err)
 	}

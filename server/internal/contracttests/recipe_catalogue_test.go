@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	app "github.com/bensuskins/family-hub/internal/application/recipes"
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -144,7 +144,7 @@ func TestRecipeCatalogueStoreContract(t *testing.T) {
 		},
 		"sqlite": func(t *testing.T) (app.CatalogueStore, string) {
 			db := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(db).Create(context.Background(), models.User{OIDCSubject: "recipe-contract", Email: "recipe-contract@example.com", Name: "Cook", Role: models.RoleAdmin})
+			user, err := repository.NewUserRepository(db).Create(context.Background(), userapp.User{OIDCSubject: "recipe-contract", Email: "recipe-contract@example.com", Name: "Cook", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
 			return repository.NewRecipeRepository(db), user.ID
 		},
@@ -159,11 +159,11 @@ func checkRecipeCatalogueStoreContract(t *testing.T, factory func(*testing.T) (a
 	ctx := context.Background()
 	prep := "10 min"
 	duration := 60
-	item, err := store.Create(ctx, app.SavedRecipe{ID: "fixed", Title: "Soup", PrepTime: &prep, HasImage: true, StepDurations: []*int{&duration}, CreatedByUserID: user, Ingredients: []app.IngredientGroup{{Name: "Main"}}})
+	input := app.SavedRecipe{ID: "fixed", Title: "Soup", PrepTime: &prep, HasImage: true, StepDurations: []*int{&duration}, CreatedByUserID: user, Ingredients: []app.IngredientGroup{{Name: "Main"}}}
+	item, err := store.Create(ctx, input)
 	assert.NoError(t, err)
-	*item.PrepTime = "changed"
-	if prep != "10 min" {
-		t.Fatal("create result shares caller pointer")
+	if input.Ingredients[0].Items != nil {
+		t.Fatal("create changed the caller's ingredients")
 	}
 	if item.Ingredients[0].Items == nil {
 		t.Fatal("create response has nil ingredient items")

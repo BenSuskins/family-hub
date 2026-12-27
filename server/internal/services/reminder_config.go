@@ -15,12 +15,11 @@ func NewReminderConfig(settings repository.SettingsRepository) *ReminderConfig {
 }
 
 func (config *ReminderConfig) ChoreSettings(ctx context.Context) (notifications.ChoreSettings, error) {
-	loaded, err := LoadChoreReminders(ctx, config.settings)
-	return notifications.ChoreSettings{Enabled: loaded.Enabled, Times: loaded.Times, Timezone: loaded.Timezone}, err
+	return loadChoreReminders(ctx, config.settings)
 }
 
 func (config *ReminderConfig) BinSchedule(ctx context.Context) (notifications.BinSchedule, error) {
-	loaded, err := LoadBinSchedule(ctx, config.settings)
+	loaded, err := NewBinScheduleAdapter(config.settings).Load(ctx)
 	schedule := notifications.BinSchedule{Enabled: loaded.Enabled}
 	for _, item := range loaded.Collections {
 		schedule.Collections = append(schedule.Collections, notifications.BinCollection{Date: item.Date, Name: item.Name})

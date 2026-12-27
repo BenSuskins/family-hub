@@ -13,7 +13,7 @@ import (
 	domain "github.com/bensuskins/family-hub/internal/domain/shopping"
 	"github.com/google/uuid"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -31,7 +31,7 @@ func newShoppingRollbackFixture(t *testing.T) shoppingRollbackFixture {
 	t.Helper()
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "rollback-user", Email: "rollback@example.com", Name: "Member", Role: models.RoleMember})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "rollback-user", Email: "rollback@example.com", Name: "Member", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}

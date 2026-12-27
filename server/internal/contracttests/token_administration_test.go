@@ -8,7 +8,7 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/identity"
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -19,7 +19,7 @@ type managedTokenFake struct {
 	next    int
 }
 
-func (store *managedTokenFake) CreateManagedToken(_ context.Context, record app.TokenRecord) (app.TokenRecord, error) {
+func (store *managedTokenFake) Create(_ context.Context, record app.TokenRecord) (app.TokenRecord, error) {
 	for _, existing := range store.records {
 		if existing.TokenHash == record.TokenHash || (record.ID != "" && existing.ID == record.ID) {
 			return app.TokenRecord{}, errors.New("duplicate token")
@@ -38,7 +38,7 @@ func (store *managedTokenFake) CreateManagedToken(_ context.Context, record app.
 	return record, nil
 }
 
-func (store *managedTokenFake) ListManagedTokens(context.Context) ([]app.TokenRecord, error) {
+func (store *managedTokenFake) FindAll(context.Context) ([]app.TokenRecord, error) {
 	result := make([]app.TokenRecord, len(store.records))
 	copy(result, store.records)
 	for index, record := range result {
@@ -50,7 +50,7 @@ func (store *managedTokenFake) ListManagedTokens(context.Context) ([]app.TokenRe
 	return result, nil
 }
 
-func (store *managedTokenFake) DeleteManagedToken(_ context.Context, id string) error {
+func (store *managedTokenFake) Delete(_ context.Context, id string) error {
 	for index, record := range store.records {
 		if record.ID == id {
 			store.records = append(store.records[:index], store.records[index+1:]...)
@@ -65,7 +65,7 @@ func TestTokenAdministrationStoreContract(t *testing.T) {
 		"fake": func(*testing.T) (app.TokenStore, string) { return &managedTokenFake{}, "user" },
 		"sqlite": func(t *testing.T) (app.TokenStore, string) {
 			database := testutil.NewTestDatabase(t)
-			user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: "token-contract", Name: "Family", Role: models.RoleAdmin})
+			user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "token-contract", Name: "Family", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
 			return repository.NewAPITokenRepository(database), user.ID
 		},
@@ -80,19 +80,19 @@ func checkTokenAdministrationStoreContract(t *testing.T, factory func(*testing.T
 	ctx := context.Background()
 	expiration := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
 	originalExpiration := expiration
-	first, err := store.CreateManagedToken(ctx, app.TokenRecord{Name: "Tablet", TokenHash: "hash-1", Scope: "api", CreatedByUserID: user, ExpiresAt: &expiration})
+	first, err := store.Create(ctx, app.TokenRecord{Name: "Tablet", TokenHash: "hash-1", Scope: "api", CreatedByUserID: user, ExpiresAt: &expiration})
 	assert.NoError(t, err)
 	expiration = expiration.Add(time.Hour)
 	if first.ID == "" || first.CreatedAt.IsZero() {
 		t.Fatalf("created=%+v", first)
 	}
-	_, err = store.CreateManagedToken(ctx, app.TokenRecord{Name: "Duplicate", TokenHash: "hash-1", Scope: "api", CreatedByUserID: user})
+	_, err = store.Create(ctx, app.TokenRecord{Name: "Duplicate", TokenHash: "hash-1", Scope: "api", CreatedByUserID: user})
 	if err == nil {
 		t.Fatal("duplicate hash accepted")
 	}
-	second, err := store.CreateManagedToken(ctx, app.TokenRecord{Name: "Phone", TokenHash: "hash-2", Scope: "display", CreatedByUserID: user})
+	second, err := store.Create(ctx, app.TokenRecord{Name: "Phone", TokenHash: "hash-2", Scope: "display", CreatedByUserID: user})
 	assert.NoError(t, err)
-	records, err := store.ListManagedTokens(ctx)
+	records, err := store.FindAll(ctx)
 	if err != nil || len(records) != 2 {
 		t.Fatalf("records=%+v err=%v", records, err)
 	}
@@ -104,7 +104,7 @@ func checkTokenAdministrationStoreContract(t *testing.T, factory func(*testing.T
 		t.Fatalf("expiration=%v", found[first.ID].ExpiresAt)
 	}
 	*found[first.ID].ExpiresAt = expiration
-	again, err := store.ListManagedTokens(ctx)
+	again, err := store.FindAll(ctx)
 	assert.NoError(t, err)
 	for _, token := range again {
 		if token.ID == first.ID && !token.ExpiresAt.Equal(originalExpiration) {
@@ -118,9 +118,9 @@ func checkTokenAdministrationStoreContract(t *testing.T, factory func(*testing.T
 }
 
 func checkTokenDeletion(t *testing.T, store app.TokenStore, ctx context.Context, first app.TokenRecord, second app.TokenRecord) {
-	assert.NoError(t, store.DeleteManagedToken(ctx, first.ID))
-	assert.NoError(t, store.DeleteManagedToken(ctx, "unknown"))
-	records, err := store.ListManagedTokens(ctx)
+	assert.NoError(t, store.Delete(ctx, first.ID))
+	assert.NoError(t, store.Delete(ctx, "unknown"))
+	records, err := store.FindAll(ctx)
 	if err != nil || len(records) != 1 || records[0].ID != second.ID {
 		t.Fatalf("records=%+v err=%v", records, err)
 	}

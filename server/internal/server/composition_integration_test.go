@@ -15,9 +15,10 @@ import (
 
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/server"
 	"github.com/bensuskins/family-hub/internal/testutil"
@@ -27,9 +28,9 @@ import (
 func TestCompositionSharesClockAcrossHTTPAndWorkers(t *testing.T) {
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "composition-clock", Email: "clock@example.com", Name: "Clock", Role: models.RoleMember})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "composition-clock", Email: "clock@example.com", Name: "Clock", Role: userapp.RoleMember})
 	assert.NoError(t, err)
-	_, err = repository.NewAPITokenRepository(database).Create(ctx, models.APIToken{Name: "test", TokenHash: repository.HashToken("composition-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID})
+	_, err = repository.NewAPITokenRepository(database).Create(ctx, identityapp.TokenRecord{Name: "test", TokenHash: repository.HashToken("composition-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
 	assert.NoError(t, err)
 	due := time.Date(2001, time.March, 15, 12, 0, 0, 0, time.UTC)
 	chore, err := repository.NewChoreRepository(database).Create(ctx, choreapp.Chore{Name: "Future chore", CreatedByUserID: user.ID, DueDate: &due})
@@ -81,9 +82,9 @@ func TestComposedShutdownCancelsWorkerAndCalendarRefresh(t *testing.T) {
 	t.Cleanup(cancel)
 	database := testutil.NewTestDatabase(t)
 	ctx := context.Background()
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "composition-shutdown", Email: "shutdown@example.com", Name: "Shutdown", Role: models.RoleMember})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "composition-shutdown", Email: "shutdown@example.com", Name: "Shutdown", Role: userapp.RoleMember})
 	assert.NoError(t, err)
-	_, err = repository.NewAPITokenRepository(database).Create(ctx, models.APIToken{Name: "test", TokenHash: repository.HashToken("shutdown-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID})
+	_, err = repository.NewAPITokenRepository(database).Create(ctx, identityapp.TokenRecord{Name: "test", TokenHash: repository.HashToken("shutdown-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID})
 	assert.NoError(t, err)
 	subscriptions := repository.NewICalSubscriptionRepository(database)
 	assert.NoError(t, subscriptions.Create(ctx, calendarapp.Subscription{ID: "calendar", Name: "Calendar", URL: "https://8.8.8.8/calendar.ics"}))

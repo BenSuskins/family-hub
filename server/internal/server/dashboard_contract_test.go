@@ -12,7 +12,6 @@ import (
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
 	"github.com/bensuskins/family-hub/internal/config"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -41,9 +40,8 @@ func TestOpenAPIDashboardRoutesContract(t *testing.T) {
 		assert.NoError(t, meals.Upsert(ctx, mealapp.Meal{Date: day, MealType: mealapp.Dinner, Name: name, Notes: "Warm", CreatedByUserID: user.ID}))
 	}
 	tomorrow := anchor.AddDate(0, 0, 1).Format("2006-01-02")
-	schedule, err := json.Marshal(models.BinSchedule{Enabled: true, Collections: []models.BinCollection{{Date: tomorrow, Type: "food_caddy", Name: "Food caddy"}, {Date: "1900-01-01", Type: "grey", Name: "Waste"}}})
-	assert.NoError(t, err)
-	assert.NoError(t, repository.NewSettingsRepository(fixture.database).Set(ctx, "bin_schedule", string(schedule)))
+	schedule := `{"enabled":true,"collections":[{"date":"` + tomorrow + `","type":"food_caddy","name":"Food caddy"},{"date":"1900-01-01","type":"grey","name":"Waste"}]}`
+	assert.NoError(t, repository.NewSettingsRepository(fixture.database).Set(ctx, "bin_schedule", schedule))
 	for _, route := range routes {
 		t.Run(route.path+" populated", func(t *testing.T) { checkOpenAPIDashboardRoutesContract2(t, fixture, chore, tomorrow, route) })
 	}

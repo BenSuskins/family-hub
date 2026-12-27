@@ -9,7 +9,7 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/categories"
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -91,7 +91,7 @@ func checkCategoryStoreContract(t *testing.T, name string) {
 		store = &categoryStoreFake{items: make(map[string]app.Category)}
 	} else {
 		database := testutil.NewTestDatabase(t)
-		user, err := repository.NewUserRepository(database).Create(context.Background(), models.User{OIDCSubject: "category-contract", Email: "category@example.com", Name: "Category", Role: models.RoleAdmin})
+		user, err := repository.NewUserRepository(database).Create(context.Background(), userapp.User{OIDCSubject: "category-contract", Email: "category@example.com", Name: "Category", Role: userapp.RoleAdmin})
 		assert.NoError(t, err)
 		userID = user.ID
 		store = repository.NewCategoryRepository(database)

@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -21,12 +22,12 @@ func TestDisplayPairingRoutesEnforceScopeAndRevocation(t *testing.T) {
 	ctx := context.Background()
 	users := repository.NewUserRepository(database)
 	tokens := repository.NewAPITokenRepository(database)
-	admin, err := users.Create(ctx, models.User{OIDCSubject: "pair-route-admin", Email: "pair-route@example.com", Name: "Admin", Role: models.RoleAdmin})
+	admin, err := users.Create(ctx, userapp.User{OIDCSubject: "pair-route-admin", Email: "pair-route@example.com", Name: "Admin", Role: userapp.RoleAdmin})
 	assert.NoError(t, err)
-	assert.Must(tokens.Create(ctx, models.APIToken{Name: "Web App", TokenHash: repository.HashToken("admin-token"), Scope: models.TokenScopeAPI, CreatedByUserID: admin.ID}))(t)
-	member, err := users.Create(ctx, models.User{OIDCSubject: "pair-route-member", Email: "pair-member@example.com", Name: "Member", Role: models.RoleMember})
+	assert.Must(tokens.Create(ctx, identityapp.TokenRecord{Name: "Web App", TokenHash: repository.HashToken("admin-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: admin.ID}))(t)
+	member, err := users.Create(ctx, userapp.User{OIDCSubject: "pair-route-member", Email: "pair-member@example.com", Name: "Member", Role: userapp.RoleMember})
 	assert.NoError(t, err)
-	assert.Must(tokens.Create(ctx, models.APIToken{Name: "Web App", TokenHash: repository.HashToken("member-token"), Scope: models.TokenScopeAPI, CreatedByUserID: member.ID}))(t)
+	assert.Must(tokens.Create(ctx, identityapp.TokenRecord{Name: "Web App", TokenHash: repository.HashToken("member-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: member.ID}))(t)
 	application := New(database, config.Config{}, nil)
 	for _, test := range []struct {
 		method string
@@ -126,12 +127,12 @@ func enabledSections(t *testing.T, response *httptest.ResponseRecorder) []string
 func TestScratchpadRoutesPersistSharedStrokesAndRejectInvalidColors(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(context.Background(), models.User{OIDCSubject: "scratchpad-route", Email: "scratchpad-route@example.com", Name: "Member", Role: models.RoleMember})
+	user, err := users.Create(context.Background(), userapp.User{OIDCSubject: "scratchpad-route", Email: "scratchpad-route@example.com", Name: "Member", Role: userapp.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tokens := repository.NewAPITokenRepository(database)
-	if _, err := tokens.Create(context.Background(), models.APIToken{Name: "Web App", TokenHash: repository.HashToken("scratch-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
+	if _, err := tokens.Create(context.Background(), identityapp.TokenRecord{Name: "Web App", TokenHash: repository.HashToken("scratch-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
 		t.Fatal(err)
 	}
 	application := New(database, config.Config{}, nil)

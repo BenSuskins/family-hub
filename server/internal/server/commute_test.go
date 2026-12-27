@@ -6,8 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/config"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -16,15 +17,15 @@ import (
 func TestCommuteRouteRequiresBearerToken(t *testing.T) {
 	database := testutil.NewTestDatabase(t)
 	users := repository.NewUserRepository(database)
-	user, err := users.Create(context.Background(), models.User{
-		OIDCSubject: "commuter", Email: "commuter@example.com", Name: "Commuter", Role: models.RoleMember,
+	user, err := users.Create(context.Background(), userapp.User{
+		OIDCSubject: "commuter", Email: "commuter@example.com", Name: "Commuter", Role: userapp.RoleMember,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tokens := repository.NewAPITokenRepository(database)
-	_, err = tokens.Create(context.Background(), models.APIToken{
-		Name: "commute-test", TokenHash: repository.HashToken("valid-test-token"), Scope: models.TokenScopeAPI, CreatedByUserID: user.ID,
+	_, err = tokens.Create(context.Background(), identityapp.TokenRecord{
+		Name: "commute-test", TokenHash: repository.HashToken("valid-test-token"), Scope: identityapp.TokenScopeAPI, CreatedByUserID: user.ID,
 	})
 	if err != nil {
 		t.Fatal(err)

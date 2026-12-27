@@ -6,20 +6,20 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
-func createTestUserNamed(t *testing.T, repo *repository.SQLiteUserRepository, name string) models.User {
+func createTestUserNamed(t *testing.T, repo *repository.SQLiteUserRepository, name string) userapp.User {
 	t.Helper()
-	user, err := repo.Create(context.Background(), models.User{
+	user, err := repo.Create(context.Background(), userapp.User{
 		OIDCSubject: "sub-" + name,
 		Email:       name + "@example.com",
 		Name:        name,
-		Role:        models.RoleMember,
+		Role:        userapp.RoleMember,
 	})
 	if err != nil {
 		t.Fatalf("creating test user %s: %v", name, err)

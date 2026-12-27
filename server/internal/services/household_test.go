@@ -13,7 +13,7 @@ import (
 
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 	weatherapp "github.com/bensuskins/family-hub/internal/application/weather"
-	"github.com/bensuskins/family-hub/internal/models"
+	householddomain "github.com/bensuskins/family-hub/internal/domain/household"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
 
@@ -34,7 +34,7 @@ func TestWeatherForecastAdviceAndExpiry(t *testing.T) {
 	now := time.Unix(1792324800, 0)
 	provider := weatherapp.New(NewOpenMeteo(server.Client(), server.URL, func() time.Time { return now }), func() time.Time { return now })
 	latitude, longitude := 51.8, 0.7
-	home := models.HomeInfo{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}
+	home := householddomain.Home{Latitude: &latitude, Longitude: &longitude, Timezone: "Europe/London"}
 	forecast, err := provider.Forecast(context.Background(), weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
 	if err != nil {
 		t.Fatal(err)

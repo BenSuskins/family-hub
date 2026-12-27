@@ -2,8 +2,6 @@ package services
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -11,28 +9,21 @@ import (
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 )
 
 type calendarLocation struct{ settings repository.SettingsRepository }
 
 func (adapter calendarLocation) Location(ctx context.Context) (*time.Location, error) {
-	value, err := adapter.settings.Get(ctx, "home_info")
-	if errors.Is(err, sql.ErrNoRows) {
-		return time.UTC, nil
+	name, err := homeTimezone(ctx, adapter.settings)
+	if errors.Is(err, errHomeRecord) {
+		return nil, fmt.Errorf("%w: %w", calendarapp.ErrViewLocationDecode, err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	var home models.HomeInfo
-	if err := json.Unmarshal([]byte(value), &home); err != nil {
-		return nil, fmt.Errorf("%w: %w", calendarapp.ErrViewLocationDecode, err)
-	}
-	if home.Timezone == "" {
-		return time.UTC, nil
-	}
-	return time.LoadLocation(home.Timezone)
+	// LoadLocation reads an empty name as UTC.
+	return time.LoadLocation(name)
 }
 
 type calendarChores struct{ service *choreapp.ChoreService }

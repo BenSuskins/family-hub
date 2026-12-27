@@ -4,12 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/cleanup"
 
-	"github.com/bensuskins/family-hub/internal/models"
+	app "github.com/bensuskins/family-hub/internal/application/recipes"
 	"github.com/google/uuid"
 )
 
@@ -21,53 +22,51 @@ func NewRecipeRepository(database *sql.DB) *SQLiteRecipeRepository {
 	return &SQLiteRecipeRepository{database: database}
 }
 
-func (repository *SQLiteRecipeRepository) findByID(ctx context.Context, identifier string) (models.Recipe, error) {
-	var recipe models.Recipe
-	var ingredientsJSON string
-	var stepsJSON string
-	var mealTypeRaw *string
-	var hasImageInt int
+// ingredientRecord is the stored form of an ingredient group.
+type ingredientRecord struct {
+	Name  string   `json:"name"`
+	Items []string `json:"items"`
+}
+
+const (
+	recipeHasImage     = "image_data != ''"
+	recipeTimesPlanned = "(SELECT COUNT(*) FROM meal_plans WHERE meal_plans.recipe_id = recipes.id)"
+)
+
+func (repository *SQLiteRecipeRepository) FindByID(ctx context.Context, identifier string) (app.SavedRecipe, error) {
+	var recipe app.SavedRecipe
+	var ingredients, steps string
 	err := repository.database.QueryRowContext(ctx,
 		`SELECT id, title, ingredients, instructions, steps, servings, prep_time, cook_time,
-			source_url, category_id, meal_type,
-			CASE WHEN image_data != '' THEN 1 ELSE 0 END,
-			(SELECT COUNT(*) FROM meal_plans WHERE meal_plans.recipe_id = recipes.id),
+			source_url, category_id, meal_type, `+recipeHasImage+`, `+recipeTimesPlanned+`,
 			created_by_user_id, created_at, updated_at
 		FROM recipes WHERE id = ?`, identifier,
 	).Scan(
-		&recipe.ID, &recipe.Title, &ingredientsJSON, &recipe.Instructions, &stepsJSON,
+		&recipe.ID, &recipe.Title, &ingredients, &recipe.Instructions, &steps,
 		&recipe.Servings, &recipe.PrepTime, &recipe.CookTime,
-		&recipe.SourceURL, &recipe.CategoryID, &mealTypeRaw, &hasImageInt, &recipe.TimesPlanned,
+		&recipe.SourceURL, &recipe.CategoryID, &recipe.MealType, &recipe.HasImage, &recipe.TimesPlanned,
 		&recipe.CreatedByUserID, &recipe.CreatedAt, &recipe.UpdatedAt,
 	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return app.SavedRecipe{}, app.ErrNotFound
+	}
 	if err != nil {
-		return models.Recipe{}, fmt.Errorf("finding recipe by id: %w", err)
+		return app.SavedRecipe{}, fmt.Errorf("finding recipe by id: %w", err)
 	}
-	if err := json.Unmarshal([]byte(ingredientsJSON), &recipe.Ingredients); err != nil {
-		return models.Recipe{}, fmt.Errorf("unmarshalling ingredients: %w", err)
+	if recipe.Ingredients, err = decodeIngredients(ingredients); err != nil {
+		return app.SavedRecipe{}, err
 	}
-	for i := range recipe.Ingredients {
-		if recipe.Ingredients[i].Items == nil {
-			recipe.Ingredients[i].Items = []string{}
-		}
+	if err := json.Unmarshal([]byte(steps), &recipe.Steps); err != nil {
+		return app.SavedRecipe{}, fmt.Errorf("unmarshalling steps: %w", err)
 	}
-	if err := json.Unmarshal([]byte(stepsJSON), &recipe.Steps); err != nil {
-		return models.Recipe{}, fmt.Errorf("unmarshalling steps: %w", err)
-	}
-	if mealTypeRaw != nil {
-		mt := models.RecipeMealType(*mealTypeRaw)
-		recipe.MealType = &mt
-	}
-	recipe.HasImage = hasImageInt != 0
 	return recipe, nil
 }
 
-func (repository *SQLiteRecipeRepository) findAll(ctx context.Context) ([]models.Recipe, error) {
+// FindAll leaves out instructions and steps, which only the recipe's own screen needs.
+func (repository *SQLiteRecipeRepository) FindAll(ctx context.Context) ([]app.SavedRecipe, error) {
 	rows, err := repository.database.QueryContext(ctx,
 		`SELECT id, title, ingredients, servings, prep_time, cook_time,
-			source_url, category_id, meal_type,
-			CASE WHEN image_data != '' THEN 1 ELSE 0 END,
-			(SELECT COUNT(*) FROM meal_plans WHERE meal_plans.recipe_id = recipes.id),
+			source_url, category_id, meal_type, `+recipeHasImage+`, `+recipeTimesPlanned+`,
 			created_by_user_id, created_at, updated_at
 		FROM recipes ORDER BY title ASC`,
 	)
@@ -76,39 +75,27 @@ func (repository *SQLiteRecipeRepository) findAll(ctx context.Context) ([]models
 	}
 	defer cleanup.Close(rows)
 
-	var recipes []models.Recipe
+	var recipes []app.SavedRecipe
 	for rows.Next() {
-		var recipe models.Recipe
-		var ingredientsJSON string
-		var mealTypeRaw *string
-		var hasImageInt int
+		var recipe app.SavedRecipe
+		var ingredients string
 		if err := rows.Scan(
-			&recipe.ID, &recipe.Title, &ingredientsJSON,
+			&recipe.ID, &recipe.Title, &ingredients,
 			&recipe.Servings, &recipe.PrepTime, &recipe.CookTime,
-			&recipe.SourceURL, &recipe.CategoryID, &mealTypeRaw, &hasImageInt, &recipe.TimesPlanned,
+			&recipe.SourceURL, &recipe.CategoryID, &recipe.MealType, &recipe.HasImage, &recipe.TimesPlanned,
 			&recipe.CreatedByUserID, &recipe.CreatedAt, &recipe.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scanning recipe: %w", err)
 		}
-		if err := json.Unmarshal([]byte(ingredientsJSON), &recipe.Ingredients); err != nil {
-			return nil, fmt.Errorf("unmarshalling ingredients: %w", err)
+		if recipe.Ingredients, err = decodeIngredients(ingredients); err != nil {
+			return nil, err
 		}
-		for i := range recipe.Ingredients {
-			if recipe.Ingredients[i].Items == nil {
-				recipe.Ingredients[i].Items = []string{}
-			}
-		}
-		if mealTypeRaw != nil {
-			mt := models.RecipeMealType(*mealTypeRaw)
-			recipe.MealType = &mt
-		}
-		recipe.HasImage = hasImageInt != 0
 		recipes = append(recipes, recipe)
 	}
 	return recipes, rows.Err()
 }
 
-func (repository *SQLiteRecipeRepository) create(ctx context.Context, recipe models.Recipe) (models.Recipe, error) {
+func (repository *SQLiteRecipeRepository) Create(ctx context.Context, recipe app.SavedRecipe) (app.SavedRecipe, error) {
 	if recipe.ID == "" {
 		recipe.ID = uuid.New().String()
 	}
@@ -116,41 +103,40 @@ func (repository *SQLiteRecipeRepository) create(ctx context.Context, recipe mod
 	recipe.CreatedAt = now
 	recipe.UpdatedAt = now
 
-	ingredientsJSON, stepsJSON, mealTypeStr, err := marshalRecipeFields(recipe)
+	ingredients, steps, err := encodeRecipe(recipe)
 	if err != nil {
-		return models.Recipe{}, err
+		return app.SavedRecipe{}, err
 	}
-
 	_, err = repository.database.ExecContext(ctx,
 		`INSERT INTO recipes (id, title, ingredients, instructions, steps, servings, prep_time, cook_time,
 			source_url, category_id, meal_type, created_by_user_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		recipe.ID, recipe.Title, ingredientsJSON, recipe.Instructions, stepsJSON,
+		recipe.ID, recipe.Title, ingredients, recipe.Instructions, steps,
 		recipe.Servings, recipe.PrepTime, recipe.CookTime,
-		recipe.SourceURL, recipe.CategoryID, mealTypeStr,
+		recipe.SourceURL, recipe.CategoryID, recipe.MealType,
 		recipe.CreatedByUserID, recipe.CreatedAt, recipe.UpdatedAt,
 	)
 	if err != nil {
-		return models.Recipe{}, fmt.Errorf("creating recipe: %w", err)
+		return app.SavedRecipe{}, fmt.Errorf("creating recipe: %w", err)
 	}
-	return recipe, nil
+	if recipe.Ingredients != nil {
+		recipe.Ingredients, err = decodeIngredients(ingredients)
+	}
+	return recipe, err
 }
 
-func (repository *SQLiteRecipeRepository) update(ctx context.Context, recipe models.Recipe) error {
-	recipe.UpdatedAt = time.Now()
-
-	ingredientsJSON, stepsJSON, mealTypeStr, err := marshalRecipeFields(recipe)
+func (repository *SQLiteRecipeRepository) Update(ctx context.Context, recipe app.SavedRecipe) error {
+	ingredients, steps, err := encodeRecipe(recipe)
 	if err != nil {
 		return err
 	}
-
 	_, err = repository.database.ExecContext(ctx,
 		`UPDATE recipes SET title = ?, ingredients = ?, steps = ?, servings = ?,
 			prep_time = ?, cook_time = ?, source_url = ?, category_id = ?, meal_type = ?, updated_at = ?
 		WHERE id = ?`,
-		recipe.Title, ingredientsJSON, stepsJSON, recipe.Servings,
+		recipe.Title, ingredients, steps, recipe.Servings,
 		recipe.PrepTime, recipe.CookTime, recipe.SourceURL, recipe.CategoryID,
-		mealTypeStr, recipe.UpdatedAt, recipe.ID,
+		recipe.MealType, time.Now(), recipe.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("updating recipe: %w", err)
@@ -158,7 +144,7 @@ func (repository *SQLiteRecipeRepository) update(ctx context.Context, recipe mod
 	return nil
 }
 
-func (repository *SQLiteRecipeRepository) delete(ctx context.Context, id string) error {
+func (repository *SQLiteRecipeRepository) Delete(ctx context.Context, id string) error {
 	_, err := repository.database.ExecContext(ctx, "DELETE FROM recipes WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("deleting recipe: %w", err)
@@ -199,34 +185,39 @@ func (repository *SQLiteRecipeRepository) ClearImage(ctx context.Context, id str
 	return nil
 }
 
-func marshalRecipeFields(recipe models.Recipe) (ingredientsJSON string, stepsJSON string, mealTypeStr *string, err error) {
-	ingredients := recipe.Ingredients
-	if ingredients == nil {
-		ingredients = []models.IngredientGroup{}
+func decodeIngredients(value string) ([]app.IngredientGroup, error) {
+	var records []ingredientRecord
+	if err := json.Unmarshal([]byte(value), &records); err != nil {
+		return nil, fmt.Errorf("unmarshalling ingredients: %w", err)
 	}
-	for i := range ingredients {
-		if ingredients[i].Items == nil {
-			ingredients[i].Items = []string{}
+	if records == nil {
+		return nil, nil
+	}
+	groups := make([]app.IngredientGroup, len(records))
+	for index, record := range records {
+		groups[index] = app.IngredientGroup(record)
+		if record.Items == nil {
+			groups[index].Items = []string{}
 		}
 	}
-	steps := recipe.Steps
-	if steps == nil {
-		steps = []string{}
-	}
+	return groups, nil
+}
 
-	ingredientsBytes, err := json.Marshal(ingredients)
+func encodeRecipe(recipe app.SavedRecipe) (ingredients, steps string, err error) {
+	records := make([]ingredientRecord, len(recipe.Ingredients))
+	for index, group := range recipe.Ingredients {
+		records[index] = ingredientRecord(group)
+		if group.Items == nil {
+			records[index].Items = []string{}
+		}
+	}
+	encodedIngredients, err := json.Marshal(records)
 	if err != nil {
-		return "", "", nil, fmt.Errorf("marshalling ingredients: %w", err)
+		return "", "", fmt.Errorf("marshalling ingredients: %w", err)
 	}
-	stepsBytes, err := json.Marshal(steps)
+	encodedSteps, err := json.Marshal(append([]string{}, recipe.Steps...))
 	if err != nil {
-		return "", "", nil, fmt.Errorf("marshalling steps: %w", err)
+		return "", "", fmt.Errorf("marshalling steps: %w", err)
 	}
-
-	if recipe.MealType != nil {
-		s := string(*recipe.MealType)
-		mealTypeStr = &s
-	}
-
-	return string(ingredientsBytes), string(stepsBytes), mealTypeStr, nil
+	return string(encodedIngredients), string(encodedSteps), nil
 }

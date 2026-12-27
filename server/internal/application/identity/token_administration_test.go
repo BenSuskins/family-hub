@@ -14,7 +14,7 @@ type administrationStoreFake struct {
 	createError error
 }
 
-func (store *administrationStoreFake) CreateManagedToken(_ context.Context, record app.TokenRecord) (app.TokenRecord, error) {
+func (store *administrationStoreFake) Create(_ context.Context, record app.TokenRecord) (app.TokenRecord, error) {
 	if store.createError != nil {
 		return app.TokenRecord{}, store.createError
 	}
@@ -23,11 +23,11 @@ func (store *administrationStoreFake) CreateManagedToken(_ context.Context, reco
 	return record, nil
 }
 
-func (store *administrationStoreFake) ListManagedTokens(context.Context) ([]app.TokenRecord, error) {
+func (store *administrationStoreFake) FindAll(context.Context) ([]app.TokenRecord, error) {
 	return store.records, nil
 }
 
-func (store *administrationStoreFake) DeleteManagedToken(_ context.Context, id string) error {
+func (store *administrationStoreFake) Delete(_ context.Context, id string) error {
 	for index, record := range store.records {
 		if record.ID == id {
 			store.records = append(store.records[:index], store.records[index+1:]...)

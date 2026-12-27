@@ -7,7 +7,7 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/displays"
-	"github.com/bensuskins/family-hub/internal/models"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -73,7 +73,7 @@ func TestDisplaySettingsStoreContract(t *testing.T) {
 		"sqlite": func(t *testing.T) app.SettingsStore {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "display-settings", Email: "display-settings@example.com", Name: "Admin", Role: models.RoleAdmin})
+			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "display-settings", Email: "display-settings@example.com", Name: "Admin", Role: userapp.RoleAdmin})
 			assert.NoError(t, err)
 			store := repository.NewDisplayPairingRepository(database)
 			assert.NoError(t, store.CreateChallenge(ctx, "display", "hash", time.Now().Add(5*time.Minute)))

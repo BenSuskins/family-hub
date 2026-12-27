@@ -33,9 +33,9 @@ type Users interface {
 	CreateIdentityUser(context.Context, User) (User, error)
 }
 type Tokens interface {
-	FindClientTokens(context.Context, string, string) ([]TokenRecord, error)
+	FindByUserIDAndName(context.Context, string, string) ([]TokenRecord, error)
 	Delete(context.Context, string) error
-	CreateManagedToken(context.Context, TokenRecord) (TokenRecord, error)
+	Create(context.Context, TokenRecord) (TokenRecord, error)
 }
 type Result struct {
 	Token string
@@ -79,7 +79,7 @@ func (service *Service) Exchange(ctx context.Context, oidcToken, client string) 
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrGenerateToken, err)
 	}
-	if _, err := service.tokens.CreateManagedToken(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: tokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
+	if _, err := service.tokens.Create(ctx, TokenRecord{Name: name, TokenHash: service.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}
 	return Result{Token: secret, User: user}, nil
@@ -104,7 +104,7 @@ func (service *Service) register(ctx context.Context, info UserInfo) (User, erro
 }
 
 func (service *Service) revokeTokens(ctx context.Context, userID, name string) error {
-	existing, err := service.tokens.FindClientTokens(ctx, userID, name)
+	existing, err := service.tokens.FindByUserIDAndName(ctx, userID, name)
 	if err != nil {
 		return err
 	}

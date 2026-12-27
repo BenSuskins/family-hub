@@ -12,8 +12,8 @@ import (
 	inventorydomain "github.com/bensuskins/family-hub/internal/domain/inventory"
 
 	app "github.com/bensuskins/family-hub/internal/application/shopping"
+	userapp "github.com/bensuskins/family-hub/internal/application/users"
 	domain "github.com/bensuskins/family-hub/internal/domain/shopping"
-	"github.com/bensuskins/family-hub/internal/models"
 	"github.com/bensuskins/family-hub/internal/repository"
 	"github.com/bensuskins/family-hub/internal/testutil"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
@@ -328,7 +328,7 @@ func TestShoppingRestockContract(t *testing.T) {
 		"sqlite": func(t *testing.T) shoppingFixture {
 			database := testutil.NewTestDatabase(t)
 			ctx := context.Background()
-			user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "shop-contract", Email: "shop@example.com", Name: "Member", Role: models.RoleMember})
+			user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "shop-contract", Email: "shop@example.com", Name: "Member", Role: userapp.RoleMember})
 			assert.NoError(t, err)
 			inventory := repository.NewInventoryRepository(database)
 			area, err := inventory.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})
@@ -477,7 +477,7 @@ func transactionFixtureFor(t *testing.T, backend string) transactionFixture {
 	}
 	ctx := context.Background()
 	database := testutil.NewTestDatabase(t)
-	user, err := repository.NewUserRepository(database).Create(ctx, models.User{OIDCSubject: "tx-contract", Email: "tx@example.com", Name: "Member", Role: models.RoleMember})
+	user, err := repository.NewUserRepository(database).Create(ctx, userapp.User{OIDCSubject: "tx-contract", Email: "tx@example.com", Name: "Member", Role: userapp.RoleMember})
 	assert.NoError(t, err)
 	inventory := repository.NewInventoryRepository(database)
 	area, err := inventory.CreateArea(ctx, inventorydomain.Area{Name: "Pantry", CreatedByUserID: user.ID})

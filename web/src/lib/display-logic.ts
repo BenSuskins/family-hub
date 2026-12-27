@@ -6,7 +6,7 @@ export type MealWindow = {
   nextMeal: MealType;
 };
 
-export type DisplayCardContext = {
+type DisplayCardContext = {
   hour: number;
   departureSoon: boolean;
   hasDeparture: boolean;
@@ -86,12 +86,6 @@ export function rollingDateKeys(startDate: string, dayCount: number) {
 export function mondayKey(dateKey: string) {
   const weekday = new Date(`${dateKey}T12:00:00Z`).getUTCDay();
   return addDaysKey(dateKey, -((weekday + 6) % 7));
-}
-
-export function previousDayKey(key: string) {
-  const [year, month, day] = key.split("-").map(Number);
-  const previous = new Date(Date.UTC(year, month - 1, day - 1));
-  return `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, "0")}-${String(previous.getUTCDate()).padStart(2, "0")}`;
 }
 
 export function mealWindowAt(date: Date, timezone: string): MealWindow {

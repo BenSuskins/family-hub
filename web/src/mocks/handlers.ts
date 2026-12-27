@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import fixture from "../../mocks/display.json";
 import { eventOverlapsDays } from "@/features/display/model/calendar-events";
+import { addDaysKey, dayKeyAt } from "@/lib/display-logic";
 
 type Fixture = typeof fixture;
 type MockState = {
@@ -40,23 +41,8 @@ function mockNow() {
   return now;
 }
 
-function dateKey(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/London",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const value = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "00";
-  return `${value("year")}-${value("month")}-${value("day")}`;
-}
-
 function dateAtOffset(offset: number) {
-  const [year, month, day] = dateKey(mockNow()).split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + offset))
-    .toISOString()
-    .slice(0, 10);
+  return addDaysKey(dayKeyAt(mockNow(), "Europe/London"), offset);
 }
 
 function timeOnDay(offset: number, hours: number, minutes: number) {

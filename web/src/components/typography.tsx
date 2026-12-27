@@ -1,57 +1,54 @@
 import { createElement, type ElementType, type HTMLAttributes } from "react";
 
-export const typographyVariants = [
-  "pageTitle",
-  "date",
-  "greeting",
-  "clock",
-  "cardTitle",
-  "cardHint",
-  "departureTime",
-  "departureTitle",
-  "subtitle",
-  "mealTitle",
-  "compactMealTitle",
-  "mealMetadata",
-  "body",
-  "caption",
-  "dialogTitle",
-  "dialogLabel",
-  "detailTitle",
-  "detailBody",
-  "shoppingItem",
-  "mealChoice",
-  "mealChoiceStatus",
-  "mealPlanValue",
-  "mealPlanLabel",
-  "mealChoiceHint",
-  "customMealChoice",
-  "inventoryItem",
-  "inventoryQuantity",
-  "inventoryUnit",
-  "areaHeading",
-  "weatherHour",
-  "weatherTemperature",
-  "forecastLabel",
-  "forecastTemperature",
-  "forecastRain",
-  "calendarWeekday",
-  "calendarDate",
-  "calendarHour",
-  "calendarMonth",
-  "calendarYearDay",
-  "calendarYearEvent",
-  "calendarEvent",
-  "calendarEventTime",
-  "displayEventTitle",
-  "displayEventTime",
-  "displayEventDate",
-  "displayEventMeta",
-] as const;
+type TypographyVariant =
+  | "pageTitle"
+  | "date"
+  | "greeting"
+  | "clock"
+  | "cardTitle"
+  | "cardHint"
+  | "departureTime"
+  | "departureTitle"
+  | "subtitle"
+  | "mealTitle"
+  | "compactMealTitle"
+  | "mealMetadata"
+  | "body"
+  | "caption"
+  | "dialogTitle"
+  | "dialogLabel"
+  | "detailTitle"
+  | "detailBody"
+  | "shoppingItem"
+  | "mealChoice"
+  | "mealChoiceStatus"
+  | "mealPlanValue"
+  | "mealPlanLabel"
+  | "mealChoiceHint"
+  | "customMealChoice"
+  | "inventoryItem"
+  | "inventoryQuantity"
+  | "inventoryUnit"
+  | "areaHeading"
+  | "weatherHour"
+  | "weatherTemperature"
+  | "forecastLabel"
+  | "forecastTemperature"
+  | "forecastRain"
+  | "calendarWeekday"
+  | "calendarDate"
+  | "calendarHour"
+  | "calendarMonth"
+  | "calendarYearDay"
+  | "calendarYearEvent"
+  | "calendarEvent"
+  | "calendarEventTime"
+  | "displayEventTitle"
+  | "displayEventTime"
+  | "displayEventDate"
+  | "displayEventMeta";
 
-export type TypographyVariant = (typeof typographyVariants)[number];
-
-export type TypographyProps = HTMLAttributes<HTMLElement> & {
+type TypographyProps = HTMLAttributes<HTMLElement> & {
   as?: ElementType;
   variant: TypographyVariant;
 };

@@ -1,27 +1,8 @@
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
-import { Window } from "happy-dom";
+import { test } from "node:test";
+import { act, fireEvent, render, screen } from "@/test/browser";
 import { CalendarApp } from "@/features/display/apps/calendar-app";
 import type { DisplayEvent } from "@/features/display/model/display-types";
-
-const browser = new Window({ url: "http://localhost:3000" });
-Object.assign(globalThis, {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
-  Element: browser.Element,
-  IS_REACT_ACT_ENVIRONMENT: true,
-});
-
-const { act, cleanup, fireEvent, render, screen } =
-  await import("@testing-library/react");
-const originalFetch = globalThis.fetch;
-
-afterEach(() => {
-  cleanup();
-  globalThis.fetch = originalFetch;
-});
 
 const christmas = new Date("2026-12-25T10:00:00Z");
 const thisWeek = "2026-12-21";

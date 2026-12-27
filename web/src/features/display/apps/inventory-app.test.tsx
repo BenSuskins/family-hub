@@ -1,27 +1,8 @@
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
-import { Window } from "happy-dom";
+import { test } from "node:test";
+import { fireEvent, render, screen, waitFor } from "@/test/browser";
 import { InventoryApp } from "@/features/display/apps/inventory-app";
 import type { DisplayInventoryArea } from "@/features/display/model/display-types";
-
-const browser = new Window({ url: "http://localhost:3000" });
-Object.assign(globalThis, {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
-  Element: browser.Element,
-  IS_REACT_ACT_ENVIRONMENT: true,
-});
-
-const { cleanup, fireEvent, render, screen, waitFor } =
-  await import("@testing-library/react");
-const originalFetch = globalThis.fetch;
-
-afterEach(() => {
-  cleanup();
-  globalThis.fetch = originalFetch;
-});
 
 function fixture(): DisplayInventoryArea[] {
   return [

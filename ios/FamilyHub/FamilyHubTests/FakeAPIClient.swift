@@ -9,6 +9,10 @@ final class FakeAPIClient: APIClientProtocol {
     var goalRequests: [GoalRequest] = []
     var goalProgressRequests: [GoalProgressRequest] = []
     var goalPreferences = GoalPreferences()
+    var upkeepBook = UpkeepBook()
+    var upkeepError: Error?
+    var upkeepChangeError: Error?
+    var upkeepCompletions: [UpkeepCompletion] = []
     var billBook = BillBook()
     var billsError: Error?
     var billChangeError: Error?
@@ -371,4 +375,34 @@ extension FakeAPIClient {
     func savePay(userID: String, _ request: PayRequest) async throws { payRequests[userID] = request }
     func removeBillPerson(userID: String) async throws {}
     func saveBillSplit(_ request: BillSplitRequest) async throws {}
+
+    func fetchUpkeep() async throws -> UpkeepBook {
+        if let upkeepError { throw upkeepError }
+        return upkeepBook
+    }
+    func createUpkeepJob(_ request: UpkeepJobRequest) async throws -> UpkeepJob {
+        if let upkeepChangeError { throw upkeepChangeError }
+        let job = UpkeepJob(id: "new-job", request)
+        upkeepBook = UpkeepBook(jobs: upkeepBook.jobs + [job], history: upkeepBook.history)
+        return job
+    }
+    func updateUpkeepJob(id: String, _ request: UpkeepJobRequest) async throws -> UpkeepJob {
+        if let upkeepChangeError { throw upkeepChangeError }
+        return UpkeepJob(id: id, request)
+    }
+    func deleteUpkeepJob(id: String) async throws {
+        if let upkeepChangeError { throw upkeepChangeError }
+        upkeepBook = UpkeepBook(jobs: upkeepBook.jobs.filter { $0.id != id }, history: upkeepBook.history)
+    }
+    func completeUpkeepJob(id: String, _ completion: UpkeepCompletion) async throws {
+        if let upkeepChangeError { throw upkeepChangeError }
+        upkeepCompletions.append(completion)
+        let entry = UpkeepEntry(id: completion.id, jobID: id, name: "Done", doneOn: completion.doneOn, costPence: completion.costPence)
+        upkeepBook = UpkeepBook(jobs: upkeepBook.jobs, history: [entry] + upkeepBook.history)
+    }
+    func undoUpkeepCompletion(id: String) async throws {
+        if let upkeepChangeError { throw upkeepChangeError }
+        upkeepBook = UpkeepBook(jobs: upkeepBook.jobs, history: upkeepBook.history.filter { $0.id != id })
+    }
+    func updateUpkeepReminders(_ reminders: UpkeepReminders) async throws {}
 }

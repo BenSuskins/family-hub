@@ -11,6 +11,7 @@ struct NotificationSettingsView: View {
     @State private var goals: AutoSavedSetting<GoalPreferences>
     @State private var chores: AutoSavedSetting<ChoreReminders>
     @State private var bins: AutoSavedSetting<BinScheduleSettings>
+    @State private var upkeep: AutoSavedSetting<UpkeepReminders>
     @State private var isDeviceReady = false
     @State private var isChangingDevice = false
     @State private var actionError: APIError?
@@ -39,6 +40,13 @@ struct NotificationSettingsView: View {
             fetch: { try await apiClient.fetchBinSchedule() },
             store: { try await apiClient.updateBinReminders(enabled: $0.enabled) }
         ))
+        _upkeep = State(initialValue: AutoSavedSetting(
+            fetch: { try await apiClient.fetchUpkeep().reminders },
+            store: { reminders in
+                try await apiClient.updateUpkeepReminders(reminders)
+                return reminders
+            }
+        ))
     }
 
     var body: some View {
@@ -46,6 +54,7 @@ struct NotificationSettingsView: View {
             deviceSection
             goalsSection
             choresSection
+            upkeepSection
             binsSection
         }
         // Times are household times, so show them exactly as they are stored.
@@ -58,6 +67,7 @@ struct NotificationSettingsView: View {
         .task { await goals.load() }
         .task { await chores.load() }
         .task { await bins.load() }
+        .task { await upkeep.load() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await refreshPermission() } } }
     }
 
@@ -162,6 +172,33 @@ struct NotificationSettingsView: View {
                 Text("The server needs Apple push credentials before family reminders can start.")
             }
         }.listRowBackground(AppTheme.surface)
+    }
+
+    private var upkeepSection: some View {
+        Section {
+            if let reminders = upkeep.value {
+                Toggle("Home upkeep", isOn: Binding(
+                    get: { reminders.enabled },
+                    set: { enabled in upkeep.edit { $0.enabled = enabled } }
+                ))
+                .accessibilityIdentifier("Upkeep Reminders")
+                if reminders.enabled {
+                    Picker("How early", selection: Binding(
+                        get: { reminders.leadDays },
+                        set: { days in upkeep.edit { $0.leadDays = days } }
+                    )) {
+                        ForEach(UpkeepReminders.leadChoices, id: \.self) { Text(UpkeepReminders.title(leadDays: $0)).tag($0) }
+                    }
+                }
+            }
+            status(of: upkeep)
+        } footer: {
+            Text(upkeep.value?.pushAvailable == false
+                 ? "Shows what is due soon on Home. The server needs Apple push credentials before it can also notify you."
+                 : "Shows what is due soon on Home, and notifies everyone at 9am then and on the day it is due.")
+        }
+        .disabled(!isAdmin)
+        .listRowBackground(AppTheme.surface)
     }
 
     private var binsSection: some View {

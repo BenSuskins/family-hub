@@ -171,6 +171,41 @@ extension HouseholdUITests {
     }
 
     @MainActor
+    func testUpkeepCanBeMarkedAsDoneAndUndone() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
+        app.buttons["Try Demo"].tap()
+        let viewAll = app.buttons["View all home upkeep"]
+        reveal(viewAll, in: app)
+        capture("upkeep-home", app)
+        viewAll.tap()
+        XCTAssertTrue(app.navigationBars["Home upkeep"].waitForExistence(timeout: 5))
+        capture("upkeep-list", app)
+        let alarms = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Test smoke alarms")).firstMatch
+        XCTAssertTrue(alarms.waitForExistence(timeout: 5))
+        alarms.tap()
+        app.buttons["Mark as done"].tap()
+        XCTAssertTrue(app.textFields["Cost in pounds"].waitForExistence(timeout: 5))
+        capture("upkeep-done-form", app)
+        app.buttons["Save"].tap()
+        let undo = app.buttons["Undo Test smoke alarms"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        capture("upkeep-detail", app)
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["3 days overdue"].exists)
+        app.navigationBars.buttons["BackButton"].tap()
+        app.buttons["New upkeep"].tap()
+        XCTAssertTrue(app.buttons["Chimney sweep"].waitForExistence(timeout: 5))
+        app.buttons["Chimney sweep"].tap()
+        capture("upkeep-form", app)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Chimney sweep")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func capture(_ name: String, _ app: XCUIApplication) {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = name

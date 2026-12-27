@@ -145,6 +145,15 @@ public protocol APIClientProtocol: AnyObject {
     func removeBillPerson(userID: String) async throws
     func saveBillSplit(_ request: BillSplitRequest) async throws
 
+    // Home upkeep
+    func fetchUpkeep() async throws -> UpkeepBook
+    func createUpkeepJob(_ request: UpkeepJobRequest) async throws -> UpkeepJob
+    func updateUpkeepJob(id: String, _ request: UpkeepJobRequest) async throws -> UpkeepJob
+    func deleteUpkeepJob(id: String) async throws
+    func completeUpkeepJob(id: String, _ completion: UpkeepCompletion) async throws
+    func undoUpkeepCompletion(id: String) async throws
+    func updateUpkeepReminders(_ reminders: UpkeepReminders) async throws
+
     // Inventory
     func fetchInventory() async throws -> [InventoryArea]
     func createArea(_ request: AreaRequest) async throws -> InventoryArea

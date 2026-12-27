@@ -18,13 +18,13 @@ enum HomeAgendaEventPresentation {
 }
 
 enum TodaySection: Hashable {
-    case commute, agenda, chores, goals, meals, bins, tomorrow
+    case commute, agenda, chores, goals, meals, bins, tomorrow, upkeep
 
     static func order(hour: Int) -> [Self] {
         switch hour {
-        case 5..<12: return [.commute, .agenda, .chores, .goals, .meals, .bins]
-        case 12..<17: return [.agenda, .commute, .meals, .chores, .goals, .bins]
-        default: return [.meals, .bins, .tomorrow, .chores, .goals, .agenda, .commute]
+        case 5..<12: return [.commute, .agenda, .upkeep, .chores, .goals, .meals, .bins]
+        case 12..<17: return [.agenda, .commute, .meals, .upkeep, .chores, .goals, .bins]
+        default: return [.meals, .bins, .tomorrow, .upkeep, .chores, .goals, .agenda, .commute]
         }
     }
 }

@@ -6,14 +6,16 @@ struct MoreView: View {
     let apiClient: any APIClientProtocol
     let shopping: ShoppingViewModel
     let bills: BillsViewModel
+    let upkeep: UpkeepViewModel
     @State private var inventory: InventoryViewModel
     @State private var isAdmin = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(apiClient: any APIClientProtocol, shopping: ShoppingViewModel, bills: BillsViewModel) {
+    init(apiClient: any APIClientProtocol, shopping: ShoppingViewModel, bills: BillsViewModel, upkeep: UpkeepViewModel) {
         self.apiClient = apiClient
         self.shopping = shopping
         self.bills = bills
+        self.upkeep = upkeep
         _inventory = State(wrappedValue: InventoryViewModel(apiClient: apiClient))
     }
 
@@ -53,6 +55,11 @@ struct MoreView: View {
                 FeatureEntryLabel(title: "Chores", subtitle: "Set up chores and repeat rules", systemImage: "checklist")
             }
             .accessibilityIdentifier("Open chores")
+            NavigationLink(value: MoreDestination.upkeep) {
+                FeatureEntryLabel(title: "Home upkeep", subtitle: upkeep.summary, systemImage: "wrench.and.screwdriver")
+            }
+            .accessibilityLabel("Home upkeep")
+            .accessibilityHint(upkeep.summary)
         }
         .listRowBackground(AppTheme.surface)
     }
@@ -98,8 +105,9 @@ struct MoreView: View {
         async let shoppingLoad: Void = shopping.load()
         async let inventoryLoad: Void = inventory.load()
         async let billsLoad: Void = bills.load()
+        async let upkeepLoad: Void = upkeep.load()
         // Keep the last known role when the request fails.
         if let user = try? await apiClient.fetchMe() { isAdmin = user.isAdmin }
-        _ = await (shoppingLoad, inventoryLoad, billsLoad)
+        _ = await (shoppingLoad, inventoryLoad, billsLoad, upkeepLoad)
     }
 }

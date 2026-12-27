@@ -202,6 +202,7 @@ final class DemoAPIClient: APIClientProtocol {
     var demoGoals = DemoGoals(userID: DemoData.alexID, otherID: DemoData.samID)
     var goalPreferences = GoalPreferences(pushAvailable: true)
 
+    var demoUpkeep = DemoUpkeep()
     var demoBills = DemoBills(userID: DemoData.alexID, otherID: DemoData.samID)
 
     private var homeInfo = HomeInfo(latitude: 51.8, longitude: 0.7, timezone: "Europe/London")

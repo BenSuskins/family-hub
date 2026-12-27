@@ -942,6 +942,37 @@ public final class APIClient: APIClientProtocol {
         try await sendVoid(path: "api/bills/split", method: "PUT", body: request)
     }
 
+    // MARK: - Home upkeep
+
+    public func fetchUpkeep() async throws -> UpkeepBook {
+        try await get("api/upkeep")
+    }
+
+    public func createUpkeepJob(_ request: UpkeepJobRequest) async throws -> UpkeepJob {
+        try await post("api/upkeep/jobs", body: request)
+    }
+
+    public func updateUpkeepJob(id: String, _ request: UpkeepJobRequest) async throws -> UpkeepJob {
+        try await put("api/upkeep/jobs/\(id)", body: request)
+    }
+
+    public func deleteUpkeepJob(id: String) async throws {
+        try await delete("api/upkeep/jobs/\(id)")
+    }
+
+    public func completeUpkeepJob(id: String, _ completion: UpkeepCompletion) async throws {
+        try await sendVoid(path: "api/upkeep/jobs/\(id)/complete", method: "POST", body: completion)
+    }
+
+    public func undoUpkeepCompletion(id: String) async throws {
+        try await delete("api/upkeep/history/\(id)")
+    }
+
+    public func updateUpkeepReminders(_ reminders: UpkeepReminders) async throws {
+        struct Body: Encodable { let enabled: Bool; let leadDays: Int }
+        try await sendVoid(path: "api/upkeep/reminders", method: "PUT", body: Body(enabled: reminders.enabled, leadDays: reminders.leadDays))
+    }
+
     // MARK: - Inventory
 
     public func fetchInventory() async throws -> [InventoryArea] {

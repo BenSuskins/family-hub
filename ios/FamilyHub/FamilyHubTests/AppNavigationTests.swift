@@ -11,6 +11,13 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertEqual(navigation.foodPath, [.mealPlan])
     }
 
+    func testUpkeepNotificationOpensHomeUpkeep() {
+        let navigation = AppNavigation()
+        navigation.open(URL(string: "familyhub://upkeep")!)
+        XCTAssertEqual(navigation.selectedTab, .more)
+        XCTAssertEqual(navigation.morePath, [.upkeep])
+    }
+
     func testFillWeekOpensTheMealPlanAndAsksForTheSheet() {
         let navigation = AppNavigation()
         navigation.openFillWeek()

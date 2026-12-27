@@ -74,7 +74,7 @@ jobs:
   render:
     needs: capture
     # The Watch capture is optional. render.sh fails if iPhone or iPad captures are missing.
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     timeout-minutes: 20
     defaults:

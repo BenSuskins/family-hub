@@ -21,8 +21,11 @@ struct CalendarView: View {
     }
 
     var body: some View {
-        @Bindable var viewModel = viewModel
-        NavigationStack(path: $viewModel.path) {
+        let stackIdentity = viewModel.stackIdentity
+        NavigationStack(path: Binding(
+            get: { viewModel.path },
+            set: { viewModel.setPath($0, fromStack: stackIdentity) }
+        )) {
             CalendarScreen(viewModel: viewModel) {
                 CalendarYearView(viewModel: viewModel)
             }
@@ -38,6 +41,7 @@ struct CalendarView: View {
                 }
             }
         }
+        .id(stackIdentity)
         .sensoryFeedback(.selection, trigger: viewModel.navigationRevision)
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { wasInBackground = true }
@@ -46,7 +50,7 @@ struct CalendarView: View {
             Task { await viewModel.load(forceRefresh: true, showsProgress: false) }
         }
         .onChange(of: navigation.rootRefreshID(for: .calendar)) { _, _ in
-            Task { await viewModel.returnToToday() }
+            viewModel.returnToToday()
         }
         .onChange(of: calendar) { _, _ in updateCalendar() }
         .onChange(of: timeZone) { _, _ in updateCalendar() }

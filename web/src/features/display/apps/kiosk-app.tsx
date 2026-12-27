@@ -21,6 +21,7 @@ type CalendarAppProps = SharedAppProps & { timezone: string; clock: Date };
 type WeatherAppProps = CalendarAppProps;
 type MealPlanAppProps = WeatherAppProps & {
   initialMeal: MealEditTarget | null;
+  onMealChanged: () => void;
   onDialogTitleChange?: (title: string | null) => void;
 };
 
@@ -122,6 +123,7 @@ export function KioskApp(props: KioskAppProps) {
         timezone={props.timezone}
         clock={props.clock}
         initialMeal={props.initialMeal}
+        onMealChanged={props.onMealChanged}
         onDialogTitleChange={props.onDialogTitleChange}
       />
     );

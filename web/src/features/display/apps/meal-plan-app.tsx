@@ -28,6 +28,7 @@ type MealPlanAppProps = {
   timezone: string;
   initialMeal: MealEditTarget | null;
   clock: Date;
+  onMealChanged?: () => void;
   onDialogTitleChange?: (title: string | null) => void;
 };
 
@@ -37,6 +38,7 @@ export function MealPlanApp({
   initialMeal,
   clock,
   onDialogTitleChange,
+  onMealChanged,
 }: MealPlanAppProps) {
   // The meal being edited keeps its date, even if the clock moves past it.
   const [editing, setEditing] = useState<MealEditTarget | null>(initialMeal);
@@ -81,6 +83,7 @@ export function MealPlanApp({
       if (!response.ok) throw new Error("The meal was not saved.");
       setEditing(null);
       await reload();
+      onMealChanged?.();
     } catch {
       setError("We couldn’t save that meal. Please try again.");
     } finally {

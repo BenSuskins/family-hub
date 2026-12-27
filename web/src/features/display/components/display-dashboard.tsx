@@ -36,6 +36,7 @@ import type {
   DisplayShoppingItem,
   EventDetails,
   KioskAppName,
+  MealEditTarget,
   Snapshot,
 } from "@/features/display/model/display-types";
 import type { DisplayCardKey } from "@/lib/display-logic";
@@ -52,6 +53,7 @@ export type DisplayDashboardProps = {
     app: KioskAppName | "launcher",
     event?: MouseEvent<HTMLElement>,
   ) => void;
+  onEditMeal: (meal: MealEditTarget) => void;
   onOpenEvent: (details: EventDetails, event?: MouseEvent<HTMLElement>) => void;
   onSelectChore: (chore: DisplayChore, event: MouseEvent<HTMLElement>) => void;
   onCompleteAssignedChore: (chore: DisplayChore) => void;
@@ -190,7 +192,9 @@ const cardRenderers: Record<DisplayCardKey, CardRenderer> = {
       rank={rank}
       meals={view.meals}
       mealWindow={view.mealWindow}
-      onOpenMealPlan={(event) => dashboard.onOpenApp("Meal plan", event)}
+      mealsAvailable={view.mealsAvailable}
+      onEditMeal={dashboard.onEditMeal}
+      onOpenMealPlan={() => dashboard.onOpenApp("Meal plan")}
     />
   ),
   calendar: ({ rank, view, dashboard }) => (

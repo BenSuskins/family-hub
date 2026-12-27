@@ -1,4 +1,3 @@
-import type { KeyboardEvent, MouseEvent } from "react";
 import { Typography } from "@/components/typography";
 import {
   Card,
@@ -7,7 +6,11 @@ import {
   type CardProps,
 } from "@/features/display/components/dashboard/card";
 import { shortDate } from "@/features/display/model/display-formatters";
-import type { DisplayMeal } from "@/features/display/model/display-types";
+import type {
+  DisplayMeal,
+  MealEditTarget,
+  MealType,
+} from "@/features/display/model/display-types";
 import type { MealWindow } from "@/lib/display-logic";
 
 const mealTypes = ["breakfast", "lunch", "dinner"] as const;
@@ -15,85 +18,85 @@ const mealTypes = ["breakfast", "lunch", "dinner"] as const;
 type MealsCardProps = CardProps & {
   meals: DisplayMeal[];
   mealWindow: MealWindow;
-  onOpenMealPlan: (event?: MouseEvent<HTMLElement>) => void;
+  mealsAvailable: boolean;
+  onEditMeal: (meal: MealEditTarget) => void;
+  onOpenMealPlan: () => void;
 };
 
 export function MealsCard({
   rank,
   meals,
   mealWindow,
+  mealsAvailable,
+  onEditMeal,
   onOpenMealPlan,
 }: MealsCardProps) {
-  function openFromCard(event: MouseEvent<HTMLElement>) {
-    const isButton =
-      event.target instanceof Element && event.target.closest("button");
-    if (!isButton) onOpenMealPlan(event);
-  }
-  function openFromKeyboard(event: KeyboardEvent<HTMLElement>) {
-    const opensCard = event.key === "Enter" || event.key === " ";
-    if (!opensCard || event.target !== event.currentTarget) return;
-    event.preventDefault();
-    onOpenMealPlan();
-  }
   return (
     <Card
       rank={rank}
       className="meal-card"
       role="group"
       aria-label={`${mealWindow.label}’s meals`}
-      tabIndex={0}
-      onClick={openFromCard}
-      onKeyDown={openFromKeyboard}
     >
       <CardHeading icon="meals" title={`${mealWindow.label}’s meals`} />
       <div className="meal-agenda">
         {mealTypes.map((type) => {
           const meal = meals.find((item) => item.MealType === type);
+          const isNext = type === mealWindow.nextMeal;
           return (
-            meal && (
+            (meal || (isNext && mealsAvailable)) && (
               <MealAgendaRow
-                key={`${meal.Date}-${meal.MealType}`}
-                meal={meal}
-                isNext={type === mealWindow.nextMeal}
+                key={type}
+                type={type}
+                name={meal?.Name}
+                isNext={isNext}
+                dayLabel={mealWindow.label}
+                onEdit={() =>
+                  onEditMeal({ date: mealWindow.date, mealType: type })
+                }
               />
             )
           );
         })}
       </div>
       <div className="meal-card-footer">
-        <CardAction
-          label="Edit meals"
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenMealPlan(event);
-          }}
-        />
+        <CardAction label="Edit meals" onClick={onOpenMealPlan} />
       </div>
     </Card>
   );
 }
 
 function MealAgendaRow({
-  meal,
+  type,
+  name,
   isNext,
+  dayLabel,
+  onEdit,
 }: {
-  meal: DisplayMeal;
+  type: MealType;
+  name?: string;
   isNext: boolean;
+  dayLabel: string;
+  onEdit: () => void;
 }) {
   return (
-    <div className={`meal-agenda-row${isNext ? " meal-current" : ""}`}>
+    <button
+      className={`meal-agenda-row${isNext ? " meal-current" : ""}`}
+      aria-label={`${name ? "Edit" : "Plan"} ${dayLabel.toLowerCase()}’s ${type}${name ? ": " + name : ""}`}
+      onClick={onEdit}
+    >
       <Typography as="span" variant="caption">
-        {meal.MealType}
+        {type}
       </Typography>
       <Typography as="strong" variant="caption">
-        {meal.Name}
+        {name ?? "Choose a meal"}
       </Typography>
       {isNext && (
         <Typography as="small" variant="cardHint">
           Up next
         </Typography>
       )}
-    </div>
+    </button>
   );
 }
 

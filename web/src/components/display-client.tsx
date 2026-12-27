@@ -99,6 +99,7 @@ export function DisplayClient() {
       token={token}
       dialogRef={dialogRef}
       onOpenApp={(app) => select({ kind: "app", app })}
+      onEditMeal={(meal) => select({ kind: "app", app: "Meal plan", meal })}
       onOpenEvent={(event) => select({ kind: "event", event })}
       onSelectChore={(chore) => select({ kind: "chore", chore })}
       onCompleteAssignedChore={(chore) => void completeAssignedChore(chore)}

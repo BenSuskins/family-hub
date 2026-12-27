@@ -103,7 +103,7 @@ function chooseCards(
   const cards: Record<DisplayCardKey, [section: string, itemCount: number]> = {
     calendar: ["calendar", content.events.length],
     "week-calendar": ["calendar", content.weekEvents.length],
-    meals: ["meals", content.meals.length],
+    meals: ["meals", content.mealsAvailable ? 1 : content.meals.length],
     "week-meals": ["meals", content.weekMeals.length],
     chores: ["chores", content.chores.length],
     departures: ["departures", content.departures.length],
@@ -161,6 +161,7 @@ function mealContent(snapshot: Snapshot | null, clock: Date, timezone: string) {
   const planned: DisplayMeal[] = snapshot?.meals ?? [];
   return {
     mealWindow,
+    mealsAvailable: snapshot?.availability.meals === "available",
     meals: planned.filter((item) => item.Date === mealWindow.date),
     weekMeals: planned
       .filter((item) => item.Date >= today && item.Date <= finalDay)

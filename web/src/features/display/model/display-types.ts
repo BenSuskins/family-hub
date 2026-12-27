@@ -141,7 +141,7 @@ export type KioskAppName =
   | "Inventory"
   | "Weather";
 export type DisplaySelection =
-  | { kind: "app"; app: KioskAppName | "launcher" }
+  | { kind: "app"; app: KioskAppName | "launcher"; meal?: MealEditTarget }
   | { kind: "event"; event: EventDetails }
   | { kind: "chore"; chore: DisplayChore }
   | null;

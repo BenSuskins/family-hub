@@ -217,7 +217,8 @@ function DialogContent(props: DialogContentProps) {
         token={token}
         timezone={timezone}
         clock={clock}
-        initialMeal={null}
+        initialMeal={selection.meal ?? null}
+        onMealChanged={onRefresh}
         onDialogTitleChange={onDialogTitleChange}
       />
     );

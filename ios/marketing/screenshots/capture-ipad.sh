@@ -16,17 +16,27 @@ if [[ -z "${SIMULATOR_UDID:-}" ]]; then
     exit 1
   fi
   SIMULATOR_UDID="$(printf '%s' "$SIMULATOR_LIST" | python3 -c '
-import json, sys
+import json, re, sys
+
+def version(text):
+    return tuple(int(part) for part in re.findall(r"\d+", text.rsplit(".iOS-", 1)[-1])[:2])
+
 try:
     simulator_data = json.load(sys.stdin)
 except json.JSONDecodeError:
     raise SystemExit("Could not read simulator data. Check CoreSimulatorService.")
-devices = [device for group in simulator_data["devices"].values() for device in group if device["isAvailable"] and "iPad" in device.get("deviceTypeIdentifier", "")]
+sdk = version(sys.argv[1])
+# Runtimes newer than the SDK of the selected Xcode cannot run the tests.
+runtimes = sorted(
+    (runtime for runtime in simulator_data["devices"] if ".iOS-" in runtime and version(runtime) <= sdk),
+    key=version, reverse=True,
+)
+devices = [device for runtime in runtimes for device in simulator_data["devices"][runtime] if device["isAvailable"] and "iPad" in device.get("deviceTypeIdentifier", "")]
 choices = [device for device in devices if "iPad-Pro-13" in device.get("deviceTypeIdentifier", "") or "iPad-Pro-13" in device.get("name", "")]
 if not choices:
     raise SystemExit("No available 13-inch iPad Pro simulator. Create one in Device Hub or install an iOS Simulator runtime.")
 print(choices[0]["udid"])
-')"
+' "$(xcrun --sdk iphonesimulator --show-sdk-version)")"
 fi
 
 SIMULATOR_INFO="$(xcrun simctl list devices available -j | SIMULATOR_UDID="$SIMULATOR_UDID" python3 -c '

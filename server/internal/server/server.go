@@ -53,7 +53,16 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	return &Server{router: router, httpServer: httpServer, calendar: app.calendar}, newWorkers(database, stores, app, dependencies)
+	return &Server{
+		router:     router,
+		httpServer: httpServer,
+		calendar:   app.calendar,
+	}, newWorkers(
+		database,
+		stores,
+		app,
+		dependencies,
+	)
 }
 
 func (s *Server) Start() error {

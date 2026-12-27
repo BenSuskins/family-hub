@@ -116,7 +116,12 @@ func (c *Catalogue) Create(ctx context.Context, item SavedRecipe, image *string)
 	return SaveResult{Recipe: copySavedRecipe(created), ImageError: warning}, nil
 }
 
-func (c *Catalogue) Update(ctx context.Context, prepared PreparedUpdate, change SavedRecipe, image *string) (SaveResult, error) {
+func (c *Catalogue) Update(
+	ctx context.Context,
+	prepared PreparedUpdate,
+	change SavedRecipe,
+	image *string,
+) (SaveResult, error) {
 	if prepared.existing.ID == "" {
 		return SaveResult{}, ErrNotFound
 	}

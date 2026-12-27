@@ -9,7 +9,11 @@ import (
 // start returns a single-use await function. Each read gets its own deadline
 // at launch. A late producer can always exit even if the caller has left.
 // Adapters must honour cancellation to stop underlying I/O.
-func start[T any](parent context.Context, timeout time.Duration, read func(context.Context) (T, error)) func() (T, error) {
+func start[T any](
+	parent context.Context,
+	timeout time.Duration,
+	read func(context.Context) (T, error),
+) func() (T, error) {
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	type result struct {
 		value T

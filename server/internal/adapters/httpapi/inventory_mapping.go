@@ -31,7 +31,19 @@ type inventoryItemResponse struct {
 }
 
 func inventoryItemResponseFor(item inventorydomain.Item) inventoryItemResponse {
-	return inventoryItemResponse{ID: item.ID, AreaID: item.AreaID, Name: item.Name, TrackingMode: item.TrackingMode, Quantity: item.Quantity, Level: item.Level, Unit: item.Unit, LowAt: item.LowAt, CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+	return inventoryItemResponse{
+		ID:              item.ID,
+		AreaID:          item.AreaID,
+		Name:            item.Name,
+		TrackingMode:    item.TrackingMode,
+		Quantity:        item.Quantity,
+		Level:           item.Level,
+		Unit:            item.Unit,
+		LowAt:           item.LowAt,
+		CreatedByUserID: item.CreatedByUserID,
+		CreatedAt:       item.CreatedAt,
+		UpdatedAt:       item.UpdatedAt,
+	}
 }
 
 func inventoryAreaResponseFor(area inventorydomain.Area) inventoryAreaResponse {
@@ -42,7 +54,16 @@ func inventoryAreaResponseFor(area inventorydomain.Area) inventoryAreaResponse {
 			items[index] = inventoryItemResponseFor(item)
 		}
 	}
-	return inventoryAreaResponse{ID: area.ID, Name: area.Name, Icon: area.Icon, Tint: area.Tint, Items: items, CreatedByUserID: area.CreatedByUserID, CreatedAt: area.CreatedAt, UpdatedAt: area.UpdatedAt}
+	return inventoryAreaResponse{
+		ID:              area.ID,
+		Name:            area.Name,
+		Icon:            area.Icon,
+		Tint:            area.Tint,
+		Items:           items,
+		CreatedByUserID: area.CreatedByUserID,
+		CreatedAt:       area.CreatedAt,
+		UpdatedAt:       area.UpdatedAt,
+	}
 }
 
 func inventoryAreaResponses(areas []inventorydomain.Area) []inventoryAreaResponse {

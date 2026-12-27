@@ -14,7 +14,13 @@ type reminderSlot struct {
 // deliverToDevices claims, sends and finishes one reminder for each device.
 // Failed sends are collected so the other devices still get theirs, while a
 // failure to record the delivery stops the run.
-func deliverToDevices(ctx context.Context, store ReminderDevices, devices []Device, slot reminderSlot, send func(Device, string) error) error {
+func deliverToDevices(
+	ctx context.Context,
+	store ReminderDevices,
+	devices []Device,
+	slot reminderSlot,
+	send func(Device, string) error,
+) error {
 	var failures []error
 	for _, device := range devices {
 		identifier, err := store.Claim(ctx, device.ID, slot.local.Format("2006-01-02"), slot.index, slot.now)

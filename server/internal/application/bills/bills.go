@@ -41,7 +41,11 @@ func (s *Service) Update(ctx context.Context, bill domain.Bill) (domain.Bill, er
 	return s.save(ctx, bill, s.store.UpdateBill)
 }
 
-func (s *Service) save(ctx context.Context, bill domain.Bill, write func(context.Context, domain.Bill) error) (domain.Bill, error) {
+func (s *Service) save(
+	ctx context.Context,
+	bill domain.Bill,
+	write func(context.Context, domain.Bill) error,
+) (domain.Bill, error) {
 	bill, err := bill.Normalize()
 	if err != nil {
 		return domain.Bill{}, err

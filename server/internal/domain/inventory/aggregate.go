@@ -7,7 +7,12 @@ var ErrInvalidStockState = errors.New("invalid inventory stock state")
 type Stock struct{ item Item }
 
 func RestoreStock(item Item) (Stock, error) {
-	if item.ID == "" || (item.TrackingMode != TrackingModeCount && item.TrackingMode != TrackingModeLevel) || item.Quantity < 0 || item.Level < 0 || item.Level > 100 || item.LowAt < 0 || (item.TrackingMode == TrackingModeLevel && item.LowAt > 100) {
+	if item.ID == "" || (item.TrackingMode != TrackingModeCount && item.TrackingMode != TrackingModeLevel) ||
+		item.Quantity < 0 ||
+		item.Level < 0 ||
+		item.Level > 100 ||
+		item.LowAt < 0 ||
+		(item.TrackingMode == TrackingModeLevel && item.LowAt > 100) {
 		return Stock{}, ErrInvalidStockState
 	}
 	return Stock{item: item}, nil

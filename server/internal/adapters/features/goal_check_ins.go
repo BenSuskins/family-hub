@@ -25,7 +25,11 @@ func (g GoalCheckIns) HouseholdLocation(ctx context.Context) (*time.Location, er
 
 func (g GoalCheckIns) CheckInSchedule(ctx context.Context, userID string) (notifications.GoalCheckInSchedule, error) {
 	preferences, err := g.goals.Preferences(ctx, userID)
-	return notifications.GoalCheckInSchedule{Enabled: preferences.CheckInEnabled, Weekday: preferences.CheckInWeekday, Time: preferences.CheckInTime}, err
+	return notifications.GoalCheckInSchedule{
+		Enabled: preferences.CheckInEnabled,
+		Weekday: preferences.CheckInWeekday,
+		Time:    preferences.CheckInTime,
+	}, err
 }
 
 func (g GoalCheckIns) CheckInGoals(ctx context.Context, userID string) ([]notifications.CheckInGoal, error) {
@@ -39,7 +43,14 @@ func (g GoalCheckIns) CheckInGoals(ctx context.Context, userID string) ([]notifi
 		if goal.Paused || !goal.AssignedTo(userID) || !period.Open(clock.Now, clock.Location) {
 			continue
 		}
-		result = append(result, notifications.CheckInGoal{Title: goal.Title, Progress: goalProgressText(goal, period), Complete: period.State == goaldomain.Completed})
+		result = append(
+			result,
+			notifications.CheckInGoal{
+				Title:    goal.Title,
+				Progress: goalProgressText(goal, period),
+				Complete: period.State == goaldomain.Completed,
+			},
+		)
 	}
 	return result, nil
 }
@@ -49,7 +60,13 @@ func goalProgressText(goal goaldomain.Goal, period goaldomain.Period) string {
 	case goaldomain.Done:
 		return ""
 	case goaldomain.Value:
-		return goaldomain.AmountText(period.Progress, goal.Unit) + ", aiming for " + goaldomain.AmountText(period.Target, goal.Unit)
+		return goaldomain.AmountText(
+			period.Progress,
+			goal.Unit,
+		) + ", aiming for " + goaldomain.AmountText(
+			period.Target,
+			goal.Unit,
+		)
 	case goaldomain.Count, goaldomain.Milestones:
 		fallthrough
 	default:

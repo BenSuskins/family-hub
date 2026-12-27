@@ -44,13 +44,27 @@ func (s *Service) Definition(ctx context.Context, identifier string) (Definition
 	if definition == nil {
 		return Definition{}, ErrDefinitionNotFound
 	}
-	task := Chore{ID: identifier, Name: definition.Name, Description: definition.Description, CreatedByUserID: definition.CreatedByUserID, SeriesID: &identifier, EligibleAssignees: definition.EligibleAssignees, Status: choredomain.StatusPending}
+	task := Chore{
+		ID:                identifier,
+		Name:              definition.Name,
+		Description:       definition.Description,
+		CreatedByUserID:   definition.CreatedByUserID,
+		SeriesID:          &identifier,
+		EligibleAssignees: definition.EligibleAssignees,
+		Status:            choredomain.StatusPending,
+	}
 	task = applySeriesRule(task, definition)
 	result := Definition{ID: identifier, Chore: task, DeletedAt: definition.DeletedAt}
 	if definition.DeletedAt != nil {
 		return result, nil
 	}
-	tasks, err := s.choreRepo.FindAll(ctx, Filter{SeriesID: &identifier, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+	tasks, err := s.choreRepo.FindAll(
+		ctx,
+		Filter{
+			SeriesID: &identifier,
+			Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue},
+		},
+	)
 	if err != nil {
 		return result, err
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -69,11 +68,16 @@ func bearerToken(writer http.ResponseWriter, request *http.Request) (string, boo
 }
 
 func writeUnavailable(writer http.ResponseWriter, request *http.Request, message string, err error) {
-	slog.Error(message, "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusInternalServerError, "error", err)
+	observability.LogFailure(request, http.StatusInternalServerError, message, "error", err)
 	httpresponse.Error(writer, http.StatusInternalServerError, "authentication unavailable")
 }
 
-func findTokenOwner(ctx context.Context, secret string, authenticator Authenticator, users Users) (userapp.User, error) {
+func findTokenOwner(
+	ctx context.Context,
+	secret string,
+	authenticator Authenticator,
+	users Users,
+) (userapp.User, error) {
 	token, err := authenticator.Authenticate(ctx, secret, identityapp.TokenScopeAPI)
 	if errors.Is(err, identityapp.ErrTokenRejected) {
 		return userapp.User{}, errInvalidBearerToken

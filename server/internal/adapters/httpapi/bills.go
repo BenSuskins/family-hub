@@ -25,7 +25,14 @@ type billBody struct {
 }
 
 func (b billBody) bill(id string) billdomain.Bill {
-	bill := billdomain.Bill{ID: id, Name: b.Name, Category: b.Category, AmountPence: b.AmountPence, Period: billdomain.Period(b.Period), Due: b.Due}
+	bill := billdomain.Bill{
+		ID:          id,
+		Name:        b.Name,
+		Category:    b.Category,
+		AmountPence: b.AmountPence,
+		Period:      billdomain.Period(b.Period),
+		Due:         b.Due,
+	}
 	if b.UserID != nil {
 		bill.UserID = *b.UserID
 	}
@@ -38,7 +45,16 @@ type billResponse struct {
 }
 
 func billResponseFor(bill billdomain.Bill) billResponse {
-	response := billResponse{ID: bill.ID, billBody: billBody{Name: bill.Name, Category: bill.Category, AmountPence: bill.AmountPence, Period: string(bill.Period), Due: bill.Due}}
+	response := billResponse{
+		ID: bill.ID,
+		billBody: billBody{
+			Name:        bill.Name,
+			Category:    bill.Category,
+			AmountPence: bill.AmountPence,
+			Period:      string(bill.Period),
+			Due:         bill.Due,
+		},
+	}
 	if bill.UserID != "" {
 		response.UserID = &bill.UserID
 	}
@@ -64,12 +80,21 @@ func (b *BillHandler) List(writer http.ResponseWriter, request *http.Request) {
 		billFailure(writer, request, err)
 		return
 	}
-	response := billBookResponse{Bills: make([]billResponse, len(book.Bills)), People: make([]billPersonResponse, len(book.People)), Split: string(book.Split)}
+	response := billBookResponse{
+		Bills:  make([]billResponse, len(book.Bills)),
+		People: make([]billPersonResponse, len(book.People)),
+		Split:  string(book.Split),
+	}
 	for index, bill := range book.Bills {
 		response.Bills[index] = billResponseFor(bill)
 	}
 	for index, person := range book.People {
-		response.People[index] = billPersonResponse{UserID: person.UserID, PayPence: person.PayPence, Period: string(person.Period), Share: person.Share}
+		response.People[index] = billPersonResponse{
+			UserID:   person.UserID,
+			PayPence: person.PayPence,
+			Period:   string(person.Period),
+			Share:    person.Share,
+		}
 	}
 	// Pay is private, so no copy may stay on a phone.
 	writer.Header().Set("Cache-Control", "no-store")
@@ -114,11 +139,28 @@ func (b *BillHandler) SavePay(writer http.ResponseWriter, request *http.Request)
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishChange(writer, request, b.service.SavePay(request.Context(), billdomain.Person{UserID: chi.URLParam(request, "userID"), PayPence: body.PayPence, Period: billdomain.Period(body.Period)}), billFailure)
+	finishChange(
+		writer,
+		request,
+		b.service.SavePay(
+			request.Context(),
+			billdomain.Person{
+				UserID:   chi.URLParam(request, "userID"),
+				PayPence: body.PayPence,
+				Period:   billdomain.Period(body.Period),
+			},
+		),
+		billFailure,
+	)
 }
 
 func (b *BillHandler) RemovePerson(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, b.service.RemovePerson(request.Context(), chi.URLParam(request, "userID")), billFailure)
+	finishChange(
+		writer,
+		request,
+		b.service.RemovePerson(request.Context(), chi.URLParam(request, "userID")),
+		billFailure,
+	)
 }
 
 func (b *BillHandler) SaveSplit(writer http.ResponseWriter, request *http.Request) {
@@ -129,7 +171,12 @@ func (b *BillHandler) SaveSplit(writer http.ResponseWriter, request *http.Reques
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishChange(writer, request, b.service.SaveSplit(request.Context(), billdomain.Split(body.Split), body.Shares), billFailure)
+	finishChange(
+		writer,
+		request,
+		b.service.SaveSplit(request.Context(), billdomain.Split(body.Split), body.Shares),
+		billFailure,
+	)
 }
 
 func billFailure(writer http.ResponseWriter, request *http.Request, err error) {

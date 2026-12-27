@@ -51,7 +51,11 @@ func (h *HouseholdHandler) UpdateShopping(writer http.ResponseWriter, request *h
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	item, err := h.shopping.Update(request.Context(), chi.URLParam(request, "id"), shoppingdomain.Change{Name: body.Name, Purchased: body.Purchased, Version: body.Version})
+	item, err := h.shopping.Update(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		shoppingdomain.Change{Name: body.Name, Purchased: body.Purchased, Version: body.Version},
+	)
 	if err != nil {
 		shoppingFailure(writer, request, err)
 		return
@@ -76,7 +80,11 @@ func (h *HouseholdHandler) RestockShopping(writer http.ResponseWriter, request *
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	item, err := h.shopping.Restock(request.Context(), chi.URLParam(request, "id"), shoppingdomain.Restock{PurchaseID: body.PurchaseID, Quantity: body.Quantity, Level: body.Level})
+	item, err := h.shopping.Restock(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		shoppingdomain.Restock{PurchaseID: body.PurchaseID, Quantity: body.Quantity, Level: body.Level},
+	)
 	if err != nil {
 		shoppingFailure(writer, request, err)
 		return
@@ -108,7 +116,15 @@ type shoppingResponse struct {
 }
 
 func shoppingResponseFor(item shoppingdomain.Item) shoppingResponse {
-	return shoppingResponse{ID: item.ID, Name: item.Name, InventoryItemID: item.InventoryItemID, Purchased: item.Purchased, PurchaseID: item.PurchaseID, Restocked: item.Restocked, Version: item.Version}
+	return shoppingResponse{
+		ID:              item.ID,
+		Name:            item.Name,
+		InventoryItemID: item.InventoryItemID,
+		Purchased:       item.Purchased,
+		PurchaseID:      item.PurchaseID,
+		Restocked:       item.Restocked,
+		Version:         item.Version,
+	}
 }
 
 func shoppingResponses(items []shoppingdomain.Item) []shoppingResponse {

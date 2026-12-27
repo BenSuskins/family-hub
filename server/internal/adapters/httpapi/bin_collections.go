@@ -61,7 +61,11 @@ func (b *BinCollectionsHandler) Upload(writer http.ResponseWriter, request *http
 	if err != nil {
 		switch {
 		case errors.Is(err, bins.ErrParse):
-			writeJSONError(writer, http.StatusBadRequest, "calendar has no upcoming bin collections or is not a valid ICS file")
+			writeJSONError(
+				writer,
+				http.StatusBadRequest,
+				"calendar has no upcoming bin collections or is not a valid ICS file",
+			)
 		case errors.Is(err, bins.ErrSave):
 			writeAPIError(writer, request, http.StatusInternalServerError, "failed to save bin schedule", err)
 		default:
@@ -106,7 +110,12 @@ type binScheduleAPIResponse struct {
 }
 
 func binScheduleResponse(schedule bins.Schedule, pushAvailable bool) binScheduleAPIResponse {
-	return binScheduleAPIResponse{Enabled: schedule.Enabled, UploadedAt: schedule.UploadedAt, CollectionCount: len(schedule.Collections), PushAvailable: pushAvailable}
+	return binScheduleAPIResponse{
+		Enabled:         schedule.Enabled,
+		UploadedAt:      schedule.UploadedAt,
+		CollectionCount: len(schedule.Collections),
+		PushAvailable:   pushAvailable,
+	}
 }
 
 type binCollectionResponse struct {

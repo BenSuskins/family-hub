@@ -88,7 +88,13 @@ type ViewService struct {
 	now      func() time.Time
 }
 
-func NewView(location ViewLocation, chores ViewChores, events ViewEvents, meals ViewMeals, now func() time.Time) *ViewService {
+func NewView(
+	location ViewLocation,
+	chores ViewChores,
+	events ViewEvents,
+	meals ViewMeals,
+	now func() time.Time,
+) *ViewService {
 	return &ViewService{location, chores, events, meals, now}
 }
 

@@ -196,7 +196,11 @@ func (a *APIHandler) UpdateInventoryStock(writer http.ResponseWriter, request *h
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	item, err := a.stockService.Update(request.Context(), chi.URLParam(request, "id"), inventorydomain.StockChange{Quantity: body.Quantity, QuantityDelta: body.QuantityDelta, Level: body.Level})
+	item, err := a.stockService.Update(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		inventorydomain.StockChange{Quantity: body.Quantity, QuantityDelta: body.QuantityDelta, Level: body.Level},
+	)
 	if err != nil {
 		switch {
 		case errors.Is(err, inventorydomain.ErrItemNotFound):

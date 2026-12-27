@@ -14,7 +14,17 @@ import (
 	"github.com/google/uuid"
 )
 
-var defaultDisplaySections = []string{"calendar", "meals", "chores", "weather", "departures", "trains", "bins", "shopping", "inventory"}
+var defaultDisplaySections = []string{
+	"calendar",
+	"meals",
+	"chores",
+	"weather",
+	"departures",
+	"trains",
+	"bins",
+	"shopping",
+	"inventory",
+}
 
 type DisplayPairingRepository struct{ database *sql.DB }
 
@@ -22,16 +32,36 @@ func NewDisplayPairingRepository(database *sql.DB) *DisplayPairingRepository {
 	return &DisplayPairingRepository{database: database}
 }
 
-func (d *DisplayPairingRepository) CreateChallenge(ctx context.Context, id, secretHash string, expiresAt time.Time) error {
-	_, err := d.database.ExecContext(ctx, `INSERT INTO display_pairing_challenges (id,secret_hash,expires_at) VALUES (?,?,?)`, id, secretHash, expiresAt)
+func (d *DisplayPairingRepository) CreateChallenge(
+	ctx context.Context,
+	identifier, secretHash string,
+	expiresAt time.Time,
+) error {
+	_, err := d.database.ExecContext(
+		ctx,
+		`INSERT INTO display_pairing_challenges (id,secret_hash,expires_at) VALUES (?,?,?)`,
+		identifier,
+		secretHash,
+		expiresAt,
+	)
 	if err != nil {
 		return fmt.Errorf("creating display pairing challenge: %w", err)
 	}
 	return nil
 }
 
-func (d *DisplayPairingRepository) ApproveChallenge(ctx context.Context, id, secretHash, name, userID string) error {
-	result, err := d.database.ExecContext(ctx, `UPDATE display_pairing_challenges SET status='approved',display_name=?,approved_by_user_id=? WHERE id=? AND secret_hash=? AND status='pending' AND expires_at>CURRENT_TIMESTAMP`, name, userID, id, secretHash)
+func (d *DisplayPairingRepository) ApproveChallenge(
+	ctx context.Context,
+	identifier, secretHash, name, userID string,
+) error {
+	result, err := d.database.ExecContext(
+		ctx,
+		`UPDATE display_pairing_challenges SET status='approved',display_name=?,approved_by_user_id=? WHERE id=? AND secret_hash=? AND status='pending' AND expires_at>CURRENT_TIMESTAMP`,
+		name,
+		userID,
+		identifier,
+		secretHash,
+	)
 	if err != nil {
 		return fmt.Errorf("approving display pairing challenge: %w", err)
 	}
@@ -45,14 +75,19 @@ func (d *DisplayPairingRepository) ApproveChallenge(ctx context.Context, id, sec
 	return nil
 }
 
-func (d *DisplayPairingRepository) ClaimChallenge(ctx context.Context, identifier, secretHash string, tokenHash string) error {
+func (d *DisplayPairingRepository) ClaimChallenge(
+	ctx context.Context,
+	identifier, secretHash string,
+	tokenHash string,
+) error {
 	transaction, err := d.database.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning display claim: %w", err)
 	}
 	defer cleanup.Rollback(transaction)
 	var name, userID string
-	err = transaction.QueryRowContext(ctx, `SELECT display_name,approved_by_user_id FROM display_pairing_challenges WHERE id=? AND secret_hash=? AND status='approved' AND expires_at>CURRENT_TIMESTAMP`, identifier, secretHash).Scan(&name, &userID)
+	err = transaction.QueryRowContext(ctx, `SELECT display_name,approved_by_user_id FROM display_pairing_challenges WHERE id=? AND secret_hash=? AND status='approved' AND expires_at>CURRENT_TIMESTAMP`, identifier, secretHash).
+		Scan(&name, &userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return displayapp.ErrPairingUnavailable
 	}
@@ -61,21 +96,31 @@ func (d *DisplayPairingRepository) ClaimChallenge(ctx context.Context, identifie
 	}
 	tokenID := uuid.NewString()
 	now := time.Now()
-	if _, err = transaction.ExecContext(ctx, `INSERT INTO api_tokens (id,name,token_hash,scope,created_by_user_id,expires_at,created_at) VALUES (?,?,?,?,NULL,NULL,?)`, tokenID, "Wall display: "+name, tokenHash, identityapp.TokenScopeDisplay, now); err != nil {
+	if _, err = transaction.ExecContext(
+		ctx,
+		`INSERT INTO api_tokens (id,name,token_hash,scope,created_by_user_id,expires_at,created_at) VALUES (?,?,?,?,NULL,NULL,?)`,
+		tokenID,
+		"Wall display: "+name,
+		tokenHash,
+		identityapp.TokenScopeDisplay,
+		now,
+	); err != nil {
 		return fmt.Errorf("creating display token: %w", err)
 	}
-	sections, err := json.Marshal(defaultDisplaySections)
-	if err != nil {
-		return fmt.Errorf("encoding display sections: %w", err)
+	if err := insertDisplay(
+		ctx,
+		transaction,
+		displayapp.Display{ID: identifier, Name: name, PairedByUserID: userID, CreatedAt: now},
+		tokenID,
+	); err != nil {
+		return err
 	}
-	commute, err := json.Marshal(defaultDisplayCommuteRecord())
-	if err != nil {
-		return fmt.Errorf("encoding display commute settings: %w", err)
-	}
-	if _, err = transaction.ExecContext(ctx, `INSERT INTO paired_displays (id,name,api_token_id,paired_by_user_id,created_at,enabled_sections,commute_preferences) VALUES (?,?,?,?,?,?,?)`, identifier, name, tokenID, userID, now, string(sections), string(commute)); err != nil {
-		return fmt.Errorf("saving paired display: %w", err)
-	}
-	if _, err = transaction.ExecContext(ctx, `UPDATE display_pairing_challenges SET status='claimed',claimed_at=? WHERE id=? AND status='approved'`, now, identifier); err != nil {
+	if _, err = transaction.ExecContext(
+		ctx,
+		`UPDATE display_pairing_challenges SET status='claimed',claimed_at=? WHERE id=? AND status='approved'`,
+		now,
+		identifier,
+	); err != nil {
 		return fmt.Errorf("completing display claim: %w", err)
 	}
 	if err = transaction.Commit(); err != nil {
@@ -84,8 +129,37 @@ func (d *DisplayPairingRepository) ClaimChallenge(ctx context.Context, identifie
 	return nil
 }
 
+// insertDisplay saves a new display with the default sections and commute.
+func insertDisplay(ctx context.Context, transaction *sql.Tx, display displayapp.Display, tokenID string) error {
+	sections, err := json.Marshal(defaultDisplaySections)
+	if err != nil {
+		return fmt.Errorf("encoding display sections: %w", err)
+	}
+	commute, err := json.Marshal(defaultDisplayCommuteRecord())
+	if err != nil {
+		return fmt.Errorf("encoding display commute settings: %w", err)
+	}
+	if _, err = transaction.ExecContext(
+		ctx,
+		`INSERT INTO paired_displays (id,name,api_token_id,paired_by_user_id,created_at,enabled_sections,commute_preferences) VALUES (?,?,?,?,?,?,?)`,
+		display.ID,
+		display.Name,
+		tokenID,
+		display.PairedByUserID,
+		display.CreatedAt,
+		string(sections),
+		string(commute),
+	); err != nil {
+		return fmt.Errorf("saving paired display: %w", err)
+	}
+	return nil
+}
+
 func (d *DisplayPairingRepository) List(ctx context.Context) ([]displayapp.Display, error) {
-	rows, err := d.database.QueryContext(ctx, `SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays ORDER BY created_at DESC`)
+	rows, err := d.database.QueryContext(
+		ctx,
+		`SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays ORDER BY created_at DESC`,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("listing paired displays: %w", err)
 	}
@@ -94,7 +168,14 @@ func (d *DisplayPairingRepository) List(ctx context.Context) ([]displayapp.Displ
 	for rows.Next() {
 		var display displayapp.Display
 		var sections, commute string
-		if err := rows.Scan(&display.ID, &display.Name, &display.PairedByUserID, &display.CreatedAt, &sections, &commute); err != nil {
+		if err := rows.Scan(
+			&display.ID,
+			&display.Name,
+			&display.PairedByUserID,
+			&display.CreatedAt,
+			&sections,
+			&commute,
+		); err != nil {
 			return nil, fmt.Errorf("scanning paired display: %w", err)
 		}
 		if err := json.Unmarshal([]byte(sections), &display.EnabledSections); err != nil {
@@ -116,8 +197,8 @@ func (d *DisplayPairingRepository) List(ctx context.Context) ([]displayapp.Displ
 	return displays, nil
 }
 
-func (d *DisplayPairingRepository) UpdateDetails(ctx context.Context, id, name string) error {
-	result, err := d.database.ExecContext(ctx, `UPDATE paired_displays SET name=? WHERE id=?`, name, id)
+func (d *DisplayPairingRepository) UpdateDetails(ctx context.Context, identifier, name string) error {
+	result, err := d.database.ExecContext(ctx, `UPDATE paired_displays SET name=? WHERE id=?`, name, identifier)
 	if err != nil {
 		return fmt.Errorf("updating display name: %w", err)
 	}
@@ -131,12 +212,21 @@ func (d *DisplayPairingRepository) UpdateDetails(ctx context.Context, id, name s
 	return nil
 }
 
-func (d *DisplayPairingRepository) UpdateCommutePreferences(ctx context.Context, id string, preferences displayapp.CommutePreferences) error {
+func (d *DisplayPairingRepository) UpdateCommutePreferences(
+	ctx context.Context,
+	identifier string,
+	preferences displayapp.CommutePreferences,
+) error {
 	encoded, err := json.Marshal(commuteRecordFor(preferences))
 	if err != nil {
 		return fmt.Errorf("encoding display commute settings: %w", err)
 	}
-	result, err := d.database.ExecContext(ctx, `UPDATE paired_displays SET commute_preferences=? WHERE id=?`, string(encoded), id)
+	result, err := d.database.ExecContext(
+		ctx,
+		`UPDATE paired_displays SET commute_preferences=? WHERE id=?`,
+		string(encoded),
+		identifier,
+	)
 	if err != nil {
 		return fmt.Errorf("updating display commute settings: %w", err)
 	}
@@ -150,12 +240,17 @@ func (d *DisplayPairingRepository) UpdateCommutePreferences(ctx context.Context,
 	return nil
 }
 
-func (d *DisplayPairingRepository) UpdateSections(ctx context.Context, id string, sections []string) error {
+func (d *DisplayPairingRepository) UpdateSections(ctx context.Context, identifier string, sections []string) error {
 	encoded, err := json.Marshal(sections)
 	if err != nil {
 		return fmt.Errorf("encoding display sections: %w", err)
 	}
-	result, err := d.database.ExecContext(ctx, `UPDATE paired_displays SET enabled_sections=? WHERE id=?`, string(encoded), id)
+	result, err := d.database.ExecContext(
+		ctx,
+		`UPDATE paired_displays SET enabled_sections=? WHERE id=?`,
+		string(encoded),
+		identifier,
+	)
 	if err != nil {
 		return fmt.Errorf("updating display sections: %w", err)
 	}
@@ -173,15 +268,16 @@ func (d *DisplayPairingRepository) FindByTokenID(ctx context.Context, tokenID st
 	return d.find(ctx, `WHERE api_token_id=?`, tokenID)
 }
 
-func (d *DisplayPairingRepository) FindByID(ctx context.Context, id string) (displayapp.Display, error) {
-	return d.find(ctx, `WHERE id=?`, id)
+func (d *DisplayPairingRepository) FindByID(ctx context.Context, identifier string) (displayapp.Display, error) {
+	return d.find(ctx, `WHERE id=?`, identifier)
 }
 
 func (d *DisplayPairingRepository) find(ctx context.Context, where string, value string) (displayapp.Display, error) {
 	var display displayapp.Display
 	var sections string
 	var commute string
-	err := d.database.QueryRowContext(ctx, `SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays `+where, value).Scan(&display.ID, &display.Name, &display.PairedByUserID, &display.CreatedAt, &sections, &commute)
+	err := d.database.QueryRowContext(ctx, `SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays `+where, value).
+		Scan(&display.ID, &display.Name, &display.PairedByUserID, &display.CreatedAt, &sections, &commute)
 	if errors.Is(err, sql.ErrNoRows) {
 		return displayapp.Display{}, displayapp.ErrDisplayNotFound
 	}
@@ -206,7 +302,11 @@ func (d *DisplayPairingRepository) Revoke(ctx context.Context, identifier string
 	}
 	defer cleanup.Rollback(transaction)
 	var tokenID string
-	if err := transaction.QueryRowContext(ctx, `SELECT api_token_id FROM paired_displays WHERE id=?`, identifier).Scan(&tokenID); errors.Is(err, sql.ErrNoRows) {
+	if err := transaction.QueryRowContext(ctx, `SELECT api_token_id FROM paired_displays WHERE id=?`, identifier).
+		Scan(&tokenID); errors.Is(
+		err,
+		sql.ErrNoRows,
+	) {
 		return displayapp.ErrDisplayNotFound
 	} else if err != nil {
 		return fmt.Errorf("finding display token: %w", err)

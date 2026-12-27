@@ -38,7 +38,13 @@ type ChoreReminderService struct {
 	users    ReminderUsers
 }
 
-func NewChoreReminderService(settings ChoreConfig, chores reminderChoreReader, devices ReminderDevices, sender ReminderSender, users ...ReminderUsers) *ChoreReminderService {
+func NewChoreReminderService(
+	settings ChoreConfig,
+	chores reminderChoreReader,
+	devices ReminderDevices,
+	sender ReminderSender,
+	users ...ReminderUsers,
+) *ChoreReminderService {
 	service := &ChoreReminderService{settings: settings, chores: chores, devices: devices, sender: sender}
 	if len(users) > 0 {
 		service.users = users[0]
@@ -82,7 +88,11 @@ func (c *ChoreReminderService) Check(ctx context.Context, now time.Time) error {
 }
 
 // deliverSlot returns failed sends separately from an error that must stop the run.
-func (c *ChoreReminderService) deliverSlot(ctx context.Context, slot reminderSlot, expires time.Time) (failure, err error) {
+func (c *ChoreReminderService) deliverSlot(
+	ctx context.Context,
+	slot reminderSlot,
+	expires time.Time,
+) (failure, err error) {
 	devices, err := c.devices.Devices(ctx)
 	if err != nil {
 		return nil, err
@@ -111,13 +121,28 @@ func reminderDue(clock string, now, local time.Time) (scheduled time.Time, due b
 	if err != nil {
 		return time.Time{}, false, err
 	}
-	scheduled = time.Date(local.Year(), local.Month(), local.Day(), parsed.Hour(), parsed.Minute(), 0, 0, local.Location())
+	scheduled = time.Date(
+		local.Year(),
+		local.Month(),
+		local.Day(),
+		parsed.Hour(),
+		parsed.Minute(),
+		0,
+		0,
+		local.Location(),
+	)
 	// Skip wall-clock times that do not exist on the daylight saving change date.
 	exists := scheduled.Format("15:04") == clock
 	return scheduled, exists && !now.Before(scheduled) && now.Before(scheduled.Add(reminderWindow)), nil
 }
 
-func (c *ChoreReminderService) deliver(ctx context.Context, device Device, summary ChoreReminderSummary, slot reminderSlot, expires time.Time) (failure, err error) {
+func (c *ChoreReminderService) deliver(
+	ctx context.Context,
+	device Device,
+	summary ChoreReminderSummary,
+	slot reminderSlot,
+	expires time.Time,
+) (failure, err error) {
 	identifier, err := c.devices.Claim(ctx, device.ID, slot.local.Format("2006-01-02"), slot.index, slot.now)
 	if err != nil || identifier == "" {
 		return nil, err

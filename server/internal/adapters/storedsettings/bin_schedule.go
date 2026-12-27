@@ -43,7 +43,11 @@ func (b *BinSchedule) Load(ctx context.Context) (bins.Schedule, error) {
 }
 
 func (b *BinSchedule) Save(ctx context.Context, schedule bins.Schedule) error {
-	record := binScheduleRecord{Collections: make([]binCollectionRecord, len(schedule.Collections)), Enabled: schedule.Enabled, UploadedAt: schedule.UploadedAt}
+	record := binScheduleRecord{
+		Collections: make([]binCollectionRecord, len(schedule.Collections)),
+		Enabled:     schedule.Enabled,
+		UploadedAt:  schedule.UploadedAt,
+	}
 	for index, item := range schedule.Collections {
 		record.Collections[index] = binCollectionRecord(item)
 	}

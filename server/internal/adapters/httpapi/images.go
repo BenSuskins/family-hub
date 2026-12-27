@@ -46,7 +46,12 @@ func decodeDataURI(dataURI string) ([]byte, bool) {
 	return imageBytes, true
 }
 
-func readUploadedImage(writer http.ResponseWriter, request *http.Request, field string, maxBytes int) (imageBytes []byte, contentType string, ok bool) {
+func readUploadedImage(
+	writer http.ResponseWriter,
+	request *http.Request,
+	field string,
+	maxBytes int,
+) (imageBytes []byte, contentType string, ok bool) {
 	file, _, err := request.FormFile(field)
 	if err != nil {
 		writeJSONError(writer, http.StatusBadRequest, "missing "+field+" file")

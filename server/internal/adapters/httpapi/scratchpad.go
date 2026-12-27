@@ -39,7 +39,8 @@ func (s *ScratchpadHandler) Save(writer http.ResponseWriter, request *http.Reque
 	user := middleware.User(request.Context())
 	scratchpad, err := s.service.Save(request.Context(), scratchpadDomainStrokes(body.Strokes), user.ID)
 	if err != nil {
-		if errors.Is(err, scratchdomain.ErrTooManyStrokes) || errors.Is(err, scratchdomain.ErrInvalidStroke) || errors.Is(err, scratchdomain.ErrInvalidPoint) {
+		if errors.Is(err, scratchdomain.ErrTooManyStrokes) || errors.Is(err, scratchdomain.ErrInvalidStroke) ||
+			errors.Is(err, scratchdomain.ErrInvalidPoint) {
 			writeJSONError(writer, http.StatusBadRequest, err.Error())
 			return
 		}

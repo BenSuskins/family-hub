@@ -25,7 +25,11 @@ func Validate(strokes []Stroke) error {
 			return ErrInvalidStroke
 		}
 		for _, point := range stroke.Points {
-			if math.IsNaN(point.X) || math.IsNaN(point.Y) || math.IsInf(point.X, 0) || math.IsInf(point.Y, 0) || point.X < 0 || point.X > 1 || point.Y < 0 || point.Y > 1 {
+			if math.IsNaN(point.X) || math.IsNaN(point.Y) || math.IsInf(point.X, 0) || math.IsInf(point.Y, 0) ||
+				point.X < 0 ||
+				point.X > 1 ||
+				point.Y < 0 ||
+				point.Y > 1 {
 				return ErrInvalidPoint
 			}
 		}

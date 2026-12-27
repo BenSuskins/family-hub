@@ -58,7 +58,14 @@ func (s *Service) Upload(ctx context.Context, data string) (Schedule, error) {
 	if err != nil {
 		return Schedule{}, fmt.Errorf("%w: %w", ErrParse, err)
 	}
-	if err := s.store.Save(ctx, Schedule{Collections: append([]Collection(nil), collections...), Enabled: s.pushAvailable, UploadedAt: s.now().UTC().Format(time.RFC3339)}); err != nil {
+	if err := s.store.Save(
+		ctx,
+		Schedule{
+			Collections: append([]Collection(nil), collections...),
+			Enabled:     s.pushAvailable,
+			UploadedAt:  s.now().UTC().Format(time.RFC3339),
+		},
+	); err != nil {
 		return Schedule{}, fmt.Errorf("%w: %w", ErrSave, err)
 	}
 	schedule, err := s.store.Load(ctx)

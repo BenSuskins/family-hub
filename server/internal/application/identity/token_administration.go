@@ -35,7 +35,11 @@ type TokenAdministration struct {
 	hash   func(string) string
 }
 
-func NewTokenAdministration(store TokenStore, secret func() (string, error), hash func(string) string) *TokenAdministration {
+func NewTokenAdministration(
+	store TokenStore,
+	secret func() (string, error),
+	hash func(string) string,
+) *TokenAdministration {
 	return &TokenAdministration{store: store, secret: secret, hash: hash}
 }
 
@@ -44,7 +48,10 @@ func (t *TokenAdministration) Create(ctx context.Context, name, userID string) (
 	if err != nil {
 		return CreatedToken{}, fmt.Errorf("%w: %w", ErrGenerateToken, err)
 	}
-	record, err := t.store.Create(ctx, TokenRecord{Name: name, TokenHash: t.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: userID})
+	record, err := t.store.Create(
+		ctx,
+		TokenRecord{Name: name, TokenHash: t.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: userID},
+	)
 	if err != nil {
 		return CreatedToken{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}

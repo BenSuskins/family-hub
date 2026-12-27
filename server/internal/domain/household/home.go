@@ -12,7 +12,11 @@ var (
 )
 
 func ValidateHome(home Home) error {
-	if home.Latitude == nil || home.Longitude == nil || math.IsNaN(*home.Latitude) || math.IsNaN(*home.Longitude) || math.Abs(*home.Latitude) > 90 || math.Abs(*home.Longitude) > 180 || home.ArrivalMarginMinutes < 0 || home.ArrivalMarginMinutes > 120 {
+	if home.Latitude == nil || home.Longitude == nil || math.IsNaN(*home.Latitude) || math.IsNaN(*home.Longitude) ||
+		math.Abs(*home.Latitude) > 90 ||
+		math.Abs(*home.Longitude) > 180 ||
+		home.ArrivalMarginMinutes < 0 ||
+		home.ArrivalMarginMinutes > 120 {
 		return ErrInvalidLocation
 	}
 	if _, err := time.LoadLocation(home.Timezone); err != nil || home.Timezone == "" || home.Timezone == "Local" {

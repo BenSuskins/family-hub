@@ -49,7 +49,11 @@ func (p *Provider) UserInfo(ctx context.Context, token string) (app.UserInfo, er
 		return app.UserInfo{}, fmt.Errorf("%w: %w", app.ErrProviderResponse, err)
 	}
 	if int64(len(data)) > maxOIDCResponseBytes {
-		return app.UserInfo{}, fmt.Errorf("%w: %w", app.ErrProviderResponse, errors.New("OIDC user-info response exceeds size limit"))
+		return app.UserInfo{}, fmt.Errorf(
+			"%w: %w",
+			app.ErrProviderResponse,
+			errors.New("OIDC user-info response exceeds size limit"),
+		)
 	}
 	var body struct {
 		Subject           string `json:"sub"`
@@ -64,5 +68,11 @@ func (p *Provider) UserInfo(ctx context.Context, token string) (app.UserInfo, er
 	if body.Subject == "" {
 		return app.UserInfo{}, fmt.Errorf("%w: missing subject", app.ErrProviderResponse)
 	}
-	return app.UserInfo{Subject: body.Subject, Email: body.Email, Name: body.Name, PreferredUsername: body.PreferredUsername, Picture: body.Picture}, nil
+	return app.UserInfo{
+		Subject:           body.Subject,
+		Email:             body.Email,
+		Name:              body.Name,
+		PreferredUsername: body.PreferredUsername,
+		Picture:           body.Picture,
+	}, nil
 }

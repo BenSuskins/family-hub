@@ -19,7 +19,11 @@ type ReminderManagement struct {
 	hash     func(string) string
 }
 
-func NewReminderManagement(settings ReminderSettings, devices DeviceRegistry, hash func(string) string) *ReminderManagement {
+func NewReminderManagement(
+	settings ReminderSettings,
+	devices DeviceRegistry,
+	hash func(string) string,
+) *ReminderManagement {
 	return &ReminderManagement{settings: settings, devices: devices, hash: hash}
 }
 

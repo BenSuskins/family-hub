@@ -63,7 +63,9 @@ func Load() (Config, error) {
 		}
 	}
 	if pushCount != 0 && pushCount != len(pushValues) {
-		return Config{}, fmt.Errorf("APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, and APNS_KEY_PATH must be configured together")
+		return Config{}, fmt.Errorf(
+			"APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, and APNS_KEY_PATH must be configured together",
+		)
 	}
 
 	if config.OIDCIssuer == "" {

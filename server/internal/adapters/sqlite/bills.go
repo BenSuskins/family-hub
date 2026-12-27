@@ -27,7 +27,8 @@ func (b *BillRepository) Book(ctx context.Context) (billdomain.Book, error) {
 		if book.People, err = findBillPeople(ctx, connection); err != nil {
 			return err
 		}
-		err = connection.QueryRowContext(ctx, `SELECT value FROM settings WHERE key=?`, settingsKeyBillSplit).Scan(&book.Split)
+		err = connection.QueryRowContext(ctx, `SELECT value FROM settings WHERE key=?`, settingsKeyBillSplit).
+			Scan(&book.Split)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -37,7 +38,10 @@ func (b *BillRepository) Book(ctx context.Context) (billdomain.Book, error) {
 }
 
 func findBills(ctx context.Context, connection queryConnection) ([]billdomain.Bill, error) {
-	rows, err := connection.QueryContext(ctx, `SELECT id,name,category,amount_pence,period,due,COALESCE(user_id,'') FROM bills ORDER BY name COLLATE NOCASE,id`)
+	rows, err := connection.QueryContext(
+		ctx,
+		`SELECT id,name,category,amount_pence,period,due,COALESCE(user_id,'') FROM bills ORDER BY name COLLATE NOCASE,id`,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +49,15 @@ func findBills(ctx context.Context, connection queryConnection) ([]billdomain.Bi
 	bills := []billdomain.Bill{}
 	for rows.Next() {
 		var bill billdomain.Bill
-		if err := rows.Scan(&bill.ID, &bill.Name, &bill.Category, &bill.AmountPence, &bill.Period, &bill.Due, &bill.UserID); err != nil {
+		if err := rows.Scan(
+			&bill.ID,
+			&bill.Name,
+			&bill.Category,
+			&bill.AmountPence,
+			&bill.Period,
+			&bill.Due,
+			&bill.UserID,
+		); err != nil {
 			return nil, err
 		}
 		bills = append(bills, bill)
@@ -71,14 +83,34 @@ func findBillPeople(ctx context.Context, connection queryConnection) ([]billdoma
 }
 
 func (b *BillRepository) InsertBill(ctx context.Context, bill billdomain.Bill) error {
-	_, err := b.database.ExecContext(ctx, `INSERT INTO bills (id,name,category,amount_pence,period,due,user_id) VALUES (?,?,?,?,?,?,NULLIF(?,''))`,
-		bill.ID, bill.Name, bill.Category, bill.AmountPence, bill.Period, bill.Due, bill.UserID)
+	_, err := b.database.ExecContext(
+		ctx,
+		`INSERT INTO bills (id,name,category,amount_pence,period,due,user_id) VALUES (?,?,?,?,?,?,NULLIF(?,''))`,
+		bill.ID,
+		bill.Name,
+		bill.Category,
+		bill.AmountPence,
+		bill.Period,
+		bill.Due,
+		bill.UserID,
+	)
 	return err
 }
 
 func (b *BillRepository) UpdateBill(ctx context.Context, bill billdomain.Bill) error {
-	return changeOne(ctx, b.database, billdomain.ErrNotFound, `UPDATE bills SET name=?,category=?,amount_pence=?,period=?,due=?,user_id=NULLIF(?,'') WHERE id=?`,
-		bill.Name, bill.Category, bill.AmountPence, bill.Period, bill.Due, bill.UserID, bill.ID)
+	return changeOne(
+		ctx,
+		b.database,
+		billdomain.ErrNotFound,
+		`UPDATE bills SET name=?,category=?,amount_pence=?,period=?,due=?,user_id=NULLIF(?,'') WHERE id=?`,
+		bill.Name,
+		bill.Category,
+		bill.AmountPence,
+		bill.Period,
+		bill.Due,
+		bill.UserID,
+		bill.ID,
+	)
 }
 
 func (b *BillRepository) DeleteBill(ctx context.Context, id string) error {
@@ -87,13 +119,27 @@ func (b *BillRepository) DeleteBill(ctx context.Context, id string) error {
 
 // SavePerson keeps the person's saved share when only their pay changes.
 func (b *BillRepository) SavePerson(ctx context.Context, person billdomain.Person) error {
-	return changeOne(ctx, b.database, billdomain.ErrPerson, `INSERT INTO bill_people (user_id,pay_pence,period) SELECT id,?,? FROM users WHERE id=?
-		ON CONFLICT(user_id) DO UPDATE SET pay_pence=excluded.pay_pence, period=excluded.period`, person.PayPence, person.Period, person.UserID)
+	return changeOne(
+		ctx,
+		b.database,
+		billdomain.ErrPerson,
+		`INSERT INTO bill_people (user_id,pay_pence,period) SELECT id,?,? FROM users WHERE id=?
+		ON CONFLICT(user_id) DO UPDATE SET pay_pence=excluded.pay_pence, period=excluded.period`,
+		person.PayPence,
+		person.Period,
+		person.UserID,
+	)
 }
 
 func (b *BillRepository) RemovePerson(ctx context.Context, userID string) error {
 	return withTransaction(ctx, b.database, func(connection queryConnection) error {
-		if err := changeOne(ctx, connection, billdomain.ErrPerson, `DELETE FROM bill_people WHERE user_id=?`, userID); err != nil {
+		if err := changeOne(
+			ctx,
+			connection,
+			billdomain.ErrPerson,
+			`DELETE FROM bill_people WHERE user_id=?`,
+			userID,
+		); err != nil {
 			return err
 		}
 		if _, err := connection.ExecContext(ctx, `UPDATE bills SET user_id=NULL WHERE user_id=?`, userID); err != nil {
@@ -109,15 +155,32 @@ func (b *BillRepository) SaveSplit(ctx context.Context, split billdomain.Split, 
 	})
 }
 
-func saveBillSplit(ctx context.Context, connection queryConnection, split billdomain.Split, shares map[string]int) error {
-	if _, err := connection.ExecContext(ctx, `INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, settingsKeyBillSplit, split); err != nil {
+func saveBillSplit(
+	ctx context.Context,
+	connection queryConnection,
+	split billdomain.Split,
+	shares map[string]int,
+) error {
+	if _, err := connection.ExecContext(
+		ctx,
+		`INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
+		settingsKeyBillSplit,
+		split,
+	); err != nil {
 		return err
 	}
 	if _, err := connection.ExecContext(ctx, `UPDATE bill_people SET share=0`); err != nil {
 		return err
 	}
 	for userID, share := range shares {
-		if err := changeOne(ctx, connection, billdomain.ErrPerson, `UPDATE bill_people SET share=? WHERE user_id=?`, share, userID); err != nil {
+		if err := changeOne(
+			ctx,
+			connection,
+			billdomain.ErrPerson,
+			`UPDATE bill_people SET share=? WHERE user_id=?`,
+			share,
+			userID,
+		); err != nil {
 			return err
 		}
 	}
@@ -125,7 +188,13 @@ func saveBillSplit(ctx context.Context, connection queryConnection, split billdo
 }
 
 // changeOne runs a statement that must change a row, and returns missing when it does not.
-func changeOne(ctx context.Context, connection queryConnection, missing error, statement string, arguments ...any) error {
+func changeOne(
+	ctx context.Context,
+	connection queryConnection,
+	missing error,
+	statement string,
+	arguments ...any,
+) error {
 	result, err := connection.ExecContext(ctx, statement, arguments...)
 	if err != nil {
 		return err

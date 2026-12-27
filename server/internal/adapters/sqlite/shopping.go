@@ -25,12 +25,23 @@ const shoppingColumns = "id,name,inventory_item_id,purchased,purchase_id,restock
 
 func scanShopping(row interface{ Scan(...any) error }) (shoppingdomain.Item, error) {
 	var item shoppingdomain.Item
-	err := row.Scan(&item.ID, &item.Name, &item.InventoryItemID, &item.Purchased, &item.PurchaseID, &item.Restocked, &item.Version)
+	err := row.Scan(
+		&item.ID,
+		&item.Name,
+		&item.InventoryItemID,
+		&item.Purchased,
+		&item.PurchaseID,
+		&item.Restocked,
+		&item.Version,
+	)
 	return item, err
 }
 
 func (s *ShoppingRepository) FindAll(ctx context.Context) ([]shoppingdomain.Item, error) {
-	rows, err := s.database.QueryContext(ctx, "SELECT "+shoppingColumns+" FROM shopping_items ORDER BY purchased,created_at,id")
+	rows, err := s.database.QueryContext(
+		ctx,
+		"SELECT "+shoppingColumns+" FROM shopping_items ORDER BY purchased,created_at,id",
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +77,10 @@ func (s *ShoppingRepository) ClearPurchased(ctx context.Context) error {
 	return err
 }
 
-func (s *ShoppingRepository) Transact(ctx context.Context, operation func(shoppingapp.Transaction) (bool, error)) error {
+func (s *ShoppingRepository) Transact(
+	ctx context.Context,
+	operation func(shoppingapp.Transaction) (bool, error),
+) error {
 	transaction, err := s.database.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -92,7 +106,9 @@ func (s *shoppingTransaction) Inventory() shoppingapp.Inventory {
 }
 
 func (s *shoppingTransaction) Find(ctx context.Context, id string) (shoppingdomain.Aggregate, error) {
-	item, err := scanShopping(s.transaction.QueryRowContext(ctx, "SELECT "+shoppingColumns+" FROM shopping_items WHERE id=?", id))
+	item, err := scanShopping(
+		s.transaction.QueryRowContext(ctx, "SELECT "+shoppingColumns+" FROM shopping_items WHERE id=?", id),
+	)
 	if err != nil {
 		return shoppingdomain.RestoreLegacy(item), shoppingError(err)
 	}
@@ -104,7 +120,13 @@ func (s *shoppingTransaction) Find(ctx context.Context, id string) (shoppingdoma
 }
 
 func (s *shoppingTransaction) FindActive(ctx context.Context, id string) (shoppingdomain.Item, bool, error) {
-	item, err := scanShopping(s.transaction.QueryRowContext(ctx, "SELECT "+shoppingColumns+" FROM shopping_items WHERE inventory_item_id=? AND purchased=0", id))
+	item, err := scanShopping(
+		s.transaction.QueryRowContext(
+			ctx,
+			"SELECT "+shoppingColumns+" FROM shopping_items WHERE inventory_item_id=? AND purchased=0",
+			id,
+		),
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return shoppingdomain.Item{}, false, nil
 	}
@@ -112,20 +134,42 @@ func (s *shoppingTransaction) FindActive(ctx context.Context, id string) (shoppi
 }
 
 func (s *shoppingTransaction) Insert(ctx context.Context, item shoppingdomain.Item) (shoppingdomain.Item, error) {
-	_, err := s.transaction.ExecContext(ctx, "INSERT INTO shopping_items(id,name,inventory_item_id) VALUES(?,?,?)", item.ID, item.Name, item.InventoryItemID)
+	_, err := s.transaction.ExecContext(
+		ctx,
+		"INSERT INTO shopping_items(id,name,inventory_item_id) VALUES(?,?,?)",
+		item.ID,
+		item.Name,
+		item.InventoryItemID,
+	)
 	if err != nil {
 		return shoppingdomain.Item{}, shoppingError(err)
 	}
-	return scanShopping(s.transaction.QueryRowContext(ctx, "SELECT "+shoppingColumns+" FROM shopping_items WHERE id=?", item.ID))
+	return scanShopping(
+		s.transaction.QueryRowContext(ctx, "SELECT "+shoppingColumns+" FROM shopping_items WHERE id=?", item.ID),
+	)
 }
 
 func (s *shoppingTransaction) InsertPurchase(ctx context.Context, purchaseID, itemID string) error {
-	_, err := s.transaction.ExecContext(ctx, "INSERT INTO shopping_purchases(id,shopping_item_id) VALUES(?,?)", purchaseID, itemID)
+	_, err := s.transaction.ExecContext(
+		ctx,
+		"INSERT INTO shopping_purchases(id,shopping_item_id) VALUES(?,?)",
+		purchaseID,
+		itemID,
+	)
 	return err
 }
 
 func (s *shoppingTransaction) Save(ctx context.Context, item shoppingdomain.Item) error {
-	result, err := s.transaction.ExecContext(ctx, "UPDATE shopping_items SET name=?,purchased=?,purchase_id=?,restocked=?,version=version+1 WHERE id=? AND version=?", item.Name, item.Purchased, item.PurchaseID, item.Restocked, item.ID, item.Version)
+	result, err := s.transaction.ExecContext(
+		ctx,
+		"UPDATE shopping_items SET name=?,purchased=?,purchase_id=?,restocked=?,version=version+1 WHERE id=? AND version=?",
+		item.Name,
+		item.Purchased,
+		item.PurchaseID,
+		item.Restocked,
+		item.ID,
+		item.Version,
+	)
 	if err != nil {
 		return shoppingError(err)
 	}
@@ -140,7 +184,12 @@ func (s *shoppingTransaction) Save(ctx context.Context, item shoppingdomain.Item
 }
 
 func (s *shoppingTransaction) Claim(ctx context.Context, purchaseID string, at time.Time) (bool, error) {
-	result, err := s.transaction.ExecContext(ctx, "UPDATE shopping_purchases SET restocked_at=? WHERE id=? AND restocked_at IS NULL", at, purchaseID)
+	result, err := s.transaction.ExecContext(
+		ctx,
+		"UPDATE shopping_purchases SET restocked_at=? WHERE id=? AND restocked_at IS NULL",
+		at,
+		purchaseID,
+	)
 	if err != nil {
 		return false, err
 	}

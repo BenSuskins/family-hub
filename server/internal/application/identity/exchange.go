@@ -49,7 +49,13 @@ type Service struct {
 	hash     func(string) string
 }
 
-func New(provider Provider, users Users, tokens Tokens, secret func() (string, error), hash func(string) string) *Service {
+func New(
+	provider Provider,
+	users Users,
+	tokens Tokens,
+	secret func() (string, error),
+	hash func(string) string,
+) *Service {
 	return &Service{provider: provider, users: users, tokens: tokens, secret: secret, hash: hash}
 }
 
@@ -79,7 +85,10 @@ func (s *Service) Exchange(ctx context.Context, oidcToken, client string) (Resul
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrGenerateToken, err)
 	}
-	if _, err := s.tokens.Create(ctx, TokenRecord{Name: name, TokenHash: s.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: user.ID}); err != nil {
+	if _, err := s.tokens.Create(
+		ctx,
+		TokenRecord{Name: name, TokenHash: s.hash(secret), Scope: TokenScopeAPI, CreatedByUserID: user.ID},
+	); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrCreateToken, err)
 	}
 	return Result{Token: secret, User: user}, nil
@@ -96,7 +105,10 @@ func (s *Service) register(ctx context.Context, info UserInfo) (User, error) {
 		role = RoleAdmin
 	}
 	name := cmp.Or(info.Name, info.PreferredUsername, info.Email)
-	user, err := s.users.CreateIdentityUser(ctx, User{OIDCSubject: info.Subject, Email: info.Email, Name: name, AvatarURL: info.Picture, Role: role})
+	user, err := s.users.CreateIdentityUser(
+		ctx,
+		User{OIDCSubject: info.Subject, Email: info.Email, Name: name, AvatarURL: info.Picture, Role: role},
+	)
 	if err != nil {
 		return User{}, fmt.Errorf("%w: %w", ErrCreateUser, err)
 	}

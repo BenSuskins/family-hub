@@ -99,7 +99,12 @@ func (c *CalendarSubscriptionsHandler) UpdateColor(writer http.ResponseWriter, r
 }
 
 func (c *CalendarSubscriptionsHandler) Refresh(writer http.ResponseWriter, request *http.Request) {
-	finishChange(writer, request, c.service.Refresh(request.Context(), chi.URLParam(request, "id")), writeCalendarSubscriptionError)
+	finishChange(
+		writer,
+		request,
+		c.service.Refresh(request.Context(), chi.URLParam(request, "id")),
+		writeCalendarSubscriptionError,
+	)
 }
 
 func (c *CalendarSubscriptionsHandler) Delete(writer http.ResponseWriter, request *http.Request) {

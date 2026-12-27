@@ -104,7 +104,16 @@ func (g Goal) NewPeriod(identifier string, day time.Time) Period {
 	if g.Paused {
 		state = Paused
 	}
-	return Period{ID: identifier, GoalID: g.ID, Start: FormatDay(start), End: FormatDay(end), Target: g.Target, StartValue: g.StartValue, Progress: g.StartValue, State: state}
+	return Period{
+		ID:         identifier,
+		GoalID:     g.ID,
+		Start:      FormatDay(start),
+		End:        FormatDay(end),
+		Target:     g.Target,
+		StartValue: g.StartValue,
+		Progress:   g.StartValue,
+		State:      state,
+	}
 }
 
 // Recalculate derives progress and completion from the period's entries.

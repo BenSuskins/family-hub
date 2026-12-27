@@ -112,7 +112,12 @@ func (f forecast) current() (weatherapp.Hour, error) {
 	if now.Temperature == nil || now.Code == nil || now.Wind == nil || now.Time == 0 {
 		return weatherapp.Hour{}, errors.New("incomplete forecast")
 	}
-	return weatherapp.Hour{Time: time.Unix(now.Time, 0), Temperature: *now.Temperature, Code: *now.Code, WindSpeed: *now.Wind}, nil
+	return weatherapp.Hour{
+		Time:        time.Unix(now.Time, 0),
+		Temperature: *now.Temperature,
+		Code:        *now.Code,
+		WindSpeed:   *now.Wind,
+	}, nil
 }
 
 func (d days) days() ([]weatherapp.Day, error) {
@@ -128,14 +133,24 @@ func (d days) days() ([]weatherapp.Day, error) {
 		if index < len(d.Rain) {
 			rainProbability = d.Rain[index]
 		}
-		days = append(days, weatherapp.Day{Date: time.Unix(timestamp, 0), High: *d.High[index], Low: *d.Low[index], Code: *d.Code[index], RainProbability: rainProbability})
+		days = append(
+			days,
+			weatherapp.Day{
+				Date:            time.Unix(timestamp, 0),
+				High:            *d.High[index],
+				Low:             *d.Low[index],
+				Code:            *d.Code[index],
+				RainProbability: rainProbability,
+			},
+		)
 	}
 	return days, nil
 }
 
 func (h hours) complete() bool {
 	count := len(h.Time)
-	return count > 0 && len(h.Temperature) == count && len(h.Code) == count && len(h.Rain) == count && len(h.Wind) == count
+	return count > 0 && len(h.Temperature) == count && len(h.Code) == count && len(h.Rain) == count &&
+		len(h.Wind) == count
 }
 
 func (h hours) nextDay(start time.Time) ([]weatherapp.Hour, error) {
@@ -148,7 +163,13 @@ func (h hours) nextDay(start time.Time) ([]weatherapp.Hour, error) {
 		if h.Temperature[index] == nil || h.Code[index] == nil || h.Rain[index] == nil || h.Wind[index] == nil {
 			return nil, errors.New("missing hourly value")
 		}
-		hour := weatherapp.Hour{Time: instant, Temperature: *h.Temperature[index], Code: *h.Code[index], RainProbability: *h.Rain[index], WindSpeed: *h.Wind[index]}
+		hour := weatherapp.Hour{
+			Time:            instant,
+			Temperature:     *h.Temperature[index],
+			Code:            *h.Code[index],
+			RainProbability: *h.Rain[index],
+			WindSpeed:       *h.Wind[index],
+		}
 		if math.IsNaN(hour.Temperature) {
 			return nil, errors.New("invalid temperature")
 		}

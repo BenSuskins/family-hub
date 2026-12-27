@@ -77,7 +77,10 @@ func choreConditions(filter choreapp.Filter) (string, []any) {
 		add("c.series_id = ?", *filter.SeriesID)
 	}
 	if filter.AfterID != "" {
-		add("(COALESCE(c.resolved_at,c.created_at),c.id) < (SELECT COALESCE(resolved_at,created_at),id FROM chores WHERE id=?)", filter.AfterID)
+		add(
+			"(COALESCE(c.resolved_at,c.created_at),c.id) < (SELECT COALESCE(resolved_at,created_at),id FROM chores WHERE id=?)",
+			filter.AfterID,
+		)
 	}
 	if filter.Status != nil {
 		add("c.status = ?", *filter.Status)
@@ -86,7 +89,9 @@ func choreConditions(filter choreapp.Filter) (string, []any) {
 		add("c.status IN ("+placeholders(len(filter.Statuses))+")", textArguments(filter.Statuses)...)
 	}
 	if len(filter.RecurrenceTypes) > 0 {
-		add("COALESCE(cs.recurrence_type, 'none') IN ("+placeholders(len(filter.RecurrenceTypes))+")", textArguments(filter.RecurrenceTypes)...)
+		add(
+			"COALESCE(cs.recurrence_type, 'none') IN ("+placeholders(len(filter.RecurrenceTypes))+")",
+			textArguments(filter.RecurrenceTypes)...)
 	}
 	if filter.AssignedToUser != nil {
 		add("c.assigned_to_user_id = ?", *filter.AssignedToUser)
@@ -268,11 +273,20 @@ func (c *ChoreRepository) MarkOverdue(ctx context.Context, choreID string) error
 
 func (c *ChoreRepository) SetEligibleAssignees(ctx context.Context, choreID string, userIDs []string) error {
 	return withTransaction(ctx, c.database, func(connection queryConnection) error {
-		if _, err := connection.ExecContext(ctx, "DELETE FROM chore_eligible_assignees WHERE chore_id = ?", choreID); err != nil {
+		if _, err := connection.ExecContext(
+			ctx,
+			"DELETE FROM chore_eligible_assignees WHERE chore_id = ?",
+			choreID,
+		); err != nil {
 			return err
 		}
 		for _, userID := range userIDs {
-			if _, err := connection.ExecContext(ctx, "INSERT INTO chore_eligible_assignees (chore_id,user_id) VALUES (?,?)", choreID, userID); err != nil {
+			if _, err := connection.ExecContext(
+				ctx,
+				"INSERT INTO chore_eligible_assignees (chore_id,user_id) VALUES (?,?)",
+				choreID,
+				userID,
+			); err != nil {
 				return err
 			}
 		}
@@ -339,5 +353,8 @@ func scanChores(rows *sql.Rows) ([]choreapp.Chore, error) {
 }
 
 func (c *ChoreRepository) ReminderChores(ctx context.Context) ([]choreapp.Chore, error) {
-	return c.FindAll(ctx, choreapp.Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+	return c.FindAll(
+		ctx,
+		choreapp.Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}},
+	)
 }

@@ -150,7 +150,12 @@ func (s *Service) Restock(ctx context.Context, identifier string, request domain
 	return copyItem(item), err
 }
 
-func (s *Service) applyRestock(ctx context.Context, transaction Transaction, item domain.Item, request domain.Restock) error {
+func (s *Service) applyRestock(
+	ctx context.Context,
+	transaction Transaction,
+	item domain.Item,
+	request domain.Restock,
+) error {
 	mode, err := transaction.Inventory().TrackingMode(ctx, *item.InventoryItemID)
 	if err != nil {
 		return err
@@ -158,7 +163,8 @@ func (s *Service) applyRestock(ctx context.Context, transaction Transaction, ite
 	if err := domain.ValidateRestock(mode, request); err != nil {
 		return err
 	}
-	if err := transaction.Inventory().ApplyRestock(ctx, *item.InventoryItemID, mode, request.Quantity, request.Level, s.now()); err != nil {
+	if err := transaction.Inventory().
+		ApplyRestock(ctx, *item.InventoryItemID, mode, request.Quantity, request.Level, s.now()); err != nil {
 		return err
 	}
 	claimed, err := transaction.Claim(ctx, request.PurchaseID, s.now())

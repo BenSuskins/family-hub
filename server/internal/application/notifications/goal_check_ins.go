@@ -111,12 +111,26 @@ func (g GoalCheckInSchedule) due(local time.Time) (expires time.Time, due bool) 
 	if err != nil || !g.Enabled || int(local.Weekday())+1 != g.Weekday {
 		return time.Time{}, false
 	}
-	scheduled := time.Date(local.Year(), local.Month(), local.Day(), clock.Hour(), clock.Minute(), 0, 0, local.Location())
+	scheduled := time.Date(
+		local.Year(),
+		local.Month(),
+		local.Day(),
+		clock.Hour(),
+		clock.Minute(),
+		0,
+		0,
+		local.Location(),
+	)
 	expires = scheduled.Add(goalCheckInWindow)
 	return expires, !local.Before(scheduled) && local.Before(expires)
 }
 
-func (g *GoalCheckInService) deliver(ctx context.Context, device Device, message PushMessage, local, expires time.Time) error {
+func (g *GoalCheckInService) deliver(
+	ctx context.Context,
+	device Device,
+	message PushMessage,
+	local, expires time.Time,
+) error {
 	identifier, err := g.devices.Claim(ctx, device.ID, local.Format("2006-01-02"), goalCheckInSlot, local)
 	if err != nil || identifier == "" {
 		return err

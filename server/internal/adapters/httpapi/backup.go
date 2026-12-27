@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -46,13 +45,13 @@ func (b *BackupHandler) Backup(writer http.ResponseWriter, request *http.Request
 	gzWriter := gzip.NewWriter(writer)
 	defer func() {
 		if err := gzWriter.Close(); err != nil {
-			slog.Error("closing gzip writer for backup", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", err)
+			observability.LogFailure(request, http.StatusOK, "closing gzip writer for backup", "error", err)
 		}
 	}()
 
 	if _, err := io.Copy(gzWriter, source); err != nil {
 		// Headers already sent; cannot change status code. Client will receive a truncated archive.
-		slog.Error("streaming backup", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", err)
+		observability.LogFailure(request, http.StatusOK, "streaming backup", "error", err)
 	}
 }
 

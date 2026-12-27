@@ -55,7 +55,8 @@ func (s *Service) UpdateGeneralSettings(ctx context.Context, updates map[string]
 		return ErrInvalidGeneralSetting
 	}
 	for key, value := range updates {
-		if value == "" || (key != FamilyNameKey && key != MealWeekStartKey) || (key == MealWeekStartKey && !ValidMealWeekStart(value)) {
+		if value == "" || (key != FamilyNameKey && key != MealWeekStartKey) ||
+			(key == MealWeekStartKey && !ValidMealWeekStart(value)) {
 			return fmt.Errorf("%w: %s", ErrInvalidGeneralSetting, key)
 		}
 	}

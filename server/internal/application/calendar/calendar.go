@@ -36,7 +36,15 @@ func New(ctx context.Context, store Store, feed Feed, now func() time.Time) *Ser
 		now = time.Now
 	}
 	lifecycle, cancel := context.WithCancel(ctx)
-	return &Service{subRepo: store, feed: feed, now: now, cacheTTL: 30 * time.Minute, refreshing: make(map[string]chan struct{}), lifecycle: lifecycle, cancel: cancel}
+	return &Service{
+		subRepo:    store,
+		feed:       feed,
+		now:        now,
+		cacheTTL:   30 * time.Minute,
+		refreshing: make(map[string]chan struct{}),
+		lifecycle:  lifecycle,
+		cancel:     cancel,
+	}
 }
 
 func (s *Service) ForceRefreshByID(ctx context.Context, id string) error {

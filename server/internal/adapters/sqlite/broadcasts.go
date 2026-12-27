@@ -16,16 +16,31 @@ func NewBroadcastRepository(database *sql.DB) *BroadcastRepository {
 	return &BroadcastRepository{database: database}
 }
 
-func (b *BroadcastRepository) Prepare(ctx context.Context, identifier, userID, message string, now time.Time) (time.Time, error) {
+func (b *BroadcastRepository) Prepare(
+	ctx context.Context,
+	identifier, userID, message string,
+	now time.Time,
+) (time.Time, error) {
 	transaction, err := b.database.BeginTx(ctx, nil)
 	if err != nil {
 		return time.Time{}, err
 	}
 	defer cleanup.Rollback(transaction)
-	if _, err := transaction.ExecContext(ctx, `DELETE FROM notification_broadcasts WHERE created_at < ?`, now.AddDate(0, 0, -30).Unix()); err != nil {
+	if _, err := transaction.ExecContext(
+		ctx,
+		`DELETE FROM notification_broadcasts WHERE created_at < ?`,
+		now.AddDate(0, 0, -30).Unix(),
+	); err != nil {
 		return time.Time{}, err
 	}
-	result, err := transaction.ExecContext(ctx, `INSERT INTO notification_broadcasts (id,user_id,message,created_at) VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING`, identifier, userID, message, now.Unix())
+	result, err := transaction.ExecContext(
+		ctx,
+		`INSERT INTO notification_broadcasts (id,user_id,message,created_at) VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING`,
+		identifier,
+		userID,
+		message,
+		now.Unix(),
+	)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -35,7 +50,8 @@ func (b *BroadcastRepository) Prepare(ctx context.Context, identifier, userID, m
 	}
 	var owner, storedMessage string
 	var createdAt int64
-	if err := transaction.QueryRowContext(ctx, `SELECT user_id,message,created_at FROM notification_broadcasts WHERE id=?`, identifier).Scan(&owner, &storedMessage, &createdAt); err != nil {
+	if err := transaction.QueryRowContext(ctx, `SELECT user_id,message,created_at FROM notification_broadcasts WHERE id=?`, identifier).
+		Scan(&owner, &storedMessage, &createdAt); err != nil {
 		return time.Time{}, err
 	}
 	if owner != userID || storedMessage != message {
@@ -58,7 +74,13 @@ func queueDeliveries(ctx context.Context, transaction *sql.Tx, broadcastID strin
 		return err
 	}
 	for _, deviceID := range devices {
-		if _, err := transaction.ExecContext(ctx, `INSERT INTO broadcast_deliveries (id,broadcast_id,device_id) VALUES (?,?,?)`, uuid.NewString(), broadcastID, deviceID); err != nil {
+		if _, err := transaction.ExecContext(
+			ctx,
+			`INSERT INTO broadcast_deliveries (id,broadcast_id,device_id) VALUES (?,?,?)`,
+			uuid.NewString(),
+			broadcastID,
+			deviceID,
+		); err != nil {
 			return err
 		}
 	}
@@ -66,7 +88,10 @@ func queueDeliveries(ctx context.Context, transaction *sql.Tx, broadcastID strin
 }
 
 func reachableDevices(ctx context.Context, transaction *sql.Tx) ([]string, error) {
-	rows, err := transaction.QueryContext(ctx, `SELECT d.id FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))`)
+	rows, err := transaction.QueryContext(
+		ctx,
+		`SELECT d.id FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))`,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -82,8 +107,15 @@ func reachableDevices(ctx context.Context, transaction *sql.Tx) ([]string, error
 	return devices, rows.Err()
 }
 
-func (b *BroadcastRepository) Deliveries(ctx context.Context, identifier string) ([]notifications.BroadcastDelivery, error) {
-	rows, err := b.database.QueryContext(ctx, `SELECT b.id,b.state,COALESCE(d.id,''),COALESCE(d.user_id,''),COALESCE(d.token,''),COALESCE(d.environment,'') FROM broadcast_deliveries b LEFT JOIN notification_devices d ON d.id=b.device_id AND (d.api_token_hash IS NULL OR EXISTS(SELECT 1 FROM api_tokens t WHERE t.token_hash=d.api_token_hash AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))) WHERE b.broadcast_id=? ORDER BY b.id`, identifier)
+func (b *BroadcastRepository) Deliveries(
+	ctx context.Context,
+	identifier string,
+) ([]notifications.BroadcastDelivery, error) {
+	rows, err := b.database.QueryContext(
+		ctx,
+		`SELECT b.id,b.state,COALESCE(d.id,''),COALESCE(d.user_id,''),COALESCE(d.token,''),COALESCE(d.environment,'') FROM broadcast_deliveries b LEFT JOIN notification_devices d ON d.id=b.device_id AND (d.api_token_hash IS NULL OR EXISTS(SELECT 1 FROM api_tokens t WHERE t.token_hash=d.api_token_hash AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))) WHERE b.broadcast_id=? ORDER BY b.id`,
+		identifier,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +123,14 @@ func (b *BroadcastRepository) Deliveries(ctx context.Context, identifier string)
 	result := []notifications.BroadcastDelivery{}
 	for rows.Next() {
 		var delivery notifications.BroadcastDelivery
-		if err := rows.Scan(&delivery.ID, &delivery.State, &delivery.Device.ID, &delivery.Device.UserID, &delivery.Device.Token, &delivery.Device.Environment); err != nil {
+		if err := rows.Scan(
+			&delivery.ID,
+			&delivery.State,
+			&delivery.Device.ID,
+			&delivery.Device.UserID,
+			&delivery.Device.Token,
+			&delivery.Device.Environment,
+		); err != nil {
 			return nil, err
 		}
 		result = append(result, delivery)
@@ -100,7 +139,13 @@ func (b *BroadcastRepository) Deliveries(ctx context.Context, identifier string)
 }
 
 func (b *BroadcastRepository) Claim(ctx context.Context, identifier string, now time.Time) (bool, error) {
-	result, err := b.database.ExecContext(ctx, `UPDATE broadcast_deliveries SET state='sending',lease_until=? WHERE id=? AND (state IN ('pending','retry') OR (state='sending' AND lease_until<=?))`, now.Add(time.Minute).Unix(), identifier, now.Unix())
+	result, err := b.database.ExecContext(
+		ctx,
+		`UPDATE broadcast_deliveries SET state='sending',lease_until=? WHERE id=? AND (state IN ('pending','retry') OR (state='sending' AND lease_until<=?))`,
+		now.Add(time.Minute).Unix(),
+		identifier,
+		now.Unix(),
+	)
 	if err != nil {
 		return false, err
 	}

@@ -16,7 +16,9 @@ func New(id, name string, inventoryID *string) (Aggregate, error) {
 
 func Restore(item Item) (Aggregate, error) {
 	name, err := NormalizeName(item.Name)
-	if item.ID == "" || err != nil || name != item.Name || item.Version < 0 || (item.Purchased != (item.PurchaseID != nil)) || (item.Restocked && (!item.Purchased || item.InventoryItemID == nil)) {
+	if item.ID == "" || err != nil || name != item.Name || item.Version < 0 ||
+		(item.Purchased != (item.PurchaseID != nil)) ||
+		(item.Restocked && (!item.Purchased || item.InventoryItemID == nil)) {
 		return Aggregate{}, ErrInvalidState
 	}
 	return Aggregate{item: cloneItem(item)}, nil

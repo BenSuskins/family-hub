@@ -27,7 +27,14 @@ type upkeepJobBody struct {
 }
 
 func (u upkeepJobBody) job(id string) upkeepdomain.Job {
-	return upkeepdomain.Job{ID: id, Name: u.Name, Due: u.DueDate, RepeatMonths: u.RepeatMonths, CostPence: u.CostPence, Contact: u.Contact}
+	return upkeepdomain.Job{
+		ID:           id,
+		Name:         u.Name,
+		Due:          u.DueDate,
+		RepeatMonths: u.RepeatMonths,
+		CostPence:    u.CostPence,
+		Contact:      u.Contact,
+	}
 }
 
 type upkeepJobResponse struct {
@@ -36,7 +43,16 @@ type upkeepJobResponse struct {
 }
 
 func upkeepJobResponseFor(job upkeepdomain.Job) upkeepJobResponse {
-	return upkeepJobResponse{ID: job.ID, upkeepJobBody: upkeepJobBody{Name: job.Name, DueDate: job.Due, RepeatMonths: job.RepeatMonths, CostPence: job.CostPence, Contact: job.Contact}}
+	return upkeepJobResponse{
+		ID: job.ID,
+		upkeepJobBody: upkeepJobBody{
+			Name:         job.Name,
+			DueDate:      job.Due,
+			RepeatMonths: job.RepeatMonths,
+			CostPence:    job.CostPence,
+			Contact:      job.Contact,
+		},
+	}
 }
 
 type upkeepEntryResponse struct {
@@ -66,14 +82,24 @@ func (u *UpkeepHandler) List(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	response := upkeepBookResponse{
-		Jobs: make([]upkeepJobResponse, len(book.Jobs)), History: make([]upkeepEntryResponse, len(book.History)),
-		Reminders: upkeepRemindersResponse{Enabled: book.Reminders.Enabled, LeadDays: book.Reminders.LeadDays, PushAvailable: u.pushAvailable},
+		Jobs:    make([]upkeepJobResponse, len(book.Jobs)),
+		History: make([]upkeepEntryResponse, len(book.History)),
+		Reminders: upkeepRemindersResponse{
+			Enabled:       book.Reminders.Enabled,
+			LeadDays:      book.Reminders.LeadDays,
+			PushAvailable: u.pushAvailable,
+		},
 	}
 	for index, job := range book.Jobs {
 		response.Jobs[index] = upkeepJobResponseFor(job)
 	}
 	for index, entry := range book.History {
-		response.History[index] = upkeepEntryResponse{ID: entry.ID, Name: entry.Name, DoneOn: entry.DoneOn, CostPence: entry.CostPence}
+		response.History[index] = upkeepEntryResponse{
+			ID:        entry.ID,
+			Name:      entry.Name,
+			DoneOn:    entry.DoneOn,
+			CostPence: entry.CostPence,
+		}
 		if entry.JobID != "" {
 			response.History[index].JobID = &entry.JobID
 		}
@@ -120,7 +146,20 @@ func (u *UpkeepHandler) Complete(writer http.ResponseWriter, request *http.Reque
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishChange(writer, request, u.service.Complete(request.Context(), upkeepdomain.Entry{ID: body.ID, JobID: chi.URLParam(request, "id"), DoneOn: body.DoneOn, CostPence: body.CostPence}), upkeepFailure)
+	finishChange(
+		writer,
+		request,
+		u.service.Complete(
+			request.Context(),
+			upkeepdomain.Entry{
+				ID:        body.ID,
+				JobID:     chi.URLParam(request, "id"),
+				DoneOn:    body.DoneOn,
+				CostPence: body.CostPence,
+			},
+		),
+		upkeepFailure,
+	)
 }
 
 func (u *UpkeepHandler) Undo(writer http.ResponseWriter, request *http.Request) {
@@ -135,7 +174,15 @@ func (u *UpkeepHandler) SaveReminders(writer http.ResponseWriter, request *http.
 	if !decodeJSONBody(writer, request, &body) {
 		return
 	}
-	finishChange(writer, request, u.service.SaveReminders(request.Context(), upkeepdomain.Reminders{Enabled: body.Enabled, LeadDays: body.LeadDays}), upkeepFailure)
+	finishChange(
+		writer,
+		request,
+		u.service.SaveReminders(
+			request.Context(),
+			upkeepdomain.Reminders{Enabled: body.Enabled, LeadDays: body.LeadDays},
+		),
+		upkeepFailure,
+	)
 }
 
 func upkeepFailure(writer http.ResponseWriter, request *http.Request, err error) {

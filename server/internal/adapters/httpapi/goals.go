@@ -53,10 +53,22 @@ func (g *GoalHandler) Create(writer http.ResponseWriter, request *http.Request) 
 		writeJSONError(writer, http.StatusBadRequest, "starts must be current or next")
 		return
 	}
-	draft := goalapp.Draft{Sharing: goalapp.Sharing(body.Sharing), StartsNext: body.Starts == "next", Goal: goaldomain.Goal{
-		Title: body.Title, Notes: body.Notes, Unit: body.Unit, Cadence: goaldomain.Cadence(body.Period), Measure: goaldomain.Measure(body.Measure),
-		Repeating: body.Repeating, Target: body.Target, StartValue: body.StartValue, AssigneeIDs: body.AssigneeIDs, Milestones: body.milestones(),
-	}}
+	draft := goalapp.Draft{
+		Sharing:    goalapp.Sharing(body.Sharing),
+		StartsNext: body.Starts == "next",
+		Goal: goaldomain.Goal{
+			Title:       body.Title,
+			Notes:       body.Notes,
+			Unit:        body.Unit,
+			Cadence:     goaldomain.Cadence(body.Period),
+			Measure:     goaldomain.Measure(body.Measure),
+			Repeating:   body.Repeating,
+			Target:      body.Target,
+			StartValue:  body.StartValue,
+			AssigneeIDs: body.AssigneeIDs,
+			Milestones:  body.milestones(),
+		},
+	}
 	if body.Flower != nil {
 		draft.Goal.Flower = *body.Flower
 	}
@@ -74,7 +86,14 @@ func (g *GoalHandler) Update(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	goal, clock, err := g.service.Update(request.Context(), chi.URLParam(request, "id"), goalapp.Edit{
-		Title: body.Title, Notes: body.Notes, Unit: body.Unit, Target: body.Target, StartValue: body.StartValue, AssigneeIDs: body.AssigneeIDs, Milestones: body.milestones(), Flower: body.Flower,
+		Title:       body.Title,
+		Notes:       body.Notes,
+		Unit:        body.Unit,
+		Target:      body.Target,
+		StartValue:  body.StartValue,
+		AssigneeIDs: body.AssigneeIDs,
+		Milestones:  body.milestones(),
+		Flower:      body.Flower,
 	}, middleware.User(request.Context()).ID)
 	writeGoal(writer, request, goal, clock, err)
 }
@@ -121,13 +140,22 @@ func (g *GoalHandler) LogProgress(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	goal, clock, err := g.service.Log(request.Context(), chi.URLParam(request, "id"), goalapp.Progress{
-		EntryID: body.ID, PeriodID: body.PeriodID, UserID: middleware.User(request.Context()).ID, MilestoneID: body.MilestoneID, Amount: body.Amount,
+		EntryID:     body.ID,
+		PeriodID:    body.PeriodID,
+		UserID:      middleware.User(request.Context()).ID,
+		MilestoneID: body.MilestoneID,
+		Amount:      body.Amount,
 	})
 	writeGoal(writer, request, goal, clock, err)
 }
 
 func (g *GoalHandler) UndoProgress(writer http.ResponseWriter, request *http.Request) {
-	goal, clock, err := g.service.Undo(request.Context(), chi.URLParam(request, "id"), chi.URLParam(request, "entryID"), middleware.User(request.Context()).ID)
+	goal, clock, err := g.service.Undo(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		chi.URLParam(request, "entryID"),
+		middleware.User(request.Context()).ID,
+	)
 	writeGoal(writer, request, goal, clock, err)
 }
 
@@ -148,9 +176,15 @@ func (g *GoalHandler) Preferences(writer http.ResponseWriter, request *http.Requ
 	writeJSON(writer, http.StatusOK, struct {
 		goalPreferencesBody
 		PushAvailable bool `json:"pushAvailable"`
-	}{goalPreferencesBody{
-		CheckInEnabled: preferences.CheckInEnabled, CheckInWeekday: preferences.CheckInWeekday, CheckInTime: preferences.CheckInTime, NotifyWhenAssigned: &preferences.NotifyWhenAssigned,
-	}, g.pushAvailable})
+	}{
+		goalPreferencesBody{
+			CheckInEnabled:     preferences.CheckInEnabled,
+			CheckInWeekday:     preferences.CheckInWeekday,
+			CheckInTime:        preferences.CheckInTime,
+			NotifyWhenAssigned: &preferences.NotifyWhenAssigned,
+		},
+		g.pushAvailable,
+	})
 }
 
 func (g *GoalHandler) UpdatePreferences(writer http.ResponseWriter, request *http.Request) {
@@ -175,7 +209,13 @@ func (g *GoalHandler) UpdatePreferences(writer http.ResponseWriter, request *htt
 	g.Preferences(writer, request)
 }
 
-func writeGoal(writer http.ResponseWriter, request *http.Request, goal goaldomain.Goal, clock goalapp.Clock, err error) {
+func writeGoal(
+	writer http.ResponseWriter,
+	request *http.Request,
+	goal goaldomain.Goal,
+	clock goalapp.Clock,
+	err error,
+) {
 	if err != nil {
 		goalFailure(writer, request, err)
 		return
@@ -296,9 +336,23 @@ func goalResponses(goals []goaldomain.Goal, clock goalapp.Clock) []goalResponse 
 
 func goalResponseFor(goal goaldomain.Goal, clock goalapp.Clock) goalResponse {
 	response := goalResponse{
-		ID: goal.ID, Title: goal.Title, Notes: goal.Notes, Period: string(goal.Cadence), Measure: string(goal.Measure), Repeating: goal.Repeating,
-		Target: goal.Target, StartValue: goal.StartValue, Unit: goal.Unit, Flower: goal.Flower, Status: string(goal.Status(clock.Now, clock.Location)), Archived: goal.Archived,
-		CreatedByUserID: goal.CreatedByUserID, AssigneeIDs: goal.AssigneeIDs, Milestones: []goalMilestoneBody{}, Recent: []goalRecentResponse{}, OpenPeriods: []goalPeriodResponse{},
+		ID:              goal.ID,
+		Title:           goal.Title,
+		Notes:           goal.Notes,
+		Period:          string(goal.Cadence),
+		Measure:         string(goal.Measure),
+		Repeating:       goal.Repeating,
+		Target:          goal.Target,
+		StartValue:      goal.StartValue,
+		Unit:            goal.Unit,
+		Flower:          goal.Flower,
+		Status:          string(goal.Status(clock.Now, clock.Location)),
+		Archived:        goal.Archived,
+		CreatedByUserID: goal.CreatedByUserID,
+		AssigneeIDs:     goal.AssigneeIDs,
+		Milestones:      []goalMilestoneBody{},
+		Recent:          []goalRecentResponse{},
+		OpenPeriods:     []goalPeriodResponse{},
 	}
 	if response.AssigneeIDs == nil {
 		response.AssigneeIDs = []string{}
@@ -313,7 +367,10 @@ func goalResponseFor(goal goaldomain.Goal, clock goalapp.Clock) goalResponse {
 			response.LastCompletedAt = period.CompletedAt
 		}
 		if index >= len(goal.Periods)-recentPeriods {
-			response.Recent = append(response.Recent, goalRecentResponse{Start: period.Start, State: string(period.State)})
+			response.Recent = append(
+				response.Recent,
+				goalRecentResponse{Start: period.Start, State: string(period.State)},
+			)
 		}
 		if clock.Now.Before(period.ClosesAt(clock.Location)) {
 			response.OpenPeriods = append(response.OpenPeriods, goalPeriodResponseFor(goal, period, clock))
@@ -325,13 +382,34 @@ func goalResponseFor(goal goaldomain.Goal, clock goalapp.Clock) goalResponse {
 func goalPeriodResponseFor(goal goaldomain.Goal, period goaldomain.Period, clock goalapp.Clock) goalPeriodResponse {
 	pace := goal.PaceAt(period, clock.Now, clock.Location)
 	response := goalPeriodResponse{
-		ID: period.ID, Start: period.Start, LastDay: period.LastDay(), EndsAt: period.EndsAt(clock.Location), ClosesAt: period.ClosesAt(clock.Location), Current: period.Current(clock.Now, clock.Location),
-		Target: period.Target, StartValue: period.StartValue, Progress: period.Progress, Fraction: period.Fraction(), State: string(period.State), CompletedAt: period.CompletedAt,
-		Pace:    goalPaceResponse{Status: string(pace.Status), Delta: pace.Delta, Remaining: pace.Remaining, DaysLeft: pace.DaysLeft},
+		ID:          period.ID,
+		Start:       period.Start,
+		LastDay:     period.LastDay(),
+		EndsAt:      period.EndsAt(clock.Location),
+		ClosesAt:    period.ClosesAt(clock.Location),
+		Current:     period.Current(clock.Now, clock.Location),
+		Target:      period.Target,
+		StartValue:  period.StartValue,
+		Progress:    period.Progress,
+		Fraction:    period.Fraction(),
+		State:       string(period.State),
+		CompletedAt: period.CompletedAt,
+		Pace: goalPaceResponse{
+			Status:    string(pace.Status),
+			Delta:     pace.Delta,
+			Remaining: pace.Remaining,
+			DaysLeft:  pace.DaysLeft,
+		},
 		Entries: make([]goalEntryResponse, len(period.Entries)),
 	}
 	for index, entry := range period.Entries {
-		response.Entries[index] = goalEntryResponse{ID: entry.ID, UserID: entry.UserID, Amount: entry.Amount, MilestoneID: entry.MilestoneID, CreatedAt: entry.CreatedAt}
+		response.Entries[index] = goalEntryResponse{
+			ID:          entry.ID,
+			UserID:      entry.UserID,
+			Amount:      entry.Amount,
+			MilestoneID: entry.MilestoneID,
+			CreatedAt:   entry.CreatedAt,
+		}
 	}
 	return response
 }

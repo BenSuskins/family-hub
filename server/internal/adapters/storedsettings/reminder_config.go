@@ -21,7 +21,10 @@ func (r *ReminderConfig) BinSchedule(ctx context.Context) (notifications.BinSche
 	loaded, err := NewBinSchedule(r.settings).Load(ctx)
 	schedule := notifications.BinSchedule{Enabled: loaded.Enabled}
 	for _, item := range loaded.Collections {
-		schedule.Collections = append(schedule.Collections, notifications.BinCollection{Date: item.Date, Name: item.Name})
+		schedule.Collections = append(
+			schedule.Collections,
+			notifications.BinCollection{Date: item.Date, Name: item.Name},
+		)
 	}
 	return schedule, err
 }

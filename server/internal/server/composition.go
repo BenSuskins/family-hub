@@ -112,27 +112,65 @@ type application struct {
 	pushEnabled    bool
 }
 
-func newApplication(ctx context.Context, database *sql.DB, cfg config.Config, stores repositories, dependencies Dependencies) application {
+func newApplication(
+	ctx context.Context,
+	database *sql.DB,
+	cfg config.Config,
+	stores repositories,
+	dependencies Dependencies,
+) application {
 	now := dependencies.Now
 	reminderConfig := storedsettings.NewReminderConfig(stores.settings)
 	pushEnabled := cfg.PushConfigured() || dependencies.MessageSender != nil
 	calendar := calendarapp.New(ctx, stores.calendars, ical.NewFeed(dependencies.ICalClient), now)
-	driving := googlemaps.NewDriving(dependencies.ProviderClient, cfg.GoogleMapsAPIKey, "https://maps.googleapis.com/maps/api/geocode/json", "https://routes.googleapis.com/directions/v2:computeRoutes")
+	driving := googlemaps.NewDriving(
+		dependencies.ProviderClient,
+		cfg.GoogleMapsAPIKey,
+		"https://maps.googleapis.com/maps/api/geocode/json",
+		"https://routes.googleapis.com/directions/v2:computeRoutes",
+	)
 	return application{
 		reminderConfig: reminderConfig,
 		household:      householdapp.New(stores.settings, stores.settings),
 		chores: choreapp.New(choreapp.Dependencies{
-			Chores: stores.chores, Assignments: stores.assignments, Users: stores.users, Series: stores.series,
-			ParseRecurrence: recurrence.Parse, NewID: uuid.NewString, Now: now, Timezone: storedsettings.ChoreTimezone(stores.settings),
+			Chores:          stores.chores,
+			Assignments:     stores.assignments,
+			Users:           stores.users,
+			Series:          stores.series,
+			ParseRecurrence: recurrence.Parse,
+			NewID:           uuid.NewString,
+			Now:             now,
+			Timezone:        storedsettings.ChoreTimezone(stores.settings),
 		}),
-		meals:       mealapp.New(sqlite.NewMealPlanRepository(database)),
-		goals:       goalapp.New(sqlite.NewGoalRepository(database), reminderConfig.HouseholdLocation, uuid.NewString, now),
-		bins:        binsapp.New(storedsettings.NewBinSchedule(stores.settings), ical.BinCalendarParser{}, pushEnabled, now),
-		calendar:    calendar,
-		commute:     commuteapp.New(huxley.NewClient(cfg.HuxleyBaseURL, cfg.HuxleyAccessToken, dependencies.RailClient, now), now),
-		weather:     weatherapp.New(openmeteo.NewClient(dependencies.ProviderClient, "https://api.open-meteo.com/v1/forecast", now), now),
-		departures:  commuteapp.NewDepartureService(features.NewDepartureCalendar(calendar), driving, now),
-		upkeep:      upkeepapp.New(sqlite.NewUpkeepRepository(database), reminderConfig.HouseholdLocation, uuid.NewString, now),
+		meals: mealapp.New(sqlite.NewMealPlanRepository(database)),
+		goals: goalapp.New(
+			sqlite.NewGoalRepository(database),
+			reminderConfig.HouseholdLocation,
+			uuid.NewString,
+			now,
+		),
+		bins: binsapp.New(
+			storedsettings.NewBinSchedule(stores.settings),
+			ical.BinCalendarParser{},
+			pushEnabled,
+			now,
+		),
+		calendar: calendar,
+		commute: commuteapp.New(
+			huxley.NewClient(cfg.HuxleyBaseURL, cfg.HuxleyAccessToken, dependencies.RailClient, now),
+			now,
+		),
+		weather: weatherapp.New(
+			openmeteo.NewClient(dependencies.ProviderClient, "https://api.open-meteo.com/v1/forecast", now),
+			now,
+		),
+		departures: commuteapp.NewDepartureService(features.NewDepartureCalendar(calendar), driving, now),
+		upkeep: upkeepapp.New(
+			sqlite.NewUpkeepRepository(database),
+			reminderConfig.HouseholdLocation,
+			uuid.NewString,
+			now,
+		),
 		pushEnabled: pushEnabled,
 	}
 }
@@ -149,39 +187,82 @@ func newDashboard(cfg config.Config, app application, now func() time.Time) *das
 	return dashboardapp.New(sources, now)
 }
 
-func newEndpoints(database *sql.DB, cfg config.Config, stores repositories, app application, dependencies Dependencies) endpoints {
+func newEndpoints(
+	database *sql.DB,
+	cfg config.Config,
+	stores repositories,
+	app application,
+	dependencies Dependencies,
+) endpoints {
 	now := dependencies.Now
 	sender := dependencies.MessageSender
 	pairingStore := sqlite.NewDisplayPairingRepository(database)
 	displaySettings := displayapp.NewSettings(pairingStore)
 	return endpoints{
-		api:       newAPIHandler(cfg, stores, app, dependencies),
-		household: httpapi.NewHouseholdHandler(app.household, app.weather, app.departures, shoppingapp.New(sqlite.NewShoppingRepository(database, sqlite.NewShoppingInventory), uuid.NewString, now)),
-		reminders: httpapi.NewChoreReminderHandler(notifications.NewReminderManagement(app.reminderConfig, stores.notifications, credentials.Hash), app.pushEnabled),
-		bins:      httpapi.NewBinCollectionsHandler(app.bins),
+		api: newAPIHandler(cfg, stores, app, dependencies),
+		household: httpapi.NewHouseholdHandler(
+			app.household,
+			app.weather,
+			app.departures,
+			shoppingapp.New(sqlite.NewShoppingRepository(database, sqlite.NewShoppingInventory), uuid.NewString, now),
+		),
+		reminders: httpapi.NewChoreReminderHandler(
+			notifications.NewReminderManagement(app.reminderConfig, stores.notifications, credentials.Hash),
+			app.pushEnabled,
+		),
+		bins: httpapi.NewBinCollectionsHandler(app.bins),
 		broadcasts: httpapi.NewBroadcastHandler(
-			notifications.NewBroadcastService(sqlite.NewBroadcastRepository(database), stores.notifications, sender), sender != nil, now),
-		backups:    httpapi.NewBackupHandler(sqlite.NewBackupStore(database, cfg.DatabasePath)),
-		goals:      httpapi.NewGoalHandler(app.goals, app.pushEnabled),
-		bills:      httpapi.NewBillHandler(billapp.New(sqlite.NewBillRepository(database), uuid.NewString)),
-		upkeep:     httpapi.NewUpkeepHandler(app.upkeep, app.pushEnabled),
-		profiles:   httpapi.NewProfileHandler(stores.users),
-		images:     httpapi.NewImageHandler(stores.recipes),
-		calendars:  httpapi.NewCalendarSubscriptionsHandler(calendarapp.NewSubscriptions(stores.calendars, app.calendar, uuid.NewString)),
+			notifications.NewBroadcastService(
+				sqlite.NewBroadcastRepository(database),
+				stores.notifications,
+				sender,
+			),
+			sender != nil,
+			now,
+		),
+		backups:  httpapi.NewBackupHandler(sqlite.NewBackupStore(database, cfg.DatabasePath)),
+		goals:    httpapi.NewGoalHandler(app.goals, app.pushEnabled),
+		bills:    httpapi.NewBillHandler(billapp.New(sqlite.NewBillRepository(database), uuid.NewString)),
+		upkeep:   httpapi.NewUpkeepHandler(app.upkeep, app.pushEnabled),
+		profiles: httpapi.NewProfileHandler(stores.users),
+		images:   httpapi.NewImageHandler(stores.recipes),
+		calendars: httpapi.NewCalendarSubscriptionsHandler(
+			calendarapp.NewSubscriptions(stores.calendars, app.calendar, uuid.NewString),
+		),
 		scratchpad: httpapi.NewScratchpadHandler(scratchapp.New(sqlite.NewScratchpadRepository(database))),
-		displays:   httpapi.NewDisplayPairingHandler(displaySettings, displayapp.NewPairing(pairingStore, credentials.NewSecret, credentials.Hash, uuid.NewString, now)),
+		displays: httpapi.NewDisplayPairingHandler(
+			displaySettings,
+			displayapp.NewPairing(pairingStore, credentials.NewSecret, credentials.Hash, uuid.NewString, now),
+		),
 		displayCommute: httpapi.NewDisplayCommuteHandler(commuteapp.NewDisplayCommute(
-			features.NewDisplayCommutePreferences(displaySettings), storedsettings.NewDisplayCommuteTimezone(stores.settings), features.NewDisplayCommuteRail(app.commute), now)),
+			features.NewDisplayCommutePreferences(
+				displaySettings,
+			),
+			storedsettings.NewDisplayCommuteTimezone(stores.settings),
+			features.NewDisplayCommuteRail(app.commute),
+			now,
+		)),
 		commute: httpapi.NewCommuteHandler(app.commute),
 	}
 }
 
-func newAPIHandler(cfg config.Config, stores repositories, app application, dependencies Dependencies) *httpapi.APIHandler {
+func newAPIHandler(
+	cfg config.Config,
+	stores repositories,
+	app application,
+	dependencies Dependencies,
+) *httpapi.APIHandler {
 	recipeAdapter := recipeimport.NewExtractor(dependencies.RecipeClient)
 	return httpapi.NewAPIHandler(httpapi.APIDependencies{
-		Users:           userapp.New(stores.users),
-		Categories:      categoryapp.New(stores.categories),
-		CalendarView:    features.NewCalendarView(storedsettings.NewCalendarLocation(stores.settings), app.chores, app.calendar, app.meals, dependencies.Now),
+		Users:      userapp.New(stores.users),
+		Categories: categoryapp.New(stores.categories),
+		CalendarView: features.NewCalendarView(
+			storedsettings.NewCalendarLocation(stores.settings),
+			app.chores,
+			app.calendar,
+			app.meals,
+			dependencies.Now,
+		),
 		Tokens:          identityapp.NewTokenAdministration(stores.tokens, credentials.NewSecret, credentials.Hash),
 		GeneralSettings: app.household,
 		Chores:          app.chores,
@@ -190,26 +271,75 @@ func newAPIHandler(cfg config.Config, stores repositories, app application, depe
 		Inventory:       inventoryapp.New(stores.inventory),
 		Stock:           inventoryapp.NewStockService(stores.inventory),
 		RecipeExtractor: recipeapp.New(recipeAdapter, recipeAdapter),
-		Identity:        identityapp.New(oidc.NewProvider(cfg.OIDCUserInfoURL, dependencies.OIDCClient), stores.users, stores.tokens, credentials.NewSecret, credentials.Hash),
-		Dashboard:       newDashboard(cfg, app, dependencies.Now),
-		ClientID:        cfg.OIDCClientID,
-		OIDCIssuer:      cfg.OIDCIssuer,
+		Identity: identityapp.New(
+			oidc.NewProvider(cfg.OIDCUserInfoURL, dependencies.OIDCClient),
+			stores.users,
+			stores.tokens,
+			credentials.NewSecret,
+			credentials.Hash,
+		),
+		Dashboard:  newDashboard(cfg, app, dependencies.Now),
+		ClientID:   cfg.OIDCClientID,
+		OIDCIssuer: cfg.OIDCIssuer,
 	})
 }
 
 func newWorkers(database *sql.DB, stores repositories, app application, dependencies Dependencies) []Worker {
 	now, sender := dependencies.Now, dependencies.MessageSender
-	reminders := notifications.NewChoreReminderService(app.reminderConfig, features.NewReminderChores(stores.chores), stores.notifications, dependencies.ReminderSender, features.NewReminderPeople(stores.users))
+	reminders := notifications.NewChoreReminderService(
+		app.reminderConfig,
+		features.NewReminderChores(stores.chores),
+		stores.notifications,
+		dependencies.ReminderSender,
+		features.NewReminderPeople(stores.users),
+	)
 	bins := notifications.NewBinReminderService(app.reminderConfig, stores.notifications, sender)
-	goalCheckIns := notifications.NewGoalCheckInService(features.NewGoalCheckIns(app.goals, app.reminderConfig.HouseholdLocation), stores.notifications, sender)
-	goalAssignments := notifications.NewGoalAssignmentService(sqlite.NewGoalAssignmentRepository(database), stores.notifications, sender)
-	upkeep := notifications.NewUpkeepReminderService(features.NewUpkeepReminders(app.upkeep, app.reminderConfig.HouseholdLocation), stores.notifications, sender)
+	goalCheckIns := notifications.NewGoalCheckInService(
+		features.NewGoalCheckIns(app.goals, app.reminderConfig.HouseholdLocation),
+		stores.notifications,
+		sender,
+	)
+	goalAssignments := notifications.NewGoalAssignmentService(
+		sqlite.NewGoalAssignmentRepository(database),
+		stores.notifications,
+		sender,
+	)
+	upkeep := notifications.NewUpkeepReminderService(
+		features.NewUpkeepReminders(app.upkeep, app.reminderConfig.HouseholdLocation),
+		stores.notifications,
+		sender,
+	)
 	return []Worker{
-		{Name: "sending chore reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return reminders.Check(ctx, now()) }},
-		{Name: "sending bin reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return bins.Check(ctx, now()) }},
-		{Name: "sending goal check-ins", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return goalCheckIns.Check(ctx, now()) }},
-		{Name: "sending goal assignments", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return goalAssignments.Check(ctx, now()) }},
-		{Name: "sending upkeep reminders", Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: func(ctx context.Context) error { return upkeep.Check(ctx, now()) }},
+		{
+			Name:     "sending chore reminders",
+			Interval: 30 * time.Second,
+			Timeout:  25 * time.Second,
+			Run:      func(ctx context.Context) error { return reminders.Check(ctx, now()) },
+		},
+		{
+			Name:     "sending bin reminders",
+			Interval: 30 * time.Second,
+			Timeout:  25 * time.Second,
+			Run:      func(ctx context.Context) error { return bins.Check(ctx, now()) },
+		},
+		{
+			Name:     "sending goal check-ins",
+			Interval: 30 * time.Second,
+			Timeout:  25 * time.Second,
+			Run:      func(ctx context.Context) error { return goalCheckIns.Check(ctx, now()) },
+		},
+		{
+			Name:     "sending goal assignments",
+			Interval: 30 * time.Second,
+			Timeout:  25 * time.Second,
+			Run:      func(ctx context.Context) error { return goalAssignments.Check(ctx, now()) },
+		},
+		{
+			Name:     "sending upkeep reminders",
+			Interval: 30 * time.Second,
+			Timeout:  25 * time.Second,
+			Run:      func(ctx context.Context) error { return upkeep.Check(ctx, now()) },
+		},
 		{Name: "updating goal periods", Interval: 5 * time.Minute, Run: app.goals.Rollover},
 		{Name: "updating overdue chores", Interval: 5 * time.Minute, Run: app.chores.UpdateOverdue},
 	}

@@ -51,7 +51,12 @@ func run() error {
 	return serve(rootContext, srv, workers, 30*time.Second)
 }
 
-func compose(ctx context.Context, database *sql.DB, cfg config.Config, now func() time.Time) (*server.Server, []worker, error) {
+func compose(
+	ctx context.Context,
+	database *sql.DB,
+	cfg config.Config,
+	now func() time.Time,
+) (*server.Server, []worker, error) {
 	var reminderSender notifications.ReminderSender
 	var messageSender notifications.MessageSender
 	if cfg.PushConfigured() {
@@ -66,7 +71,12 @@ func compose(ctx context.Context, database *sql.DB, cfg config.Config, now func(
 		reminderSender = sender
 		messageSender = sender
 	}
-	srv, composedWorkers := server.Compose(ctx, database, cfg, server.Dependencies{Now: now, ReminderSender: reminderSender, MessageSender: messageSender})
+	srv, composedWorkers := server.Compose(
+		ctx,
+		database,
+		cfg,
+		server.Dependencies{Now: now, ReminderSender: reminderSender, MessageSender: messageSender},
+	)
 	workers := make([]worker, len(composedWorkers))
 	for index, job := range composedWorkers {
 		workers[index] = worker{name: job.Name, interval: job.Interval, timeout: job.Timeout, run: job.Run}

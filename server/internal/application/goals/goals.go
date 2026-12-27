@@ -49,7 +49,12 @@ type Service struct {
 	now      func() time.Time
 }
 
-func New(store Store, location func(context.Context) (*time.Location, error), newID func() string, now func() time.Time) *Service {
+func New(
+	store Store,
+	location func(context.Context) (*time.Location, error),
+	newID func() string,
+	now func() time.Time,
+) *Service {
 	return &Service{store: store, location: location, newID: newID, now: now}
 }
 
@@ -206,7 +211,13 @@ func (s *Service) newGoal(template domain.Goal, assignees []string, now, day tim
 	return goal
 }
 
-func (s *Service) insert(ctx context.Context, transaction Transaction, clock Clock, goal domain.Goal, userID string) error {
+func (s *Service) insert(
+	ctx context.Context,
+	transaction Transaction,
+	clock Clock,
+	goal domain.Goal,
+	userID string,
+) error {
 	if err := transaction.Insert(ctx, goal); err != nil {
 		return err
 	}
@@ -217,19 +228,38 @@ func (s *Service) insert(ctx context.Context, transaction Transaction, clock Clo
 }
 
 // queueAssignments skips people who already had the goal or gave it to themselves.
-func (s *Service) queueAssignments(ctx context.Context, tx Transaction, clock Clock, goal domain.Goal, previous []string, assignedBy string) error {
-	for _, id := range goal.AssigneeIDs {
-		if id == assignedBy || slices.Contains(previous, id) {
+func (s *Service) queueAssignments(
+	ctx context.Context,
+	transaction Transaction,
+	clock Clock,
+	goal domain.Goal,
+	previous []string,
+	assignedBy string,
+) error {
+	for _, userID := range goal.AssigneeIDs {
+		if userID == assignedBy || slices.Contains(previous, userID) {
 			continue
 		}
-		if err := tx.QueueAssignment(ctx, Assignment{GoalID: goal.ID, UserID: id, AssignedByUserID: assignedBy, Expires: clock.Now.Add(assignmentLifetime)}); err != nil {
+		if err := transaction.QueueAssignment(
+			ctx,
+			Assignment{
+				GoalID:           goal.ID,
+				UserID:           userID,
+				AssignedByUserID: assignedBy,
+				Expires:          clock.Now.Add(assignmentLifetime),
+			},
+		); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Service) change(ctx context.Context, identifier string, operation func(Transaction, Clock, domain.Goal) error) (goal domain.Goal, clock Clock, err error) {
+func (s *Service) change(
+	ctx context.Context,
+	identifier string,
+	operation func(Transaction, Clock, domain.Goal) error,
+) (goal domain.Goal, clock Clock, err error) {
 	clock, err = s.transact(ctx, func(transaction Transaction, clock Clock) error {
 		current, err := s.findOne(ctx, transaction, clock, identifier)
 		if err != nil {
@@ -302,10 +332,17 @@ func (s *Service) applyEdit(goal domain.Goal, edit Edit) (domain.Goal, error) {
 	return goal, nil
 }
 
-func retarget(ctx context.Context, transaction Transaction, clock Clock, goal domain.Goal, periods []domain.Period) error {
+func retarget(
+	ctx context.Context,
+	transaction Transaction,
+	clock Clock,
+	goal domain.Goal,
+	periods []domain.Period,
+) error {
 	last := len(periods) - 1
 	for _, period := range periods[:last] {
-		if goal.Measure != domain.Milestones || period.State != domain.Active || period.Target <= goal.Target || !clock.Now.Before(period.ClosesAt(clock.Location)) {
+		if goal.Measure != domain.Milestones || period.State != domain.Active || period.Target <= goal.Target ||
+			!clock.Now.Before(period.ClosesAt(clock.Location)) {
 			continue
 		}
 		period.Target = goal.Target
@@ -358,7 +395,10 @@ func (s *Service) SetPaused(ctx context.Context, id string, paused bool) (domain
 // Log records progress. Repeating a request with the same identifier is a no-op.
 func (s *Service) Log(ctx context.Context, goalID string, progress Progress) (domain.Goal, Clock, error) {
 	return s.change(ctx, goalID, func(transaction Transaction, clock Clock, goal domain.Goal) error {
-		index := slices.IndexFunc(goal.Periods, func(period domain.Period) bool { return period.ID == progress.PeriodID })
+		index := slices.IndexFunc(
+			goal.Periods,
+			func(period domain.Period) bool { return period.ID == progress.PeriodID },
+		)
 		if index < 0 {
 			return domain.ErrClosed
 		}
@@ -373,7 +413,17 @@ func (s *Service) Log(ctx context.Context, goalID string, progress Progress) (do
 			}
 			return domain.ErrConflict
 		}
-		entry, err := goal.NewEntry(period, domain.Entry{ID: progress.EntryID, UserID: progress.UserID, Amount: progress.Amount, MilestoneID: progress.MilestoneID}, clock.Now, clock.Location)
+		entry, err := goal.NewEntry(
+			period,
+			domain.Entry{
+				ID:          progress.EntryID,
+				UserID:      progress.UserID,
+				Amount:      progress.Amount,
+				MilestoneID: progress.MilestoneID,
+			},
+			clock.Now,
+			clock.Location,
+		)
 		if err != nil {
 			return err
 		}

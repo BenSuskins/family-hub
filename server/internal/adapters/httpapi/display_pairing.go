@@ -26,7 +26,8 @@ func validateDisplayCommutePreferences(preferences displayCommuteResponse) strin
 			return "station codes must use three letters"
 		}
 	}
-	if (preferences.ToWork.Enabled || preferences.ToHome.Enabled) && (!isStationCode(preferences.HomeStationCode) || !isStationCode(preferences.WorkStationCode)) {
+	if (preferences.ToWork.Enabled || preferences.ToHome.Enabled) &&
+		(!isStationCode(preferences.HomeStationCode) || !isStationCode(preferences.WorkStationCode)) {
 		return "valid home and work station codes are required to enable commute trains"
 	}
 	return ""
@@ -74,7 +75,11 @@ func (d *DisplayPairingHandler) CreateChallenge(writer http.ResponseWriter, requ
 		}
 		return
 	}
-	writeJSON(writer, http.StatusCreated, map[string]any{"challengeId": challenge.ID, "pairingCode": challenge.Code, "expiresAt": challenge.ExpiresAt})
+	writeJSON(
+		writer,
+		http.StatusCreated,
+		map[string]any{"challengeId": challenge.ID, "pairingCode": challenge.Code, "expiresAt": challenge.ExpiresAt},
+	)
 }
 
 func (d *DisplayPairingHandler) Approve(writer http.ResponseWriter, httpRequest *http.Request) {
@@ -108,7 +113,9 @@ func (d *DisplayPairingHandler) Claim(writer http.ResponseWriter, httpRequest *h
 	var request struct {
 		PairingCode string `json:"pairingCode"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(writer, httpRequest.Body, 4096)).Decode(&request); err != nil || len(request.PairingCode) != 64 {
+	if err := json.NewDecoder(http.MaxBytesReader(writer, httpRequest.Body, 4096)).
+		Decode(&request); err != nil ||
+		len(request.PairingCode) != 64 {
 		writeJSONError(writer, http.StatusBadRequest, "invalid pairing request")
 		return
 	}
@@ -119,9 +126,21 @@ func (d *DisplayPairingHandler) Claim(writer http.ResponseWriter, httpRequest *h
 	}
 	if err != nil {
 		if errors.Is(err, displayapp.ErrSecretGeneration) {
-			writeAPIError(writer, httpRequest, http.StatusInternalServerError, "could not create display credential", err)
+			writeAPIError(
+				writer,
+				httpRequest,
+				http.StatusInternalServerError,
+				"could not create display credential",
+				err,
+			)
 		} else {
-			writeAPIError(writer, httpRequest, http.StatusInternalServerError, "could not complete display pairing", err)
+			writeAPIError(
+				writer,
+				httpRequest,
+				http.StatusInternalServerError,
+				"could not complete display pairing",
+				err,
+			)
 		}
 		return
 	}
@@ -142,7 +161,13 @@ func (d *DisplayPairingHandler) List(writer http.ResponseWriter, request *http.R
 }
 
 func (d *DisplayPairingHandler) Revoke(writer http.ResponseWriter, request *http.Request) {
-	if err := d.settings.Revoke(request.Context(), chi.URLParam(request, "id")); errors.Is(err, displayapp.ErrDisplayNotFound) {
+	if err := d.settings.Revoke(
+		request.Context(),
+		chi.URLParam(request, "id"),
+	); errors.Is(
+		err,
+		displayapp.ErrDisplayNotFound,
+	) {
 		writeJSONError(writer, http.StatusNotFound, "display not found")
 		return
 	} else if err != nil {
@@ -152,7 +177,17 @@ func (d *DisplayPairingHandler) Revoke(writer http.ResponseWriter, request *http
 	writer.WriteHeader(http.StatusNoContent)
 }
 
-var displaySections = map[string]bool{"calendar": true, "meals": true, "chores": true, "weather": true, "departures": true, "trains": true, "bins": true, "shopping": true, "inventory": true}
+var displaySections = map[string]bool{
+	"calendar":   true,
+	"meals":      true,
+	"chores":     true,
+	"weather":    true,
+	"departures": true,
+	"trains":     true,
+	"bins":       true,
+	"shopping":   true,
+	"inventory":  true,
+}
 
 func (d *DisplayPairingHandler) UpdateSections(writer http.ResponseWriter, request *http.Request) {
 	var body struct {
@@ -169,7 +204,14 @@ func (d *DisplayPairingHandler) UpdateSections(writer http.ResponseWriter, reque
 		}
 		seen[section] = true
 	}
-	if err := d.settings.UpdateSections(request.Context(), chi.URLParam(request, "id"), body.EnabledSections); errors.Is(err, displayapp.ErrDisplayNotFound) {
+	if err := d.settings.UpdateSections(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		body.EnabledSections,
+	); errors.Is(
+		err,
+		displayapp.ErrDisplayNotFound,
+	) {
 		writeJSONError(writer, http.StatusNotFound, "display not found")
 	} else if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "could not update display settings", err)
@@ -190,7 +232,14 @@ func (d *DisplayPairingHandler) UpdateName(writer http.ResponseWriter, request *
 		writeJSONError(writer, http.StatusBadRequest, "display name must be between 1 and 60 bytes")
 		return
 	}
-	if err := d.settings.UpdateDetails(request.Context(), chi.URLParam(request, "id"), name); errors.Is(err, displayapp.ErrDisplayNotFound) {
+	if err := d.settings.UpdateDetails(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		name,
+	); errors.Is(
+		err,
+		displayapp.ErrDisplayNotFound,
+	) {
 		writeJSONError(writer, http.StatusNotFound, "display not found")
 	} else if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "could not update display name", err)
@@ -210,7 +259,14 @@ func (d *DisplayPairingHandler) UpdateCommutePreferences(writer http.ResponseWri
 	}
 	preferences.HomeStationCode = strings.ToUpper(strings.TrimSpace(preferences.HomeStationCode))
 	preferences.WorkStationCode = strings.ToUpper(strings.TrimSpace(preferences.WorkStationCode))
-	if err := d.settings.UpdateCommutePreferences(request.Context(), chi.URLParam(request, "id"), preferences.value()); errors.Is(err, displayapp.ErrDisplayNotFound) {
+	if err := d.settings.UpdateCommutePreferences(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		preferences.value(),
+	); errors.Is(
+		err,
+		displayapp.ErrDisplayNotFound,
+	) {
 		writeJSONError(writer, http.StatusNotFound, "display not found")
 	} else if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "could not update display commute settings", err)
@@ -260,5 +316,12 @@ type displayResponse struct {
 }
 
 func mapDisplay(item displayapp.Display) displayResponse {
-	return displayResponse{ID: item.ID, Name: item.Name, PairedByUserID: item.PairedByUserID, CreatedAt: item.CreatedAt, EnabledSections: item.EnabledSections, CommutePreferences: displayCommuteResponseFor(item.CommutePreferences)}
+	return displayResponse{
+		ID:                 item.ID,
+		Name:               item.Name,
+		PairedByUserID:     item.PairedByUserID,
+		CreatedAt:          item.CreatedAt,
+		EnabledSections:    item.EnabledSections,
+		CommutePreferences: displayCommuteResponseFor(item.CommutePreferences),
+	}
 }

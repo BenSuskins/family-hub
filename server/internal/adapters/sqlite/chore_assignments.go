@@ -19,7 +19,10 @@ func NewChoreAssignmentRepository(database *sql.DB) *ChoreAssignmentRepository {
 	return &ChoreAssignmentRepository{database: database}
 }
 
-func (c *ChoreAssignmentRepository) Create(ctx context.Context, assignment choreapp.Assignment) (choreapp.Assignment, error) {
+func (c *ChoreAssignmentRepository) Create(
+	ctx context.Context,
+	assignment choreapp.Assignment,
+) (choreapp.Assignment, error) {
 	if assignment.ID == "" {
 		assignment.ID = uuid.New().String()
 	}

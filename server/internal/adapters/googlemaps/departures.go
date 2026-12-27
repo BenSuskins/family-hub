@@ -88,9 +88,13 @@ func (d *Driving) findPlace(ctx context.Context, destination string) (string, er
 
 func (d *Driving) routeSeconds(ctx context.Context, latitude, longitude float64, placeID string) (int, error) {
 	body, err := json.Marshal(map[string]any{
-		"origin":      map[string]any{"location": map[string]any{"latLng": map[string]float64{"latitude": latitude, "longitude": longitude}}},
-		"destination": map[string]string{"placeId": placeID},
-		"travelMode":  "DRIVE", "routingPreference": "TRAFFIC_AWARE", "computeAlternativeRoutes": false,
+		"origin": map[string]any{
+			"location": map[string]any{"latLng": map[string]float64{"latitude": latitude, "longitude": longitude}},
+		},
+		"destination":              map[string]string{"placeId": placeID},
+		"travelMode":               "DRIVE",
+		"routingPreference":        "TRAFFIC_AWARE",
+		"computeAlternativeRoutes": false,
 	})
 	if err != nil {
 		return 0, errors.New("invalid routes request")

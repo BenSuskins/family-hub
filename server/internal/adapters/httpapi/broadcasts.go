@@ -24,7 +24,11 @@ type BroadcastHandler struct {
 	now       func() time.Time
 }
 
-func NewBroadcastHandler(service *notifications.BroadcastService, available bool, now func() time.Time) *BroadcastHandler {
+func NewBroadcastHandler(
+	service *notifications.BroadcastService,
+	available bool,
+	now func() time.Time,
+) *BroadcastHandler {
 	return &BroadcastHandler{service: service, available: available, now: now}
 }
 
@@ -37,7 +41,10 @@ func (b *BroadcastHandler) Send(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 	body.Message = strings.TrimSpace(body.Message)
-	if _, err := uuid.Parse(body.RequestID); err != nil || body.Message == "" || utf8.RuneCountInString(body.Message) > 500 {
+	if _, err := uuid.Parse(
+		body.RequestID,
+	); err != nil || body.Message == "" ||
+		utf8.RuneCountInString(body.Message) > 500 {
 		writeJSONError(writer, 400, "a request UUID and a message of 1 to 500 characters are required")
 		return
 	}

@@ -28,7 +28,12 @@ type Service struct {
 	now      func() time.Time
 }
 
-func New(store Store, location func(context.Context) (*time.Location, error), newID func() string, now func() time.Time) *Service {
+func New(
+	store Store,
+	location func(context.Context) (*time.Location, error),
+	newID func() string,
+	now func() time.Time,
+) *Service {
 	return &Service{store: store, location: location, newID: newID, now: now}
 }
 

@@ -33,7 +33,12 @@ func NewClient(baseURL, token string, client *http.Client, now func() time.Time)
 	}
 	httpClient := *client
 	httpClient.CheckRedirect = func(request *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }
-	return &Client{baseURL: strings.TrimRight(baseURL, "/"), token: strings.TrimSpace(token), client: &httpClient, now: now}
+	return &Client{
+		baseURL: strings.TrimRight(baseURL, "/"),
+		token:   strings.TrimSpace(token),
+		client:  &httpClient,
+		now:     now,
+	}
 }
 
 type board struct {
@@ -65,7 +70,11 @@ type callingPoint struct {
 	IsCancelled bool   `json:"isCancelled"`
 }
 
-func (c *Client) FetchTrains(ctx context.Context, originCode, destinationCode string, count int) (commute.Board, error) {
+func (c *Client) FetchTrains(
+	ctx context.Context,
+	originCode, destinationCode string,
+	count int,
+) (commute.Board, error) {
 	originCode, originValid := commute.NormalizeStationCode(originCode)
 	destinationCode, destinationValid := commute.NormalizeStationCode(destinationCode)
 	if !originValid || !destinationValid || count < 1 || count > commute.MaxCommuteTrains {
@@ -98,7 +107,10 @@ func (c *Client) FetchTrains(ctx context.Context, originCode, destinationCode st
 
 func (c *Client) boardURL(originCode, destinationCode string, count int) (string, error) {
 	endpoint, err := url.Parse(fmt.Sprintf("%s/departures/%s/to/%s/%d", c.baseURL, originCode, destinationCode, count))
-	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" ||
+		endpoint.User != nil ||
+		endpoint.RawQuery != "" ||
+		endpoint.Fragment != "" {
 		return "", commute.ErrCommuteProvider
 	}
 	query := endpoint.Query()

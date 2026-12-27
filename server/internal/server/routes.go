@@ -37,7 +37,12 @@ type endpoints struct {
 	commute        *httpapi.CommuteHandler
 }
 
-func newRouter(cfg config.Config, authenticator middleware.Authenticator, users middleware.Users, endpoints endpoints) *chi.Mux {
+func newRouter(
+	cfg config.Config,
+	authenticator middleware.Authenticator,
+	users middleware.Users,
+	endpoints endpoints,
+) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.ClientAddress(cfg.TrustedProxies))
 	router.Use(chimiddleware.Logger)

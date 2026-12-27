@@ -30,7 +30,12 @@ type HouseholdHandler struct {
 	shopping   *shoppingapp.Service
 }
 
-func NewHouseholdHandler(home *householdapp.Service, weather WeatherProvider, departures DepartureProvider, shopping *shoppingapp.Service) *HouseholdHandler {
+func NewHouseholdHandler(
+	home *householdapp.Service,
+	weather WeatherProvider,
+	departures DepartureProvider,
+	shopping *shoppingapp.Service,
+) *HouseholdHandler {
 	return &HouseholdHandler{home: home, weather: weather, departures: departures, shopping: shopping}
 }
 
@@ -83,15 +88,30 @@ func (h *HouseholdHandler) Weather(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	if home.Latitude == nil || home.Longitude == nil {
-		writeJSON(writer, http.StatusOK, weatherResponseFor(weatherapp.Forecast{Status: "setup_required", Hours: []weatherapp.Hour{}, Advice: []string{}}))
+		writeJSON(
+			writer,
+			http.StatusOK,
+			weatherResponseFor(
+				weatherapp.Forecast{Status: "setup_required", Hours: []weatherapp.Hour{}, Advice: []string{}},
+			),
+		)
 		return
 	}
 	if h.weather == nil {
-		slog.Error("weather service unavailable", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusServiceUnavailable, "reason", "weather_provider_not_configured")
+		observability.LogFailure(
+			request,
+			http.StatusServiceUnavailable,
+			"weather service unavailable",
+			"reason",
+			"weather_provider_not_configured",
+		)
 		writeJSONError(writer, http.StatusServiceUnavailable, "weather unavailable")
 		return
 	}
-	weather, err := h.weather.Forecast(request.Context(), weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
+	weather, err := h.weather.Forecast(
+		request.Context(),
+		weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone},
+	)
 	if err != nil {
 		observability.RecordDependencyFailure(request, "weather")
 		writeAPIError(writer, request, http.StatusBadGateway, "weather unavailable", err)
@@ -108,16 +128,42 @@ func (h *HouseholdHandler) Departures(writer http.ResponseWriter, request *http.
 		return
 	}
 	if home.Latitude == nil || home.Longitude == nil {
-		slog.Info("departure estimates unavailable", "reason", "home_location_not_configured", "latitude_configured", home.Latitude != nil, "longitude_configured", home.Longitude != nil)
-		writeJSON(writer, http.StatusOK, departureResponseFor(commuteapp.Departures{Status: "setup_required", Items: []commuteapp.Departure{}}))
+		slog.Info(
+			"departure estimates unavailable",
+			"reason",
+			"home_location_not_configured",
+			"latitude_configured",
+			home.Latitude != nil,
+			"longitude_configured",
+			home.Longitude != nil,
+		)
+		writeJSON(
+			writer,
+			http.StatusOK,
+			departureResponseFor(commuteapp.Departures{Status: "setup_required", Items: []commuteapp.Departure{}}),
+		)
 		return
 	}
 	if h.departures == nil {
-		slog.Error("departure estimates unavailable", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusServiceUnavailable, "reason", "departure_service_not_configured")
+		observability.LogFailure(
+			request,
+			http.StatusServiceUnavailable,
+			"departure estimates unavailable",
+			"reason",
+			"departure_service_not_configured",
+		)
 		writeJSONError(writer, http.StatusServiceUnavailable, "departures unavailable")
 		return
 	}
-	departures, err := h.departures.Departures(request.Context(), commuteapp.Home{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone, ArrivalMarginMinutes: home.ArrivalMarginMinutes})
+	departures, err := h.departures.Departures(
+		request.Context(),
+		commuteapp.Home{
+			Latitude:             home.Latitude,
+			Longitude:            home.Longitude,
+			Timezone:             home.Timezone,
+			ArrivalMarginMinutes: home.ArrivalMarginMinutes,
+		},
+	)
 	if err != nil {
 		observability.RecordDependencyFailure(request, "departures")
 		writeAPIError(writer, request, http.StatusBadGateway, "departures unavailable", err)
@@ -138,5 +184,10 @@ func homeResponseFor(home householddomain.Home) homeResponse {
 }
 
 func (h homeResponse) home() householddomain.Home {
-	return householddomain.Home{Latitude: h.Latitude, Longitude: h.Longitude, Timezone: h.Timezone, ArrivalMarginMinutes: h.ArrivalMarginMinutes}
+	return householddomain.Home{
+		Latitude:             h.Latitude,
+		Longitude:            h.Longitude,
+		Timezone:             h.Timezone,
+		ArrivalMarginMinutes: h.ArrivalMarginMinutes,
+	}
 }

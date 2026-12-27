@@ -130,32 +130,40 @@ func (s *Service) resolve(ctx context.Context, choreID, userID string, status ch
 	if err != nil {
 		return err
 	}
-	return s.choreRepo.Transact(ctx, func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
-		scoped := *s
-		scoped.choreRepo = chores
-		scoped.assignmentRepo = assignments
-		scoped.userRepo = users
-		scoped.seriesRepo = definitions
-		task, err := chores.FindByID(ctx, choreID)
-		if err != nil {
-			return err
-		}
-		resolved, err := resolution(task.Status, userID, status, now)
-		if err != nil {
-			return err
-		}
-		definition, err := scoped.activeDefinition(ctx, task.SeriesID)
-		if err != nil {
-			return err
-		}
-		if err := scoped.recordResolution(ctx, &task, resolved, now); err != nil {
-			return err
-		}
-		return scoped.createNextOccurrence(ctx, task, definition, now)
-	})
+	return s.choreRepo.Transact(
+		ctx,
+		func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
+			scoped := *s
+			scoped.choreRepo = chores
+			scoped.assignmentRepo = assignments
+			scoped.userRepo = users
+			scoped.seriesRepo = definitions
+			task, err := chores.FindByID(ctx, choreID)
+			if err != nil {
+				return err
+			}
+			resolved, err := resolution(task.Status, userID, status, now)
+			if err != nil {
+				return err
+			}
+			definition, err := scoped.activeDefinition(ctx, task.SeriesID)
+			if err != nil {
+				return err
+			}
+			if err := scoped.recordResolution(ctx, &task, resolved, now); err != nil {
+				return err
+			}
+			return scoped.createNextOccurrence(ctx, task, definition, now)
+		},
+	)
 }
 
-func resolution(current choredomain.Status, userID string, status choredomain.Status, now time.Time) (choredomain.Resolution, error) {
+func resolution(
+	current choredomain.Status,
+	userID string,
+	status choredomain.Status,
+	now time.Time,
+) (choredomain.Resolution, error) {
 	state := choredomain.Restore(current)
 	if status == choredomain.StatusCompleted {
 		return state.Complete(userID, now)
@@ -179,7 +187,12 @@ func (s *Service) activeDefinition(ctx context.Context, seriesID *string) (*Seri
 	return definition, nil
 }
 
-func (s *Service) recordResolution(ctx context.Context, task *Chore, resolved choredomain.Resolution, now time.Time) error {
+func (s *Service) recordResolution(
+	ctx context.Context,
+	task *Chore,
+	resolved choredomain.Resolution,
+	now time.Time,
+) error {
 	resolvedAt, userID := resolved.ResolvedAt(), resolved.UserID()
 	completed := resolved.Status() == choredomain.StatusCompleted
 	task.Status = resolved.Status()
@@ -198,7 +211,10 @@ func (s *Service) recordResolution(ctx context.Context, task *Chore, resolved ch
 	if !completed {
 		return nil
 	}
-	_, err := s.assignmentRepo.Create(ctx, Assignment{ChoreID: task.ID, UserID: userID, Status: AssignmentStatusCompleted, CompletedAt: &now})
+	_, err := s.assignmentRepo.Create(
+		ctx,
+		Assignment{ChoreID: task.ID, UserID: userID, Status: AssignmentStatusCompleted, CompletedAt: &now},
+	)
 	return err
 }
 
@@ -491,51 +507,63 @@ func (s *Service) UpdateOverdue(ctx context.Context) error {
 
 func (s *Service) Create(ctx context.Context, task Chore, eligible []string) (Chore, error) {
 	var created Chore
-	err := s.choreRepo.Transact(ctx, func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
-		scoped := *s
-		scoped.choreRepo = chores
-		scoped.assignmentRepo = assignments
-		scoped.userRepo = users
-		scoped.seriesRepo = definitions
-		identifier := s.newID()
-		task.ID = identifier
-		task.SeriesID = &identifier
-		task.LastAssignedIndex = -1
-		if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
+	err := s.choreRepo.Transact(
+		ctx,
+		func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
+			scoped := *s
+			scoped.choreRepo = chores
+			scoped.assignmentRepo = assignments
+			scoped.userRepo = users
+			scoped.seriesRepo = definitions
+			identifier := s.newID()
+			task.ID = identifier
+			task.SeriesID = &identifier
+			task.LastAssignedIndex = -1
+			if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
+				return err
+			}
+			var err error
+			created, err = chores.Create(ctx, task)
+			if err != nil {
+				return err
+			}
+			created, err = scoped.AssignNextUser(ctx, created)
 			return err
-		}
-		var err error
-		created, err = chores.Create(ctx, task)
-		if err != nil {
-			return err
-		}
-		created, err = scoped.AssignNextUser(ctx, created)
-		return err
-	})
+		},
+	)
 	return created, err
 }
 
 func (s *Service) UpdateDefinition(ctx context.Context, task Chore, eligible []string) error {
-	return s.choreRepo.Transact(ctx, func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
-		scoped := *s
-		scoped.choreRepo = chores
-		scoped.seriesRepo = definitions
-		if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
-			return err
-		}
-		current, err := chores.FindAll(ctx, Filter{SeriesID: task.SeriesID, Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
-		if err != nil {
-			return err
-		}
-		for _, item := range current {
-			item.Name = task.Name
-			item.Description = task.Description
-			item.CategoryID = task.CategoryID
-			item.DueTime = task.DueTime
-			if err := chores.Update(ctx, item); err != nil {
+	return s.choreRepo.Transact(
+		ctx,
+		func(chores Repository, assignments AssignmentRepository, users UserRepository, definitions SeriesRepository) error {
+			scoped := *s
+			scoped.choreRepo = chores
+			scoped.seriesRepo = definitions
+			if err := scoped.SyncSeriesDefinition(ctx, task, eligible); err != nil {
 				return err
 			}
-		}
-		return nil
-	})
+			current, err := chores.FindAll(
+				ctx,
+				Filter{
+					SeriesID: task.SeriesID,
+					Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue},
+				},
+			)
+			if err != nil {
+				return err
+			}
+			for _, item := range current {
+				item.Name = task.Name
+				item.Description = task.Description
+				item.CategoryID = task.CategoryID
+				item.DueTime = task.DueTime
+				if err := chores.Update(ctx, item); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	)
 }

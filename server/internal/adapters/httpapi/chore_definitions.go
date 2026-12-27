@@ -45,7 +45,11 @@ func (a *APIHandler) CreateChoreDefinition(writer http.ResponseWriter, request *
 		writeJSONError(writer, http.StatusBadRequest, "name is required")
 		return
 	}
-	task := choreapp.Chore{Name: body.Name, Description: body.Description, CreatedByUserID: middleware.User(request.Context()).ID}
+	task := choreapp.Chore{
+		Name:            body.Name,
+		Description:     body.Description,
+		CreatedByUserID: middleware.User(request.Context()).ID,
+	}
 	body.applyTo(&task)
 	created, err := a.choreService.Create(request.Context(), task, body.Assignees)
 	if err != nil {
@@ -134,7 +138,12 @@ func (a *APIHandler) ChoreHistory(writer http.ResponseWriter, request *http.Requ
 		}
 		limit = parsed
 	}
-	history, err := a.choreService.History(request.Context(), limit, request.URL.Query().Get("cursor"), request.URL.Query().Get("definition_id"))
+	history, err := a.choreService.History(
+		request.Context(),
+		limit,
+		request.URL.Query().Get("cursor"),
+		request.URL.Query().Get("definition_id"),
+	)
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "failed to load chore history", err)
 		return

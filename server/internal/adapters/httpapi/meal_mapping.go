@@ -18,7 +18,16 @@ type mealResponse struct {
 }
 
 func mealResponseFor(meal mealapp.Meal) mealResponse {
-	return mealResponse{Date: meal.Date, MealType: string(meal.MealType), RecipeID: meal.RecipeID, Name: meal.Name, Notes: meal.Notes, CreatedByUserID: meal.CreatedByUserID, CreatedAt: meal.CreatedAt, UpdatedAt: meal.UpdatedAt}
+	return mealResponse{
+		Date:            meal.Date,
+		MealType:        string(meal.MealType),
+		RecipeID:        meal.RecipeID,
+		Name:            meal.Name,
+		Notes:           meal.Notes,
+		CreatedByUserID: meal.CreatedByUserID,
+		CreatedAt:       meal.CreatedAt,
+		UpdatedAt:       meal.UpdatedAt,
+	}
 }
 
 func mealResponses(meals []mealapp.Meal) []mealResponse {

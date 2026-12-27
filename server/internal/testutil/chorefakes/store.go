@@ -43,7 +43,17 @@ type (
 )
 
 func New(users []userapp.User) *Store {
-	return &Store{root: &root{state: state{Chores: map[string]app.Chore{}, Series: map[string]app.Series{}, Assignments: map[string]app.Assignment{}, Eligible: map[string][]string{}, Users: clone(users)}}}
+	return &Store{
+		root: &root{
+			state: state{
+				Chores:      map[string]app.Chore{},
+				Series:      map[string]app.Series{},
+				Assignments: map[string]app.Assignment{},
+				Eligible:    map[string][]string{},
+				Users:       clone(users),
+			},
+		},
+	}
 }
 func (s *Store) Assignments() *Assignments { return &Assignments{s} }
 func (s *Store) Series() *Series           { return &Series{s} }
@@ -80,7 +90,10 @@ func (s *Store) access(ctx context.Context, operation func(*state) error) error 
 	return operation(&s.root.state)
 }
 
-func (s *Store) Transact(ctx context.Context, operation func(app.Repository, app.AssignmentRepository, app.UserRepository, app.SeriesRepository) error) error {
+func (s *Store) Transact(
+	ctx context.Context,
+	operation func(app.Repository, app.AssignmentRepository, app.UserRepository, app.SeriesRepository) error,
+) error {
 	if s.transaction != nil {
 		return operation(s, s.Assignments(), s.Users(), s.Series())
 	}
@@ -159,7 +172,11 @@ func validEligible(current *state, identifiers []string) bool {
 func validUser(current *state, id *string) bool { return id == nil || hasUser(current, *id) }
 func validStatus(status domain.Status) bool {
 	switch status {
-	case domain.StatusPending, domain.StatusCompleted, domain.StatusOverdue, domain.StatusSkipped, domain.StatusSuperseded:
+	case domain.StatusPending,
+		domain.StatusCompleted,
+		domain.StatusOverdue,
+		domain.StatusSkipped,
+		domain.StatusSuperseded:
 		return true
 	}
 	return false
@@ -167,7 +184,12 @@ func validStatus(status domain.Status) bool {
 
 func validRecurrence(recurrence domain.RecurrenceType) bool {
 	switch recurrence {
-	case domain.RecurrenceNone, domain.RecurrenceDaily, domain.RecurrenceWeekly, domain.RecurrenceMonthly, domain.RecurrenceCustom, domain.RecurrenceCalendar:
+	case domain.RecurrenceNone,
+		domain.RecurrenceDaily,
+		domain.RecurrenceWeekly,
+		domain.RecurrenceMonthly,
+		domain.RecurrenceCustom,
+		domain.RecurrenceCalendar:
 		return true
 	}
 	return false
@@ -178,7 +200,8 @@ func checkOutstanding(current *state, task app.Chore) error {
 		return nil
 	}
 	for _, existing := range current.Chores {
-		if existing.ID != task.ID && existing.SeriesID != nil && *existing.SeriesID == *task.SeriesID && (existing.Status == domain.StatusPending || existing.Status == domain.StatusOverdue) {
+		if existing.ID != task.ID && existing.SeriesID != nil && *existing.SeriesID == *task.SeriesID &&
+			(existing.Status == domain.StatusPending || existing.Status == domain.StatusOverdue) {
 			return errors.New("series already has an outstanding chore")
 		}
 	}
@@ -191,7 +214,8 @@ func checkReferences(current *state, task app.Chore) error {
 			return errors.New("series does not exist")
 		}
 	}
-	if !validStatus(task.Status) || task.CategoryID != nil || !validUser(current, task.AssignedToUserID) || !validUser(current, task.CompletedByUserID) {
+	if !validStatus(task.Status) || task.CategoryID != nil || !validUser(current, task.AssignedToUserID) ||
+		!validUser(current, task.CompletedByUserID) {
 		return errors.New("invalid chore")
 	}
 	return checkOutstanding(current, task)
@@ -254,7 +278,8 @@ func (s *Store) Update(ctx context.Context, task app.Chore) error {
 func (s *Store) FindAll(ctx context.Context, filter app.Filter) ([]app.Chore, error) {
 	var result []app.Chore
 	err := s.access(ctx, func(current *state) error {
-		if filter.OrderBy != "" && filter.OrderBy != app.OrderDueDate && filter.OrderBy != app.OrderCompleted && filter.OrderBy != app.OrderHistory {
+		if filter.OrderBy != "" && filter.OrderBy != app.OrderDueDate && filter.OrderBy != app.OrderCompleted &&
+			filter.OrderBy != app.OrderHistory {
 			return fmt.Errorf("unknown chore ordering: %q", filter.OrderBy)
 		}
 		for _, raw := range current.Chores {
@@ -423,7 +448,10 @@ func (s *Store) SetEligibleAssignees(ctx context.Context, identifier string, use
 
 func (s *Store) EligibleAssignees(ctx context.Context, id string) ([]string, error) {
 	var result []string
-	err := s.access(ctx, func(current *state) error { result = clone(current.Eligible[id]); sort.Strings(result); return nil })
+	err := s.access(
+		ctx,
+		func(current *state) error { result = clone(current.Eligible[id]); sort.Strings(result); return nil },
+	)
 	return result, err
 }
 
@@ -466,7 +494,8 @@ func (a *Assignments) Create(ctx context.Context, assignment app.Assignment) (ap
 		if assignment.Status == "" {
 			assignment.Status = app.AssignmentStatusAssigned
 		}
-		if assignment.Status != app.AssignmentStatusAssigned && assignment.Status != app.AssignmentStatusCompleted && assignment.Status != app.AssignmentStatusReassigned {
+		if assignment.Status != app.AssignmentStatusAssigned && assignment.Status != app.AssignmentStatusCompleted &&
+			assignment.Status != app.AssignmentStatusReassigned {
 			return errors.New("invalid assignment status")
 		}
 		if _, exists := current.Assignments[assignment.ID]; exists {
@@ -554,7 +583,8 @@ func (s *Series) Create(ctx context.Context, definition app.Series) (app.Series,
 		if definition.RecurrenceType == "" {
 			definition.RecurrenceType = domain.RecurrenceNone
 		}
-		if !validRecurrence(definition.RecurrenceType) || definition.CategoryID != nil || !validUser(current, definition.RotationCursorUserID) {
+		if !validRecurrence(definition.RecurrenceType) || definition.CategoryID != nil ||
+			!validUser(current, definition.RotationCursorUserID) {
 			return errors.New("invalid series")
 		}
 		persisted := clone(definition)
@@ -574,7 +604,8 @@ func (s *Series) Update(ctx context.Context, definition app.Series) error {
 		if !ok {
 			return nil
 		}
-		if !validRecurrence(definition.RecurrenceType) || definition.CategoryID != nil || !validUser(current, definition.RotationCursorUserID) {
+		if !validRecurrence(definition.RecurrenceType) || definition.CategoryID != nil ||
+			!validUser(current, definition.RotationCursorUserID) {
 			return errors.New("invalid series")
 		}
 		definition.CreatedByUserID = old.CreatedByUserID

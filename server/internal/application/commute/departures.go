@@ -44,12 +44,20 @@ func (d *DepartureService) Departures(ctx context.Context, home Home) (Departure
 	return d.Estimate(ctx, home, now, end, events)
 }
 
-func (d *DepartureService) Estimate(ctx context.Context, home Home, now, end time.Time, events []Event) (Departures, error) {
+func (d *DepartureService) Estimate(
+	ctx context.Context,
+	home Home,
+	now, end time.Time,
+	events []Event,
+) (Departures, error) {
 	result := Departures{Status: "ok", Items: []Departure{}}
 	counts := departureEvaluationCounts{calendarEvents: len(events)}
 	defer counts.log()
 	events = append([]Event(nil), events...)
-	sort.SliceStable(events, func(first, second int) bool { return events[first].StartTime.Before(events[second].StartTime) })
+	sort.SliceStable(
+		events,
+		func(first, second int) bool { return events[first].StartTime.Before(events[second].StartTime) },
+	)
 	for _, event := range events {
 		if err := ctx.Err(); err != nil {
 			return Departures{}, err
@@ -66,7 +74,17 @@ func (d *DepartureService) Estimate(ctx context.Context, home Home, now, end tim
 			counts.routeFailures++
 			return Departures{}, err
 		}
-		departure := Departure{EventID: event.ID, Title: event.Title, Destination: event.Location, StartTime: event.StartTime, DrivingSeconds: seconds, FetchedAt: now, LeaveAt: event.StartTime.Add(-time.Duration(seconds)*time.Second - time.Duration(home.ArrivalMarginMinutes)*time.Minute)}
+		departure := Departure{
+			EventID:        event.ID,
+			Title:          event.Title,
+			Destination:    event.Location,
+			StartTime:      event.StartTime,
+			DrivingSeconds: seconds,
+			FetchedAt:      now,
+			LeaveAt: event.StartTime.Add(
+				-time.Duration(seconds)*time.Second - time.Duration(home.ArrivalMarginMinutes)*time.Minute,
+			),
+		}
 		result.Items = append(result.Items, departure)
 		counts.estimates++
 		if result.SelectedEventID == nil {

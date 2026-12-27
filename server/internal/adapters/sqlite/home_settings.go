@@ -19,7 +19,12 @@ func homeRecordFor(home domain.Home) homeRecord {
 }
 
 func (h homeRecord) home() domain.Home {
-	return domain.Home{Latitude: h.Latitude, Longitude: h.Longitude, Timezone: h.Timezone, ArrivalMarginMinutes: h.ArrivalMarginMinutes}
+	return domain.Home{
+		Latitude:             h.Latitude,
+		Longitude:            h.Longitude,
+		Timezone:             h.Timezone,
+		ArrivalMarginMinutes: h.ArrivalMarginMinutes,
+	}
 }
 
 func (s *SettingsRepository) LoadHome(ctx context.Context, defaults domain.Home) (domain.Home, error) {

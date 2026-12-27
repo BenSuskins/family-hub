@@ -35,7 +35,10 @@ func (u *UpkeepRepository) Book(ctx context.Context) (upkeepdomain.Book, error) 
 }
 
 func findUpkeepJobs(ctx context.Context, connection queryConnection) ([]upkeepdomain.Job, error) {
-	rows, err := connection.QueryContext(ctx, `SELECT id,name,due_date,repeat_months,cost_pence,contact FROM upkeep_jobs WHERE finished=0 ORDER BY due_date,name COLLATE NOCASE,id`)
+	rows, err := connection.QueryContext(
+		ctx,
+		`SELECT id,name,due_date,repeat_months,cost_pence,contact FROM upkeep_jobs WHERE finished=0 ORDER BY due_date,name COLLATE NOCASE,id`,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +55,10 @@ func findUpkeepJobs(ctx context.Context, connection queryConnection) ([]upkeepdo
 }
 
 func findUpkeepHistory(ctx context.Context, connection queryConnection) ([]upkeepdomain.Entry, error) {
-	rows, err := connection.QueryContext(ctx, `SELECT id,COALESCE(job_id,''),name,done_on,cost_pence FROM upkeep_history ORDER BY done_on DESC,sequence DESC`)
+	rows, err := connection.QueryContext(
+		ctx,
+		`SELECT id,COALESCE(job_id,''),name,done_on,cost_pence FROM upkeep_history ORDER BY done_on DESC,sequence DESC`,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +77,8 @@ func findUpkeepHistory(ctx context.Context, connection queryConnection) ([]upkee
 func findUpkeepReminders(ctx context.Context, connection queryConnection) (upkeepdomain.Reminders, error) {
 	reminders := upkeepdomain.DefaultReminders
 	var saved string
-	err := connection.QueryRowContext(ctx, `SELECT value FROM settings WHERE key=?`, settingsKeyUpkeepReminders).Scan(&saved)
+	err := connection.QueryRowContext(ctx, `SELECT value FROM settings WHERE key=?`, settingsKeyUpkeepReminders).
+		Scan(&saved)
 	if errors.Is(err, sql.ErrNoRows) {
 		return reminders, nil
 	}
@@ -86,19 +93,42 @@ func (u *UpkeepRepository) SaveReminders(ctx context.Context, reminders upkeepdo
 	if err != nil {
 		return err
 	}
-	_, err = u.database.ExecContext(ctx, `INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, settingsKeyUpkeepReminders, string(saved))
+	_, err = u.database.ExecContext(
+		ctx,
+		`INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
+		settingsKeyUpkeepReminders,
+		string(saved),
+	)
 	return err
 }
 
 func (u *UpkeepRepository) InsertJob(ctx context.Context, job upkeepdomain.Job) error {
-	_, err := u.database.ExecContext(ctx, `INSERT INTO upkeep_jobs (id,name,due_date,repeat_months,cost_pence,contact) VALUES (?,?,?,?,?,?)`,
-		job.ID, job.Name, job.Due, job.RepeatMonths, job.CostPence, job.Contact)
+	_, err := u.database.ExecContext(
+		ctx,
+		`INSERT INTO upkeep_jobs (id,name,due_date,repeat_months,cost_pence,contact) VALUES (?,?,?,?,?,?)`,
+		job.ID,
+		job.Name,
+		job.Due,
+		job.RepeatMonths,
+		job.CostPence,
+		job.Contact,
+	)
 	return err
 }
 
 func (u *UpkeepRepository) UpdateJob(ctx context.Context, job upkeepdomain.Job) error {
-	return changeOne(ctx, u.database, upkeepdomain.ErrNotFound, `UPDATE upkeep_jobs SET name=?,due_date=?,repeat_months=?,cost_pence=?,contact=? WHERE id=? AND finished=0`,
-		job.Name, job.Due, job.RepeatMonths, job.CostPence, job.Contact, job.ID)
+	return changeOne(
+		ctx,
+		u.database,
+		upkeepdomain.ErrNotFound,
+		`UPDATE upkeep_jobs SET name=?,due_date=?,repeat_months=?,cost_pence=?,contact=? WHERE id=? AND finished=0`,
+		job.Name,
+		job.Due,
+		job.RepeatMonths,
+		job.CostPence,
+		job.Contact,
+		job.ID,
+	)
 }
 
 func (u *UpkeepRepository) DeleteJob(ctx context.Context, id string) error {
@@ -112,7 +142,8 @@ func (u *UpkeepRepository) Complete(ctx context.Context, entry upkeepdomain.Entr
 			return err
 		}
 		job := upkeepdomain.Job{ID: entry.JobID}
-		err = connection.QueryRowContext(ctx, `SELECT name,due_date,repeat_months FROM upkeep_jobs WHERE id=? AND finished=0`, entry.JobID).Scan(&job.Name, &job.Due, &job.RepeatMonths)
+		err = connection.QueryRowContext(ctx, `SELECT name,due_date,repeat_months FROM upkeep_jobs WHERE id=? AND finished=0`, entry.JobID).
+			Scan(&job.Name, &job.Due, &job.RepeatMonths)
 		if errors.Is(err, sql.ErrNoRows) {
 			return upkeepdomain.ErrNotFound
 		}
@@ -123,8 +154,16 @@ func (u *UpkeepRepository) Complete(ctx context.Context, entry upkeepdomain.Entr
 		if err != nil {
 			return err
 		}
-		if _, err := connection.ExecContext(ctx, `INSERT INTO upkeep_history (id,job_id,name,done_on,cost_pence,previous_due) VALUES (?,?,?,?,?,?)`,
-			entry.ID, job.ID, job.Name, entry.DoneOn, entry.CostPence, job.Due); err != nil {
+		if _, err := connection.ExecContext(
+			ctx,
+			`INSERT INTO upkeep_history (id,job_id,name,done_on,cost_pence,previous_due) VALUES (?,?,?,?,?,?)`,
+			entry.ID,
+			job.ID,
+			job.Name,
+			entry.DoneOn,
+			entry.CostPence,
+			job.Due,
+		); err != nil {
 			return err
 		}
 		if next == "" {
@@ -138,7 +177,8 @@ func (u *UpkeepRepository) Complete(ctx context.Context, entry upkeepdomain.Entr
 
 func isUpkeepEntryRecorded(ctx context.Context, connection queryConnection, entry upkeepdomain.Entry) (bool, error) {
 	var jobID string
-	err := connection.QueryRowContext(ctx, `SELECT COALESCE(job_id,'') FROM upkeep_history WHERE id=?`, entry.ID).Scan(&jobID)
+	err := connection.QueryRowContext(ctx, `SELECT COALESCE(job_id,'') FROM upkeep_history WHERE id=?`, entry.ID).
+		Scan(&jobID)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return false, nil

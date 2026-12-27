@@ -34,7 +34,16 @@ func (c *ChoreReminderHandler) Settings(writer http.ResponseWriter, request *htt
 		writeAPIError(writer, request, 500, "failed to load chore reminders", err)
 		return
 	}
-	writeJSON(writer, 200, choreRemindersResponse{Enabled: settings.Enabled, Times: settings.Times, Timezone: settings.Timezone, PushAvailable: c.pushAvailable})
+	writeJSON(
+		writer,
+		200,
+		choreRemindersResponse{
+			Enabled:       settings.Enabled,
+			Times:         settings.Times,
+			Timezone:      settings.Timezone,
+			PushAvailable: c.pushAvailable,
+		},
+	)
 }
 
 func (c *ChoreReminderHandler) Update(writer http.ResponseWriter, request *http.Request) {
@@ -76,14 +85,20 @@ func (c *ChoreReminderHandler) Register(writer http.ResponseWriter, request *htt
 	if !decodeJSONBody(writer, request, &input) {
 		return
 	}
-	device := notifications.Device{ID: chi.URLParam(request, "id"), UserID: middleware.User(request.Context()).ID, Token: input.Token, Environment: input.Environment}
+	device := notifications.Device{
+		ID:          chi.URLParam(request, "id"),
+		UserID:      middleware.User(request.Context()).ID,
+		Token:       input.Token,
+		Environment: input.Environment,
+	}
 	var bearer *string
 	if authorization := request.Header.Get("Authorization"); strings.HasPrefix(authorization, "Bearer ") {
 		value := strings.TrimPrefix(authorization, "Bearer ")
 		bearer = &value
 	}
 	token, err := hex.DecodeString(device.Token)
-	if len(device.ID) == 0 || len(device.ID) > 128 || err != nil || len(token) < 16 || len(token) > 256 || (device.Environment != "sandbox" && device.Environment != "production") {
+	if len(device.ID) == 0 || len(device.ID) > 128 || err != nil || len(token) < 16 || len(token) > 256 ||
+		(device.Environment != "sandbox" && device.Environment != "production") {
 		writeJSONError(writer, 400, "valid device identifier, hexadecimal token, and push environment required")
 		return
 	}
@@ -101,7 +116,11 @@ func (c *ChoreReminderHandler) Register(writer http.ResponseWriter, request *htt
 }
 
 func (c *ChoreReminderHandler) Remove(writer http.ResponseWriter, request *http.Request) {
-	if err := c.service.Remove(request.Context(), chi.URLParam(request, "id"), middleware.User(request.Context()).ID); err != nil {
+	if err := c.service.Remove(
+		request.Context(),
+		chi.URLParam(request, "id"),
+		middleware.User(request.Context()).ID,
+	); err != nil {
 		writeAPIError(writer, request, 500, "failed to remove notification device", err)
 		return
 	}

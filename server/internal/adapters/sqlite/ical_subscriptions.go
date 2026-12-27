@@ -33,7 +33,15 @@ func (i *ICalSubscriptionRepository) FindAll(ctx context.Context) ([]calendarapp
 	var subs []calendarapp.Subscription
 	for rows.Next() {
 		var sub calendarapp.Subscription
-		if err := rows.Scan(&sub.ID, &sub.Name, &sub.URL, &sub.Color, &sub.CachedData, &sub.LastFetchedAt, &sub.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&sub.ID,
+			&sub.Name,
+			&sub.URL,
+			&sub.Color,
+			&sub.CachedData,
+			&sub.LastFetchedAt,
+			&sub.CreatedAt,
+		); err != nil {
 			return nil, fmt.Errorf("scanning ical subscription: %w", err)
 		}
 		subs = append(subs, sub)
@@ -84,10 +92,15 @@ func (i *ICalSubscriptionRepository) UpdateColor(ctx context.Context, id string,
 	return nil
 }
 
-func (i *ICalSubscriptionRepository) UpdateCache(ctx context.Context, id string, data string, fetchedAt time.Time) error {
+func (i *ICalSubscriptionRepository) UpdateCache(
+	ctx context.Context,
+	identifier string,
+	data string,
+	fetchedAt time.Time,
+) error {
 	_, err := i.database.ExecContext(ctx,
 		`UPDATE ical_subscriptions SET cached_data = ?, last_fetched_at = ? WHERE id = ?`,
-		data, fetchedAt, id,
+		data, fetchedAt, identifier,
 	)
 	if err != nil {
 		return fmt.Errorf("updating ical subscription cache: %w", err)

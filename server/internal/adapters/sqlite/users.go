@@ -95,9 +95,17 @@ func (u *UserRepository) Create(ctx context.Context, user userapp.User) (userapp
 	user.CreatedAt = now
 	user.UpdatedAt = now
 
-	_, err := u.database.ExecContext(ctx,
+	_, err := u.database.ExecContext(
+		ctx,
 		"INSERT INTO users (id, oidc_subject, email, name, avatar_url, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		user.ID, user.OIDCSubject, user.Email, user.Name, user.AvatarURL, user.Role, user.CreatedAt, user.UpdatedAt,
+		user.ID,
+		user.OIDCSubject,
+		user.Email,
+		user.Name,
+		user.AvatarURL,
+		user.Role,
+		user.CreatedAt,
+		user.UpdatedAt,
 	)
 	if err != nil {
 		return userapp.User{}, fmt.Errorf("creating user: %w", err)

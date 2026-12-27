@@ -54,7 +54,12 @@ func (f *Feed) Fetch(ctx context.Context, rawURL string) (string, error) {
 
 // Parse returns the feed's events, with repeating events worked out for the
 // period from start to end. Other events are returned whatever their dates.
-func (f *Feed) Parse(data string, subscriptionID string, subscriptionColor string, start, end time.Time) ([]calendarapp.Event, error) {
+func (f *Feed) Parse(
+	data string,
+	subscriptionID string,
+	subscriptionColor string,
+	start, end time.Time,
+) ([]calendarapp.Event, error) {
 	cal, err := ical.ParseCalendar(strings.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("parsing ical: %w", err)

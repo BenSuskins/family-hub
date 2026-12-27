@@ -18,26 +18,38 @@ const maxCaptionTitleLength = 80
 var (
 	// Engagement preamble Instagram prepends to og:description, e.g.
 	// `12K likes, 340 comments - joe on January 1, 2026: "Caption"`.
-	instagramEngagementPrefix = regexp.MustCompile(`(?i)^[\d.,]+\s*[km]?\s+likes?,\s*[\d.,]+\s*[km]?\s+comments?\s*[-–]\s*`)
+	instagramEngagementPrefix = regexp.MustCompile(
+		`(?i)^[\d.,]+\s*[km]?\s+likes?,\s*[\d.,]+\s*[km]?\s+comments?\s*[-–]\s*`,
+	)
 	// Author preamble both platforms use on og:title, e.g.
 	// `joe on Instagram: "Caption"` or `joe on January 1, 2026: "Caption"`.
 	socialAuthorPrefix = regexp.MustCompile(`(?i)^[^:\n]{1,120}\bon\b[^:\n]{0,60}:\s*`)
 
-	ingredientsHeading = regexp.MustCompile(`(?i)^\W*(ingredients|you(?:'|’)?ll need|what you(?:'|’)?ll need|you need|shopping list)\b\s*:?`)
-	methodHeading      = regexp.MustCompile(`(?i)^\W*(method|instructions|directions|steps|how to make(?: it| this)?|how i(?:'|’)?d? made? (?:it|this))\b\s*:?`)
-	stepNumberPrefix   = regexp.MustCompile(`(?i)^\W*(?:step\s*)?\d{1,2}\s*[.)\-:]\s*`)
-	hashtagToken       = regexp.MustCompile(`(^|\s)#[\p{L}\p{N}_]+`)
-	trailingCredit     = regexp.MustCompile(`(?i)\s*[-–—|]\s*(full recipe|recipe|link in bio).*$`)
-	whitespaceRun      = regexp.MustCompile(`\s+`)
+	ingredientsHeading = regexp.MustCompile(
+		`(?i)^\W*(ingredients|you(?:'|’)?ll need|what you(?:'|’)?ll need|you need|shopping list)\b\s*:?`,
+	)
+	methodHeading = regexp.MustCompile(
+		`(?i)^\W*(method|instructions|directions|steps|how to make(?: it| this)?|how i(?:'|’)?d? made? (?:it|this))\b\s*:?`,
+	)
+	stepNumberPrefix = regexp.MustCompile(`(?i)^\W*(?:step\s*)?\d{1,2}\s*[.)\-:]\s*`)
+	hashtagToken     = regexp.MustCompile(`(^|\s)#[\p{L}\p{N}_]+`)
+	trailingCredit   = regexp.MustCompile(`(?i)\s*[-–—|]\s*(full recipe|recipe|link in bio).*$`)
+	whitespaceRun    = regexp.MustCompile(`\s+`)
 
 	// Captions often run the whole recipe onto one line, so headings and step
 	// numbers have to be recognised mid-line too.
-	inlineHeading    = regexp.MustCompile(`(?i)\s+((?:ingredients|you(?:'|’)?ll need|what you(?:'|’)?ll need|you need|shopping list|method|instructions|directions|steps|how to make(?: it| this)?)\s*:)`)
+	inlineHeading = regexp.MustCompile(
+		`(?i)\s+((?:ingredients|you(?:'|’)?ll need|what you(?:'|’)?ll need|you need|shopping list|method|instructions|directions|steps|how to make(?: it| this)?)\s*:)`,
+	)
 	numberedStepMark = regexp.MustCompile(`(?:^|\s)\d{1,2}\s*[.)]\s+`)
 
 	servingsPattern = regexp.MustCompile(`(?i)\b(?:serves|servings?|feeds|makes)\s*:?\s*(\d{1,3})\b`)
-	prepTimePattern = regexp.MustCompile(`(?i)\bprep(?:aration)?(?:\s*time)?\s*:?\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b`)
-	cookTimePattern = regexp.MustCompile(`(?i)\b(?:cook|cooking|bake|baking|oven)(?:\s*time)?\s*:?\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b`)
+	prepTimePattern = regexp.MustCompile(
+		`(?i)\bprep(?:aration)?(?:\s*time)?\s*:?\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b`,
+	)
+	cookTimePattern = regexp.MustCompile(
+		`(?i)\b(?:cook|cooking|bake|baking|oven)(?:\s*time)?\s*:?\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b`,
+	)
 )
 
 // cleanSocialCaption strips the boilerplate the platforms wrap around a caption

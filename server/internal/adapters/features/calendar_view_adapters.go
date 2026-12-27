@@ -53,7 +53,13 @@ func calendarMealValues(items []mealapp.Meal) []calendarapp.ViewMeal {
 }
 
 // NewCalendarView joins the features shown in the calendar. A nil location, events or meals is left out.
-func NewCalendarView(location calendarapp.ViewLocation, chores *choreapp.Service, events *calendarapp.Service, meals *mealapp.Service, now func() time.Time) *calendarapp.ViewService {
+func NewCalendarView(
+	location calendarapp.ViewLocation,
+	chores *choreapp.Service,
+	events *calendarapp.Service,
+	meals *mealapp.Service,
+	now func() time.Time,
+) *calendarapp.ViewService {
 	var eventSource calendarapp.ViewEvents
 	if events != nil {
 		eventSource = events

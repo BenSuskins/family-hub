@@ -21,14 +21,24 @@ type displayCommuteRecord struct {
 }
 
 func defaultDisplayCommuteRecord() displayCommuteRecord {
-	return displayCommuteRecord{ToWork: displayScheduleRecord{Weekdays: []int{2, 3, 4, 5, 6}, Start: "06:30", End: "09:30"}, ToHome: displayScheduleRecord{Weekdays: []int{2, 3, 4, 5, 6}, Start: "16:00", End: "19:30"}, TrainCount: 3}
+	return displayCommuteRecord{
+		ToWork:     displayScheduleRecord{Weekdays: []int{2, 3, 4, 5, 6}, Start: "06:30", End: "09:30"},
+		ToHome:     displayScheduleRecord{Weekdays: []int{2, 3, 4, 5, 6}, Start: "16:00", End: "19:30"},
+		TrainCount: 3,
+	}
 }
 
 func commuteRecordFor(value displayapp.CommutePreferences) displayCommuteRecord {
 	schedule := func(value displayapp.CommuteSchedule) displayScheduleRecord {
 		return displayScheduleRecord{value.Enabled, value.Weekdays, value.Start, value.End}
 	}
-	return displayCommuteRecord{schedule(value.ToWork), schedule(value.ToHome), value.HomeStationCode, value.WorkStationCode, value.TrainCount}
+	return displayCommuteRecord{
+		schedule(value.ToWork),
+		schedule(value.ToHome),
+		value.HomeStationCode,
+		value.WorkStationCode,
+		value.TrainCount,
+	}
 }
 
 func decodeDisplayCommute(value string) (displayapp.CommutePreferences, error) {
@@ -37,7 +47,18 @@ func decodeDisplayCommute(value string) (displayapp.CommutePreferences, error) {
 		return displayapp.CommutePreferences{}, err
 	}
 	schedule := func(value displayScheduleRecord) displayapp.CommuteSchedule {
-		return displayapp.CommuteSchedule{Enabled: value.Enabled, Weekdays: value.Weekdays, Start: value.Start, End: value.End}
+		return displayapp.CommuteSchedule{
+			Enabled:  value.Enabled,
+			Weekdays: value.Weekdays,
+			Start:    value.Start,
+			End:      value.End,
+		}
 	}
-	return displayapp.CommutePreferences{ToWork: schedule(record.ToWork), ToHome: schedule(record.ToHome), HomeStationCode: record.HomeStationCode, WorkStationCode: record.WorkStationCode, TrainCount: record.TrainCount}, nil
+	return displayapp.CommutePreferences{
+		ToWork:          schedule(record.ToWork),
+		ToHome:          schedule(record.ToHome),
+		HomeStationCode: record.HomeStationCode,
+		WorkStationCode: record.WorkStationCode,
+		TrainCount:      record.TrainCount,
+	}, nil
 }

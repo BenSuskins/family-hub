@@ -24,12 +24,29 @@ type calendarViewResponse struct {
 }
 
 func mapCalendarView(result calendarapp.ViewResult) calendarViewResponse {
-	response := calendarViewResponse{Chores: make([]choreResponse, len(result.Chores)), Events: make([]calendarEventResponse, len(result.Events)), Meals: make([]mealResponse, len(result.Meals)), Availability: map[string]string{"events": availabilityStatus(result.EventsError == nil), "meals": availabilityStatus(result.MealsError == nil)}}
+	response := calendarViewResponse{
+		Chores: make([]choreResponse, len(result.Chores)),
+		Events: make([]calendarEventResponse, len(result.Events)),
+		Meals:  make([]mealResponse, len(result.Meals)),
+		Availability: map[string]string{
+			"events": availabilityStatus(result.EventsError == nil),
+			"meals":  availabilityStatus(result.MealsError == nil),
+		},
+	}
 	for i, item := range result.Chores {
 		response.Chores[i] = choreResponse(item)
 	}
 	for i, item := range result.Events {
-		response.Events[i] = calendarEventResponse{ID: item.ID, Title: item.Title, Description: item.Description, Location: item.Location, StartTime: item.StartTime, EndTime: item.EndTime, AllDay: item.AllDay, Color: item.Color}
+		response.Events[i] = calendarEventResponse{
+			ID:          item.ID,
+			Title:       item.Title,
+			Description: item.Description,
+			Location:    item.Location,
+			StartTime:   item.StartTime,
+			EndTime:     item.EndTime,
+			AllDay:      item.AllDay,
+			Color:       item.Color,
+		}
 	}
 	for i, item := range result.Meals {
 		response.Meals[i] = mealResponse(item)

@@ -20,7 +20,11 @@ func (a *APIHandler) ExchangeToken(writer http.ResponseWriter, request *http.Req
 		writeJSONError(writer, http.StatusUnauthorized, "missing bearer token")
 		return
 	}
-	result, err := a.identity.Exchange(request.Context(), strings.TrimPrefix(authHeader, "Bearer "), request.URL.Query().Get("client"))
+	result, err := a.identity.Exchange(
+		request.Context(),
+		strings.TrimPrefix(authHeader, "Bearer "),
+		request.URL.Query().Get("client"),
+	)
 	if err != nil {
 		switch {
 		case errors.Is(err, identityapp.ErrInvalidToken):
@@ -46,7 +50,11 @@ func (a *APIHandler) ExchangeToken(writer http.ResponseWriter, request *http.Req
 		}
 		return
 	}
-	writeJSON(writer, http.StatusOK, map[string]interface{}{"token": result.Token, "user": mapIdentityUser(result.User)})
+	writeJSON(
+		writer,
+		http.StatusOK,
+		map[string]interface{}{"token": result.Token, "user": mapIdentityUser(result.User)},
+	)
 }
 
 func (a *APIHandler) Me(writer http.ResponseWriter, request *http.Request) {
@@ -115,7 +123,11 @@ func (a *APIHandler) CreateToken(writer http.ResponseWriter, request *http.Reque
 		writeAPIError(writer, request, http.StatusInternalServerError, message, err)
 		return
 	}
-	writeJSON(writer, http.StatusCreated, map[string]interface{}{"id": created.ID, "name": created.Name, "token": created.Token})
+	writeJSON(
+		writer,
+		http.StatusCreated,
+		map[string]interface{}{"id": created.ID, "name": created.Name, "token": created.Token},
+	)
 }
 
 func (a *APIHandler) DeleteToken(writer http.ResponseWriter, request *http.Request) {
@@ -218,7 +230,11 @@ func (a *APIHandler) GetSettings(writer http.ResponseWriter, request *http.Reque
 		writeAPIError(writer, request, http.StatusInternalServerError, message, err)
 		return
 	}
-	writeJSON(writer, http.StatusOK, map[string]string{"meal_week_start": settings.MealWeekStart, "family_name": settings.FamilyName})
+	writeJSON(
+		writer,
+		http.StatusOK,
+		map[string]string{"meal_week_start": settings.MealWeekStart, "family_name": settings.FamilyName},
+	)
 }
 
 func (a *APIHandler) PatchSettings(writer http.ResponseWriter, request *http.Request) {
@@ -232,7 +248,11 @@ func (a *APIHandler) PatchSettings(writer http.ResponseWriter, request *http.Req
 	for _, key := range []string{householdapp.FamilyNameKey, householdapp.MealWeekStartKey} {
 		if raw, supplied := body[key]; supplied {
 			var value string
-			if err := json.Unmarshal(raw, &value); err != nil || value == "" || (key == householdapp.MealWeekStartKey && !householdapp.ValidMealWeekStart(value)) {
+			if err := json.Unmarshal(
+				raw,
+				&value,
+			); err != nil || value == "" ||
+				(key == householdapp.MealWeekStartKey && !householdapp.ValidMealWeekStart(value)) {
 				writeJSONError(writer, http.StatusBadRequest, "invalid "+key)
 				return
 			}

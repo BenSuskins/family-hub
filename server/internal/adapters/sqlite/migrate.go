@@ -62,7 +62,8 @@ func convertLegacyMigrationsTable(database *sql.DB) error {
 	}
 
 	var maxVersion sql.NullInt64
-	if err := database.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_migrations").Scan(&maxVersion); err != nil {
+	if err := database.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_migrations").
+		Scan(&maxVersion); err != nil {
 		return fmt.Errorf("reading max migration version: %w", err)
 	}
 	if !maxVersion.Valid {
@@ -88,7 +89,11 @@ func convertLegacyMigrationsTable(database *sql.DB) error {
 		return fmt.Errorf("creating schema_migrations table: %w", err)
 	}
 
-	if _, err := transaction.ExecContext(ctx, "INSERT INTO schema_migrations (version, dirty) VALUES (?, false)", maxVersion.Int64); err != nil {
+	if _, err := transaction.ExecContext(
+		ctx,
+		"INSERT INTO schema_migrations (version, dirty) VALUES (?, false)",
+		maxVersion.Int64,
+	); err != nil {
 		return fmt.Errorf("inserting current version: %w", err)
 	}
 

@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -20,12 +19,18 @@ func (d *DisplayCommuteHandler) Trains(writer http.ResponseWriter, request *http
 	writer.Header().Set("Cache-Control", "no-store")
 
 	logTimezone := func(message string, err error) {
-		slog.Error(message, "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", err)
+		observability.LogFailure(request, http.StatusOK, message, "error", err)
 	}
 	observer := commuteapp.DisplayObserver{
 		RailFailure: func(failure error) {
 			observability.RecordDependencyFailure(request, "rail")
-			slog.Error("fetching trains for display commute failed", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", failure)
+			observability.LogFailure(
+				request,
+				http.StatusOK,
+				"fetching trains for display commute failed",
+				"error",
+				failure,
+			)
 		},
 		TimezoneReadError:     func(err error) { logTimezone("loading household timezone for display commute", err) },
 		TimezoneDecodeError:   func(err error) { logTimezone("decoding household timezone for display commute", err) },
@@ -73,11 +78,28 @@ type displayBoardResponse struct {
 }
 
 func displayBoardResponseFor(board commuteapp.DisplayBoard) displayBoardResponse {
-	response := displayBoardResponse{Origin: displayStationResponse{board.Origin}, Destination: displayStationResponse{board.Destination}, GeneratedAt: board.GeneratedAt, FetchedAt: board.FetchedAt, Timezone: board.Timezone}
+	response := displayBoardResponse{
+		Origin:      displayStationResponse{board.Origin},
+		Destination: displayStationResponse{board.Destination},
+		GeneratedAt: board.GeneratedAt,
+		FetchedAt:   board.FetchedAt,
+		Timezone:    board.Timezone,
+	}
 	if board.Trains != nil {
 		response.Trains = make([]displayTrainResponse, len(board.Trains))
 		for i, train := range board.Trains {
-			response.Trains[i] = displayTrainResponse{train.ServiceID, train.Operator, train.Platform, train.Status, train.ScheduledDeparture, train.ExpectedDeparture, train.ScheduledArrival, train.ExpectedArrival, train.CancellationReason, train.DelayReason}
+			response.Trains[i] = displayTrainResponse{
+				train.ServiceID,
+				train.Operator,
+				train.Platform,
+				train.Status,
+				train.ScheduledDeparture,
+				train.ExpectedDeparture,
+				train.ScheduledArrival,
+				train.ExpectedArrival,
+				train.CancellationReason,
+				train.DelayReason,
+			}
 		}
 	}
 	return response

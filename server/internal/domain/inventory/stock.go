@@ -18,7 +18,8 @@ func ValidateStockChange(change StockChange) error {
 			count++
 		}
 	}
-	if count != 1 || change.Quantity != nil && *change.Quantity < 0 || change.Level != nil && (*change.Level < 0 || *change.Level > 100) {
+	if count != 1 || change.Quantity != nil && *change.Quantity < 0 ||
+		change.Level != nil && (*change.Level < 0 || *change.Level > 100) {
 		return ErrInvalidStockChange
 	}
 	return nil

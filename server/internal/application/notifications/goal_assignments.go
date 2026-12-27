@@ -34,7 +34,11 @@ type GoalAssignmentService struct {
 	sender      MessageSender
 }
 
-func NewGoalAssignmentService(assignments GoalAssignmentStore, devices DeviceInvalidator, sender MessageSender) *GoalAssignmentService {
+func NewGoalAssignmentService(
+	assignments GoalAssignmentStore,
+	devices DeviceInvalidator,
+	sender MessageSender,
+) *GoalAssignmentService {
 	return &GoalAssignmentService{assignments: assignments, devices: devices, sender: sender}
 }
 
@@ -63,7 +67,13 @@ func (g *GoalAssignmentService) deliver(ctx context.Context, assignment GoalAssi
 	if err != nil || !claimed {
 		return err
 	}
-	sendError := g.sender.SendMessage(ctx, assignment.Device, GoalAssignmentMessage(assignment), assignment.DeliveryID, assignment.Expires)
+	sendError := g.sender.SendMessage(
+		ctx,
+		assignment.Device,
+		GoalAssignmentMessage(assignment),
+		assignment.DeliveryID,
+		assignment.Expires,
+	)
 	retry, invalidDevice := pushOutcome(sendError)
 	var failures []error
 	if sendError != nil {
@@ -77,7 +87,12 @@ func (g *GoalAssignmentService) deliver(ctx context.Context, assignment GoalAssi
 }
 
 func GoalAssignmentMessage(assignment GoalAssignment) PushMessage {
-	message := PushMessage{Title: "New goal", Body: strings.Join(strings.Fields(assignment.Title), " "), URL: "familyhub://goals/" + assignment.GoalID, ThreadID: "goal-assignments"}
+	message := PushMessage{
+		Title:    "New goal",
+		Body:     strings.Join(strings.Fields(assignment.Title), " "),
+		URL:      "familyhub://goals/" + assignment.GoalID,
+		ThreadID: "goal-assignments",
+	}
 	if assignment.AssignedBy != "" {
 		message.Title += " from " + assignment.AssignedBy
 	}

@@ -14,7 +14,10 @@ func (s *Service) Forecast(ctx context.Context, start, end time.Time) ([]Chore, 
 	if err != nil {
 		return nil, err
 	}
-	tasks, err := s.choreRepo.FindAll(ctx, Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+	tasks, err := s.choreRepo.FindAll(
+		ctx,
+		Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +109,10 @@ func forecastChore(task Chore, date *time.Time, owner *string) Chore {
 func (s *Service) DueTasks(ctx context.Context, now time.Time) (today, overdue []Chore, err error) {
 	today = []Chore{}
 	overdue = []Chore{}
-	tasks, err := s.choreRepo.FindAll(ctx, Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}})
+	tasks, err := s.choreRepo.FindAll(
+		ctx,
+		Filter{Statuses: []choredomain.Status{choredomain.StatusPending, choredomain.StatusOverdue}},
+	)
 	if err != nil {
 		return nil, nil, err
 	}

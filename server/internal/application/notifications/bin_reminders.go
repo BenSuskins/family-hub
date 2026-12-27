@@ -58,12 +58,18 @@ func (b *BinReminderService) Check(ctx context.Context, now time.Time) error {
 		return err
 	}
 	message := BinReminderMessage(due, date)
-	return deliverToDevices(ctx, b.devices, devices, reminderSlot{index: binReminderSlot, now: now, local: local}, func(device Device, identifier string) error {
-		if err := b.sender.SendMessage(ctx, device, message, identifier, scheduled.Add(5*time.Minute)); err != nil {
-			return fmt.Errorf("bin reminder delivery %s: %w", identifier, err)
-		}
-		return nil
-	})
+	return deliverToDevices(
+		ctx,
+		b.devices,
+		devices,
+		reminderSlot{index: binReminderSlot, now: now, local: local},
+		func(device Device, identifier string) error {
+			if err := b.sender.SendMessage(ctx, device, message, identifier, scheduled.Add(5*time.Minute)); err != nil {
+				return fmt.Errorf("bin reminder delivery %s: %w", identifier, err)
+			}
+			return nil
+		},
+	)
 }
 
 func collectionsOn(collections []BinCollection, date string) []BinCollection {

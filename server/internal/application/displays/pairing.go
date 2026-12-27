@@ -30,7 +30,13 @@ type Pairing struct {
 	now    func() time.Time
 }
 
-func NewPairing(store PairingStore, secret func() (string, error), hash func(string) string, id func() string, now func() time.Time) *Pairing {
+func NewPairing(
+	store PairingStore,
+	secret func() (string, error),
+	hash func(string) string,
+	id func() string,
+	now func() time.Time,
+) *Pairing {
 	return &Pairing{store: store, secret: secret, hash: hash, id: id, now: now}
 }
 

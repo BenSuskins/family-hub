@@ -58,7 +58,12 @@ type DisplayCommute struct {
 	now         func() time.Time
 }
 
-func NewDisplayCommute(preferences DisplayPreferencesSource, timezone DisplayTimezoneSource, rail DisplayRail, now func() time.Time) *DisplayCommute {
+func NewDisplayCommute(
+	preferences DisplayPreferencesSource,
+	timezone DisplayTimezoneSource,
+	rail DisplayRail,
+	now func() time.Time,
+) *DisplayCommute {
 	return &DisplayCommute{preferences, timezone, rail, now}
 }
 

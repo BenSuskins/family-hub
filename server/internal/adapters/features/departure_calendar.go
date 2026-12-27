@@ -24,7 +24,13 @@ func (d *DepartureCalendar) FetchForRange(ctx context.Context, start, end time.T
 	}
 	result := make([]commuteapp.Event, len(events))
 	for index, event := range events {
-		result[index] = commuteapp.Event{ID: event.ID, Title: event.Title, Location: event.Location, StartTime: event.StartTime, AllDay: event.AllDay}
+		result[index] = commuteapp.Event{
+			ID:        event.ID,
+			Title:     event.Title,
+			Location:  event.Location,
+			StartTime: event.StartTime,
+			AllDay:    event.AllDay,
+		}
 	}
 	return result, nil
 }

@@ -12,8 +12,11 @@ import (
 )
 
 var (
-	ErrLocation    = errors.New("load household time zone")
-	ErrBins        = errors.New("load bin schedule")
+	ErrLocation = errors.New("load household time zone")
+	ErrBins     = errors.New("load bin schedule")
+
+	errWeather     = errors.New("load weather")
+	errDepartures  = errors.New("load departures")
 	ErrChores      = errors.New("load due chores")
 	ErrWeeklyMeals = errors.New("load weekly meals")
 )
@@ -113,22 +116,22 @@ func New(sources Sources, now func() time.Time) *Service {
 // A zero Stats with an error means no snapshot is usable.
 func (s *Service) Stats(ctx context.Context, includeDepartures bool) (Stats, error) {
 	now := s.now()
-	src := s.sources
-	if !includeDepartures {
-		src.Departures = nil
-	}
 	home, now, err := s.household(ctx, now)
 	if err != nil {
 		return Stats{}, err
 	}
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	tomorrow := midnight.AddDate(0, 0, 1)
-	end := tomorrow.AddDate(0, 0, 1)
 	first := now.Format(time.DateOnly)
 	result := Stats{
-		HouseholdDate: first, Timezone: now.Location().String(),
-		ChoresToday: []Chore{}, ChoresOverdue: []Chore{}, TodayMeals: []Meal{}, BinCollectionsTomorrow: []BinCollection{},
-		Events: []Event{}, TomorrowEvents: []Event{},
+		HouseholdDate:          first,
+		Timezone:               now.Location().String(),
+		ChoresToday:            []Chore{},
+		ChoresOverdue:          []Chore{},
+		TodayMeals:             []Meal{},
+		BinCollectionsTomorrow: []BinCollection{},
+		Events:                 []Event{},
+		TomorrowEvents:         []Event{},
 	}
 	reads := s.startReads(ctx, now)
 	sections := sectionResults{stats: &result, attempted: 3}
@@ -137,28 +140,36 @@ func (s *Service) Stats(ctx context.Context, includeDepartures bool) (Stats, err
 	var forecast func() (weather.Forecast, error)
 	var departures func() (commute.Departures, error)
 	configured := home.Latitude != nil && home.Longitude != nil
-	if configured && src.Weather != nil {
+	if configured && s.sources.Weather != nil {
 		sections.attempted++
 		forecast = start(ctx, s.timeout, func(ctx context.Context) (weather.Forecast, error) {
-			return src.Weather.Forecast(ctx, weather.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone})
+			return s.sources.Weather.Forecast(
+				ctx,
+				weather.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone},
+			)
 		})
 	}
-	trips, calendarRead := s.addCalendar(ctx, &sections, midnight, tomorrow, end)
-	if wantsDepartures := configured && src.Calendar != nil && src.Departures != nil; wantsDepartures && calendarRead {
+	trips, calendarRead := s.addCalendar(ctx, &sections, midnight, tomorrow, tomorrow.AddDate(0, 0, 1))
+	sourcesReady := configured && s.sources.Calendar != nil && s.sources.Departures != nil
+	switch {
+	case !includeDepartures || !sourcesReady:
+	case calendarRead:
 		sections.attempted++
 		departures = start(ctx, s.timeout, func(ctx context.Context) (commute.Departures, error) {
-			return src.Departures.Estimate(ctx, commute.Home(home), now, tomorrow, trips)
+			return s.sources.Departures.Estimate(ctx, commute.Home(home), now, tomorrow, trips)
 		})
-	} else if wantsDepartures {
+	default:
 		result.Unavailable = append(result.Unavailable, "departures")
 	}
-	collect(&sections, "weather", errors.New("load weather"), forecast, func(value weather.Forecast) { result.Weather = &value })
-	collect(&sections, "departures", errors.New("load departures"), departures, func(value commute.Departures) { result.Departures = &value })
-	collect(&sections, "chores", ErrChores, reads.chores, func(tasks dueChores) { result.addChores(tasks.today, tasks.overdue) })
-	collect(&sections, "meals", ErrWeeklyMeals, reads.meals, func(week []Meal) { result.addMeals(week, first) })
-	collect(&sections, "bins", ErrBins, reads.bins, func(collections []BinCollection) {
-		result.addBins(collections, tomorrow.Format(time.DateOnly))
-	})
+	collect(&sections, "weather", errWeather, forecast, func(value weather.Forecast) { result.Weather = &value })
+	collect(
+		&sections,
+		"departures",
+		errDepartures,
+		departures,
+		func(value commute.Departures) { result.Departures = &value },
+	)
+	reads.collect(&sections, first, tomorrow.Format(time.DateOnly))
 	if ctx.Err() != nil {
 		return Stats{}, ctx.Err()
 	}
@@ -174,6 +185,25 @@ type dailyReads struct {
 	chores func() (dueChores, error)
 	meals  func() ([]Meal, error)
 	bins   func() ([]BinCollection, error)
+}
+
+func (d dailyReads) collect(sections *sectionResults, today, tomorrow string) {
+	stats := sections.stats
+	collect(
+		sections,
+		"chores",
+		ErrChores,
+		d.chores,
+		func(tasks dueChores) { stats.addChores(tasks.today, tasks.overdue) },
+	)
+	collect(sections, "meals", ErrWeeklyMeals, d.meals, func(week []Meal) { stats.addMeals(week, today) })
+	collect(
+		sections,
+		"bins",
+		ErrBins,
+		d.bins,
+		func(collections []BinCollection) { stats.addBins(collections, tomorrow) },
+	)
 }
 
 func (s *Service) startReads(ctx context.Context, now time.Time) dailyReads {
@@ -216,7 +246,11 @@ func (s *Service) household(ctx context.Context, now time.Time) (household.Home,
 
 // addCalendar returns today's events for the departure estimates, and whether
 // the calendar could be read.
-func (s *Service) addCalendar(ctx context.Context, sections *sectionResults, today, tomorrow, end time.Time) ([]commute.Event, bool) {
+func (s *Service) addCalendar(
+	ctx context.Context,
+	sections *sectionResults,
+	today, tomorrow, end time.Time,
+) ([]commute.Event, bool) {
 	if s.sources.Calendar == nil {
 		return nil, false
 	}
@@ -271,7 +305,16 @@ func (s *Stats) addEvents(events []Event, tomorrow time.Time) {
 func commuteEvents(events []Event) []commute.Event {
 	var trips []commute.Event
 	for _, event := range events {
-		trips = append(trips, commute.Event{ID: event.ID, Title: event.Title, Location: event.Location, StartTime: event.StartTime, AllDay: event.AllDay})
+		trips = append(
+			trips,
+			commute.Event{
+				ID:        event.ID,
+				Title:     event.Title,
+				Location:  event.Location,
+				StartTime: event.StartTime,
+				AllDay:    event.AllDay,
+			},
+		)
 	}
 	return trips
 }

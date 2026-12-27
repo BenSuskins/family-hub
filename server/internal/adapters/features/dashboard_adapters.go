@@ -20,7 +20,16 @@ func (d DashboardCalendar) Events(ctx context.Context, start, end time.Time) ([]
 	}
 	result := make([]dashboardapp.Event, len(events))
 	for i, event := range events {
-		result[i] = dashboardapp.Event{ID: event.ID, Title: event.Title, Description: event.Description, Location: event.Location, StartTime: event.StartTime, EndTime: event.EndTime, AllDay: event.AllDay, Color: event.Color}
+		result[i] = dashboardapp.Event{
+			ID:          event.ID,
+			Title:       event.Title,
+			Description: event.Description,
+			Location:    event.Location,
+			StartTime:   event.StartTime,
+			EndTime:     event.EndTime,
+			AllDay:      event.AllDay,
+			Color:       event.Color,
+		}
 	}
 	return result, nil
 }
@@ -63,7 +72,32 @@ func dashboardChores(chores []choreapp.Chore) []dashboardapp.Chore {
 	}
 	result := make([]dashboardapp.Chore, len(chores))
 	for index, chore := range chores {
-		result[index] = dashboardapp.Chore{IsForecast: chore.IsForecast, ID: chore.ID, Name: chore.Name, Description: chore.Description, CreatedByUserID: chore.CreatedByUserID, CategoryID: chore.CategoryID, AssignedToUserID: chore.AssignedToUserID, LastAssignedIndex: chore.LastAssignedIndex, EligibleAssignees: chore.EligibleAssignees, DueDate: chore.DueDate, DueTime: chore.DueTime, RecurrenceType: string(chore.RecurrenceType), RecurrenceValue: chore.RecurrenceValue, RecurOnComplete: chore.RecurOnComplete, SeriesID: chore.SeriesID, RecurrenceUntil: chore.RecurrenceUntil, RecurrenceCount: chore.RecurrenceCount, Status: string(chore.Status), ResolvedAt: chore.ResolvedAt, ResolvedByUserID: chore.ResolvedByUserID, CompletedAt: chore.CompletedAt, CompletedByUserID: chore.CompletedByUserID, CreatedAt: chore.CreatedAt, UpdatedAt: chore.UpdatedAt}
+		result[index] = dashboardapp.Chore{
+			IsForecast:        chore.IsForecast,
+			ID:                chore.ID,
+			Name:              chore.Name,
+			Description:       chore.Description,
+			CreatedByUserID:   chore.CreatedByUserID,
+			CategoryID:        chore.CategoryID,
+			AssignedToUserID:  chore.AssignedToUserID,
+			LastAssignedIndex: chore.LastAssignedIndex,
+			EligibleAssignees: chore.EligibleAssignees,
+			DueDate:           chore.DueDate,
+			DueTime:           chore.DueTime,
+			RecurrenceType:    string(chore.RecurrenceType),
+			RecurrenceValue:   chore.RecurrenceValue,
+			RecurOnComplete:   chore.RecurOnComplete,
+			SeriesID:          chore.SeriesID,
+			RecurrenceUntil:   chore.RecurrenceUntil,
+			RecurrenceCount:   chore.RecurrenceCount,
+			Status:            string(chore.Status),
+			ResolvedAt:        chore.ResolvedAt,
+			ResolvedByUserID:  chore.ResolvedByUserID,
+			CompletedAt:       chore.CompletedAt,
+			CompletedByUserID: chore.CompletedByUserID,
+			CreatedAt:         chore.CreatedAt,
+			UpdatedAt:         chore.UpdatedAt,
+		}
 	}
 	return result
 }
@@ -85,7 +119,16 @@ func dashboardMeals(meals []mealapp.Meal) []dashboardapp.Meal {
 	}
 	result := make([]dashboardapp.Meal, len(meals))
 	for index, meal := range meals {
-		result[index] = dashboardapp.Meal{Date: meal.Date, MealType: string(meal.MealType), RecipeID: meal.RecipeID, Name: meal.Name, Notes: meal.Notes, CreatedByUserID: meal.CreatedByUserID, CreatedAt: meal.CreatedAt, UpdatedAt: meal.UpdatedAt}
+		result[index] = dashboardapp.Meal{
+			Date:            meal.Date,
+			MealType:        string(meal.MealType),
+			RecipeID:        meal.RecipeID,
+			Name:            meal.Name,
+			Notes:           meal.Notes,
+			CreatedByUserID: meal.CreatedByUserID,
+			CreatedAt:       meal.CreatedAt,
+			UpdatedAt:       meal.UpdatedAt,
+		}
 	}
 	return result
 }

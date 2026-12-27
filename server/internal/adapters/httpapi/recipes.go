@@ -3,7 +3,6 @@ package httpapi
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 
 	"github.com/bensuskins/family-hub/internal/adapters/middleware"
@@ -58,7 +57,13 @@ func (a *APIHandler) CreateRecipe(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	if created.ImageError != nil {
-		slog.Error("saving recipe image via API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusCreated, "error", created.ImageError)
+		observability.LogFailure(
+			request,
+			http.StatusCreated,
+			"saving recipe image via API",
+			"error",
+			created.ImageError,
+		)
 	}
 	writeJSON(writer, http.StatusCreated, mapRecipeResponse(created.Recipe))
 }
@@ -77,7 +82,13 @@ func (a *APIHandler) ExtractRecipe(writer http.ResponseWriter, request *http.Req
 
 	recipe, err := a.recipeExtractor.Import(request.Context(), body.URL)
 	if err != nil {
-		slog.Error("extracting recipe", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusUnprocessableEntity, "error_type", fmt.Sprintf("%T", err))
+		observability.LogFailure(
+			request,
+			http.StatusUnprocessableEntity,
+			"extracting recipe",
+			"error_type",
+			fmt.Sprintf("%T", err),
+		)
 		writeJSONError(writer, http.StatusUnprocessableEntity, "failed to extract recipe from URL")
 		return
 	}
@@ -123,7 +134,7 @@ func (a *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *http.Requ
 		if body.ImageData != nil && *body.ImageData == "" {
 			message = "clearing recipe image via API"
 		}
-		slog.Error(message, "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusOK, "error", updated.ImageError)
+		observability.LogFailure(request, http.StatusOK, message, "error", updated.ImageError)
 	}
 	response := mapRecipeResponse(updated.Recipe)
 	if updated.ReloadFallback {
@@ -135,7 +146,13 @@ func (a *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *http.Requ
 func (a *APIHandler) DeleteRecipe(writer http.ResponseWriter, request *http.Request) {
 	result, err := a.recipes.Delete(request.Context(), chi.URLParam(request, "id"))
 	if result.MealUnlinkError != nil {
-		slog.Error("clearing recipe from meal plans via API", "method", request.Method, "route", observability.RoutePattern(request), "status", http.StatusNoContent, "error", result.MealUnlinkError)
+		observability.LogFailure(
+			request,
+			http.StatusNoContent,
+			"clearing recipe from meal plans via API",
+			"error",
+			result.MealUnlinkError,
+		)
 	}
 	if err != nil {
 		writeRecipeDeleteError(writer, request, err)

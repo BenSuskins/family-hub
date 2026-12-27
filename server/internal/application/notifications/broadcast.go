@@ -84,7 +84,11 @@ func NewBroadcastService(broadcasts BroadcastStore, devices DeviceInvalidator, s
 	return &BroadcastService{broadcasts: broadcasts, devices: devices, sender: sender}
 }
 
-func (b *BroadcastService) Send(ctx context.Context, identifier, userID, message string, now time.Time) (BroadcastResult, error) {
+func (b *BroadcastService) Send(
+	ctx context.Context,
+	identifier, userID, message string,
+	now time.Time,
+) (BroadcastResult, error) {
 	expires, err := b.broadcasts.Prepare(ctx, identifier, userID, message, now)
 	if err != nil {
 		return BroadcastResult{}, err
@@ -108,7 +112,12 @@ func (b *BroadcastService) Send(ctx context.Context, identifier, userID, message
 	return countDeliveries(deliveries), nil
 }
 
-func (b *BroadcastService) deliver(ctx context.Context, delivery BroadcastDelivery, message string, now, expires time.Time) error {
+func (b *BroadcastService) deliver(
+	ctx context.Context,
+	delivery BroadcastDelivery,
+	message string,
+	now, expires time.Time,
+) error {
 	claimed, err := b.broadcasts.Claim(ctx, delivery.ID, now)
 	if err != nil || !claimed {
 		return err

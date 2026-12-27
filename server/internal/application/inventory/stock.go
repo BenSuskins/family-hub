@@ -20,7 +20,11 @@ func (s *StockService) Update(ctx context.Context, identifier string, change dom
 	if err := domain.ValidateStockChange(change); err != nil {
 		return domain.Item{}, err
 	}
-	return s.store.ModifyStock(ctx, identifier, func(stock domain.Stock) (domain.Stock, error) { return stock.Change(change) })
+	return s.store.ModifyStock(
+		ctx,
+		identifier,
+		func(stock domain.Stock) (domain.Stock, error) { return stock.Change(change) },
+	)
 }
 
 func copyStockValue(value *int64) *int64 {

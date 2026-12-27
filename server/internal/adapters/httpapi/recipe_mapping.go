@@ -23,7 +23,14 @@ type recipeRequest struct {
 }
 
 func (r recipeRequest) recipe() app.SavedRecipe {
-	result := app.SavedRecipe{Title: r.Title, Steps: r.Steps, Servings: r.Servings, PrepTime: r.PrepTime, CookTime: r.CookTime, SourceURL: r.SourceURL}
+	result := app.SavedRecipe{
+		Title:     r.Title,
+		Steps:     r.Steps,
+		Servings:  r.Servings,
+		PrepTime:  r.PrepTime,
+		CookTime:  r.CookTime,
+		SourceURL: r.SourceURL,
+	}
 	if r.MealType != "" {
 		value := r.MealType
 		result.MealType = &value
@@ -58,7 +65,24 @@ type recipeResponse struct {
 }
 
 func mapRecipeResponse(item app.SavedRecipe) recipeResponse {
-	result := recipeResponse{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Steps: item.Steps, MealType: item.MealType, Servings: item.Servings, PrepTime: item.PrepTime, CookTime: item.CookTime, SourceURL: item.SourceURL, CategoryID: item.CategoryID, HasImage: item.HasImage, TimesPlanned: item.TimesPlanned, StepDurations: item.StepDurations, CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+	result := recipeResponse{
+		ID:              item.ID,
+		Title:           item.Title,
+		Instructions:    item.Instructions,
+		Steps:           item.Steps,
+		MealType:        item.MealType,
+		Servings:        item.Servings,
+		PrepTime:        item.PrepTime,
+		CookTime:        item.CookTime,
+		SourceURL:       item.SourceURL,
+		CategoryID:      item.CategoryID,
+		HasImage:        item.HasImage,
+		TimesPlanned:    item.TimesPlanned,
+		StepDurations:   item.StepDurations,
+		CreatedByUserID: item.CreatedByUserID,
+		CreatedAt:       item.CreatedAt,
+		UpdatedAt:       item.UpdatedAt,
+	}
 	if item.Ingredients != nil {
 		result.Ingredients = make([]recipeIngredientGroup, len(item.Ingredients))
 		for i, group := range item.Ingredients {

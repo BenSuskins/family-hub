@@ -14,7 +14,10 @@ type UpkeepReminders struct {
 	location func(context.Context) (*time.Location, error)
 }
 
-func NewUpkeepReminders(upkeep *upkeepapp.Service, location func(context.Context) (*time.Location, error)) UpkeepReminders {
+func NewUpkeepReminders(
+	upkeep *upkeepapp.Service,
+	location func(context.Context) (*time.Location, error),
+) UpkeepReminders {
 	return UpkeepReminders{upkeep: upkeep, location: location}
 }
 

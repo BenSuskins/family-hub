@@ -20,7 +20,10 @@ func NewAPITokenRepository(database *sql.DB) *APITokenRepository {
 	return &APITokenRepository{database: database}
 }
 
-func (a *APITokenRepository) Create(ctx context.Context, token identityapp.TokenRecord) (identityapp.TokenRecord, error) {
+func (a *APITokenRepository) Create(
+	ctx context.Context,
+	token identityapp.TokenRecord,
+) (identityapp.TokenRecord, error) {
 	if token.ID == "" {
 		token.ID = uuid.New().String()
 	}
@@ -53,7 +56,11 @@ func (a *APITokenRepository) FindByTokenHash(ctx context.Context, tokenHash stri
 	return token, nil
 }
 
-func (a *APITokenRepository) FindByUserIDAndName(ctx context.Context, userID string, name string) ([]identityapp.TokenRecord, error) {
+func (a *APITokenRepository) FindByUserIDAndName(
+	ctx context.Context,
+	userID string,
+	name string,
+) ([]identityapp.TokenRecord, error) {
 	return a.find(ctx, "WHERE created_by_user_id = ? AND name = ?", userID, name)
 }
 
@@ -61,7 +68,11 @@ func (a *APITokenRepository) FindAll(ctx context.Context) ([]identityapp.TokenRe
 	return a.find(ctx, "")
 }
 
-func (a *APITokenRepository) find(ctx context.Context, condition string, arguments ...any) ([]identityapp.TokenRecord, error) {
+func (a *APITokenRepository) find(
+	ctx context.Context,
+	condition string,
+	arguments ...any,
+) ([]identityapp.TokenRecord, error) {
 	rows, err := a.database.QueryContext(ctx,
 		"SELECT "+tokenColumns+" FROM api_tokens "+condition+" ORDER BY created_at DESC", arguments...,
 	)
@@ -82,7 +93,15 @@ func (a *APITokenRepository) find(ctx context.Context, condition string, argumen
 }
 
 func tokenFields(token *identityapp.TokenRecord) []any {
-	return []any{&token.ID, &token.Name, &token.TokenHash, &token.Scope, &token.CreatedByUserID, &token.ExpiresAt, &token.CreatedAt}
+	return []any{
+		&token.ID,
+		&token.Name,
+		&token.TokenHash,
+		&token.Scope,
+		&token.CreatedByUserID,
+		&token.ExpiresAt,
+		&token.CreatedAt,
+	}
 }
 
 func (a *APITokenRepository) Delete(ctx context.Context, id string) error {

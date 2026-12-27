@@ -46,7 +46,7 @@ func (store *SQLiteRecipeRepository) Delete(ctx context.Context, id string) erro
 }
 
 func recipeFromModel(item models.Recipe) app.SavedRecipe {
-	result := app.SavedRecipe{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Servings: copyRecipePointer(item.Servings), PrepTime: copyRecipePointer(item.PrepTime), CookTime: copyRecipePointer(item.CookTime), SourceURL: copyRecipePointer(item.SourceURL), CategoryID: copyRecipePointer(item.CategoryID), HasImage: item.HasImage, StepDurations: copyRecipeDurations(item.StepDurations), CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+	result := app.SavedRecipe{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Servings: copyRecipePointer(item.Servings), PrepTime: copyRecipePointer(item.PrepTime), CookTime: copyRecipePointer(item.CookTime), SourceURL: copyRecipePointer(item.SourceURL), CategoryID: copyRecipePointer(item.CategoryID), HasImage: item.HasImage, TimesPlanned: item.TimesPlanned, StepDurations: copyRecipeDurations(item.StepDurations), CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 	if item.MealType != nil {
 		value := string(*item.MealType)
 		result.MealType = &value
@@ -67,7 +67,7 @@ func recipeFromModel(item models.Recipe) app.SavedRecipe {
 }
 
 func recipeToModel(item app.SavedRecipe) models.Recipe {
-	result := models.Recipe{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Servings: copyRecipePointer(item.Servings), PrepTime: copyRecipePointer(item.PrepTime), CookTime: copyRecipePointer(item.CookTime), SourceURL: copyRecipePointer(item.SourceURL), CategoryID: copyRecipePointer(item.CategoryID), HasImage: item.HasImage, StepDurations: copyRecipeDurations(item.StepDurations), CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+	result := models.Recipe{ID: item.ID, Title: item.Title, Instructions: item.Instructions, Servings: copyRecipePointer(item.Servings), PrepTime: copyRecipePointer(item.PrepTime), CookTime: copyRecipePointer(item.CookTime), SourceURL: copyRecipePointer(item.SourceURL), CategoryID: copyRecipePointer(item.CategoryID), HasImage: item.HasImage, TimesPlanned: item.TimesPlanned, StepDurations: copyRecipeDurations(item.StepDurations), CreatedByUserID: item.CreatedByUserID, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
 	if item.MealType != nil {
 		value := models.RecipeMealType(*item.MealType)
 		result.MealType = &value

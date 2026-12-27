@@ -307,6 +307,27 @@ struct MealDraft {
     mutating func useNameOnly() { recipeID = nil }
 }
 
+enum MealRecipeSort: String, CaseIterable {
+    case name
+    case mostPlanned
+
+    var title: String {
+        switch self {
+        case .name: "Name"
+        case .mostPlanned: "Most planned"
+        }
+    }
+
+    func areInOrder(_ left: Recipe, _ right: Recipe) -> Bool {
+        if self == .mostPlanned {
+            let leftCount = left.timesPlanned ?? 0
+            let rightCount = right.timesPlanned ?? 0
+            if leftCount != rightCount { return leftCount > rightCount }
+        }
+        return left.title.localizedCaseInsensitiveCompare(right.title) == .orderedAscending
+    }
+}
+
 struct MealEditSheet: View {
     let meal: EditingMeal
     @Bindable var viewModel: MealsViewModel
@@ -315,6 +336,7 @@ struct MealEditSheet: View {
     @State private var draft: MealDraft
     @State private var recipes: [Recipe] = []
     @State private var selectedMealType: String?
+    @AppStorage("mealRecipeSort") private var recipeSort = MealRecipeSort.name
     @State private var isSaving = false
     @State private var isLoadingRecipes = true
     @State private var recipeError: APIError?
@@ -329,13 +351,13 @@ struct MealEditSheet: View {
     }
 
     private var filteredRecipes: [Recipe] {
-        Self.matchingRecipes(recipes, name: draft.name, mealType: selectedMealType)
+        Self.matchingRecipes(recipes, name: draft.name, mealType: selectedMealType, sort: recipeSort)
     }
 
-    static func matchingRecipes(_ allRecipes: [Recipe], name: String, mealType: String?) -> [Recipe] {
+    static func matchingRecipes(_ allRecipes: [Recipe], name: String, mealType: String?, sort: MealRecipeSort) -> [Recipe] {
         let recipes = mealType.map { type in allRecipes.filter { $0.mealType == type } } ?? allRecipes
         let query = searchWords(name)
-        guard !query.isEmpty else { return recipes }
+        guard !query.isEmpty else { return recipes.sorted(by: sort.areInOrder) }
         var scoredRecipes: [(recipe: Recipe, score: Int)] = []
         for recipe in recipes {
             guard let score = matchScore(query, against: recipe.title) else { continue }
@@ -343,7 +365,7 @@ struct MealEditSheet: View {
         }
         scoredRecipes.sort { left, right in
             if left.score != right.score { return left.score < right.score }
-            return left.recipe.title.localizedCaseInsensitiveCompare(right.recipe.title) == .orderedAscending
+            return sort.areInOrder(left.recipe, right.recipe)
         }
         return scoredRecipes.map(\.recipe)
     }
@@ -385,6 +407,16 @@ struct MealEditSheet: View {
             previousRow = currentRow
         }
         return previousRow.last ?? left.count
+    }
+
+    private func recipeDetails(_ recipe: Recipe) -> String {
+        let details = [recipe.mealType?.capitalized, recipe.cookTime, recipe.servings.map { "\($0) servings" }, plannedText(recipe)]
+        return details.compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func plannedText(_ recipe: Recipe) -> String? {
+        guard recipeSort == .mostPlanned, let count = recipe.timesPlanned, count > 0 else { return nil }
+        return count == 1 ? "Planned once" : "Planned \(count) times"
     }
 
     private var canSave: Bool {
@@ -430,6 +462,12 @@ struct MealEditSheet: View {
                             }
                         }
                         .accessibilityIdentifier("Recipe meal type")
+                        Picker("Sort by", selection: $recipeSort) {
+                            ForEach(MealRecipeSort.allCases, id: \.self) { sort in
+                                Text(sort.title).tag(sort)
+                            }
+                        }
+                        .accessibilityIdentifier("Recipe sort")
                     }
                     if isLoadingRecipes {
                         ProgressView("Loading recipes")
@@ -456,8 +494,7 @@ struct MealEditSheet: View {
                                 if !recipe.hasImage { WarmIcon(symbol: "fork.knife") }
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(recipe.title).foregroundStyle(AppTheme.ink)
-                                    let details = [recipe.mealType?.capitalized, recipe.cookTime, recipe.servings.map { "\($0) servings" }].compactMap { $0 }
-                                    Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(AppTheme.secondary)
+                                    Text(recipeDetails(recipe)).font(.subheadline).foregroundStyle(AppTheme.secondary)
                                 }.fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
                                 Image(systemName: draft.recipeID == recipe.id ? "checkmark" : "chevron.right")

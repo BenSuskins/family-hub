@@ -256,3 +256,35 @@ func TestMealPlanRepository_WithRecipeID(t *testing.T) {
 		t.Errorf("expected recipe ID %s, got %v", recipe.ID, found.RecipeID)
 	}
 }
+
+func TestRecipeRepository_CountsLinkedMeals(t *testing.T) {
+	db := testutil.NewTestDatabase(t)
+	mealRepo := repository.NewMealPlanRepository(db)
+	recipeRepo := repository.NewRecipeRepository(db)
+	ctx := context.Background()
+	user := createTestUser(t, repository.NewUserRepository(db))
+
+	curry, err := recipeRepo.Create(ctx, recipeapp.SavedRecipe{Title: "Curry", CreatedByUserID: user.ID})
+	assert.NoError(t, err)
+	_, err = recipeRepo.Create(ctx, recipeapp.SavedRecipe{Title: "Soup", CreatedByUserID: user.ID})
+	assert.NoError(t, err)
+	for _, meal := range []mealapp.Meal{
+		{Date: "2025-06-15", MealType: mealapp.Dinner, Name: "Curry", RecipeID: &curry.ID, CreatedByUserID: user.ID},
+		{Date: "2025-06-16", MealType: mealapp.Lunch, Name: "Leftover curry", RecipeID: &curry.ID, CreatedByUserID: user.ID},
+		{Date: "2025-06-17", MealType: mealapp.Dinner, Name: "Soup", CreatedByUserID: user.ID},
+	} {
+		assert.NoError(t, mealRepo.Upsert(ctx, meal))
+	}
+
+	recipes, err := recipeRepo.FindAll(ctx)
+	if err != nil || len(recipes) != 2 {
+		t.Fatalf("recipes=%+v err=%v", recipes, err)
+	}
+	if recipes[0].TimesPlanned != 2 || recipes[1].TimesPlanned != 0 {
+		t.Errorf("counts=%d,%d want 2,0", recipes[0].TimesPlanned, recipes[1].TimesPlanned)
+	}
+	found, err := recipeRepo.FindByID(ctx, curry.ID)
+	if err != nil || found.TimesPlanned != 2 {
+		t.Errorf("found=%+v err=%v", found, err)
+	}
+}

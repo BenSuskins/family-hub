@@ -13673,6 +13673,9 @@
               }
             ]
           },
+          "TimesPlanned": {
+            "type": "integer"
+          },
           "Title": {
             "type": "string"
           },
@@ -13694,6 +13697,7 @@
           "SourceURL",
           "CategoryID",
           "HasImage",
+          "TimesPlanned",
           "StepDurations",
           "CreatedByUserID",
           "CreatedAt",

@@ -133,6 +133,8 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
   Thursday, and show a recipe symbol when a meal links to a recipe.
 - Use one meal-name field for text and recipe search. Preserve the recipe link
   when a user selects a recipe.
+- Let people sort the recipe picker by name or by most planned, and remember the
+  choice on that iPhone. Show how often each recipe was planned only in that sort.
 - Open More to Shopping List, Inventory and Chores, and show admins Send family
   message. Show what needs buying or restocking in the row, not a second list.
 - Hide purchased items after five seconds and offer Undo during that period.

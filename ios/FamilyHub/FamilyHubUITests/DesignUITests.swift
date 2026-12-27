@@ -23,7 +23,9 @@ final class DesignUITests: XCTestCase {
         app.launchArguments = ["-UIPreferredContentSizeCategoryName",
                                largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launch()
-        captureSettled(app, "login")
+        // The login screen has no navigation bar to settle.
+        XCTAssertTrue(app.buttons["Try Demo"].waitForExistence(timeout: 10))
+        capture(app, "login")
         tap(app.buttons["Try Demo"], in: app)
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
         captureSettled(app, "today")
@@ -56,8 +58,9 @@ final class DesignUITests: XCTestCase {
         captureSettled(app, "token-form")
         let tokenName = app.textFields["Token name"]
         tap(tokenName, in: app)
-        tokenName.typeText("Screen Test")
+        tokenName.typeText("Screen Test\n")
         tap(app.buttons["Create token"], in: app)
+        XCTAssertTrue(app.staticTexts["Save your token"].waitForExistence(timeout: 5))
         tap(app.buttons["Copy Token"], in: app)
         captureSettled(app, "token-created")
         tap(app.buttons["Done"], in: app)
@@ -153,8 +156,9 @@ final class DesignUITests: XCTestCase {
             defer { previousFrames = frames }
             return !frames.isEmpty && frames == previousFrames
         }
+        // Each check reads the whole screen, which takes seconds at the largest text size.
         let settled = XCTNSPredicateExpectation(predicate: stableLayout, object: app)
-        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 15), .completed)
         capture(app, name)
     }
 }

@@ -5,12 +5,14 @@ struct CalendarView: View {
     @State private var viewModel: CalendarViewModel
     @State private var wasInBackground = false
     private let apiClient: any APIClientProtocol
+    private let navigation: AppNavigation
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
 
-    init(apiClient: any APIClientProtocol) {
+    init(apiClient: any APIClientProtocol, navigation: AppNavigation) {
         self.apiClient = apiClient
+        self.navigation = navigation
         _viewModel = State(wrappedValue: CalendarViewModel(
             apiClient: apiClient,
             now: CalendarDemoData.isEnabled ? { CalendarDemoData.now } : Date.init,
@@ -42,6 +44,9 @@ struct CalendarView: View {
             guard phase == .active, wasInBackground else { return }
             wasInBackground = false
             Task { await viewModel.load(forceRefresh: true, showsProgress: false) }
+        }
+        .onChange(of: navigation.rootRefreshID(for: .calendar)) { _, _ in
+            Task { await viewModel.returnToToday() }
         }
         .onChange(of: calendar) { _, _ in updateCalendar() }
         .onChange(of: timeZone) { _, _ in updateCalendar() }

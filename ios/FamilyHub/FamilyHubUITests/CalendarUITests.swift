@@ -96,6 +96,62 @@ final class CalendarUITests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testTappingTheTabAgainReturnsToToday() throws {
+        let app = launchCalendar()
+        let tab = app.tabBars.buttons["Calendar"]
+        try XCTSkipUnless(tab.exists && tab.isHittable, "This layout has no tab bar")
+        let months = app.otherElements["calendar-months"]
+        XCTAssertTrue(months.waitForExistence(timeout: 5))
+        months.swipeUp()
+        months.swipeUp()
+        tab.tap()
+        let date = app.buttons["calendar-date-2026-03-15"]
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        XCTAssertTrue(months.waitForExistence(timeout: 5))
+        XCTAssertTrue(date.isHittable)
+        date.tap()
+        let timeline = app.otherElements["calendar-timeline"]
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.swipeLeft()
+        XCTAssertTrue(app.navigationBars[dayTitle(16)].waitForExistence(timeout: 5))
+        tab.tap()
+        XCTAssertTrue(app.navigationBars[dayTitle(15)].waitForExistence(timeout: 5))
+        app.buttons["calendar-view-menu"].tap()
+        app.buttons["calendar-mode-Year"].tap()
+        let years = app.scrollViews["calendar-years"]
+        XCTAssertTrue(years.waitForExistence(timeout: 5))
+        years.swipeUp()
+        tab.tap()
+        let march = app.buttons["March 2026"]
+        XCTAssertTrue(march.waitForExistence(timeout: 5))
+        XCTAssertTrue(march.isHittable)
+    }
+
+    @MainActor
+    func testMonthsDoNotOverlapAfterRepeatedPinches() {
+        let app = launchCalendar()
+        let months = app.otherElements["calendar-months"]
+        XCTAssertTrue(months.waitForExistence(timeout: 5))
+        // A day in the middle of the screen, because the whole view runs under the tab bar.
+        let day = app.buttons["calendar-date-2026-03-25"]
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        for (step, scale) in [0.6, 1.6, 0.7].enumerated() {
+            day.pinch(withScale: scale, velocity: scale < 1 ? -1 : 1)
+            capture(app, "calendar-month-overlap-\(step)")
+            XCTAssertTrue(day.isHittable, "The day under the fingers must stay on screen")
+            var compared = 0
+            for (lastDay, heading) in [("03-31", "April"), ("04-30", "May"), ("05-31", "June")] {
+                let last = app.buttons["calendar-date-2026-\(lastDay)"]
+                let next = app.staticTexts[heading]
+                guard last.exists, next.exists else { continue }
+                compared += 1
+                XCTAssertLessThanOrEqual(last.frame.maxY, next.frame.minY + 1, "\(heading) overlaps the month before it")
+            }
+            XCTAssertGreaterThan(compared, 0)
+        }
+    }
+
     private func titleInkHeight(in image: UIImage) -> CGFloat {
         guard let source = image.cgImage else { return 0 }
         let width = source.width

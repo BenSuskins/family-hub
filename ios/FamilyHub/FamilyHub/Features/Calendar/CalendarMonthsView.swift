@@ -3,88 +3,165 @@ import FamilyHubKit
 
 struct CalendarMonthsView: View {
     let viewModel: CalendarViewModel
-    @State private var months: [Date] = []
-    @State private var visibleMonth: Date?
-    @State private var scrollPhase: ScrollPhase = .idle
-    @GestureState private var magnification = 1.0
-    @State private var pinchGuard = CalendarPinchGuard()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(viewModel: CalendarViewModel) {
-        self.viewModel = viewModel
-        _months = State(initialValue: (-12...12).map {
-            viewModel.schedule.adding(.month, value: $0, to: viewModel.currentMonth)
-        })
-        _visibleMonth = State(initialValue: viewModel.currentMonth)
-    }
-
+    @ScaledMetric(relativeTo: .title2) private var titleHeight = 44.0
     @ScaledMetric(relativeTo: .body) private var baseRowHeight = 98.0
 
-    // Gesture state resets itself, so a cancelled pinch cannot leave scrolling off.
-    private var isZooming: Bool { magnification != 1 }
-    private var rowHeight: Double { baseRowHeight * viewModel.monthScale * magnification }
+    /// The weeks in each month depend on the calendar, so the months start again when it changes.
+    private var calendarIdentity: String {
+        let calendar = viewModel.schedule.calendar
+        return "\(calendar.identifier)-\(calendar.timeZone.identifier)-\(calendar.firstWeekday)"
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             CalendarWeekdayHeader(calendar: viewModel.schedule.calendar)
-            scrollingMonths
+            GeometryReader { geometry in
+                CalendarMonthsScroll(viewModel: viewModel, titleHeight: titleHeight,
+                                     baseRowHeight: baseRowHeight, viewportHeight: geometry.size.height)
+                    .id(calendarIdentity)
+            }
         }
-        .navigationTitle((visibleMonth ?? viewModel.currentMonth).formatted(.dateTime.month(.wide).year()))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar-months")
     }
+}
 
-    private var scrollingMonths: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    ForEach(months, id: \.self) { month in
-                        CalendarMonthGrid(viewModel: viewModel, month: month, rowHeight: max(44, rowHeight), pinchGuard: pinchGuard)
-                            .id(month)
-                    }
-                }.scrollTargetLayout()
-            }
-            .scrollPosition(id: $visibleMonth, anchor: .top)
-            .scrollDisabled(isZooming)
-            .onChange(of: isZooming) { _, isZooming in pinchGuard.update(isPinching: isZooming) }
-            .onScrollPhaseChange { previousPhase, phase in
-                scrollPhase = phase
-                if phase == .idle, previousPhase == .interacting || previousPhase == .decelerating,
-                   let month = visibleMonth {
-                    viewModel.showMonth(month)
+/// Scrolls through the months. It works out every position itself and draws only the months near
+/// the screen, because a lazy stack can leave months in their old places when a pinch resizes them.
+private struct CalendarMonthsScroll: View {
+    let viewModel: CalendarViewModel
+    let titleHeight: Double
+    let baseRowHeight: Double
+    let viewportHeight: Double
+    @State private var months: [Date]
+    @State private var weekCounts: [Int]
+    @State private var visibleIndex: Int
+    @State private var position: ScrollPosition
+    @State private var scroll = CalendarMonthsScrollState()
+    @State private var pinchStart: (offset: Double, rowHeight: Double)?
+    @State private var pinchedRowHeight: Double?
+    @GestureState private var isPinching = false
+    @State private var pinchGuard = CalendarPinchGuard()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Ten years either side.
+    private static let reach = 120
+    private static let spacing = 12.0
+
+    init(viewModel: CalendarViewModel, titleHeight: Double, baseRowHeight: Double, viewportHeight: Double) {
+        self.viewModel = viewModel
+        self.titleHeight = titleHeight
+        self.baseRowHeight = baseRowHeight
+        self.viewportHeight = viewportHeight
+        let months = Self.months(around: viewModel.currentMonth, in: viewModel.schedule)
+        let weekCounts = months.map { viewModel.schedule.weekCount(inMonthContaining: $0) }
+        let layout = CalendarMonthsLayout(weekCounts: weekCounts, titleHeight: titleHeight,
+                                          rowHeight: max(44, baseRowHeight * viewModel.monthScale), spacing: Self.spacing)
+        _months = State(initialValue: months)
+        _weekCounts = State(initialValue: weekCounts)
+        _visibleIndex = State(initialValue: Self.reach)
+        _position = State(initialValue: ScrollPosition(y: layout.top(of: Self.reach)))
+    }
+
+    private static func months(around month: Date, in schedule: CalendarSchedule) -> [Date] {
+        (-reach...reach).map { schedule.adding(.month, value: $0, to: month) }
+    }
+
+    private var rowHeight: Double { pinchedRowHeight ?? max(44, baseRowHeight * viewModel.monthScale) }
+
+    private var layout: CalendarMonthsLayout {
+        CalendarMonthsLayout(weekCounts: weekCounts, titleHeight: titleHeight, rowHeight: rowHeight, spacing: Self.spacing)
+    }
+
+    /// The months on screen, with a spare either side so scrolling never shows a gap.
+    private var drawnMonths: ClosedRange<Int> {
+        let below = Int((viewportHeight / (titleHeight + rowHeight * 4)).rounded(.up)) + 1
+        return max(0, visibleIndex - 2)...min(months.count - 1, visibleIndex + below)
+    }
+
+    var body: some View {
+        let layout = layout
+        let drawnMonths = drawnMonths
+        ScrollView {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: layout.top(of: drawnMonths.lowerBound))
+                ForEach(Array(drawnMonths), id: \.self) { index in
+                    CalendarMonthGrid(viewModel: viewModel, month: months[index], titleHeight: titleHeight,
+                                      rowHeight: rowHeight, pinchGuard: pinchGuard)
+                        .frame(height: layout.height(of: index), alignment: .top)
+                        .padding(.bottom, Self.spacing)
                 }
             }
-            .task(id: viewModel.monthScale) {
-                await Task.yield()
-                proxy.scrollTo(viewModel.currentMonth, anchor: .top)
+            .frame(height: layout.totalHeight, alignment: .top)
+            .background { ScrollToTopDisabler() }
+        }
+        .scrollPosition($position)
+        .scrollDisabled(isPinching)
+        .navigationTitle(months[visibleIndex].formatted(.dateTime.month(.wide).year()))
+        .onScrollGeometryChange(for: Double.self) { Double($0.contentOffset.y + $0.contentInsets.top) } action: { _, offset in
+            scroll.offset = offset
+            // A little way down, so the title changes once a month's first weeks are in view.
+            let index = layout.index(at: offset + titleHeight + rowHeight * 1.5)
+            if index != visibleIndex { visibleIndex = index }
+        }
+        .onScrollPhaseChange { previousPhase, phase in
+            if phase == .idle, previousPhase == .interacting || previousPhase == .decelerating {
+                viewModel.showMonth(months[visibleIndex])
             }
-            .onChange(of: viewModel.navigationRevision) { _, _ in
-                withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(viewModel.currentMonth, anchor: .top) }
-            }
-            .onChange(of: viewModel.currentMonth) { _, month in
-                guard visibleMonth != month else { return }
-                if !months.contains(month) {
-                    months = (-12...12).map { viewModel.schedule.adding(.month, value: $0, to: month) }
-                }
-                withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(month, anchor: .top) }
-            }
-            .onChange(of: visibleMonth) { _, month in
-                guard let month, !isZooming,
-                      scrollPhase == .interacting || scrollPhase == .decelerating else { return }
-                if let first = months.first, month <= months[min(2, months.count - 1)] {
-                    months.insert(contentsOf: (-12 ... -1).map { viewModel.schedule.adding(.month, value: $0, to: first) }, at: 0)
-                }
-                if let last = months.last, month >= months[max(0, months.count - 3)] {
-                    months += (1...12).map { viewModel.schedule.adding(.month, value: $0, to: last) }
-                }
-            }
-            .simultaneousGesture(MagnifyGesture().updating($magnification) { value, state, _ in
-                state = value.magnification
-            }.onEnded { value in
-                viewModel.setMonthScale(viewModel.monthScale * value.magnification)
-            })
+        }
+        .onChange(of: viewModel.navigationRevision) { _, _ in show(viewModel.currentMonth) }
+        .onChange(of: viewModel.currentMonth) { _, month in
+            if months[visibleIndex] != month { show(month) }
+        }
+        .onChange(of: [titleHeight, baseRowHeight]) { _, _ in
+            position.scrollTo(y: self.layout.top(of: visibleIndex))
+        }
+        .simultaneousGesture(
+            MagnifyGesture()
+                .updating($isPinching) { _, isPinching, _ in isPinching = true }
+                .onChanged { pinch($0) }
+                .onEnded { _ in finishPinch() }
+        )
+        .onChange(of: isPinching) { _, isPinching in
+            pinchGuard.update(isPinching: isPinching)
+            // A cancelled pinch never calls onEnded.
+            if !isPinching { finishPinch() }
         }
     }
+
+    private func show(_ month: Date) {
+        guard let index = months.firstIndex(of: month) else {
+            months = Self.months(around: month, in: viewModel.schedule)
+            weekCounts = months.map { viewModel.schedule.weekCount(inMonthContaining: $0) }
+            visibleIndex = Self.reach
+            position.scrollTo(y: layout.top(of: Self.reach))
+            return
+        }
+        withAnimation(reduceMotion ? nil : .snappy) { position.scrollTo(y: layout.top(of: index)) }
+    }
+
+    /// Resizes the weeks around the fingers instead of the top of the screen.
+    private func pinch(_ value: MagnifyGesture.Value) {
+        let start = pinchStart ?? (scroll.offset, rowHeight)
+        pinchStart = start
+        let height = min(baseRowHeight * 2, max(44, baseRowHeight * 0.6, start.rowHeight * Double(value.magnification)))
+        let startLayout = CalendarMonthsLayout(weekCounts: weekCounts, titleHeight: titleHeight,
+                                               rowHeight: start.rowHeight, spacing: Self.spacing)
+        let focus = Double(value.startLocation.y)
+        pinchedRowHeight = height
+        position.scrollTo(y: max(0, startLayout.offset(start.offset + focus, withRowHeight: height) - focus))
+    }
+
+    private func finishPinch() {
+        if let pinchedRowHeight { viewModel.setMonthScale(pinchedRowHeight / baseRowHeight) }
+        pinchedRowHeight = nil
+        pinchStart = nil
+    }
+}
+
+/// Held outside observation, so scrolling does not redraw the months.
+private final class CalendarMonthsScrollState {
+    var offset = 0.0
 }
 
 struct CalendarWeekdayHeader: View {
@@ -106,9 +183,9 @@ struct CalendarWeekdayHeader: View {
 private struct CalendarMonthGrid: View {
     let viewModel: CalendarViewModel
     let month: Date
+    let titleHeight: Double
     let rowHeight: Double
     let pinchGuard: CalendarPinchGuard
-    @ScaledMetric(relativeTo: .title2) private var titleHeight: CGFloat = 44
 
     var body: some View {
         let days = viewModel.schedule.monthDays(containing: month)
@@ -123,7 +200,6 @@ private struct CalendarMonthGrid: View {
                                   height: rowHeight, pinchGuard: pinchGuard)
             }
         }
-        .frame(height: titleHeight + CGFloat(weeks) * CGFloat(rowHeight), alignment: .top)
     }
 }
 
@@ -296,7 +372,7 @@ struct CalendarYearView: View {
                             }
                         }.id(year)
                     }
-                }.padding().scrollTargetLayout()
+                }.padding().scrollTargetLayout().background { ScrollToTopDisabler() }
             }
             .scrollPosition(id: $visibleYear, anchor: .top)
             .onScrollPhaseChange { previousPhase, phase in

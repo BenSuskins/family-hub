@@ -29,6 +29,13 @@ public struct CalendarSchedule {
             + Array(repeating: nil, count: trailing)
     }
 
+    /// How many rows the month needs, without building its days.
+    public func weekCount(inMonthContaining date: Date) -> Int {
+        let start = monthStart(containing: date)
+        let offset = (calendar.component(.weekday, from: start) - calendar.firstWeekday + 7) % 7
+        return (offset + calendar.numberOfDaysInMonth(containing: start) + 6) / 7
+    }
+
     public func dayKey(_ date: Date) -> String {
         var wireCalendar = Calendar(identifier: .gregorian)
         wireCalendar.timeZone = calendar.timeZone

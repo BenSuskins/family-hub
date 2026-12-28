@@ -468,6 +468,10 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .inventory-step { display: flex; align-items: center; gap: 8px; }
 .inventory-step button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--sage); color: var(--accent); font-size: 22px; }
 .inventory-step button:disabled { opacity: .5; }
+.inventory-shopping-action, .inventory-shopping-status { grid-column: 1 / -1; justify-self: start; }
+.inventory-shopping-action { min-height: 44px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; }
+.inventory-shopping-action:disabled { opacity: .5; }
+.inventory-shopping-status { color: var(--secondary); }
 .inventory-unit { min-width: 48px; color: var(--secondary); font-size: 13px; }
 .area-heading { margin: 18px 0 3px; }
 .recipe-search { display: grid; gap: 6px; }

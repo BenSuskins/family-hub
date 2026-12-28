@@ -79,6 +79,7 @@ export type DisplayShoppingItem = {
   name: string;
   purchased: boolean;
   version: number;
+  inventoryItemID?: string | null;
 };
 export type DisplayInventoryItem = {
   ID: string;
@@ -139,6 +140,7 @@ export type KioskAppName =
   | "Recipes"
   | "Meal plan"
   | "Inventory"
+  | "Low stock"
   | "Weather";
 export type DisplaySelection =
   | { kind: "app"; app: KioskAppName | "launcher"; meal?: MealEditTarget }

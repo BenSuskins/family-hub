@@ -3,7 +3,11 @@ import fixture from "../../mocks/display.json";
 import { eventOverlapsDays } from "@/features/display/model/calendar-events";
 import { addDaysKey, dayKeyAt } from "@/lib/display-logic";
 
-type Fixture = typeof fixture;
+type Fixture = Omit<typeof fixture, "shopping"> & {
+  shopping: ((typeof fixture.shopping)[number] & {
+    inventoryItemID?: string | null;
+  })[];
+};
 type MockState = {
   data: Fixture;
   approved: boolean;
@@ -390,10 +394,27 @@ export const handlers = [
   http.post("*/api/display/shopping/items", async ({ request }) => {
     if (!isDisplayRequest(request))
       return json({ error: "Display token is invalid." }, 401);
-    const body = (await request.json()) as { name?: string };
+    const body = (await request.json()) as {
+      name?: string;
+      inventoryItemID?: string;
+    };
     if (!body.name?.trim())
       return json({ error: "Item name is required." }, 400);
+    if (body.inventoryItemID) {
+      if (
+        !state.data.inventory.some((area) =>
+          area.Items.some((item) => item.ID === body.inventoryItemID),
+        )
+      )
+        return json({ error: "Inventory item not found." }, 404);
+      const existing = state.data.shopping.find(
+        (item) =>
+          !item.purchased && item.inventoryItemID === body.inventoryItemID,
+      );
+      if (existing) return json(existing, 201);
+    }
     const item = {
+      inventoryItemID: body.inventoryItemID ?? null,
       id: `shopping-local-${Date.now()}`,
       name: body.name.trim(),
       purchased: false,

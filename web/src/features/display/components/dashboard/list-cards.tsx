@@ -78,7 +78,7 @@ export function InventoryCard({ rank, items, onOpen }: InventoryCardProps) {
           className="display-inventory-row"
           key={item.ID}
           onClick={onOpen}
-          aria-label={`Open Inventory for ${item.Name}`}
+          aria-label={`Review low stock for ${item.Name}`}
         >
           <span>
             <Typography as="strong" variant="caption">

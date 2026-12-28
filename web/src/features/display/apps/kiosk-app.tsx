@@ -3,7 +3,10 @@
 import dynamic from "next/dynamic";
 import { Typography } from "@/components/typography";
 import { KioskScratchpad } from "@/components/kiosk-scratchpad";
-import type { MealEditTarget } from "@/features/display/model/display-types";
+import type {
+  DisplayShoppingItem,
+  MealEditTarget,
+} from "@/features/display/model/display-types";
 
 type SharedAppProps = { token: string };
 type ShoppingItem = {
@@ -53,9 +56,15 @@ const MealPlan = dynamic<MealPlanAppProps>(
     ),
   { loading: LoadingApp },
 );
-const Inventory = dynamic<
-  SharedAppProps & { onInventoryChanged: () => Promise<void> }
->(
+type InventoryAppProps = SharedAppProps & {
+  onInventoryChanged: () => Promise<void>;
+  initialLowOnly: boolean;
+  shoppingItems: DisplayShoppingItem[] | null;
+  shoppingError: string;
+  onShoppingChanged: () => Promise<void>;
+};
+
+const Inventory = dynamic<InventoryAppProps>(
   () =>
     import("@/features/display/apps/inventory-app").then(
       (module) => module.InventoryApp,
@@ -81,10 +90,7 @@ type KioskAppProps =
       error: string;
       reload: () => Promise<void>;
     } & SharedAppProps)
-  | ({
-      app: "Inventory";
-      onInventoryChanged: () => Promise<void>;
-    } & SharedAppProps)
+  | ({ app: "Inventory" } & InventoryAppProps)
   | ({ app: "Calendar" } & CalendarAppProps)
   | ({ app: "Recipes" } & SharedAppProps)
   | ({ app: "Meal plan" } & MealPlanAppProps)
@@ -132,6 +138,10 @@ export function KioskApp(props: KioskAppProps) {
       <Inventory
         token={props.token}
         onInventoryChanged={props.onInventoryChanged}
+        initialLowOnly={props.initialLowOnly}
+        shoppingItems={props.shoppingItems}
+        shoppingError={props.shoppingError}
+        onShoppingChanged={props.onShoppingChanged}
       />
     );
   return (

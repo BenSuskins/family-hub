@@ -335,7 +335,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .display-card-cta { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; background: var(--sage); color: var(--accent); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
 .display-card-cta > span { font-size: 19px; }
 .meal-agenda { display: grid; gap: 6px; margin-top: 2px; flex: 1; align-content: start; }
-.meal-agenda-row { min-height: 48px; display: grid; grid-template-columns: minmax(72px, .7fr) minmax(0, 1.8fr) auto; align-items: center; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--border); }
+.meal-agenda-row { width: 100%; text-align: left; cursor: pointer; min-height: 48px; display: grid; grid-template-columns: minmax(72px, .7fr) minmax(0, 1.8fr) auto; align-items: center; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--border); }
 .meal-agenda-row > span { color: var(--secondary); font-size: 14px; text-transform: capitalize; }
 .meal-agenda-row > strong { min-width: 0; overflow-wrap: anywhere; font-size: clamp(14px, 1vw, 17px); font-weight: 550; }
 .meal-agenda-row > small { padding: 4px 8px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: 11px; white-space: nowrap; }
@@ -588,8 +588,8 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .trains-card .train-row time { font-size: clamp(17px, 1.2vw, 21px); font-variant-numeric: tabular-nums; }
 .trains-card .train-row strong { font-size: clamp(15px, 1.1vw, 19px); font-weight: 550; }
 .trains-card .train-row small { color: var(--accent); font-size: clamp(11px, .82vw, 14px); white-space: nowrap; }
-.meal-card { cursor: pointer; }
-.meal-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.meal-agenda-row:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.meal-agenda-row:hover { background: var(--surface); border-radius: 12px; }
 .shopping-undo { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0; padding: 12px 15px; border-radius: 12px; background: var(--ink); color: var(--paper); }
 .shopping-undo button { min-width: 44px; min-height: 44px; padding: 8px 12px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
 .display-toast { position: fixed; z-index: 30; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: min(90vw, 650px); display: flex; align-items: center; gap: 18px; padding: 8px 14px 8px 22px; border-radius: 16px; background: var(--ink); color: var(--paper); box-shadow: 0 8px 25px #0002; font-size: clamp(14px, 1vw, 17px); white-space: nowrap; }

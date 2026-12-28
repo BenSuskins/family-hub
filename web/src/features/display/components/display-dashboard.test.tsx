@@ -38,6 +38,7 @@ function renderDashboard(overrides: Partial<DisplayDashboardProps> = {}) {
       failures={[]}
       pendingChoreId=""
       onOpenApp={() => {}}
+      onEditMeal={() => {}}
       onOpenEvent={() => {}}
       onSelectChore={() => {}}
       onCompleteAssignedChore={() => {}}
@@ -364,4 +365,52 @@ test("shopping card action can be undone with the returned item version", async 
   ]);
   assert.equal(reloadCount, 2);
   assert.equal(screen.queryByRole("button", { name: "Undo" }), null);
+});
+
+test("shows the unplanned next meal and opens the exact household meal slot", () => {
+  const targets: unknown[] = [];
+  renderDashboard({
+    snapshot: makeSnapshot({
+      enabledSections: ["meals"],
+      availability: { meals: "available" },
+      meals: [{ Date: "2026-10-27", MealType: "lunch", Name: "Soup" }],
+    }),
+    onEditMeal: (meal) => targets.push(meal),
+  });
+  const card = within(screen.getByRole("group", { name: "Today’s meals" }));
+  assert.ok(card.getByText("Up next"));
+  fireEvent.click(card.getByRole("button", { name: "Plan today’s dinner" }));
+  fireEvent.click(
+    card.getByRole("button", { name: "Edit today’s lunch: Soup" }),
+  );
+  assert.deepEqual(targets, [
+    { date: "2026-10-27", mealType: "dinner" },
+    { date: "2026-10-27", mealType: "lunch" },
+  ]);
+});
+
+test("offers tomorrow's breakfast even when no meals are planned", () => {
+  const targets: unknown[] = [];
+  renderDashboard({
+    clock: new Date("2026-10-27T21:00:00Z"),
+    snapshot: makeSnapshot({
+      enabledSections: ["meals"],
+      availability: { meals: "available" },
+    }),
+    onEditMeal: (meal) => targets.push(meal),
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Plan tomorrow’s breakfast" }),
+  );
+  assert.deepEqual(targets, [{ date: "2026-10-28", mealType: "breakfast" }]);
+});
+
+test("does not claim the next slot is empty when meals could not load", () => {
+  renderDashboard({
+    snapshot: makeSnapshot({
+      enabledSections: ["meals"],
+      availability: { meals: "unavailable" },
+    }),
+  });
+  assert.equal(screen.queryByRole("group", { name: "Today’s meals" }), null);
 });

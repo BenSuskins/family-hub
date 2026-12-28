@@ -343,11 +343,9 @@ export const handlers = [
       Name: string;
       RecipeID?: string;
     }[];
-    const templateDate =
-      body.date === dateAtOffset(0) ? "{{today}}" : "{{tomorrow}}";
     const index = meals.findIndex(
       (meal) =>
-        (meal.Date === body.date || meal.Date === templateDate) &&
+        resolveFixture(meal.Date) === body.date &&
         meal.MealType === body.mealType,
     );
     const saved = {

@@ -51,6 +51,13 @@ export function MealEditor(props: MealEditorProps) {
   );
   return (
     <div className="meal-edit-view">
+      <button
+        className="text-action meal-back"
+        onClick={props.onKeepCurrent}
+        disabled={Boolean(busy)}
+      >
+        Back to meal plan
+      </button>
       <Typography as="p" variant="dialogLabel" className="dialog-label">
         Choose a meal for {props.dayLabel}.
       </Typography>

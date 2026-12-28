@@ -23,47 +23,53 @@ export function ShoppingApp({
   error: string;
   reload: () => Promise<void>;
 }) {
-  const { busy, mutationError, undoItem, toggle, add } = useShoppingChanges(
+  const { pending, mutationError, undoItems, toggle, add } = useShoppingChanges(
     token,
     reload,
   );
   const visibleError = mutationError || error;
 
   if (!items) return <ResourceStatus error={visibleError} />;
+  const currentItems = items.map((item) => {
+    const undo = undoItems.get(item.id);
+    return undo && undo.version > item.version ? undo : item;
+  });
+  const remaining = currentItems.filter((item) => !item.purchased).length;
+  const visibleItems = currentItems.filter(
+    (item) => !item.purchased || undoItems.has(item.id) || pending.has(item.id),
+  );
   return (
     <div className="kiosk-list shopping-app">
       <Typography as="p" variant="dialogLabel" className="dialog-label">
-        {items.filter((item) => !item.purchased).length} items to pick up
+        {remaining} {remaining === 1 ? "item" : "items"} to pick up
       </Typography>
-      <AddItemForm adding={busy === newItemKey} onAdd={add} />
+      <AddItemForm adding={pending.has(newItemKey)} onAdd={add} />
       {visibleError && (
         <Typography as="p" variant="body" role="alert">
           {visibleError}
         </Typography>
       )}
-      {items
-        .filter((item) => !item.purchased || item.id === undoItem?.id)
-        .map((item) => (
-          <ShoppingRow
-            key={item.id}
-            item={item}
-            busy={busy === item.id}
-            onToggle={() => void toggle(item)}
-          />
-        ))}
-      {undoItem && (
-        <Typography
-          as="p"
-          variant="body"
-          className="shopping-undo"
-          role="status"
-        >
-          {undoItem.name} purchased{" "}
-          <button onClick={() => void toggle(undoItem)}>
-            <Typography as="span" variant="caption">
-              Undo
-            </Typography>
-          </button>
+      {visibleItems.map((item) => (
+        <ShoppingRow
+          key={item.id}
+          item={item}
+          busy={pending.has(item.id)}
+          onToggle={() => void toggle(item)}
+        />
+      ))}
+      <Typography
+        as="p"
+        variant="body"
+        className="visually-hidden"
+        role="status"
+      >
+        {undoItems.size > 0
+          ? `${undoItems.size} purchased ${undoItems.size === 1 ? "item can" : "items can"} be undone using their row.`
+          : ""}
+      </Typography>
+      {!visibleError && visibleItems.length === 0 && (
+        <Typography as="p" variant="body" role="status">
+          Nothing left to pick up.
         </Typography>
       )}
       <Typography as="p" variant="dialogLabel" className="dialog-label">
@@ -94,9 +100,13 @@ function ShoppingRow({ item, busy, onToggle }: ShoppingRowProps) {
       <Typography as="span" variant="shoppingItem">
         {item.name}
       </Typography>
-      {busy && (
-        <Typography as="small" variant="caption" className="pending-label">
-          Saving…
+      {(busy || item.purchased) && (
+        <Typography
+          as="small"
+          variant="caption"
+          className={busy ? "pending-label" : "shopping-row-undo"}
+        >
+          {busy ? "Saving…" : "Undo"}
         </Typography>
       )}
     </button>
@@ -113,15 +123,18 @@ function AddItemForm({ adding, onAdd }: AddItemFormProps) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (name.trim() && (await onAdd(name.trim()))) setName("");
+    const submitted = name;
+    if (submitted.trim() && (await onAdd(submitted.trim())))
+      setName((current) => (current === submitted ? "" : current));
   }
 
   return (
     <form className="inline-form" onSubmit={(event) => void submit(event)}>
       <label>
-        <span className="visually-hidden">Item</span>
+        <Typography as="span" variant="caption">
+          Shopping item
+        </Typography>
         <input
-          aria-label="Shopping item"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Add an item"
@@ -137,41 +150,81 @@ function AddItemForm({ adding, onAdd }: AddItemFormProps) {
 }
 
 function useShoppingChanges(token: string, reload: () => Promise<void>) {
-  const [busy, setBusy] = useState("");
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const pendingRef = useRef(new Set<string>());
   const [mutationError, setMutationError] = useState("");
-  const [undoItem, setUndoItem] = useState<DisplayShoppingItem | null>(null);
-  const undoTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+  const [undoItems, setUndoItems] = useState<
+    ReadonlyMap<string, DisplayShoppingItem>
+  >(new Map());
+  const timers = useRef(new Map<string, number>());
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    const activeTimers = timers.current;
+    return () => {
+      mounted.current = false;
+      for (const timer of activeTimers.values()) window.clearTimeout(timer);
+      activeTimers.clear();
+    };
+  }, []);
+
+  function begin(id: string) {
+    if (pendingRef.current.has(id)) return false;
+    pendingRef.current.add(id);
+    setPending(new Set(pendingRef.current));
+    setMutationError("");
+    return true;
+  }
+
+  function end(id: string) {
+    pendingRef.current.delete(id);
+    setPending(new Set(pendingRef.current));
+  }
+
+  function clearUndo(id: string) {
+    window.clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    setUndoItems((previous) => {
+      const next = new Map(previous);
+      next.delete(id);
+      return next;
+    });
+  }
 
   function offerUndo(item: DisplayShoppingItem) {
-    setUndoItem(item);
-    undoTimer.current = window.setTimeout(() => {
-      setUndoItem(null);
-      void reload();
-    }, undoMilliseconds);
+    if (!mounted.current) return;
+    window.clearTimeout(timers.current.get(item.id));
+    setUndoItems((previous) => new Map(previous).set(item.id, item));
+    timers.current.set(
+      item.id,
+      window.setTimeout(() => {
+        clearUndo(item.id);
+        void reload();
+      }, undoMilliseconds),
+    );
   }
 
   async function toggle(item: DisplayShoppingItem) {
-    setBusy(item.id);
-    setMutationError("");
+    if (!begin(item.id)) return;
     try {
       const updated = await updateShoppingItem(item, !item.purchased, token);
       await reload();
-      window.clearTimeout(undoTimer.current);
-      if (item.purchased) setUndoItem(null);
+      if (item.purchased) clearUndo(item.id);
       else offerUndo(updated);
     } catch {
       setMutationError(
         "We couldn’t update the shopping list. Please try again.",
       );
+      await reload();
+      if (item.purchased) offerUndo(item);
     } finally {
-      setBusy("");
+      end(item.id);
     }
   }
 
   async function add(name: string) {
-    setBusy(newItemKey);
-    setMutationError("");
+    if (!begin(newItemKey)) return false;
     try {
       const response = await sendDisplayChange(
         "POST",
@@ -186,9 +239,9 @@ function useShoppingChanges(token: string, reload: () => Promise<void>) {
       setMutationError("We couldn’t add that item. Please try again.");
       return false;
     } finally {
-      setBusy("");
+      end(newItemKey);
     }
   }
 
-  return { busy, mutationError, undoItem, toggle, add };
+  return { pending, mutationError, undoItems, toggle, add };
 }

@@ -204,6 +204,14 @@ color is never the only status cue. Keep text contrast at WCAG AA levels.
 - Label the next slot in text, even when it has no planned meal. Open the meal
   editor at the selected date and meal type when a slot is tapped.
 
+## Wall display low-stock review
+
+- Open Getting low to the low-stock shortlist. The Inventory launcher still
+  opens All items. Use the configured stock threshold, including equality.
+- In the shortlist, offer an explicit Add to shopping list action linked to
+  the inventory item. Show when the item is already on the active shopping
+  list. Adding a grocery must not change its stock.
+
 ## References
 
 - [Apple Human Interface Guidelines: Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)

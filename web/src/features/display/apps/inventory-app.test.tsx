@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fireEvent, render, screen, waitFor } from "@/test/browser";
 import { InventoryApp } from "@/features/display/apps/inventory-app";
-import type { DisplayInventoryArea } from "@/features/display/model/display-types";
+import type {
+  DisplayInventoryArea,
+  DisplayShoppingItem,
+} from "@/features/display/model/display-types";
 
 function fixture(): DisplayInventoryArea[] {
   return [
@@ -48,7 +51,12 @@ function fixture(): DisplayInventoryArea[] {
   ];
 }
 
-function openInventory(areas = fixture()) {
+function openInventory(
+  areas = fixture(),
+  initialLowOnly = false,
+  shoppingItems: DisplayShoppingItem[] | null = [],
+  shoppingError = "",
+) {
   let refreshes = 0;
   const writes: unknown[] = [];
   globalThis.fetch = async (input, init) => {
@@ -73,6 +81,10 @@ function openInventory(areas = fixture()) {
   render(
     <InventoryApp
       token="test"
+      initialLowOnly={initialLowOnly}
+      shoppingItems={shoppingItems}
+      shoppingError={shoppingError}
+      onShoppingChanged={async () => {}}
       onInventoryChanged={async () => {
         refreshes++;
       }}
@@ -133,5 +145,178 @@ test("empty inventory gives a next step", async () => {
   openInventory([]);
   assert.ok(
     await screen.findByText(/Add inventory items in Family Hub on your phone/),
+  );
+});
+
+test("low stock review starts filtered and only offers unlisted items", async () => {
+  openInventory(fixture(), true, [
+    {
+      id: "linked",
+      name: "Coffee beans",
+      inventoryItemID: "coffee",
+      purchased: false,
+      version: 1,
+    },
+    {
+      id: "old",
+      name: "Rice",
+      inventoryItemID: "rice",
+      purchased: true,
+      version: 1,
+    },
+  ]);
+  await screen.findByText("Rice");
+  assert.equal(screen.queryByText("Eggs"), null);
+  assert.equal(
+    screen
+      .getByRole("button", { name: "Low stock (2)" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.ok(screen.getByRole("button", { name: "Add Rice to shopping list" }));
+  assert.equal(
+    screen.queryByRole("button", { name: "Add Coffee to shopping list" }),
+    null,
+  );
+  assert.match(rowLabel("Coffee") ?? "", /On shopping list/);
+  fireEvent.click(screen.getByRole("button", { name: "All items" }));
+  assert.ok(screen.getByText("Eggs"));
+  assert.equal(
+    screen.queryByRole("button", { name: "Add Rice to shopping list" }),
+    null,
+  );
+});
+
+test("adding a low item uses its inventory ID once, and refreshes shopping rather than stock", async () => {
+  const writes: unknown[] = [];
+  let refreshes = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === "POST") {
+      assert.match(String(input), /\/api\/display\/shopping\/items$/);
+      writes.push(JSON.parse(String(init.body)));
+      await pending;
+      return Response.json({ id: "shopping-rice" }, { status: 201 });
+    }
+    assert.equal(init?.method, undefined);
+    return Response.json(fixture());
+  };
+  const props = {
+    token: "test",
+    initialLowOnly: true,
+    shoppingItems: [],
+    shoppingError: "",
+    onShoppingChanged: async () => {
+      refreshes++;
+    },
+    onInventoryChanged: async () => {
+      assert.fail("Stock must not change");
+    },
+  };
+  const view = render(<InventoryApp {...props} />);
+  const button = await screen.findByRole("button", {
+    name: "Add Rice to shopping list",
+  });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  assert.equal((button as HTMLButtonElement).disabled, true);
+  assert.equal(
+    (
+      screen.getByRole("button", {
+        name: "Add one Coffee",
+      }) as HTMLButtonElement
+    ).disabled,
+    true,
+  );
+  release();
+  await screen.findByText("Rice added to the shopping list.");
+  await waitFor(() => assert.equal(refreshes, 1));
+  assert.deepEqual(writes, [{ name: "Rice", inventoryItemID: "rice" }]);
+  view.rerender(
+    <InventoryApp
+      {...props}
+      shoppingItems={[
+        {
+          id: "shopping-rice",
+          name: "Rice",
+          inventoryItemID: "rice",
+          purchased: false,
+          version: 1,
+        },
+      ]}
+    />,
+  );
+  assert.match(rowLabel("Rice") ?? "", /On shopping list/);
+  assert.equal(
+    screen.queryByRole("button", { name: "Add Rice to shopping list" }),
+    null,
+  );
+});
+
+test("shopping unavailable or already listed by name does not offer duplicate additions", async () => {
+  openInventory(
+    fixture(),
+    true,
+    [{ id: "rice-freeform", name: " RICE ", purchased: false, version: 1 }],
+    "Network unavailable",
+  );
+  await screen.findByText("Rice");
+  assert.ok(screen.getByText(/Shopping list unavailable/));
+  assert.equal(
+    screen.queryByRole("button", { name: "Add Rice to shopping list" }),
+    null,
+  );
+  assert.ok(screen.getByRole("button", { name: "Add one bags of Rice" }));
+});
+
+test("an unsuccessful shopping write leaves the stock review and add action intact", async () => {
+  globalThis.fetch = async (_input, init) =>
+    init?.method === "POST"
+      ? Response.json({}, { status: 500 })
+      : Response.json(fixture());
+  render(
+    <InventoryApp
+      token="test"
+      initialLowOnly
+      shoppingItems={[]}
+      shoppingError=""
+      onShoppingChanged={async () => {
+        assert.fail("No shopping refresh on rejected change");
+      }}
+      onInventoryChanged={async () => {
+        assert.fail("No stock change");
+      }}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add Rice to shopping list" }),
+  );
+  await screen.findByRole("alert", { name: "" });
+  assert.ok(screen.getByText("Could not add Rice. Please try again."));
+  assert.equal(
+    (
+      screen.getByRole("button", {
+        name: "Add Rice to shopping list",
+      }) as HTMLButtonElement
+    ).disabled,
+    false,
+  );
+});
+
+test("an active unlinked item with the same name is not offered twice", async () => {
+  openInventory(fixture(), true, [
+    { id: "rice-freeform", name: " RICE ", purchased: false, version: 1 },
+  ]);
+  await screen.findByText("Rice");
+  assert.match(rowLabel("Rice") ?? "", /On shopping list/);
+  assert.equal(
+    screen.queryByRole("button", { name: "Add Rice to shopping list" }),
+    null,
+  );
+  assert.ok(
+    screen.getByRole("button", { name: "Add Coffee to shopping list" }),
   );
 });

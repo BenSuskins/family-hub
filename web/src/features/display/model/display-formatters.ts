@@ -92,6 +92,7 @@ export function displayDialogTitle(app: string, mealLabel: string) {
     Calendar: "Family calendar",
     Recipes: "Recipe book",
     Inventory: "Household inventory",
+    "Low stock": "Household inventory",
     "Family event": "Family event",
     "Chore completion": "Who completed this chore?",
   };

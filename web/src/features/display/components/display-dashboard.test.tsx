@@ -302,10 +302,10 @@ test("uses configured low-stock thresholds and opens inventory; shopping rows ar
   assert.ok(screen.getByText("Soap"));
   assert.equal(screen.queryByText("Rice"), null);
   fireEvent.click(
-    screen.getByRole("button", { name: "Open Inventory for Tea" }),
+    screen.getByRole("button", { name: "Review low stock for Tea" }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Mark purchased: Milk" }));
-  assert.deepEqual(opened, ["Inventory"]);
+  assert.deepEqual(opened, ["Low stock"]);
   assert.deepEqual(toggled, ["milk"]);
 });
 

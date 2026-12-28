@@ -232,7 +232,7 @@ const cardRenderers: Record<DisplayCardKey, CardRenderer> = {
     <InventoryCard
       rank={rank}
       items={view.lowInventoryItems}
-      onOpen={() => dashboard.onOpenApp("Inventory")}
+      onOpen={() => dashboard.onOpenApp("Low stock")}
     />
   ),
   chores: ({ rank, view, dashboard }) => (

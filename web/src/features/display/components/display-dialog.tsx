@@ -7,6 +7,7 @@ import { KioskApp } from "@/features/display/apps/kiosk-app";
 import { ChoreCompletionDialog } from "@/features/display/components/chore-completion-dialog";
 import type {
   DisplaySelection,
+  DisplayShoppingItem,
   EventDetails,
   KioskAppName,
   Snapshot,
@@ -20,7 +21,7 @@ import {
 type DisplayDialogProps = {
   selection: Exclude<DisplaySelection, null>;
   snapshot: Snapshot | null;
-  shoppingItems: ShoppingItem[] | null;
+  shoppingItems: DisplayShoppingItem[] | null;
   shoppingError: string;
   reloadShopping: () => Promise<void>;
   reloadInventory: () => Promise<void>;
@@ -34,13 +35,6 @@ type DisplayDialogProps = {
   onRefresh: () => void;
   onOpenApp: (app: KioskAppName) => void;
   onScratchpadSaveReady: (save: (() => Promise<void>) | null) => void;
-};
-
-type ShoppingItem = {
-  id: string;
-  name: string;
-  purchased: boolean;
-  version: number;
 };
 
 export function DisplayDialog(props: DisplayDialogProps) {
@@ -178,7 +172,11 @@ function DialogContent(props: DialogContentProps) {
       />
     );
   }
-  if (selection.app === "Shopping" || selection.app === "Inventory") {
+  if (
+    selection.app === "Shopping" ||
+    selection.app === "Inventory" ||
+    selection.app === "Low stock"
+  ) {
     if (selection.app === "Shopping")
       return (
         <KioskApp
@@ -194,6 +192,10 @@ function DialogContent(props: DialogContentProps) {
         app="Inventory"
         token={token}
         onInventoryChanged={reloadInventory}
+        initialLowOnly={selection.app === "Low stock"}
+        shoppingItems={shoppingItems}
+        shoppingError={shoppingError}
+        onShoppingChanged={reloadShopping}
       />
     );
   }

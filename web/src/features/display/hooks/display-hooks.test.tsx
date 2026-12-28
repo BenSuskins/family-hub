@@ -137,6 +137,10 @@ test("inventory stock changes refresh the dashboard inventory resource", async (
   };
   render(
     <InventoryApp
+      initialLowOnly={false}
+      shoppingItems={[]}
+      shoppingError=""
+      onShoppingChanged={async () => {}}
       token="test-token"
       onInventoryChanged={async () => {
         dashboardRefreshCount += 1;

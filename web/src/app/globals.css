@@ -432,6 +432,8 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .shopping-row:disabled { opacity: .45; }
 .shopping-app { gap: 8px; }
 .shopping-app > .dialog-label:last-child { margin-top: 10px; }
+.shopping-undo { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--sage); }
+.shopping-undo button { min-width: 44px; min-height: 44px; color: var(--accent); font-weight: 650; }
 .meal-plan-app { display: grid; }
 .meal-plan-app .meal-day-label { margin-bottom: 12px; }
 .meal-plan-row { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 14px; align-items: center; min-height: 69px; border-bottom: 1px solid var(--border); font-size: 17px; }
@@ -504,6 +506,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .kiosk-tool .typography--caption { font-size: 15px; }
 .kiosk-drawing canvas { height: 230px; background: var(--surface); }
 .wall-display.is-dark .shopping-row { background: var(--surface); color: var(--ink); }
+.wall-display.is-dark .shopping-undo { background: var(--sage); color: var(--ink); }
 .wall-display.is-dark .recipe-row summary { border-color: var(--border); }
 @media (max-width: 620px) {
   .shopping-app .inline-form { grid-template-columns: minmax(0, 1fr) auto; }
@@ -589,11 +592,14 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .trains-card .train-row small { color: var(--accent); font-size: clamp(11px, .82vw, 14px); white-space: nowrap; }
 .meal-card { cursor: pointer; }
 .meal-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.shopping-undo { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0; padding: 12px 15px; border-radius: 12px; background: var(--ink); color: var(--paper); }
+.shopping-undo button { min-width: 44px; min-height: 44px; padding: 8px 12px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
 .display-toast { position: fixed; z-index: 30; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: min(90vw, 650px); display: flex; align-items: center; gap: 18px; padding: 8px 14px 8px 22px; border-radius: 16px; background: var(--ink); color: var(--paper); box-shadow: 0 8px 25px #0002; font-size: clamp(14px, 1vw, 17px); white-space: nowrap; }
 .display-toast-action { min-width: 44px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
 .display-overlay.is-dark .display-dialog { --paper: #201f1a; --surface: #2d3028; --ink: #f7f0e2; --secondary: #c3beaf; --accent: #bad0ab; --sage: #3e4a37; --clay: #e0baa0; --border: #494a3e; background: var(--surface); color: var(--ink); }
 .display-overlay.is-dark .display-dialog .display-dialog-heading { color: var(--ink); }
 .display-overlay.is-dark .display-dialog .shopping-check { background: var(--surface); color: var(--ink); }
+.display-overlay.is-dark .display-dialog .shopping-undo { background: var(--ink); color: var(--paper); }
 .display-overlay.is-dark .display-dialog .shopping-row { background: var(--surface); color: var(--ink); }
 .display-overlay.is-dark .display-dialog .recipe-row { color: var(--ink); }
 .wall-display-shell.is-dark .display-status { background: #3c3428; color: #e0baa0; }

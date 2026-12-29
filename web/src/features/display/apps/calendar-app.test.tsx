@@ -271,3 +271,72 @@ test("Year pages by year, and a day opens its week", async () => {
   assert.ok(screen.getByText("2026"));
   await screen.findByText("No events this year.");
 });
+
+test("opens full details for a timed event and returns focus to its week", async () => {
+  serveEvents([
+    {
+      ...lunch,
+      EndTime: "2026-12-25T13:45:00Z",
+      Location: "The Riverside restaurant",
+    },
+  ]);
+  openCalendar();
+  const tile = await screen.findByRole("button", {
+    name: "Lunch, 25 December, 12:15",
+  });
+  fireEvent.click(tile);
+  assert.ok(screen.getByRole("heading", { name: "Lunch" }));
+  assert.ok(screen.getByText("Friday 25 December"));
+  assert.ok(screen.getByText("12:15–13:45"));
+  assert.ok(screen.getByText("The Riverside restaurant"));
+  const back = screen.getByRole("button", { name: "Back to week" });
+  assert.equal(document.activeElement, back);
+  fireEvent.click(back);
+  assert.equal(document.activeElement, tile);
+  assert.equal(screen.queryByRole("heading", { name: "Lunch" }), null);
+});
+
+test("an overnight tile reports the actual start and end dates, including midnight", async () => {
+  serveEvents([
+    {
+      ID: "overnight",
+      Title: "Late train",
+      StartTime: "2026-12-25T22:00:00Z",
+      EndTime: "2026-12-26T00:00:00Z",
+      Location: "Station",
+    },
+  ]);
+  openCalendar();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Late train, 25 December, 22:00",
+    }),
+  );
+  assert.ok(screen.getByText("Friday 25 December – Saturday 26 December"));
+  assert.ok(screen.getByText("22:00–00:00"));
+});
+
+test("a multi-day event shows the full all-day span from any of its tiles", async () => {
+  serveEvents([
+    {
+      ID: "trip",
+      Title: "Family trip",
+      AllDay: true,
+      StartTime: "2026-12-23T00:00:00Z",
+      EndTime: "2026-12-26T00:00:00Z",
+      Location: "Cambridge",
+    },
+  ]);
+  openCalendar();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Family trip, 25 December, All day",
+    }),
+  );
+  assert.ok(screen.getByText("Wednesday 23 December – Friday 25 December"));
+  assert.ok(screen.getByText("Cambridge"));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+  });
+  assert.equal(screen.queryByRole("button", { name: "Back to week" }), null);
+});

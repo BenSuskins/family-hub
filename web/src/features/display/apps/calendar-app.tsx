@@ -1,6 +1,15 @@
 "use client";
 
-import { Fragment, useState, type CSSProperties } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+} from "react";
+import styles from "./calendar-app.module.css";
+import { FamilyEventDetails } from "@/features/display/components/family-event-details";
 import { Typography } from "@/components/typography";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
 import { YearCalendar } from "@/features/display/apps/year-calendar";
@@ -87,6 +96,7 @@ export function CalendarApp({
       <CalendarStatus resource={resource} view={view} />
       {view === "week" ? (
         <WeekCalendar
+          key={week}
           dates={dates}
           events={events}
           weekLabel={weekLabel}
@@ -210,16 +220,84 @@ function CalendarStatus({
   );
 }
 
-function WeekCalendar({
-  weekLabel,
-  ...grid
-}: WeekGridProps & { weekLabel: string }) {
+type WeekCalendarProps = Omit<WeekGridProps, "onOpenEvent"> & {
+  weekLabel: string;
+};
+
+function WeekCalendar({ weekLabel, ...grid }: WeekCalendarProps) {
+  const [selected, setSelected] = useState<DisplayEvent | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const returnTarget = useRef<{
+    button: HTMLButtonElement;
+    scrollLeft: number;
+    dialog: HTMLElement | null;
+    scrollTop: number;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    if (selected) {
+      backRef.current?.focus();
+      return;
+    }
+    const target = returnTarget.current;
+    if (!target) return;
+    target.button.focus({ preventScroll: true });
+    if (scrollRef.current) scrollRef.current.scrollLeft = target.scrollLeft;
+    if (target.dialog) target.dialog.scrollTop = target.scrollTop;
+    returnTarget.current = null;
+  }, [selected]);
+
+  function openEvent(event: DisplayEvent, button: HTMLButtonElement) {
+    const dialog = button.closest<HTMLElement>(".display-dialog-content");
+    returnTarget.current = {
+      button,
+      scrollLeft: scrollRef.current?.scrollLeft ?? 0,
+      dialog,
+      scrollTop: dialog?.scrollTop ?? 0,
+    };
+    setSelected(event);
+  }
+
   return (
-    <div className="week-scroll">
-      <div className="week-grid" aria-label={`Family calendar, ${weekLabel}`}>
-        <WeekGrid {...grid} />
+    <>
+      <div hidden={selected !== null}>
+        {grid.events.length > 0 && (
+          <Typography as="p" variant="caption" className={styles.hint}>
+            Select an event to see its details.
+          </Typography>
+        )}
+        <div ref={scrollRef} className="week-scroll">
+          <div
+            className="week-grid"
+            aria-label={`Family calendar, ${weekLabel}`}
+          >
+            <WeekGrid {...grid} onOpenEvent={openEvent} />
+          </div>
+        </div>
       </div>
-    </div>
+      {selected && (
+        <div>
+          <button
+            ref={backRef}
+            className="text-action"
+            onClick={() => setSelected(null)}
+          >
+            Back to week
+          </button>
+          <FamilyEventDetails
+            event={{
+              title: selected.Title,
+              startTime: selected.StartTime,
+              endTime: selected.EndTime,
+              allDay: selected.AllDay,
+              location: selected.Location,
+            }}
+            timezone={grid.timezone}
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -227,9 +305,10 @@ type WeekGridProps = {
   dates: Date[];
   events: DisplayEvent[];
   timezone: string;
+  onOpenEvent: (event: DisplayEvent, button: HTMLButtonElement) => void;
 };
 
-function WeekGrid({ dates, events, timezone }: WeekGridProps) {
+function WeekGrid({ dates, events, timezone, onOpenEvent }: WeekGridProps) {
   const days = dates.map(dateKey);
   const rows = weekRows(days, events, timezone);
   return (
@@ -257,6 +336,8 @@ function WeekGrid({ dates, events, timezone }: WeekGridProps) {
                   key={event.ID}
                   event={event}
                   time={eventTimeOnDay(event, day, timezone)}
+                  day={day}
+                  onOpen={onOpenEvent}
                 />
               ))}
             </div>
@@ -267,19 +348,36 @@ function WeekGrid({ dates, events, timezone }: WeekGridProps) {
   );
 }
 
-function WeekEvent({ event, time }: { event: DisplayEvent; time: string }) {
+function WeekEvent({
+  event,
+  time,
+  day,
+  onOpen,
+}: {
+  event: DisplayEvent;
+  time: string;
+  day: string;
+  onOpen: WeekGridProps["onOpenEvent"];
+}) {
   const color = {
     "--event-color": calendarEventColor(event.Color),
   } as CSSProperties;
   return (
-    <div className="week-event" style={color}>
+    <button
+      className={`week-event ${styles.eventButton}`}
+      style={color}
+      aria-label={`${event.Title}, ${dayAndMonth.format(new Date(`${day}T12:00:00Z`))}, ${time}`}
+      onClick={(click: MouseEvent<HTMLButtonElement>) =>
+        onOpen(event, click.currentTarget)
+      }
+    >
       <Typography as="small" variant="calendarEventTime">
         {time}
       </Typography>
       <Typography as="span" variant="calendarEvent">
         {event.Title}
       </Typography>
-    </div>
+    </button>
   );
 }
 

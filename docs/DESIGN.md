@@ -2,8 +2,9 @@
 
 This guide covers the iOS app and paired wall display. The web client serves
 only the QR-paired wall display. The source
-tokens live in [`AppTheme.swift`](../ios/FamilyHub/FamilyHub/Components/AppTheme.swift)
-and [`globals.css`](../web/src/app/globals.css). Update those files and this
+tokens live in [`AppTheme.swift`](../ios/FamilyHub/FamilyHub/Components/AppTheme.swift),
+[`AppMetrics.swift`](../ios/FamilyHub/Shared/AppMetrics.swift) and
+[`globals.css`](../web/src/app/globals.css). Update those files and this
 guide together when the visual system changes.
 
 ## Product structure
@@ -33,32 +34,76 @@ Unavailable sections appear in the refresh notice. Only show empty states for su
 
 ## Color palette
 
-Use these light appearance values as the shared Warm Sage base. The iOS app
-also defines semantic colors for dark appearance. The web display defines its
-dark token set in `globals.css`.
+The iOS app and the wall display use the same Warm Sage values in light and
+dark appearance.
 
-| Role | Light value | Notes |
-|------|-------------|-------|
-| Paper | `#f7f1e7` | Main page background |
-| Surface | `#fffcf6` | Cards and grouped content |
-| Ink | `#343c31` | Primary text |
-| Secondary text | `#646357` iOS; `#777568` web | Supporting text |
-| Accent | `#3c654c` | Primary actions and links |
-| Border | `#e6dfd2` | Dividers and outlines |
-| Sage | `#e6eddd` | Secondary emphasis and meal planning |
-| Clay | `#8b503c` | Chores, warnings, and warm emphasis |
-| Gold | `#b88642` web | Focus outline and highlight |
-| Destructive | `#9d3c34` iOS | Destructive actions |
-
-The iOS dark tokens are paper `#201f1a`, surface `#2d3028`, ink `#f7f0e2`,
-secondary `#c3beaf`, accent `#bad0ab`, border `#494a3e`, sage `#3e4a37`,
-clay `#e0baa0`, and destructive `#f0b6a5`. The web dark tokens are paper
-`#1e241e`, surface `#292f28`, ink `#eee9dc`, muted `#b1ae9f`, accent
-`#a6c49b`, line `#41483d`, sage `#343d32`, clay `#d59a7e`, and gold
-`#d7b36f`.
+| Role | Light | Dark | Use |
+|------|-------|------|-----|
+| Paper | `#f7f1e7` | `#201f1a` | Main page background |
+| Surface | `#fffcf6` | `#2d3028` | Cards and grouped content |
+| Ink | `#343c31` | `#f7f0e2` | Primary text |
+| Secondary | `#646357` | `#c3beaf` | Supporting text |
+| Accent | `#3c654c` | `#bad0ab` | Primary actions, links and keyboard focus |
+| On accent | `#ffffff` | `#201f1a` | Text and symbols on accent |
+| Border | `#e6dfd2` | `#494a3e` | Dividers |
+| Control border | `#8f8a78` web | `#8a8a78` web | Edges of inputs and outlined buttons |
+| Sage | `#e6eddd` | `#3e4a37` | Secondary emphasis and meal planning |
+| Departure | `#f0e4d2` | `#3c3428` | Travel and leave times |
+| Clay | `#8b503c` | `#e0baa0` | Chores, warnings and warm emphasis |
+| Destructive | `#9d3c34` | `#f0b6a5` | Destructive actions |
 
 Keep user calendar colors intact. Use a label, icon, or shape with color so
 color is never the only status cue. Keep text contrast at WCAG AA levels.
+
+## Spacing, edges and controls
+
+People should not have to work out what lines up, what belongs together or what
+they can press. Use the same answer every time, so nobody has to think about it.
+
+### Spacing
+
+- Use 2, 4, 8, 12, 16, 20, 24, 32 or 40. The wall display also has 48 and 56.
+  Use smaller steps inside a group than between groups.
+- Line page content up with the page title. On iOS, use `pageMargin()`, which
+  also matches grouped lists. Use `introRow()` for text that introduces a list.
+- Give cards 16 of padding on iOS. Leave 12 between a leading icon and its text.
+- Make leading icons, recipe pictures and goal flowers 40, and avatars in rows 32.
+- Keep one row height within a surface, and line up its columns.
+
+### Corners
+
+| Size | iOS | Web | Use |
+|------|-----|-----|-----|
+| Small | 4 | 4 | Event marks in a calendar |
+| Control | 12 | 12 | Buttons, fields, tiles, thumbnails and panels inside a card |
+| Card | 28 | 24 | Cards on the page |
+| Sheet | System | 28 | Dialogs |
+| Full | Capsule | 999 | Chips, avatars and round buttons |
+
+### Borders
+
+- Use a divider only between rows, never after the last one. Start it where the
+  text starts, using `AppMetrics.dividerInset(after:)` on iOS.
+- Give inputs and outlined buttons an edge with at least 3:1 contrast, so people
+  can see where to type and press. On the web, use `--outline`.
+- Use a thick ring only for the current or selected item.
+- Do not outline cards. Their colour separates them from the page. On iOS,
+  `groupedCard()` adds an outline when Increase Contrast is on.
+
+### Controls
+
+- Rank actions by weight: filled for the main action, tinted or outlined for the
+  next, and text alone for the rest. Use one filled action in a group.
+- On a tinted card, put buttons on plain surface so they still look like buttons.
+- Show that a press registered. Keep dimmed controls for actions that cannot run.
+- Use `statusChip(fill:)` for a status. It is smaller than a button because it is
+  not one.
+
+### Checks
+
+`ios/check-design.sh` and `web/src/app/design-system.test.ts` fail when a size,
+corner or colour bypasses these rules. Dense calendar timelines and drawings are
+exempt. Change the rule here before adding a step to either check.
 
 ## Typography
 

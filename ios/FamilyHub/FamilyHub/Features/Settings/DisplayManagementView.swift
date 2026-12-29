@@ -95,9 +95,9 @@ struct DisplayManagementView: View {
                                 HStack(spacing: 12) {
                             Image(systemName: "display")
                                 .foregroundStyle(AppTheme.accent)
-                                .frame(width: 34, height: 34)
-                                .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: 9))
-                            VStack(alignment: .leading, spacing: 3) {
+                                .frame(width: AppMetrics.iconTile, height: AppMetrics.iconTile)
+                                .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: AppRadius.control))
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(display.name).font(.body.weight(.medium))
                                 Text("Paired \(display.createdAt.formatted(date: .abbreviated, time: .omitted))")
                                     .font(.caption).foregroundStyle(AppTheme.secondary)
@@ -129,7 +129,7 @@ struct DisplayManagementView: View {
                     isScanning = true
                 } label: {
                     Label("Scan a display code", systemImage: "qrcode.viewfinder")
-                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .frame(maxWidth: .infinity, minHeight: 52)
                 }
                 .buttonStyle(AppPrimaryButtonStyle())
                 .disabled(model.isSaving)
@@ -282,7 +282,7 @@ private struct PairedDisplaySettingsView: View {
             }
 
             Section {
-                HStack(spacing: 7) {
+                HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(AppTheme.accent)
                     Text(message).font(.footnote).foregroundStyle(AppTheme.secondary)
                     if isSaving { ProgressView().controlSize(.small) }

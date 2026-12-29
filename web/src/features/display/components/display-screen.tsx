@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
 import {
   DisplayDashboard,
   type DisplayDashboardProps,
@@ -10,9 +10,13 @@ import type {
   DisplaySelection,
   DisplayShoppingItem,
 } from "@/features/display/model/display-types";
+import { isNightAt } from "@/features/display/model/display-formatters";
 import { mealWindowAt } from "@/lib/display-logic";
 
-type DisplayScreenProps = DisplayDashboardProps & {
+type DisplayScreenProps = Omit<
+  DisplayDashboardProps,
+  "isDark" | "onToggleTheme"
+> & {
   selection: DisplaySelection;
   choreFeedback: string;
   shoppingFeedback: { message: string; undoItem?: DisplayShoppingItem } | null;
@@ -45,26 +49,25 @@ export function DisplayScreen(props: DisplayScreenProps) {
     onScratchpadSaveReady,
   } = props;
   const timezone = snapshot?.timezone ?? "Europe/London";
-  const localHour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: timezone,
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(clock),
-  );
-  const dark = localHour >= 20 || localHour < 6;
+  const [manualDarkMode, setManualDarkMode] = useState<boolean | null>(null);
+  const isDark = manualDarkMode ?? isNightAt(clock, timezone);
+  const toastClass = `display-toast${isDark ? " is-dark" : ""}`;
   const mealLabel = mealWindowAt(clock, timezone).label;
 
   return (
     <>
-      <DisplayDashboard {...props} />
+      <DisplayDashboard
+        {...props}
+        isDark={isDark}
+        onToggleTheme={() => setManualDarkMode(!isDark)}
+      />
       {choreFeedback && (
-        <div className="display-toast" role="status">
+        <div className={toastClass} role="status">
           {choreFeedback}
         </div>
       )}
       {shoppingFeedback && (
-        <div className="display-toast" role="status">
+        <div className={toastClass} role="status">
           <span>{shoppingFeedback.message}</span>
           {shoppingFeedback.undoItem && (
             <button
@@ -89,7 +92,7 @@ export function DisplayScreen(props: DisplayScreenProps) {
           mealLabel={mealLabel}
           token={token}
           clock={clock}
-          dark={dark}
+          dark={isDark}
           dialogRef={dialogRef}
           onClose={onClose}
           onRefresh={onRefresh}

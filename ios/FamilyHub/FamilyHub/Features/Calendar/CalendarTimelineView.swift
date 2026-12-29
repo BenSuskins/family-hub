@@ -117,7 +117,7 @@ struct CalendarTimelineView: View {
             }
         } label: {
             VStack(spacing: 3) {
-                Text(date.formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(.secondary)
+                Text(date.formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(AppTheme.secondary)
                 Text(date.formatted(.dateTime.day())).font(.title3.weight(isToday ? .semibold : .regular))
                     .frame(width: 34, height: 34)
                     .foregroundStyle(isFilled ? (isToday ? AppTheme.onAccent : AppTheme.background)
@@ -245,7 +245,7 @@ private struct CalendarHourAxis: View {
             ZStack(alignment: .topLeading) {
                 ForEach(0...24, id: \.self) { hour in
                     let offset = Double(hour) * hourHeight
-                    Text(label(hour % 24)).font(.caption2).foregroundStyle(.secondary)
+                    Text(label(hour % 24)).font(.caption2).foregroundStyle(AppTheme.secondary)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, alignment: .trailing).frame(height: 16)
                         .padding(.trailing, 5)
@@ -299,7 +299,7 @@ private struct CalendarTimelinePage: View {
             ZStack(alignment: .topLeading) {
                 if placements.isEmpty, days.count == 1 {
                     Text(viewModel.hasLoaded(day) ? "No timed events" : (viewModel.itemsUnavailable(for: day) ? "Items unavailable" : "Loading items…"))
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(AppTheme.secondary)
                         .padding(.leading, 16).offset(y: hourHeight * 8 + 18)
                 }
                 ForEach(placements) { placement in
@@ -338,7 +338,7 @@ private struct CalendarTimelinePage: View {
         }
         .foregroundStyle(.primary)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 5))
+        .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: AppRadius.mark))
         .contentShape(Rectangle())
     }
 

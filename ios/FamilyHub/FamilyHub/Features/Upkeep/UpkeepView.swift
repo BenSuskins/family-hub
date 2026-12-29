@@ -217,14 +217,14 @@ struct TodayUpkeepCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 HomeSectionHeader(title: "Home upkeep") {
                     Button { navigation.openUpkeep() } label: {
-                        Text("View all").font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
+                        Text("View all").font(.subheadline.weight(.medium)).foregroundStyle(AppTheme.accent)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("View all home upkeep")
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(jobs.prefix(Self.limit).enumerated()), id: \.element.id) { index, job in
-                        if index > 0 { Divider().padding(.leading, 74) }
+                        if index > 0 { Divider().padding(.leading, AppMetrics.dividerInset(after: AppMetrics.iconTile)) }
                         NavigationLink {
                             UpkeepJobView(jobID: job.id, name: job.name, model: model)
                         } label: {
@@ -234,11 +234,11 @@ struct TodayUpkeepCard: View {
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 4)
                     }
                 }
                 .groupedCard()
-                .padding(.horizontal, 20)
+                .pageMargin()
             }
         }
     }

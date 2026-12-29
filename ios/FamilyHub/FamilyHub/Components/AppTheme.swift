@@ -76,8 +76,8 @@ struct WarmIcon: View {
         Image(systemName: symbol)
             .font(.title3)
             .foregroundStyle(AppTheme.clay)
-            .frame(width: 42, height: 42)
-            .background(AppTheme.iconBackground, in: RoundedRectangle(cornerRadius: 14))
+            .frame(width: AppMetrics.iconTile, height: AppMetrics.iconTile)
+            .background(AppTheme.iconBackground, in: RoundedRectangle(cornerRadius: AppRadius.control))
             .accessibilityHidden(true)
     }
 }
@@ -87,15 +87,15 @@ extension Color {
 }
 
 struct GroupedCardModifier: ViewModifier {
-    var radius: CGFloat = 28
+    var fill = AppTheme.surface
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         content
-            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: radius))
+            .background(fill, in: RoundedRectangle(cornerRadius: AppRadius.card))
             .overlay {
                 if contrast == .increased {
-                    RoundedRectangle(cornerRadius: radius)
+                    RoundedRectangle(cornerRadius: AppRadius.card)
                         .stroke(Color.primary, lineWidth: 1)
                 }
             }
@@ -135,7 +135,23 @@ extension View {
         background(AppTheme.background)
     }
 
-    func groupedCard(radius: CGFloat = 28) -> some View {
-        modifier(GroupedCardModifier(radius: radius))
+    /// The only way to draw a card, so each one has the same corners and gains an outline with Increase Contrast.
+    func groupedCard(fill: Color = AppTheme.surface) -> some View {
+        modifier(GroupedCardModifier(fill: fill))
+    }
+
+    /// A short status beside a row's title. It is not a button, so it stays smaller than one.
+    func statusChip(fill: Color) -> some View {
+        padding(.horizontal, 8).padding(.vertical, 4).background(fill, in: Capsule())
+    }
+
+    /// Starts text that introduces a list at the page margin, under the title.
+    func introRow() -> some View {
+        listRowInsets(EdgeInsets())
+    }
+
+    /// Lines content up with the navigation title and grouped lists on every device.
+    func pageMargin() -> some View {
+        scenePadding(.horizontal)
     }
 }

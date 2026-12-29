@@ -20,7 +20,7 @@ struct TodayGoalsCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 HomeSectionHeader(title: "My goals") {
                     Button { navigation.selectedTab = .goals } label: {
-                        Text("View all").font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
+                        Text("View all").font(.subheadline.weight(.medium)).foregroundStyle(AppTheme.accent)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("View all goals")
@@ -33,7 +33,7 @@ struct TodayGoalsCard: View {
                             .padding(16)
                     }
                     ForEach(Array(goals.prefix(Self.limit).enumerated()), id: \.element.id) { index, goal in
-                        if index > 0 { Divider().padding(.leading, 74) }
+                        if index > 0 { Divider().padding(.leading, AppMetrics.dividerInset(after: AppMetrics.iconTile)) }
                         HStack(spacing: 8) {
                             Button { loggingGoal = LoggingGoal(id: goal.id) } label: {
                                 GoalRow(goal: goal).contentShape(Rectangle())
@@ -58,7 +58,7 @@ struct TodayGoalsCard: View {
                     }
                 }
                 .groupedCard()
-                .padding(.horizontal, 20)
+                .pageMargin()
             }
             .errorAlert(loggingGoal == nil && navigation.selectedTab == .today ? $model.actionError : .constant(nil))
             .sheet(item: $loggingGoal) { GoalLogSheet(goalID: $0.id, model: model) }

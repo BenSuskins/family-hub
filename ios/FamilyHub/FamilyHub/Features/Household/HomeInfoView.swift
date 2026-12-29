@@ -66,11 +66,11 @@ struct HomeInfoView: View {
     var body: some View {
         Form {
             Section {
-                Text("Used for local weather and departure times.").font(.subheadline).foregroundStyle(AppTheme.secondary)
+                Text("Used for local weather and departure times.").font(.subheadline).foregroundStyle(AppTheme.secondary).introRow()
             }.listRowBackground(Color.clear)
             Section {
                 if let latitude = home.latitude, let longitude = home.longitude {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
                             WarmIcon(symbol: "house")
                             VStack(alignment: .leading, spacing: 4) {
@@ -109,13 +109,14 @@ struct HomeInfoView: View {
                         }
                         .buttonStyle(AppSecondaryButtonStyle())
                     }
-                    .padding(14)
+                    .padding(AppMetrics.cardPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppTheme.sage.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .groupedCard(fill: AppTheme.sage)
                 }
                 if let message = locationReader.message { Text(message).foregroundStyle(AppTheme.secondary) }
             } footer: { Text("Capture the location while you are at home. Review it before you save.") }
             .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
             Section("Arrival margin") {
                 Stepper(value: $home.arrivalMarginMinutes, in: 0...120) {
                     LabeledContent("Arrive before the event", value: "\(home.arrivalMarginMinutes) min")

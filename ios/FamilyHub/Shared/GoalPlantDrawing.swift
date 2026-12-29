@@ -179,12 +179,12 @@ struct GoalPlantTile: View {
     let fraction: Double
     let isComplete: Bool
     let background: Color
-    var size: CGFloat = 42
+    var size: CGFloat = AppMetrics.iconTile
 
     var body: some View {
         GoalPlantDrawing(variety: variety, fraction: fraction, isComplete: isComplete, size: size * 0.86)
             .frame(width: size, height: size)
-            .background(background, in: RoundedRectangle(cornerRadius: size / 3))
+            .background(background, in: RoundedRectangle(cornerRadius: AppRadius.control))
     }
 }
 

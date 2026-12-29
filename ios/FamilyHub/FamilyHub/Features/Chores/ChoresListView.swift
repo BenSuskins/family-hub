@@ -48,7 +48,7 @@ struct ChoresListView: View {
                 }
                 Section {
                     Text("Set up chores and repeat rules.\nComplete today’s chores on Home.")
-                        .font(.subheadline).foregroundStyle(AppTheme.secondary)
+                        .font(.subheadline).foregroundStyle(AppTheme.secondary).introRow()
                 }.listRowBackground(Color.clear)
                 Section {
                     Link(destination: URL(string: "familyhub://today")!) {
@@ -75,14 +75,14 @@ struct ChoresListView: View {
                         NavigationLink {
                             ChoreDetailView(definition: definition, viewModel: viewModel, apiClient: apiClient)
                         } label: {
-                            VStack(alignment: .leading, spacing: 5) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(definition.chore.name).font(.body.weight(.medium))
                                 Text(ruleSummary(definition.chore) + " · " + assigneeSummary(definition.chore)).font(.subheadline).foregroundStyle(AppTheme.secondary)
                                 if !definition.active {
                                     Text(definition.deletedAt == nil ? "Inactive" : "Deleted").font(.caption).foregroundStyle(AppTheme.secondary)
                                 }
                             }
-                            .padding(.vertical, 5)
+                            .padding(.vertical, 4)
                         }
                     }
                 }.listRowBackground(AppTheme.surface)

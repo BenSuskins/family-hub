@@ -82,7 +82,7 @@ struct GoalLogControls: View {
                     .focused($amountIsFocused)
                     .submitLabel(.done)
                     .onSubmit { Task { await logAmount(period) } }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background(AppTheme.surface, in: Capsule())
                     .accessibilityLabel(goal.unit.isEmpty ? "Amount" : "Amount in \(goal.unit)")

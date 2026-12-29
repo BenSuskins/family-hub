@@ -288,8 +288,8 @@ struct ChoreFormView: View {
                             .font(.caption.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 44)
-                            .background(isOn ? Color.accentColor : Color(UIColor.secondarySystemFill),
-                                        in: RoundedRectangle(cornerRadius: 8))
+                            .background(isOn ? AppTheme.accent : AppTheme.iconBackground,
+                                        in: RoundedRectangle(cornerRadius: AppRadius.control))
                             .foregroundStyle(isOn ? AppTheme.onAccent : AppTheme.ink)
                     }
                     .buttonStyle(.plain)

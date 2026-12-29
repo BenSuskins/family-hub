@@ -6,7 +6,7 @@ struct RecipeThumbView: View {
     let recipeID: String?
     let apiClient: any APIClientProtocol
     var size: CGFloat = 48
-    var cornerRadius: CGFloat = 10
+    var cornerRadius: CGFloat = AppRadius.control
     var placeholderText: String? = nil
     var placeholderSymbol: String? = nil
 
@@ -19,14 +19,14 @@ struct RecipeThumbView: View {
                     .resizable()
                     .scaledToFill()
             } else if let placeholderSymbol {
-                Color(.quaternarySystemFill)
+                AppTheme.iconBackground
                     .overlay {
                         Image(systemName: placeholderSymbol)
                             .font(.title2)
-                            .foregroundStyle(AppTheme.secondary)
+                            .foregroundStyle(AppTheme.clay)
                     }
             } else if recipeID != nil {
-                Color(.quaternarySystemFill)
+                AppTheme.iconBackground
             } else if let initial = placeholderText?.first.map(String.init), !initial.isEmpty {
                 initialsPlaceholder(initial)
             } else {
@@ -43,11 +43,11 @@ struct RecipeThumbView: View {
     }
 
     private func initialsPlaceholder(_ letter: String) -> some View {
-        Color(.tertiarySystemFill)
+        AppTheme.iconBackground
             .overlay {
                 Text(letter.uppercased())
                     .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color(.secondaryLabel))
+                    .foregroundStyle(AppTheme.clay)
             }
     }
 

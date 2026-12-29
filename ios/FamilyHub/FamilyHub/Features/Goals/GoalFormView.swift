@@ -123,23 +123,23 @@ struct GoalFormView: View {
 
     private var flowerSection: some View {
         Section("Flower") {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 ForEach(GoalPlantVariety.allCases, id: \.self) { variety in
                     let isSelected = flower == variety
                     Button { flower = variety } label: {
                         GoalFlower(variety: variety, size: 38)
                             .frame(maxWidth: .infinity, minHeight: 56)
-                            .background(AppTheme.iconBackground, in: RoundedRectangle(cornerRadius: 16))
-                            .overlay { if isSelected { RoundedRectangle(cornerRadius: 16).strokeBorder(AppTheme.accent, lineWidth: 3) } }
-                            .contentShape(RoundedRectangle(cornerRadius: 16))
+                            .background(AppTheme.iconBackground, in: RoundedRectangle(cornerRadius: AppRadius.control))
+                            .overlay { if isSelected { RoundedRectangle(cornerRadius: AppRadius.control).strokeBorder(AppTheme.accent, lineWidth: 3) } }
+                            .contentShape(RoundedRectangle(cornerRadius: AppRadius.control))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(variety.name)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
-            .padding(.vertical, 6)
-            .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+            .padding(.vertical, 4)
+            .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
         }.listRowBackground(AppTheme.surface)
     }
 

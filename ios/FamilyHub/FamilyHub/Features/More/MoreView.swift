@@ -23,7 +23,7 @@ struct MoreView: View {
         List {
             Section {
                 Text("Shopping, stock, chores, bills and more.").foregroundStyle(AppTheme.secondary)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .introRow()
             }.listRowBackground(Color.clear)
             householdSection
             moneySection

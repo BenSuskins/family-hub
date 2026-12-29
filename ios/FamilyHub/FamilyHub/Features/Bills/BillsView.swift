@@ -61,7 +61,7 @@ struct BillsView: View {
             ForEach(breakdown.people) { person in
                 Button { sheet = .pay(person.id) } label: {
                     BillLine(title: model.name(person.id), detail: detail(person), amount: result(person)) {
-                        UserAvatar(user: model.user(person.id), size: 42, apiClient: apiClient).accessibilityHidden(true)
+                        UserAvatar(user: model.user(person.id), size: AppMetrics.iconTile, apiClient: apiClient).accessibilityHidden(true)
                     }
                 }
                 .accessibilityHint("Changes take-home pay")

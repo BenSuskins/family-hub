@@ -38,7 +38,7 @@ struct LoginView: View {
                                 .textInputAutocapitalization(.never)
                                 .accessibilityLabel("Server URL")
                                 .padding(16)
-                                .groupedCard(radius: 16)
+                                .groupedCard()
                                 .submitLabel(.go)
                                 .onSubmit { Task { await submit() } }
                         }
@@ -73,7 +73,8 @@ struct LoginView: View {
                             .accessibilityIdentifier("Setup Help")
                     }
                 }
-                .padding(20)
+                .pageMargin()
+                .padding(.vertical, 20)
                 .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .center)
             }
@@ -156,7 +157,8 @@ private struct SetupInfoSheet: View {
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                 }
-                .padding(20)
+                .pageMargin()
+                .padding(.vertical, 20)
                 .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .center)
             }
@@ -181,12 +183,12 @@ private struct SetupStep: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 22, height: 22)
-                .background(Color.accentColor)
+                .foregroundStyle(AppTheme.onAccent)
+                .frame(width: 24, height: 24)
+                .background(AppTheme.accent)
                 .clipShape(Circle())
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.subheadline.weight(.medium))
                 Text(detail)

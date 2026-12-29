@@ -7,7 +7,7 @@ struct FeatureEntryLabel: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: AppMetrics.iconGap) {
             if !dynamicTypeSize.isAccessibilitySize {
                 WarmIcon(symbol: systemImage)
             }

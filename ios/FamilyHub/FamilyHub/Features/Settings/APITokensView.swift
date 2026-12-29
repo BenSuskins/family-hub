@@ -83,7 +83,7 @@ struct APITokensView: View {
         List {
             Section {
                 Text("Connect trusted apps to Family Hub.")
-                    .foregroundStyle(AppTheme.secondary)
+                    .foregroundStyle(AppTheme.secondary).introRow()
             }.listRowBackground(Color.clear)
             if viewModel.tokens.isEmpty && viewModel.hasLoaded {
                 Section {
@@ -185,7 +185,7 @@ private struct CreatedTokenSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading).padding(16).groupedCard()
                     Text("Copy this token now. You cannot view it again.")
                         .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16).background(AppTheme.sage, in: RoundedRectangle(cornerRadius: 20))
+                        .padding(16).groupedCard(fill: AppTheme.sage)
                     Button(copied ? "Copied" : "Copy token") {
                         UIPasteboard.general.string = token.plaintext
                         copied = true
@@ -199,7 +199,7 @@ private struct CreatedTokenSheet: View {
                     .accessibilityIdentifier("Copy Token")
                 }
                 .frame(maxWidth: 520)
-                .padding(20).padding(.top, 24)
+                .pageMargin().padding(.top, 40).padding(.bottom, 20)
                 .frame(maxWidth: .infinity)
             }
             .background(AppTheme.background)

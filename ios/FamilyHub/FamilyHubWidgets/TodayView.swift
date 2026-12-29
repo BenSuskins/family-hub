@@ -140,11 +140,11 @@ struct TodayView: View {
                 ProblemMessage(text: problem)
             } else if let dinner = entry.data.dinner {
                 Link(destination: WidgetLink.meals) {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Image(systemName: "fork.knife")
                             .font(.title2.weight(.medium))
                             .foregroundStyle(AppTheme.accent)
-                            .frame(width: 42, height: 42)
+                            .frame(width: AppMetrics.iconTile, height: AppMetrics.iconTile)
                             .background(AppTheme.sage, in: Circle())
                         Text(dinner.name)
                             .font(.title3.weight(.semibold))
@@ -164,7 +164,7 @@ struct TodayView: View {
     }
 
     private var mealPlan: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             header(title: "Meal plan")
             if let problem = entry.problem {
                 ProblemMessage(text: problem)
@@ -196,7 +196,7 @@ struct TodayView: View {
                         }
                         .frame(minHeight: 36)
                         .padding(.horizontal, meal.slot == .dinner ? 8 : 0)
-                        .background(meal.slot == .dinner ? AppTheme.sage : .clear, in: RoundedRectangle(cornerRadius: 10))
+                        .background(meal.slot == .dinner ? AppTheme.sage : .clear, in: RoundedRectangle(cornerRadius: AppRadius.control))
                     }
                 }
                 if largeText && entry.data.meals.count > meals.count {
@@ -210,7 +210,7 @@ struct TodayView: View {
     }
 
     private var upNext: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             header(title: "Up next")
             if let problem = entry.problem {
                 ProblemMessage(text: problem)
@@ -264,7 +264,7 @@ struct TodayView: View {
     }
 
     private var mediumChores: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 4) {
             header(title: "Chores")
             if let problem = entry.problem {
                 ProblemMessage(text: problem)
@@ -340,7 +340,7 @@ struct TodayView: View {
     private var header: some View { header(title: "Today") }
 
     private func header(title: String) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Text(title).font(.footnote.weight(.semibold))
             if presentation == .today || presentation == .tonight {
                 Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
@@ -349,7 +349,7 @@ struct TodayView: View {
             }
             Spacer(minLength: 0)
             if entry.status == .cached {
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
                     Image(systemName: "clock")
                     Text(entry.data.capturedAt, style: .time)
                 }
@@ -392,7 +392,7 @@ private struct ProblemMessage: View {
 
 private struct EmptyDayMessage: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.title3)
                 .foregroundStyle(AppTheme.accent)
@@ -411,7 +411,7 @@ private struct EventHighlight: View {
         Group {
             if let item {
                 Link(destination: WidgetLink.calendar) {
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Label("Up next", systemImage: "calendar")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(AppTheme.accent)
@@ -434,10 +434,10 @@ private struct EventHighlight: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .padding(8)
-                    .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: 12))
+                    .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: AppRadius.control))
                 }
             } else {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4) {
                     Label("Up next", systemImage: "calendar")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(AppTheme.accent)
@@ -447,7 +447,7 @@ private struct EventHighlight: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(8)
-                .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: 12))
+                .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: AppRadius.control))
             }
         }
     }
@@ -459,7 +459,7 @@ private struct MealHighlight: View {
 
     var body: some View {
         Link(destination: WidgetLink.meals) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 Label(title, systemImage: "fork.knife")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(AppTheme.clay)
@@ -477,7 +477,7 @@ private struct MealHighlight: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(8)
-            .background(AppTheme.departure, in: RoundedRectangle(cornerRadius: 12))
+            .background(AppTheme.departure, in: RoundedRectangle(cornerRadius: AppRadius.control))
         }
     }
 }
@@ -488,7 +488,7 @@ private struct ChoreSummary: View {
     var body: some View {
         if entry.data.choreCount > 0 {
             Link(destination: WidgetLink.today) {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle")
                     Text("\(entry.data.choreCount) chores to do")
                     if entry.data.overdueCount > 0 {
@@ -535,9 +535,9 @@ private struct ChoreRow: View {
     var pending = false
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Link(destination: WidgetLink.today) {
-                HStack(spacing: 7) {
+                HStack(spacing: 4) {
                     Image(systemName: "circle")
                         .font(.body)
                         .foregroundStyle(AppTheme.clay)

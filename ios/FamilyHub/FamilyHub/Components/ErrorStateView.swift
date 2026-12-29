@@ -38,7 +38,7 @@ struct ErrorStateView: View {
                     Text("Try Again")
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(AppCommitButtonStyle())
             .disabled(isRetrying)
         }
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Typography } from "@/components/typography";
 import {
   BinsCard,
@@ -26,10 +26,7 @@ import {
   dashboardView,
   type DashboardView,
 } from "@/features/display/model/dashboard-view";
-import {
-  isNightAt,
-  refreshAge,
-} from "@/features/display/model/display-formatters";
+import { refreshAge } from "@/features/display/model/display-formatters";
 import type {
   DisplayChore,
   DisplayInventoryArea,
@@ -60,20 +57,17 @@ export type DisplayDashboardProps = {
   onToggleShopping: (item: DisplayShoppingItem) => void;
   pendingShoppingId: string;
   onRefresh: () => void;
+  isDark: boolean;
+  onToggleTheme: () => void;
 };
 
 export function DisplayDashboard(props: DisplayDashboardProps) {
-  const { snapshot, clock, failures, loading } = props;
+  const { snapshot, clock, failures, loading, isDark } = props;
   const view = dashboardView(props);
-  const [manualDarkMode, setManualDarkMode] = useState<boolean | null>(null);
-  const isDark = manualDarkMode ?? isNightAt(clock, view.timezone);
 
   return (
     <main className={`wall-display-shell${isDark ? " is-dark" : ""}`}>
-      <section
-        className={`wall-display${isDark ? " is-dark" : ""}`}
-        aria-label="Family Hub wall display"
-      >
+      <section className="wall-display" aria-label="Family Hub wall display">
         <DashboardHeader
           clock={clock}
           timezone={view.timezone}
@@ -125,7 +119,7 @@ export function DisplayDashboard(props: DisplayDashboardProps) {
             snapshot ? refreshAge(snapshot.resourceUpdatedAt, clock) : null
           }
           onOpenApp={props.onOpenApp}
-          onToggleTheme={() => setManualDarkMode(!isDark)}
+          onToggleTheme={props.onToggleTheme}
           onRefresh={props.onRefresh}
         />
       </section>

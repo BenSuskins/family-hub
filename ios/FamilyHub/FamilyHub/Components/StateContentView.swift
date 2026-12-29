@@ -12,7 +12,7 @@ struct StateContentView<T, Content: View>: View {
         case .idle, .loading:
             ProgressView(loadingTitle)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 60)
+                .padding(.vertical, 40)
         case .failed(let error):
             ErrorStateView(error: error, retry: retry)
         case .loaded(let value):

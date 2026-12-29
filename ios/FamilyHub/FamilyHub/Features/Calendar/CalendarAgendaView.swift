@@ -96,9 +96,9 @@ struct CalendarAgendaView: View {
             }
             if !viewModel.hasLoaded(day) {
                 Text(viewModel.itemsUnavailable(for: day) ? "Items unavailable" : "Loading items…")
-                    .foregroundStyle(.secondary).padding(.vertical, 16)
+                    .foregroundStyle(AppTheme.secondary).padding(.vertical, 16)
             } else if !viewModel.hasItems(for: day) {
-                Text("No items").foregroundStyle(.secondary).padding(.vertical, 16)
+                Text("No items").foregroundStyle(AppTheme.secondary).padding(.vertical, 16)
             } else {
                 ForEach(viewModel.items(for: day)) { item in
                     CalendarItemRow(item: item)
@@ -134,9 +134,9 @@ struct CalendarItemRow: View {
                 if let symbol = item.symbol {
                     Label(item.title, systemImage: symbol)
                 } else { Text(item.title) }
-                Text(item.kind).font(.subheadline).foregroundStyle(.secondary)
+                Text(item.kind).font(.subheadline).foregroundStyle(AppTheme.secondary)
                 if case .event(let event) = item.content, !event.location.isEmpty {
-                    Label(event.location, systemImage: "mappin").font(.caption).foregroundStyle(.secondary)
+                    Label(event.location, systemImage: "mappin").font(.caption).foregroundStyle(AppTheme.secondary)
                 }
             }
             Spacer(minLength: 0)

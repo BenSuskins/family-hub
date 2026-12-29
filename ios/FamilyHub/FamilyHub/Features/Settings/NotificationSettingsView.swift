@@ -213,7 +213,7 @@ struct NotificationSettingsView: View {
             }
             status(of: bins)
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 if bins.value?.collectionCount == 0 {
                     Text(isAdmin
                          ? "Upload a calendar in Settings > Bin collections before turning on bin reminders."

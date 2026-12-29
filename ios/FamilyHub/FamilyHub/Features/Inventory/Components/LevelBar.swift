@@ -13,7 +13,7 @@ struct LevelBar: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color(.tertiarySystemFill))
+                        .fill(AppTheme.border)
                     Capsule()
                         .fill(tint)
                         .frame(width: geo.size.width * fraction)

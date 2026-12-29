@@ -172,7 +172,7 @@ struct CalendarWeekdayHeader: View {
             ForEach(0..<7, id: \.self) { index in
                 let weekday = (calendar.firstWeekday - 1 + index) % 7
                 Text(calendar.veryShortStandaloneWeekdaySymbols[weekday])
-                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    .font(.caption.weight(.medium)).foregroundStyle(AppTheme.secondary)
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(calendar.weekdaySymbols[weekday])
             }
@@ -269,7 +269,7 @@ private struct CalendarMonthWeek: View {
                         .offset(y: lineOffset(line))
                 }
                 if hidden > 0 {
-                    Text("+\(hidden)").font(.caption2).foregroundStyle(.secondary)
+                    Text("+\(hidden)").font(.caption2).foregroundStyle(AppTheme.secondary)
                         .frame(maxWidth: .infinity).frame(height: lineHeight - 2)
                         .offset(y: lineOffset(capacity - 1))
                 }
@@ -326,7 +326,7 @@ private struct CalendarMonthItem: View {
         .frame(maxHeight: .infinity)
         .background {
             if item.symbol == nil {
-                RoundedRectangle(cornerRadius: 4).fill(item.color.opacity(0.2))
+                RoundedRectangle(cornerRadius: AppRadius.mark).fill(item.color.opacity(0.2))
             }
         }
     }

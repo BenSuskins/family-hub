@@ -45,7 +45,7 @@ struct GoalHeading: View {
             }
         }
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6))
+        .listRowInsets(EdgeInsets())
     }
 }
 
@@ -58,7 +58,7 @@ struct GoalRow: View {
     private var fraction: Double { goal.focusPeriod?.fraction ?? 0 }
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: AppMetrics.iconGap) {
             if !dynamicTypeSize.isAccessibilitySize {
                 GoalPlantTile(variety: goal.variety, fraction: fraction, isComplete: goal.focusPeriod?.isComplete ?? false, background: AppTheme.iconBackground)
             }
@@ -66,7 +66,7 @@ struct GoalRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(goal.title).font(.headline).foregroundStyle(AppTheme.ink)
                     if let streak = goal.streakText {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 4) {
                             Image(systemName: "flame.fill")
                             Text("\(goal.streak)")
                         }
@@ -106,8 +106,8 @@ struct GoalFlowerIcon: View {
         ZStack {
             if isBloom { GoalFlower(variety: variety, size: 30) } else { GoalSprout(size: 26) }
         }
-        .frame(width: 42, height: 42)
-        .background(AppTheme.iconBackground, in: RoundedRectangle(cornerRadius: 14))
+        .frame(width: AppMetrics.iconTile, height: AppMetrics.iconTile)
+        .background(AppTheme.iconBackground, in: RoundedRectangle(cornerRadius: AppRadius.control))
         .accessibilityHidden(true)
     }
 }
@@ -122,7 +122,7 @@ struct GoalFlowerRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: AppMetrics.iconGap) {
             if !dynamicTypeSize.isAccessibilitySize { GoalFlowerIcon(variety: variety, isBloom: isBloom) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline).foregroundStyle(AppTheme.ink)
@@ -244,7 +244,7 @@ struct GoalCelebrationModifier: ViewModifier {
             .overlay(alignment: .top) {
                 ZStack {
                     if let celebration = model.celebration {
-                        HStack(spacing: 14) {
+                        HStack(spacing: 12) {
                             GoalPlantView(variety: celebration.variety, fraction: 1, isComplete: true, size: 52)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(celebration.title).font(.headline).foregroundStyle(AppTheme.ink)
@@ -253,7 +253,7 @@ struct GoalCelebrationModifier: ViewModifier {
                             Spacer(minLength: 0)
                         }
                         .padding(16)
-                        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 24))
+                        .groupedCard()
                         .shadow(color: .black.opacity(0.15), radius: 16, y: 6)
                         .padding(.horizontal, 16)
                         .padding(.top, 8)

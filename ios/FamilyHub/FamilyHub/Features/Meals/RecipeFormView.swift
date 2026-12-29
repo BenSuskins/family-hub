@@ -232,10 +232,10 @@ struct RecipeFormView: View {
     private var stepsSection: some View {
         Section {
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
                     Text("\(index + 1)")
                         .font(.subheadline.bold())
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(AppTheme.accent)
                         .frame(width: 22, alignment: .trailing)
                         .padding(.top, 8)
                     TextField("Describe this step", text: $steps[index].text, axis: .vertical)
@@ -276,7 +276,7 @@ struct RecipeFormView: View {
                             .clipped()
                     } else if existingHasImage && !clearImage {
                         Rectangle()
-                            .fill(Color(UIColor.quaternarySystemFill))
+                            .fill(AppTheme.iconBackground)
                             .frame(maxWidth: .infinity, maxHeight: 200)
                             .overlay {
                                 VStack(spacing: 8) {
@@ -297,7 +297,7 @@ struct RecipeFormView: View {
                     }
                 }
                 .frame(height: selectedImageData != nil || (existingHasImage && !clearImage) ? 200 : 56)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: AppRadius.control))
             }
             .listRowInsets(EdgeInsets())
             .buttonStyle(.plain)

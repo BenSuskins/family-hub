@@ -72,7 +72,7 @@ struct FillWeekSheet: View {
         return HStack(spacing: 8) {
             if !dynamicTypeSize.isAccessibilitySize {
                 if let recipe, recipe.hasImage {
-                    RecipeThumbView(recipeID: recipe.id, apiClient: apiClient, size: 42).accessibilityHidden(true)
+                    RecipeThumbView(recipeID: recipe.id, apiClient: apiClient, size: AppMetrics.iconTile).accessibilityHidden(true)
                 } else {
                     WarmIcon(symbol: "fork.knife")
                 }
@@ -154,7 +154,7 @@ struct FillWeekSheet: View {
         }
         .buttonStyle(AppPrimaryButtonStyle())
         .disabled(model.picks.isEmpty)
-        .padding(.horizontal, 20)
+        .pageMargin()
         .padding(.vertical, 12)
         .background(AppTheme.background)
         .accessibilityIdentifier("Save filled week")

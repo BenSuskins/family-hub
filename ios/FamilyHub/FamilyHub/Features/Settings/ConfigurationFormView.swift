@@ -25,7 +25,7 @@ struct ConfigurationFormView: View {
         List {
             Section {
                 Text("Change the Family Hub server for this iPhone.")
-                    .font(.subheadline).foregroundStyle(AppTheme.secondary)
+                    .font(.subheadline).foregroundStyle(AppTheme.secondary).introRow()
             }.listRowBackground(Color.clear)
             Section("Server address") {
                 VStack(alignment: .leading, spacing: 4) {

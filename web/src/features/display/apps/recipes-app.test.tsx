@@ -20,7 +20,14 @@ function serveRecipes(items = recipes) {
           Steps: ["Mix batter"],
         });
   };
-  return render(<RecipesApp token="test" />);
+  return render(
+    <RecipesApp
+      token="test"
+      shoppingItems={[]}
+      shoppingError=""
+      onShoppingChanged={async () => {}}
+    />,
+  );
 }
 
 test("search matches name words case and accent insensitively and survives opening a recipe", async () => {

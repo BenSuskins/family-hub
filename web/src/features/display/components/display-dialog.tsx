@@ -209,9 +209,7 @@ function DialogContent(props: DialogContentProps) {
       />
     );
   }
-  if (selection.app === "Recipes") {
-    return <KioskApp app="Recipes" token={token} />;
-  }
+  if (selection.app === "Recipes") return <RecipeBook {...props} />;
   if (selection.app === "Meal plan") {
     return (
       <KioskApp
@@ -227,6 +225,23 @@ function DialogContent(props: DialogContentProps) {
   }
   return (
     <KioskApp app="Weather" token={token} timezone={timezone} clock={clock} />
+  );
+}
+
+function RecipeBook({
+  token,
+  shoppingItems,
+  shoppingError,
+  reloadShopping,
+}: DialogContentProps) {
+  return (
+    <KioskApp
+      app="Recipes"
+      token={token}
+      shoppingItems={shoppingItems}
+      shoppingError={shoppingError}
+      onShoppingChanged={reloadShopping}
+    />
   );
 }
 

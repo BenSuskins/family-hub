@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { Typography } from "@/components/typography";
 import { KioskScratchpad } from "@/components/kiosk-scratchpad";
+import type { RecipeShoppingProps } from "@/features/display/apps/recipe-ingredients";
 import type {
   DisplayShoppingItem,
   MealEditTarget,
@@ -42,7 +43,7 @@ const Calendar = dynamic<CalendarAppProps>(
     ),
   { loading: LoadingApp },
 );
-const Recipes = dynamic<SharedAppProps>(
+const Recipes = dynamic<RecipeShoppingProps>(
   () =>
     import("@/features/display/apps/recipes-app").then(
       (module) => module.RecipesApp,
@@ -92,7 +93,7 @@ type KioskAppProps =
     } & SharedAppProps)
   | ({ app: "Inventory" } & InventoryAppProps)
   | ({ app: "Calendar" } & CalendarAppProps)
-  | ({ app: "Recipes" } & SharedAppProps)
+  | ({ app: "Recipes" } & RecipeShoppingProps)
   | ({ app: "Meal plan" } & MealPlanAppProps)
   | ({ app: "Weather" } & WeatherAppProps);
 
@@ -121,7 +122,15 @@ export function KioskApp(props: KioskAppProps) {
         clock={props.clock}
       />
     );
-  if (props.app === "Recipes") return <Recipes token={props.token} />;
+  if (props.app === "Recipes")
+    return (
+      <Recipes
+        token={props.token}
+        shoppingItems={props.shoppingItems}
+        shoppingError={props.shoppingError}
+        onShoppingChanged={props.onShoppingChanged}
+      />
+    );
   if (props.app === "Meal plan")
     return (
       <MealPlan

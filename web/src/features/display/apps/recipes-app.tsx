@@ -6,6 +6,10 @@ import { Typography } from "@/components/typography";
 import { displayRequest } from "@/features/display/api/display-api";
 import { ResourceStatus } from "@/features/display/components/resource-status";
 import { useKioskResource } from "@/features/display/hooks/use-kiosk-resource";
+import {
+  RecipeIngredients,
+  type RecipeShoppingProps,
+} from "@/features/display/apps/recipe-ingredients";
 import type { DisplayRecipe } from "@/features/display/model/display-types";
 
 type RecipeSummary = {
@@ -16,7 +20,7 @@ type RecipeSummary = {
   CookTime?: string | null;
 };
 
-export function RecipesApp({ token }: { token: string }) {
+export function RecipesApp({ token, ...shopping }: RecipeShoppingProps) {
   const { data: recipes, error } = useKioskResource<RecipeSummary[]>(
     "/api/display/recipes",
     token,
@@ -79,6 +83,9 @@ export function RecipesApp({ token }: { token: string }) {
           {selectedRecipe.Title}
         </Typography>
         <RecipeDetails
+          key={selectedRecipe.ID}
+          token={token}
+          {...shopping}
           recipe={details[selectedRecipe.ID]}
           error={recipeErrors[selectedRecipe.ID]}
           onRetry={() => void loadRecipe(selectedRecipe.ID)}
@@ -206,7 +213,8 @@ function RecipeDetails({
   recipe,
   error,
   onRetry,
-}: {
+  ...shopping
+}: RecipeShoppingProps & {
   recipe?: DisplayRecipe;
   error?: string;
   onRetry: () => void;
@@ -249,23 +257,10 @@ function RecipeDetails({
             .join(" · ")}
         </Typography>
       )}
-      <Typography as="h3" variant="cardTitle">
-        Ingredients
-      </Typography>
-      <ul className="recipe-ingredients">
-        {(recipe.Ingredients ?? [])
-          .flatMap((group) => group.items)
-          .map((ingredient, index) => (
-            <Typography
-              as="li"
-              variant="detailBody"
-              className="recipe-detail-line"
-              key={index}
-            >
-              {ingredient}
-            </Typography>
-          ))}
-      </ul>
+      <RecipeIngredients
+        ingredients={(recipe.Ingredients ?? []).flatMap((group) => group.items)}
+        {...shopping}
+      />
       <Typography as="h3" variant="cardTitle">
         Method
       </Typography>

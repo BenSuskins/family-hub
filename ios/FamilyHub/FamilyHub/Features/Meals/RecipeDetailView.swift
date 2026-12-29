@@ -229,7 +229,7 @@ struct RecipeDetailView: View {
     private func ingredientsSection(_ groups: [IngredientGroup]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Ingredients")
-                .font(.system(.title3, design: .rounded, weight: .bold))
+                .sectionTitle()
                 .pageMargin()
                 .padding(.top, 24)
                 .padding(.bottom, 12)
@@ -265,7 +265,7 @@ struct RecipeDetailView: View {
     private func stepsSection(_ steps: [String]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Method")
-                .font(.system(.title3, design: .rounded, weight: .bold))
+                .sectionTitle()
                 .pageMargin()
                 .padding(.top, 24)
                 .padding(.bottom, 12)

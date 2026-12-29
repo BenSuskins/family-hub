@@ -547,8 +547,7 @@ struct HomeSectionHeader<Action: View>: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         layout {
             Text(title)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .foregroundStyle(AppTheme.ink)
+                .sectionTitle()
             if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             action().frame(minHeight: 44)
         }

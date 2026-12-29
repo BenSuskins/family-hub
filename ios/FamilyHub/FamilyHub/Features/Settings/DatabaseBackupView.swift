@@ -43,8 +43,7 @@ struct DatabaseBackupView: View {
         List {
             Section {
                 Text("Save a copy of the family database or restore it from a backup file.")
-                    .font(.subheadline)
-                    .foregroundStyle(AppTheme.secondary).introRow()
+                    .introRow()
             }.listRowBackground(Color.clear)
 
             Section("Create a backup") {

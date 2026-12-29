@@ -20,7 +20,7 @@ struct ChoreDetailView: View {
     var body: some View {
         List {
             if !current.chore.description.isEmpty {
-                Section { Text(current.chore.description).foregroundStyle(AppTheme.secondary).introRow() }
+                Section { Text(current.chore.description).introRow() }
                     .listRowBackground(Color.clear)
             }
             if let task = current.currentTask {

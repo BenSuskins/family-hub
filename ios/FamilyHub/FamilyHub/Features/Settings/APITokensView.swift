@@ -83,7 +83,7 @@ struct APITokensView: View {
         List {
             Section {
                 Text("Connect trusted apps to Family Hub.")
-                    .foregroundStyle(AppTheme.secondary).introRow()
+                    .introRow()
             }.listRowBackground(Color.clear)
             if viewModel.tokens.isEmpty && viewModel.hasLoaded {
                 Section {

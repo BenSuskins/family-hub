@@ -102,7 +102,7 @@ they can press. Use the same answer every time, so nobody has to think about it.
 ### Checks
 
 `ios/check-design.sh` and `web/src/app/design-system.test.ts` fail when a size,
-corner or colour bypasses these rules. Dense calendar timelines and drawings are
+corner or colour bypasses these rules. The web test also checks text sizes. Dense calendar timelines and drawings are
 exempt. Change the rule here before adding a step to either check.
 
 ## Typography
@@ -111,8 +111,42 @@ exempt. Change the rule here before adding a step to either check.
   rounded system design and scales with Dynamic Type.
 - Use the system rounded sans-serif stack for web text and controls, matching
   the wall-display handoff.
+- On iOS, use `sectionTitle()` for a section title that sits on the page, and
+  `introRow()` for text that introduces a list. Leave headers in system lists to
+  the system.
+- On the wall display, use one of these text tokens. They grow with the screen,
+  so a larger display can be read from further away.
+
+| Token | 1280 wide | 1920 wide | Use |
+|-------|-----------|-----------|-----|
+| `--text-number` | 51 | 76 | The time to leave |
+| `--text-title` | 35 | 52 | Page title, clock, and the name of an open recipe or event |
+| `--text-heading` | 22 | 30 | Card and dialog titles, and event names |
+| `--text-body` | 16 | 24 | Items, meals, fields and buttons |
+| `--text-small` | 14 | 20 | Details, labels and the app launcher |
+| `--text-dense` | 11 | 14 | Inside the week and year grids only |
+
 - Keep labels short and readable. Let user-facing text scale or reflow where
   the platform supports it.
+
+## Icons
+
+Give each feature one icon, and use it everywhere in both apps. Do not reuse a
+feature's icon for something else, except that Food shares its cutlery with the
+meal plan it opens.
+
+| Feature | iOS (SF Symbols) | Web (Lucide) |
+|---------|------------------|--------------|
+| Calendar | `calendar` | `CalendarDays` |
+| Meals and meal plan | `fork.knife` | `Utensils` |
+| Recipes | `book` | `BookOpen` |
+| Shopping | `cart` | `ShoppingCart` |
+| Inventory | `shippingbox` | `Package` |
+| Chores | `checklist` | `ListChecks` |
+| Notes | Not in the app | `NotebookPen` |
+| Bins | `trash` | `Trash2` |
+| Trains | `tram` | `TrainFront` |
+| Departures | `car` | `CarFront` |
 
 ## Layout and interaction
 

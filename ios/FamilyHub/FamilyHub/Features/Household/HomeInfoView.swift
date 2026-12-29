@@ -66,7 +66,7 @@ struct HomeInfoView: View {
     var body: some View {
         Form {
             Section {
-                Text("Used for local weather and departure times.").font(.subheadline).foregroundStyle(AppTheme.secondary).introRow()
+                Text("Used for local weather and departure times.").introRow()
             }.listRowBackground(Color.clear)
             Section {
                 if let latitude = home.latitude, let longitude = home.longitude {

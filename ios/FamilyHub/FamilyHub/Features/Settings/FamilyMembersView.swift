@@ -106,7 +106,7 @@ struct FamilyMembersView: View {
             }
             Section {
                 Text("Select a person to review their role. Admins can change family settings.")
-                    .font(.subheadline).foregroundStyle(AppTheme.secondary).introRow()
+                    .introRow()
             }.listRowBackground(Color.clear)
         }
         .appListStyle()
@@ -169,7 +169,7 @@ private struct FamilyMemberRoleView: View {
     var body: some View {
         Form {
             Section {
-                Text(current.email).foregroundStyle(AppTheme.secondary).introRow()
+                Text(current.email).introRow()
             }.listRowBackground(Color.clear)
             Section {
                 roleOption("Member", description: "Use the family’s shared features.", isAdmin: false)

@@ -28,12 +28,12 @@ struct MealsView: View {
         List {
             if isOverview {
                 Section {
-                    Text("Plan the week. Find a recipe.").foregroundStyle(AppTheme.secondary)
+                    Text("Plan the week. Find a recipe.")
                         .introRow()
                 }.listRowBackground(Color.clear)
                 Section {
                     NavigationLink(value: FoodDestination.mealPlan) {
-                        FeatureEntryLabel(title: "Meal plan", subtitle: viewModel.mealWeekStart.rangeTitle, systemImage: "calendar")
+                        FeatureEntryLabel(title: "Meal plan", subtitle: viewModel.mealWeekStart.rangeTitle, systemImage: "fork.knife")
                     }
                     .accessibilityLabel("Meal plan")
                     .accessibilityValue(viewModel.mealWeekStart.rangeTitle)
@@ -286,7 +286,7 @@ struct MealsView: View {
         } label: {
             HStack(spacing: 8) {
                 if !dynamicTypeSize.isAccessibilitySize {
-                    RecipeThumbView(recipeID: recipeID, apiClient: apiClient, size: AppMetrics.iconTile, placeholderSymbol: "book.closed")
+                    RecipeThumbView(recipeID: recipeID, apiClient: apiClient, size: AppMetrics.iconTile, placeholderSymbol: "book")
                         .accessibilityHidden(true)
                 }
                 mealDescription(mealType, plannedName: plan.name, recipe: recipe)

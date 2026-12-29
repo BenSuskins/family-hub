@@ -145,9 +145,14 @@ extension View {
         padding(.horizontal, 8).padding(.vertical, 4).background(fill, in: Capsule())
     }
 
-    /// Starts text that introduces a list at the page margin, under the title.
+    /// Titles a section that sits on the page, outside a system list.
+    func sectionTitle() -> some View {
+        font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
+    }
+
+    /// Introduces a list in one text style, starting at the page margin under the title.
     func introRow() -> some View {
-        listRowInsets(EdgeInsets())
+        font(.subheadline).foregroundStyle(AppTheme.secondary).listRowInsets(EdgeInsets())
     }
 
     /// Lines content up with the navigation title and grouped lists on every device.

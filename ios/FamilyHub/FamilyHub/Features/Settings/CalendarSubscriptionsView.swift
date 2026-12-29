@@ -88,8 +88,7 @@ struct CalendarSubscriptionsView: View {
         List {
             Section {
                 Text("Add and manage the external calendars shown in Family Hub.")
-                    .font(.subheadline)
-                    .foregroundStyle(AppTheme.secondary).introRow()
+                    .introRow()
             }.listRowBackground(Color.clear)
 
             if viewModel.subscriptions.isEmpty && viewModel.hasLoaded {

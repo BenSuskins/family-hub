@@ -229,7 +229,7 @@ private struct PairedDisplaySettingsView: View {
         SectionOption(id: "departures", title: "Departures", symbol: "car"),
         SectionOption(id: "trains", title: "Trains", symbol: "tram"),
         SectionOption(id: "bins", title: "Bins", symbol: "trash"),
-        SectionOption(id: "shopping", title: "Shopping", symbol: "basket"),
+        SectionOption(id: "shopping", title: "Shopping", symbol: "cart"),
         SectionOption(id: "inventory", title: "Low inventory", symbol: "shippingbox"),
     ]
 

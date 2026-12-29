@@ -55,7 +55,7 @@ struct RecipeThumbView: View {
         RoundedRectangle(cornerRadius: cornerRadius)
             .fill(AppTheme.iconBackground)
             .overlay {
-                Image(systemName: "book.closed")
+                Image(systemName: "book")
                     .font(.system(size: size * 0.4, weight: .regular))
                     .foregroundStyle(AppTheme.clay)
             }

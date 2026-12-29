@@ -48,7 +48,7 @@ struct ChoresListView: View {
                 }
                 Section {
                     Text("Set up chores and repeat rules.\nComplete today’s chores on Home.")
-                        .font(.subheadline).foregroundStyle(AppTheme.secondary).introRow()
+                        .introRow()
                 }.listRowBackground(Color.clear)
                 Section {
                     Link(destination: URL(string: "familyhub://today")!) {

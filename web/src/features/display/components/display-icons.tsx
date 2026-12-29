@@ -9,7 +9,7 @@ import {
   ListChecks,
   Monitor,
   Package,
-  ShoppingBag,
+  ShoppingCart,
   Sun,
   TrainFront,
   Trash2,
@@ -25,7 +25,7 @@ const sectionIcons: Record<string, LucideIcon> = {
   departures: CarFront,
   trains: TrainFront,
   bins: Trash2,
-  shopping: ShoppingBag,
+  shopping: ShoppingCart,
   inventory: Package,
 };
 

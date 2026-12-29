@@ -38,6 +38,13 @@ test("dividers and outlines use a border token", () => {
   assert.deepEqual(offToken, []);
 });
 
+test("text uses a size token", () => {
+  const offToken = declarations("font-size").filter(
+    (value) => !/^(?:inherit|var\(--text-[a-z]+\))$/.test(value),
+  );
+  assert.deepEqual(offToken, []);
+});
+
 test("each selector is styled in one place", () => {
   const topLevel = css.replace(
     /@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,

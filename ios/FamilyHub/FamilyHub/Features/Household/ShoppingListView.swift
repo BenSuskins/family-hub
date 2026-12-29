@@ -41,7 +41,6 @@ struct ShoppingListView: View {
             if model.canEdit || model.capturedAt != nil {
                 Section {
                     Text("\(model.remainingCount) \(model.remainingCount == 1 ? "item" : "items") to buy")
-                        .font(.subheadline).foregroundStyle(AppTheme.secondary)
                         .introRow()
                 }.listRowBackground(Color.clear)
                 Section {

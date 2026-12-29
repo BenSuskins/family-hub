@@ -130,7 +130,7 @@ struct WeatherDetailView: View {
                     }
                 }.listRowBackground(AppTheme.surface)
                 if let fetched = APIDate.parse(weather.fetchedAt) {
-                    Section { Text("Updated " + fetched.formatted(date: .omitted, time: .shortened)).font(.footnote).foregroundStyle(AppTheme.secondary).introRow() }
+                    Section { Text("Updated " + fetched.formatted(date: .omitted, time: .shortened)).font(.footnote).introRow() }
                         .listRowBackground(Color.clear)
                 }
             } else { Text(model.weatherMessage) }

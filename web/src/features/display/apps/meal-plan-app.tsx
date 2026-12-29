@@ -14,7 +14,14 @@ import type {
   MealEditTarget,
   MealType,
 } from "@/features/display/model/display-types";
-import { addDaysKey, dayKeyAt, mealWindowAt } from "@/lib/display-logic";
+import {
+  addDaysKey,
+  dayKeyAt,
+  mealWindowAt,
+  rollingDateKeys,
+} from "@/lib/display-logic";
+
+import styles from "./meal-plan-app.module.css";
 
 const mealTypes: MealType[] = ["breakfast", "lunch", "dinner"];
 const mealLabels: Record<MealType, string> = {
@@ -43,16 +50,22 @@ export function MealPlanApp({
   // The meal being edited keeps its date, even if the clock moves past it.
   const [editing, setEditing] = useState<MealEditTarget | null>(initialMeal);
   const [busy, setBusy] = useState("");
-  const selectedDate = initialMeal?.date ?? mealWindowAt(clock, timezone).date;
+  const today = dayKeyAt(clock, timezone);
+  const picker = useMealDatePicker(
+    today,
+    initialMeal?.date ?? mealWindowAt(clock, timezone).date,
+    () => setEditing(null),
+  );
+  const { selectedDate, weekStart } = picker;
+  const [saveError, setSaveError] = useState("");
   const activeDate = editing?.date ?? selectedDate;
   const editingType = editing?.mealType;
   const {
     data: meals,
     error,
-    setError,
     reload,
   } = useKioskResource<DisplayMeal[]>(
-    `/api/display/meals?week=${activeDate}`,
+    `/api/display/meals?week=${weekStart}`,
     token,
   );
   const recipes = useKioskResource<RecipeChoice[]>(
@@ -66,13 +79,13 @@ export function MealPlanApp({
   );
 
   useEffect(() => {
-    onDialogTitleChange?.(editingType ? `Edit ${editingType}` : null);
+    onDialogTitleChange?.(editingType ? `Edit ${editingType}` : "Meal plan");
     return () => onDialogTitleChange?.(null);
   }, [onDialogTitleChange, editingType]);
 
   async function save(target: MealEditTarget, name: string, recipeID?: string) {
     setBusy(recipeID ?? "custom");
-    setError("");
+    setSaveError("");
     try {
       const response = await sendDisplayChange(
         "POST",
@@ -81,24 +94,20 @@ export function MealPlanApp({
         { ...target, name: name.trim(), ...(recipeID ? { recipeID } : {}) },
       );
       if (!response.ok) throw new Error("The meal was not saved.");
-      setEditing(null);
       await reload();
+      setEditing(null);
       onMealChanged?.();
     } catch {
-      setError("We couldn’t save that meal. Please try again.");
+      setSaveError("We couldn’t save that meal. Please try again.");
     } finally {
       setBusy("");
     }
   }
 
-  if (!meals) return <ResourceStatus error={error} />;
-
-  if (editing)
+  if (editing && meals && !error)
     return (
       <MealEditor
-        dayLabel={
-          editing.date === dayKeyAt(clock, timezone) ? "today" : "tomorrow"
-        }
+        dayLabel={mealDateLabel(editing.date, today)}
         currentMeal={findMeal(meals, editing)}
         recipes={recipes.data ?? []}
         recentMeals={recentMealChoices(
@@ -108,43 +117,170 @@ export function MealPlanApp({
           findMeal(meals, editing),
         )}
         recipesError={recipes.error}
-        error={error}
+        error={saveError}
         busy={busy}
         onRetryRecipes={() => void recipes.reload()}
-        onKeepCurrent={() => setEditing(null)}
+        onKeepCurrent={() => {
+          setSaveError("");
+          setEditing(null);
+        }}
         onSave={(name, recipeID) => void save(editing, name, recipeID)}
       />
     );
 
   return (
-    <MealDay
-      date={selectedDate}
-      timezone={timezone}
-      meals={meals}
-      error={error}
+    <MealWeek
+      picker={picker}
+      resource={{ meals, error, reload }}
       onEdit={(mealType) => {
         setEditing({ date: selectedDate, mealType });
-        setError("");
+        setSaveError("");
       }}
     />
   );
 }
 
+function MealWeek({
+  picker,
+  resource: { meals, error, reload },
+  onEdit,
+}: {
+  picker: MealDatePickerProps;
+  resource: {
+    meals: DisplayMeal[] | null;
+    error: string;
+    reload: () => Promise<void>;
+  };
+  onEdit: (mealType: MealType) => void;
+}) {
+  return (
+    <div className="meal-plan-app">
+      <MealDatePicker {...picker} />
+      {meals && !error ? (
+        <MealDay date={picker.selectedDate} meals={meals} onEdit={onEdit} />
+      ) : (
+        <div className={styles.weekStatus}>
+          <ResourceStatus error={error} />
+          {error && (
+            <button className="calendar-today" onClick={() => void reload()}>
+              Try again
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const fullDate = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+function mealDateLabel(date: string, today: string) {
+  if (date === today) return "today";
+  if (date === addDaysKey(today, 1)) return "tomorrow";
+  return fullDate.format(new Date(`${date}T12:00:00Z`));
+}
+
+type MealDatePickerProps = {
+  weekStart: string;
+  selectedDate: string;
+  today: string;
+  onSelect: (date: string) => void;
+  onMove: (weeks: number) => void;
+  onToday: () => void;
+};
+
+function useMealDatePicker(
+  today: string,
+  initialDate: string,
+  closeEditor: () => void,
+): MealDatePickerProps {
+  const [selectedDate, setSelectedDate] = useState(initialDate);
+  const [weekStart, setWeekStart] = useState(today);
+  return {
+    weekStart,
+    selectedDate,
+    today,
+    onSelect: (date) => {
+      closeEditor();
+      setSelectedDate(date);
+    },
+    onMove: (offset) => {
+      closeEditor();
+      setWeekStart(addDaysKey(weekStart, offset * 7));
+      setSelectedDate(addDaysKey(selectedDate, offset * 7));
+    },
+    onToday: () => {
+      closeEditor();
+      setWeekStart(today);
+      setSelectedDate(today);
+    },
+  };
+}
+
+function MealDatePicker({
+  weekStart,
+  selectedDate,
+  today,
+  onSelect,
+  onMove,
+  onToday,
+}: MealDatePickerProps) {
+  const shortDay = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  return (
+    <div className={styles.datePicker}>
+      <div className={styles.weekToolbar}>
+        <button className="calendar-today" onClick={() => onMove(-1)}>
+          Previous week
+        </button>
+        <button
+          className="calendar-today"
+          onClick={onToday}
+          disabled={selectedDate === today && weekStart === today}
+        >
+          Today
+        </button>
+        <button className="calendar-today" onClick={() => onMove(1)}>
+          Next week
+        </button>
+      </div>
+      <div
+        className={styles.weekDays}
+        role="group"
+        aria-label="Choose meal date"
+      >
+        {rollingDateKeys(weekStart, 7).map((date) => (
+          <button
+            key={date}
+            aria-pressed={date === selectedDate}
+            aria-label={fullDate.format(new Date(`${date}T12:00:00Z`))}
+            onClick={() => onSelect(date)}
+          >
+            {shortDay.format(new Date(`${date}T12:00:00Z`))}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 type MealDayProps = {
   date: string;
-  timezone: string;
   meals: DisplayMeal[];
-  error: string;
   onEdit: (mealType: MealType) => void;
 };
 
-function MealDay({ date, timezone, meals, error, onEdit }: MealDayProps) {
-  const dateLabel = new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: timezone,
-  }).format(new Date(`${date}T12:00:00Z`));
+function MealDay({ date, meals, onEdit }: MealDayProps) {
+  const dateLabel = fullDate.format(new Date(`${date}T12:00:00Z`));
   return (
     <div className="meal-plan-app">
       <Typography
@@ -154,11 +290,6 @@ function MealDay({ date, timezone, meals, error, onEdit }: MealDayProps) {
       >
         {dateLabel} · For everyone
       </Typography>
-      {error && (
-        <Typography as="p" variant="body" role="alert">
-          {error}
-        </Typography>
-      )}
       {mealTypes.map((mealType) => (
         <div className="meal-plan-row" key={mealType}>
           <Typography as="span" variant="mealPlanLabel">

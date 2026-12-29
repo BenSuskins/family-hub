@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Typography } from "@/components/typography";
 import type { DisplayMeal } from "@/features/display/model/display-types";
 
+import styles from "./meal-plan-app.module.css";
+
 export type RecipeChoice = {
   ID: string;
   Title: string;
@@ -51,6 +53,13 @@ export function MealEditor(props: MealEditorProps) {
   );
   return (
     <div className="meal-edit-view">
+      <button
+        className={`text-action ${styles.back}`}
+        onClick={props.onKeepCurrent}
+        disabled={Boolean(busy)}
+      >
+        Back to meal plan
+      </button>
       <Typography as="p" variant="dialogLabel" className="dialog-label">
         Choose a meal for {props.dayLabel}.
       </Typography>

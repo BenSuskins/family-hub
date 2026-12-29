@@ -1,0 +1,50 @@
+.datePicker {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.weekToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.weekToolbar button {
+  padding-inline: 12px;
+  font: inherit;
+}
+.weekToolbar button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.weekDays {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 8px;
+}
+.weekDays button {
+  min-height: var(--target, 44px);
+  padding: 8px;
+  border: var(--outline, 1px solid var(--border));
+  border-radius: var(--radius-control, 10px);
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  cursor: pointer;
+}
+.weekDays button[aria-pressed="true"] {
+  background: var(--sage);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.weekStatus {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.back {
+  justify-self: start;
+  min-height: var(--target, 44px);
+  text-align: left;
+}

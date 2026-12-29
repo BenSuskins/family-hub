@@ -21,6 +21,8 @@ import {
   rollingDateKeys,
 } from "@/lib/display-logic";
 
+import styles from "./meal-plan-app.module.css";
+
 const mealTypes: MealType[] = ["breakfast", "lunch", "dinner"];
 const mealLabels: Record<MealType, string> = {
   breakfast: "Breakfast",
@@ -157,7 +159,7 @@ function MealWeek({
       {meals && !error ? (
         <MealDay date={picker.selectedDate} meals={meals} onEdit={onEdit} />
       ) : (
-        <div className="meal-week-status">
+        <div className={styles.weekStatus}>
           <ResourceStatus error={error} />
           {error && (
             <button className="calendar-today" onClick={() => void reload()}>
@@ -235,8 +237,8 @@ function MealDatePicker({
     timeZone: "UTC",
   });
   return (
-    <div className="meal-date-picker">
-      <div className="meal-week-toolbar">
+    <div className={styles.datePicker}>
+      <div className={styles.weekToolbar}>
         <button className="calendar-today" onClick={() => onMove(-1)}>
           Previous week
         </button>
@@ -252,7 +254,7 @@ function MealDatePicker({
         </button>
       </div>
       <div
-        className="meal-week-days"
+        className={styles.weekDays}
         role="group"
         aria-label="Choose meal date"
       >

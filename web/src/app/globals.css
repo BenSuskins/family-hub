@@ -435,14 +435,6 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .shopping-undo { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--sage); }
 .shopping-undo button { min-width: 44px; min-height: 44px; color: var(--accent); font-weight: 650; }
 .meal-plan-app { display: grid; }
-.meal-date-picker { display: grid; gap: 12px; margin-bottom: 20px; }
-.meal-week-toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
-.meal-week-toolbar button { padding-inline: 12px; font: inherit; }
-.meal-week-toolbar button:disabled { opacity: .5; cursor: default; }
-.meal-week-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }
-.meal-week-days button { min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; color: var(--ink); background: var(--surface); font: inherit; cursor: pointer; }
-.meal-week-days button[aria-pressed="true"] { background: var(--sage); color: var(--accent); border-color: var(--accent); font-weight: 650; }
-.meal-week-status { display: grid; gap: 8px; justify-items: start; }
 .meal-plan-app .meal-day-label { margin-bottom: 12px; }
 .meal-plan-row { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 14px; align-items: center; min-height: 69px; border-bottom: 1px solid var(--border); font-size: 17px; }
 .meal-plan-row > span:first-child { color: var(--secondary); font-size: 14px; }
@@ -454,7 +446,6 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .meal-edit-form .action-button { min-height: 44px; }
 .meal-edit-hint { margin-top: 16px; }
 .meal-edit-view { display: grid; gap: 10px; }
-.meal-back { justify-self: start; min-height: 44px; text-align: left; }
 .meal-type-filter { display: flex; flex-wrap: wrap; gap: 8px; }
 .meal-type-filter button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 .meal-type-filter button[aria-pressed="true"] { border-color: transparent; background: var(--sage); color: var(--accent); font-weight: 650; }

@@ -1,0 +1,20 @@
+button.eventButton {
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  min-height: var(--target, 44px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+button.eventButton:focus-visible {
+  outline-offset: -2px;
+}
+.hint {
+  color: var(--secondary);
+  margin-bottom: 8px;
+}

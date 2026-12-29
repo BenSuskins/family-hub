@@ -4,19 +4,15 @@ import { useState, type RefObject } from "react";
 import { X } from "lucide-react";
 import { Typography } from "@/components/typography";
 import { KioskApp } from "@/features/display/apps/kiosk-app";
+import { FamilyEventDetails } from "@/features/display/components/family-event-details";
 import { ChoreCompletionDialog } from "@/features/display/components/chore-completion-dialog";
 import type {
   DisplaySelection,
   DisplayShoppingItem,
-  EventDetails,
   KioskAppName,
   Snapshot,
 } from "@/features/display/model/display-types";
-import { eventDays } from "@/features/display/model/calendar-events";
-import {
-  clockTime,
-  displayDialogTitle,
-} from "@/features/display/model/display-formatters";
+import { displayDialogTitle } from "@/features/display/model/display-formatters";
 
 type DisplayDialogProps = {
   selection: Exclude<DisplaySelection, null>;
@@ -257,76 +253,6 @@ function Launcher({
           </Typography>
         </button>
       ))}
-    </div>
-  );
-}
-
-const longDate = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  timeZone: "UTC",
-});
-
-function eventDateLabel(event: EventDetails, timezone: string) {
-  const { first, last } = eventDays(
-    {
-      StartTime: event.startTime,
-      EndTime: event.endTime,
-      AllDay: event.allDay,
-    },
-    timezone,
-  );
-  const label = (day: string) => longDate.format(new Date(`${day}T12:00:00Z`));
-  return first === last ? label(first) : `${label(first)} – ${label(last)}`;
-}
-
-function eventTimeLabel(event: EventDetails, timezone: string) {
-  if (event.allDay) return "All day";
-  const start = clockTime(event.startTime, timezone);
-  return event.endTime
-    ? `${start}–${clockTime(event.endTime, timezone)}`
-    : start;
-}
-
-function FamilyEventDetails({
-  event,
-  timezone,
-}: {
-  event: EventDetails;
-  timezone: string;
-}) {
-  const leaveAt = event.leaveAt ? new Date(event.leaveAt) : null;
-
-  return (
-    <div className="event-detail">
-      <Typography as="p" variant="dialogLabel">
-        {eventDateLabel(event, timezone)}
-      </Typography>
-      <Typography as="h3" variant="detailTitle">
-        {event.title}
-      </Typography>
-      <Typography as="p" variant="detailBody">
-        {eventTimeLabel(event, timezone)}
-      </Typography>
-      {event.location && (
-        <Typography as="p" variant="detailBody">
-          {event.location}
-        </Typography>
-      )}
-      {leaveAt && (
-        <Typography as="p" variant="detailBody" className="event-travel">
-          Leave at{" "}
-          {leaveAt.toLocaleTimeString("en-GB", {
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZone: timezone,
-          })}
-          {event.drivingSeconds
-            ? ` · ${Math.round(event.drivingSeconds / 60)} min drive`
-            : ""}
-        </Typography>
-      )}
     </div>
   );
 }

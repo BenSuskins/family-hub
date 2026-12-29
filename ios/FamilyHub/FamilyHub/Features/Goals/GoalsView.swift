@@ -200,7 +200,7 @@ struct PastGoalsView: View {
         let total = wins.reduce(0) { $0 + $1.wins }
         let flowers = GoalPlantVariety.bunch(wins.map { (variety: $0.variety, count: $0.wins) }, limit: Self.bunchLimit)
         return VStack(spacing: 4) {
-            GoalBunch(flowers: flowers).id(scope).padding(.bottom, 6)
+            GoalBunch(flowers: flowers).id(scope).padding(.bottom, 4)
             Text(total == 1 ? "1 goal hit" : "\(total) goals hit")
                 .font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
             Text(total > Self.bunchLimit ? "More than fit in one bunch" : "One flower for each")

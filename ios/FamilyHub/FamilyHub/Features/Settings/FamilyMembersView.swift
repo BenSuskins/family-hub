@@ -85,7 +85,7 @@ struct FamilyMembersView: View {
                         if user.avatarURL.isEmpty {
                             WarmIcon(symbol: "person")
                         } else {
-                            UserAvatar(user: user, size: 42, apiClient: apiClient).accessibilityHidden(true)
+                            UserAvatar(user: user, size: AppMetrics.iconTile, apiClient: apiClient).accessibilityHidden(true)
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -94,7 +94,7 @@ struct FamilyMembersView: View {
                     }.fixedSize(horizontal: false, vertical: true)
                     if user.isAdmin {
                         Text("Admin").font(.caption.weight(.semibold)).foregroundStyle(AppTheme.accent)
-                            .padding(6).background(AppTheme.sage, in: Capsule())
+                            .statusChip(fill: AppTheme.sage)
                     }
                 }.padding(.vertical, 4)
             }
@@ -106,7 +106,7 @@ struct FamilyMembersView: View {
             }
             Section {
                 Text("Select a person to review their role. Admins can change family settings.")
-                    .font(.subheadline).foregroundStyle(AppTheme.secondary)
+                    .introRow()
             }.listRowBackground(Color.clear)
         }
         .appListStyle()
@@ -169,7 +169,7 @@ private struct FamilyMemberRoleView: View {
     var body: some View {
         Form {
             Section {
-                Text(current.email).foregroundStyle(AppTheme.secondary)
+                Text(current.email).introRow()
             }.listRowBackground(Color.clear)
             Section {
                 roleOption("Member", description: "Use the family’s shared features.", isAdmin: false)
@@ -215,7 +215,7 @@ private struct FamilyMemberRoleView: View {
                 if selectedIsAdmin == isAdmin {
                     Image(systemName: "checkmark").foregroundStyle(AppTheme.accent)
                 }
-            }.padding(.vertical, 6)
+            }.padding(.vertical, 4)
         }
         .accessibilityIdentifier(isAdmin ? "Choose admin role" : "Choose member role")
         .accessibilityAddTraits(selectedIsAdmin == isAdmin ? .isSelected : [])

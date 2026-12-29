@@ -120,7 +120,7 @@ struct GoalDetailView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, 4)
             .accessibilityElement()
             .accessibilityLabel(goal.recentText ?? "Just getting started")
             if let text = goal.recentText { LabeledContent("In bloom", value: text) }

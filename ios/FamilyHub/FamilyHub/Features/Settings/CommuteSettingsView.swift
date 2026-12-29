@@ -33,8 +33,7 @@ struct CommuteSettingsView: View {
                 }
                 Section {
                     Text(displayID == nil ? "Times use Europe/London. These settings apply to your account." : "Times use the household's local time. These settings are shared by this display.")
-                        .font(.subheadline)
-                        .foregroundStyle(AppTheme.secondary)
+                        .introRow()
                 }.listRowBackground(Color.clear)
             }
             .appListStyle()

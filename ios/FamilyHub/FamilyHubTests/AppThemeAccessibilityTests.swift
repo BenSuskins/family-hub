@@ -13,6 +13,12 @@ final class AppThemeAccessibilityTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(contrast(foreground, background, traits: traits), 4.5)
                 }
             }
+            for fill in [AppTheme.sage, AppTheme.departure] {
+                for foreground in [AppTheme.ink, AppTheme.secondary, AppTheme.accent, AppTheme.clay] {
+                    XCTAssertGreaterThanOrEqual(contrast(foreground, fill, traits: traits), 4.5)
+                }
+            }
+            XCTAssertGreaterThanOrEqual(contrast(AppTheme.clay, AppTheme.iconBackground, traits: traits), 4.5)
             XCTAssertGreaterThanOrEqual(contrast(AppTheme.onAccent, AppTheme.accent, traits: traits), 4.5)
         }
     }

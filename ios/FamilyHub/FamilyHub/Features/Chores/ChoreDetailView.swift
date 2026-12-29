@@ -20,7 +20,7 @@ struct ChoreDetailView: View {
     var body: some View {
         List {
             if !current.chore.description.isEmpty {
-                Section { Text(current.chore.description).foregroundStyle(AppTheme.secondary) }
+                Section { Text(current.chore.description).introRow() }
                     .listRowBackground(Color.clear)
             }
             if let task = current.currentTask {
@@ -37,7 +37,7 @@ struct ChoreDetailView: View {
                         }
                         if task.status == .overdue {
                             Text("Overdue").font(.caption.weight(.semibold)).foregroundStyle(AppTheme.destructive)
-                                .padding(8).background(AppTheme.destructive.opacity(0.1), in: Capsule())
+                                .statusChip(fill: AppTheme.destructive.opacity(0.1))
                         }
                     }
                     Link(destination: URL(string: "familyhub://today")!) {

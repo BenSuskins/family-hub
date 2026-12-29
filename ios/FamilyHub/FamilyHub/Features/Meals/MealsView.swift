@@ -28,12 +28,12 @@ struct MealsView: View {
         List {
             if isOverview {
                 Section {
-                    Text("Plan the week. Find a recipe.").foregroundStyle(AppTheme.secondary)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    Text("Plan the week. Find a recipe.")
+                        .introRow()
                 }.listRowBackground(Color.clear)
                 Section {
                     NavigationLink(value: FoodDestination.mealPlan) {
-                        FeatureEntryLabel(title: "Meal plan", subtitle: viewModel.mealWeekStart.rangeTitle, systemImage: "calendar")
+                        FeatureEntryLabel(title: "Meal plan", subtitle: viewModel.mealWeekStart.rangeTitle, systemImage: "fork.knife")
                     }
                     .accessibilityLabel("Meal plan")
                     .accessibilityValue(viewModel.mealWeekStart.rangeTitle)
@@ -140,7 +140,7 @@ struct MealsView: View {
                 Spacer(minLength: 0)
                 if !dynamicTypeSize.isAccessibilitySize {
                     ForEach(recipesViewModel.featuredRecipes.filter(\.hasImage).prefix(3)) { recipe in
-                        RecipeThumbView(recipeID: recipe.id, apiClient: apiClient, size: 36, cornerRadius: 8)
+                        RecipeThumbView(recipeID: recipe.id, apiClient: apiClient, size: AppMetrics.iconTile)
                             .accessibilityHidden(true)
                     }
                 }
@@ -245,7 +245,7 @@ struct MealsView: View {
                     Button {
                         Task { await viewModel.selectDay(date) }
                     } label: {
-                        VStack(spacing: 6) {
+                        VStack(spacing: 4) {
                             Text(date.formatted(.dateTime.weekday(.narrow)))
                                 .font(.caption)
                             Text(date.formatted(.dateTime.day()))
@@ -253,7 +253,7 @@ struct MealsView: View {
                         }
                         .foregroundStyle(isSelected ? AppTheme.surface : .primary)
                         .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(isSelected ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 12))
+                        .background(isSelected ? AppTheme.accent : .clear, in: RoundedRectangle(cornerRadius: AppRadius.control))
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
@@ -286,7 +286,7 @@ struct MealsView: View {
         } label: {
             HStack(spacing: 8) {
                 if !dynamicTypeSize.isAccessibilitySize {
-                    RecipeThumbView(recipeID: recipeID, apiClient: apiClient, size: 42, placeholderSymbol: "book.closed")
+                    RecipeThumbView(recipeID: recipeID, apiClient: apiClient, size: AppMetrics.iconTile, placeholderSymbol: "book")
                         .accessibilityHidden(true)
                 }
                 mealDescription(mealType, plannedName: plan.name, recipe: recipe)
@@ -305,7 +305,7 @@ struct MealsView: View {
         } label: {
             Image(systemName: "pencil")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(AppTheme.accent)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

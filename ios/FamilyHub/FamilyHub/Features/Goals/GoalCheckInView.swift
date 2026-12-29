@@ -78,7 +78,7 @@ struct GoalCheckInView: View {
     }
 
     private func progress(count: Int) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(0..<count, id: \.self) { item in
                 Capsule().fill(item <= index ? AppTheme.accent : AppTheme.border).frame(maxWidth: 44).frame(height: 6)
             }
@@ -97,7 +97,7 @@ struct GoalCheckInView: View {
         let next = results.filter { $0.outcome == .next }.map { $0.goal }
         return List {
             Section {
-                VStack(spacing: 6) {
+                VStack(spacing: 4) {
                     HStack(spacing: 0) {
                         ForEach(results.prefix(6).map { $0.goal }) { goal in
                             GoalPlantView(goal: goal, period: goal.focusPeriod, size: 64, showsTick: false)

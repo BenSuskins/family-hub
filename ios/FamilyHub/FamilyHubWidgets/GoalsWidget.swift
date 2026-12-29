@@ -62,7 +62,7 @@ struct GoalsWidgetView: View {
     }
 
     private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             // Two-line titles need the room, and the flower already says what this is.
             if entry.items.isEmpty || entry.status == .cached { header }
             if let item = entry.items.first {
@@ -87,9 +87,9 @@ struct GoalsWidgetView: View {
                 messageView
             } else {
                 ForEach(entry.items.prefix(dynamicTypeSize >= .xxLarge ? 2 : 3)) { item in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Link(destination: WidgetLink.goal(item.id)) {
-                            HStack(spacing: 10) {
+                            HStack(spacing: 8) {
                                 GoalPlantTile(variety: item.variety, fraction: item.fraction, isComplete: false,
                                               background: AppTheme.iconBackground.opacity(renderingMode == .fullColor ? 1 : 0.15), size: 32)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -110,7 +110,7 @@ struct GoalsWidgetView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Text("Goals").font(.footnote.weight(.semibold))
             Spacer(minLength: 0)
             if entry.status == .cached {

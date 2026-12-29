@@ -49,7 +49,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if viewModel.dashboard?.unavailable.isEmpty == false || !viewModel.refreshErrors.isEmpty || viewModel.snapshotMetadata?.isFresh == false {
                             refreshNotice(refreshNoticeTitle) { await viewModel.load(forceRefresh: true) }
-                                .padding(.horizontal, 16)
+                                .pageMargin()
                                 .padding(.top, 8)
                         }
                         homeHeader
@@ -157,7 +157,7 @@ struct HomeView: View {
     }
 
     private func refreshNotice(_ title: String, retry: @escaping () async -> Void) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Label(title, systemImage: "arrow.clockwise.circle")
                 .font(.footnote)
                 .foregroundStyle(AppTheme.secondary)
@@ -166,7 +166,7 @@ struct HomeView: View {
                 .font(.footnote.weight(.semibold))
         }
         .padding(12)
-        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: AppRadius.control))
         .accessibilityElement(children: .contain)
     }
 
@@ -196,7 +196,7 @@ struct HomeView: View {
             }
         }
         .font(.subheadline)
-        .padding(.horizontal, 20)
+        .pageMargin()
     }
 
     private var stackedHeader: some View {
@@ -259,7 +259,7 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: 0) {
             if let focus {
                 focusCard(focus, stats: stats, now: now)
-                    .padding(.horizontal, 20)
+                    .pageMargin()
                     .padding(.top, 16)
             }
             ForEach(TodaySection.order(hour: hour), id: \.self) { section in
@@ -297,7 +297,7 @@ struct HomeView: View {
                 }
             }
             .groupedCard()
-            .padding(.horizontal, 20)
+            .pageMargin()
         }
     }
 
@@ -320,7 +320,7 @@ struct HomeView: View {
         case .overdue(let chore):
             VStack(alignment: .leading, spacing: 0) {
                 Text("Overdue").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.clay)
-                    .padding(.horizontal, 16).padding(.top, 14)
+                    .padding(.horizontal, 16).padding(.top, 12)
                 choreRow(chore)
             }
             .groupedCard()
@@ -342,8 +342,8 @@ struct HomeView: View {
             Text(title).font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(AppTheme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
+        .padding(AppMetrics.cardPadding)
+        .groupedCard(fill: AppTheme.sage)
     }
 
     // MARK: - Agenda
@@ -358,7 +358,7 @@ struct HomeView: View {
                     } label: {
                         Text("Calendar")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(AppTheme.accent)
                     }
                     .buttonStyle(.plain)
                 }
@@ -366,7 +366,7 @@ struct HomeView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(HomeAgendaEventPresentation.preview(viewModel.todayEvents, at: context.date).enumerated()), id: \.element.id) { index, event in
                             if index > 0 {
-                                Divider().padding(.leading, 20)
+                                Divider().padding(.leading, AppMetrics.cardPadding)
                             }
                             NavigationLink {
                                 EventDetailsView(event: event, apiClient: apiClient)
@@ -380,17 +380,17 @@ struct HomeView: View {
                     }
                     .groupedCard()
                 }
-                .padding(.horizontal, 20)
+                .pageMargin()
             }
         } else {
             VStack(alignment: .leading) {
                 HomeSectionHeader(title: "Agenda") { EmptyView() }
                 if viewModel.dashboard?.unavailable.contains("calendar") == false {
                     Text("No events today").foregroundStyle(AppTheme.secondary)
-                        .padding(.horizontal, 20)
+                        .pageMargin()
                 } else {
                     Text("Agenda unavailable").foregroundStyle(AppTheme.secondary)
-                        .padding(.horizontal, 20)
+                        .pageMargin()
                 }
             }
         }
@@ -408,7 +408,7 @@ struct HomeView: View {
                 } label: {
                     Text("View week")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(AppTheme.accent)
                 }
                 .buttonStyle(.plain)
             }
@@ -418,7 +418,9 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 layout {
                     ForEach(["breakfast", "lunch", "dinner"], id: \.self) { mealType in
-                        if mealType != "breakfast" && UIDevice.current.userInterfaceIdiom == .phone { Divider().padding(.leading, 16) }
+                        if mealType != "breakfast" && UIDevice.current.userInterfaceIdiom == .phone {
+                            Divider().padding(.leading, AppMetrics.dividerInset(after: AppMetrics.iconTile))
+                        }
                         let plan = stats.todayMeals.first(where: { $0.mealType == mealType })
                         TodayMealCard(mealType: mealType, isCurrent: mealType == focus, mealPlan: plan, apiClient: apiClient) {
                             openMeal(plan, type: mealType, date: todayKey)
@@ -428,14 +430,14 @@ struct HomeView: View {
                 fillWeekRow
             }
             .groupedCard()
-            .padding(.horizontal, 20)
+            .pageMargin()
         }
     }
 
     @ViewBuilder
     private var fillWeekRow: some View {
         if let count = mealsViewModel.dinnersToPlan, count > 0 {
-            Divider().padding(.leading, 16)
+            Divider().padding(.leading, AppMetrics.cardPadding)
             Button { navigation.openFillWeek() } label: {
                 HStack {
                     Label(count == 1 ? "1 dinner still to plan" : "\(count) dinners still to plan", systemImage: "sparkles")
@@ -443,7 +445,7 @@ struct HomeView: View {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(AppTheme.accent)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
@@ -469,7 +471,7 @@ struct HomeView: View {
                 HomeSectionHeader(title: "Chores") { EmptyView() }
                 Label("No chores due", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(AppTheme.secondary)
-                    .padding(.horizontal, 20)
+                    .pageMargin()
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: rows.map(\.id))
@@ -482,12 +484,12 @@ struct HomeView: View {
                 HomeSectionHeader(title: "Bins due tomorrow") { EmptyView() }
                 VStack(spacing: 0) {
                     ForEach(Array(stats.binCollectionsTomorrow.enumerated()), id: \.element.id) { index, collection in
-                        if index > 0 { Divider().padding(.leading, 68) }
+                        if index > 0 { Divider().padding(.leading, AppMetrics.dividerInset(after: AppMetrics.iconTile)) }
                         HStack(spacing: 12) {
                             Image(collection.imageName)
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 40, height: 48)
+                                .frame(width: AppMetrics.iconTile, height: 48)
                                 .accessibilityHidden(true)
                             Text(collection.name)
                                 .font(.body.weight(.medium))
@@ -495,11 +497,11 @@ struct HomeView: View {
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 12)
                     }
                 }
                 .groupedCard()
-                .padding(.horizontal, 20)
+                .pageMargin()
             }
         }
     }
@@ -521,12 +523,12 @@ struct HomeView: View {
             HomeSectionHeader(title: title) { EmptyView() }
             VStack(spacing: 0) {
                 ForEach(Array(chores.enumerated()), id: \.element.id) { index, chore in
-                    if index > 0 { Divider().padding(.leading, 64) }
+                    if index > 0 { Divider().padding(.leading, AppMetrics.dividerInset(after: AppMetrics.avatar)) }
                     choreRow(chore)
                 }
             }
             .groupedCard()
-            .padding(.horizontal, 20)
+            .pageMargin()
         }
     }
 
@@ -545,15 +547,14 @@ struct HomeSectionHeader<Action: View>: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         layout {
             Text(title)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .foregroundStyle(AppTheme.ink)
+                .sectionTitle()
             if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             action().frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 20)
-        .padding(.top, 28)
-        .padding(.bottom, 10)
+        .pageMargin()
+        .padding(.top, 24)
+        .padding(.bottom, 12)
     }
 }
 
@@ -581,11 +582,11 @@ private struct TodayMealCard: View {
     var body: some View {
         Button(action: onTap) {
             let layout = UIDevice.current.userInterfaceIdiom == .pad
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
-                : AnyLayout(HStackLayout(spacing: 14))
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(spacing: 12))
             layout {
                 if hasContent {
-                    RecipeThumbView(recipeID: mealPlan?.recipeID, apiClient: apiClient, size: 42, placeholderSymbol: mealIcon)
+                    RecipeThumbView(recipeID: mealPlan?.recipeID, apiClient: apiClient, size: AppMetrics.iconTile, placeholderSymbol: mealIcon)
                         .accessibilityHidden(true)
                 } else { WarmIcon(symbol: "fork.knife") }
                 VStack(alignment: .leading, spacing: 4) {
@@ -672,7 +673,7 @@ private struct EventRow: View {
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 13)
+        .padding(.horizontal, AppMetrics.cardPadding)
+        .padding(.vertical, 12)
     }
 }

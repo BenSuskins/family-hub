@@ -4,8 +4,8 @@ import SwiftUI
 struct CheckCircleView: View {
     let isSelected: Bool
     var size: CGFloat = 28
-    var color: Color = .accentColor
-    var unselectedBorderColor: Color = .secondary
+    var color: Color = AppTheme.accent
+    var unselectedBorderColor: Color = AppTheme.secondary
 
     var body: some View {
         ZStack {
@@ -19,7 +19,7 @@ struct CheckCircleView: View {
                 .opacity(isSelected ? 1 : 0)
             Image(systemName: "checkmark")
                 .font(.system(size: size * 0.46, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.onAccent)
                 .opacity(isSelected ? 1 : 0)
         }
     }

@@ -137,13 +137,13 @@ struct AccountSummary: View {
     private var isAdmin: Bool { user?.isAdmin ?? false }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             UserAvatar(user: user, size: 56, apiClient: apiClient)
                 .overlay {
                     if isUploading {
                         ProgressView()
                             .scaleEffect(0.8)
-                            .padding(6)
+                            .padding(4)
                             .background(AppTheme.surface, in: Circle())
                     }
                 }
@@ -163,6 +163,6 @@ struct AccountSummary: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 }

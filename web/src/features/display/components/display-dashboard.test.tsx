@@ -45,6 +45,8 @@ function renderDashboard(overrides: Partial<DisplayDashboardProps> = {}) {
       onToggleShopping={() => {}}
       pendingShoppingId=""
       onRefresh={() => {}}
+      isDark={false}
+      onToggleTheme={() => {}}
       {...overrides}
     />,
   );

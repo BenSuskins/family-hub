@@ -2,11 +2,12 @@ import type { MouseEvent } from "react";
 import {
   BookOpen,
   CalendarDays,
-  CookingPot,
   Moon,
+  NotebookPen,
   Package,
-  ShoppingBag,
+  ShoppingCart,
   Sun,
+  Utensils,
   type LucideIcon,
 } from "lucide-react";
 import { Typography } from "@/components/typography";
@@ -16,11 +17,11 @@ import type {
 } from "@/features/display/model/display-types";
 
 const launcherApps: { name: KioskAppName; icon: LucideIcon }[] = [
-  { name: "Shopping", icon: ShoppingBag },
-  { name: "Notes", icon: BookOpen },
+  { name: "Shopping", icon: ShoppingCart },
+  { name: "Notes", icon: NotebookPen },
   { name: "Calendar", icon: CalendarDays },
-  { name: "Recipes", icon: CookingPot },
-  { name: "Meal plan", icon: CookingPot },
+  { name: "Recipes", icon: BookOpen },
+  { name: "Meal plan", icon: Utensils },
   { name: "Inventory", icon: Package },
 ];
 
@@ -72,9 +73,9 @@ export function DashboardControls({
           onClick={onToggleTheme}
         >
           {isDark ? (
-            <Sun size={20} aria-hidden="true" />
+            <Sun size={20} strokeWidth={1.7} aria-hidden="true" />
           ) : (
-            <Moon size={20} aria-hidden="true" />
+            <Moon size={20} strokeWidth={1.7} aria-hidden="true" />
           )}
         </button>
         <button

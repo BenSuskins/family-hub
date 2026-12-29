@@ -11,8 +11,8 @@ struct QuantityStepper: View {
     let onIncrement: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            stepButton(systemName: "minus", tint: Color(.secondaryLabel), disabled: quantity <= 0, action: onDecrement)
+        HStack(spacing: 8) {
+            stepButton(systemName: "minus", tint: AppTheme.secondary, disabled: quantity <= 0, action: onDecrement)
 
             if let editableQuantity {
                 TextField("Quantity", value: editableQuantity, format: .number)
@@ -30,7 +30,7 @@ struct QuantityStepper: View {
                     .contentTransition(.numericText())
             }
 
-            stepButton(systemName: "plus", tint: Color.accentColor, disabled: false, action: onIncrement)
+            stepButton(systemName: "plus", tint: AppTheme.accent, disabled: false, action: onIncrement)
         }
         .background(AppTheme.iconBackground, in: Capsule())
     }

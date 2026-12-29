@@ -41,7 +41,7 @@ struct InventoryHomeView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 if !dynamicTypeSize.isAccessibilitySize {
-                                    AreaIconTile(area: area, size: 38).accessibilityHidden(true)
+                                    AreaIconTile(area: area).accessibilityHidden(true)
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(area.name).font(.headline)

@@ -174,7 +174,7 @@ struct ShareView: View {
                             .resizable()
                             .scaledToFit()
                             .frame(maxHeight: 200)
-                            .cornerRadius(8)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                 }
 

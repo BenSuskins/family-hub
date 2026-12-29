@@ -41,8 +41,7 @@ struct ShoppingListView: View {
             if model.canEdit || model.capturedAt != nil {
                 Section {
                     Text("\(model.remainingCount) \(model.remainingCount == 1 ? "item" : "items") to buy")
-                        .font(.subheadline).foregroundStyle(AppTheme.secondary)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                        .introRow()
                 }.listRowBackground(Color.clear)
                 Section {
                     HStack {

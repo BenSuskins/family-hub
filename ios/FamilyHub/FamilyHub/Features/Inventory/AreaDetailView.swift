@@ -38,7 +38,7 @@ struct AreaDetailView: View {
                     if items.isEmpty {
                         Section {
                             ContentUnavailableView {
-                                Label(area.items.isEmpty ? "No items yet" : "No items running low", systemImage: "cabinet")
+                                Label(area.items.isEmpty ? "No items yet" : "No items running low", systemImage: "shippingbox")
                             } description: {
                                 Text(area.items.isEmpty ? "Add an item to track its stock here." : "All items in this area are above their alert levels.")
                             }

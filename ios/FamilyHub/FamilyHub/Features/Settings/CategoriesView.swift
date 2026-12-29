@@ -90,7 +90,7 @@ struct CategoriesView: View {
 
     var body: some View {
         List {
-            Section { Text("Use categories to organise chores.").font(.subheadline).foregroundStyle(AppTheme.secondary) }
+            Section { Text("Use categories to organise chores.").introRow() }
                 .listRowBackground(Color.clear)
             if viewModel.categories.isEmpty && viewModel.hasLoaded {
                 Section {

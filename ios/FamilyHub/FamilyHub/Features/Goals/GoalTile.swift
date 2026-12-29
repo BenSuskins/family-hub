@@ -40,14 +40,14 @@ struct GoalCard: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var period: GoalPeriod? { goal.focusPeriod }
-    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: 28) }
+    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: AppRadius.card) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 GoalRing(goal: goal, period: period)
                 if goal.streakText != nil {
-                    HStack(spacing: 3) {
+                    HStack(spacing: 4) {
                         Image(systemName: "flame.fill")
                         Text("\(goal.streak)")
                     }
@@ -58,7 +58,7 @@ struct GoalCard: View {
             .frame(minHeight: 44)
             Spacer(minLength: 8)
             HStack(alignment: .bottom, spacing: 4) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(goal.title).font(.headline).foregroundStyle(AppTheme.ink).lineLimit(3)
                     if let detail { Text(detail).font(.footnote) }
                     if let names { Text(names).font(.caption).lineLimit(1) }
@@ -92,17 +92,17 @@ struct GoalHero: View {
     let period: GoalPeriod?
     @Environment(\.colorSchemeContrast) private var contrast
 
-    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: 28) }
+    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: AppRadius.card) }
 
     var body: some View {
         VStack(spacing: 4) {
             if let period {
-                GoalPlantView(goal: goal, period: period, size: 148, showsTick: false).padding(.bottom, 6)
+                GoalPlantView(goal: goal, period: period, size: 148, showsTick: false).padding(.bottom, 4)
                 Text(goal.progressText(period)).font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(AppTheme.ink)
                 Text(goal.paceText(period)).foregroundStyle(AppTheme.secondary)
             } else {
                 // The goal has finished, so only its result is left to show.
-                GoalPlantView(variety: goal.variety, fraction: 1, isComplete: goal.wins > 0, size: 148, showsTick: false).padding(.bottom, 6)
+                GoalPlantView(variety: goal.variety, fraction: 1, isComplete: goal.wins > 0, size: 148, showsTick: false).padding(.bottom, 4)
                 Text(goal.wins > 0 ? goal.winText : "This goal has finished").font(.headline).foregroundStyle(AppTheme.ink)
             }
             if let streak = goal.streakText {
@@ -111,7 +111,7 @@ struct GoalHero: View {
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 16)
-        .padding(.vertical, 18)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
         .background { GoalFill(goal: goal, period: period) }
         .clipShape(card)
@@ -168,7 +168,7 @@ private struct GoalRing: View {
             .font(.system(size: 14, weight: .bold, design: .rounded))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .padding(5)
+            .padding(4)
         }
         .frame(width: 38, height: 38)
         .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.3), value: fraction)

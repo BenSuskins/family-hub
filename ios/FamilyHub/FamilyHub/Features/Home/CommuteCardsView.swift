@@ -11,7 +11,7 @@ struct CommuteCardsView: View {
             VStack(spacing: 16) {
                 ForEach(model.activeDirections, id: \.self) { direction in
                     VStack(alignment: .leading, spacing: 0) {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Label(direction.title, systemImage: "tram.fill")
                                 .font(.headline)
                                 .foregroundStyle(AppTheme.accent)
@@ -29,7 +29,7 @@ struct CommuteCardsView: View {
                     .accessibilityIdentifier("commute-\(direction.rawValue)")
                 }
             }
-            .padding(.horizontal, 20)
+            .pageMargin()
         }
     }
 
@@ -51,7 +51,7 @@ struct CommuteCardsView: View {
             }.padding(.vertical, 20)
         case .loaded(let board):
             if board.trains.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("No upcoming trains").font(.headline)
                     Text("No services appear in the next two hours.")
                         .font(.subheadline).foregroundStyle(AppTheme.secondary)
@@ -66,13 +66,13 @@ struct CommuteCardsView: View {
                 Text("Updated at \(fetched.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: TimeZone(identifier: board.timezone) ?? .current)))")
                     .font(.caption)
                     .foregroundStyle(AppTheme.secondary)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, 12)
             }
         }
     }
 
     private func trainRow(_ train: CommuteTrain) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     departureTime(train)
@@ -98,7 +98,7 @@ struct CommuteCardsView: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("commute-train-\(train.serviceID)")
     }

@@ -14,7 +14,7 @@ struct UserAvatar: View {
 
     var body: some View {
         Circle()
-            .fill(Color(.tertiarySystemFill))
+            .fill(AppTheme.iconBackground)
             .frame(width: size, height: size)
             .overlay {
                 if let data = loadedImageData, let uiImage = UIImage(data: data) {

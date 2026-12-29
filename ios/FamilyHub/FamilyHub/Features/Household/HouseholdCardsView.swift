@@ -13,7 +13,7 @@ struct DepartureLink: View {
         } label: {
             DepartureCard(departure: departure, now: now, compact: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AppTheme.departure, in: RoundedRectangle(cornerRadius: 28))
+                .groupedCard(fill: AppTheme.departure)
         }
         .buttonStyle(.plain)
         .accessibilityHint("View event")
@@ -84,8 +84,8 @@ struct DepartureCard: View {
             Text("Current driving estimate, including traffic.").font(.caption).foregroundStyle(AppTheme.secondary)
             Text("Google Maps").font(.caption).foregroundStyle(AppTheme.secondary)
             }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
-            .background(AppTheme.departure, in: RoundedRectangle(cornerRadius: 28))
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(AppMetrics.cardPadding)
+            .groupedCard(fill: AppTheme.departure)
     }
 }
 
@@ -130,7 +130,7 @@ struct WeatherDetailView: View {
                     }
                 }.listRowBackground(AppTheme.surface)
                 if let fetched = APIDate.parse(weather.fetchedAt) {
-                    Section { Text("Updated " + fetched.formatted(date: .omitted, time: .shortened)).font(.footnote).foregroundStyle(AppTheme.secondary) }
+                    Section { Text("Updated " + fetched.formatted(date: .omitted, time: .shortened)).font(.footnote).introRow() }
                         .listRowBackground(Color.clear)
                 }
             } else { Text(model.weatherMessage) }
@@ -239,7 +239,7 @@ struct EventDetailsView: View {
                     Text("Details").font(.subheadline.weight(.semibold)).foregroundStyle(AppTheme.secondary).padding(.top, 8)
                     Text(event.description).frame(maxWidth: .infinity, alignment: .leading).padding(16).groupedCard()
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+            }.frame(maxWidth: .infinity, alignment: .leading).pageMargin().padding(.vertical, 20)
         }
         .groupedBackground()
         .navigationTitle("Event")

@@ -21,7 +21,7 @@ struct FamilyBroadcastView: View {
         Form {
             Section {
                 Text("Send a notification to registered family iPhones.")
-                    .font(.subheadline).foregroundStyle(AppTheme.secondary)
+                    .introRow()
             }.listRowBackground(Color.clear)
             Section {
                 TextField("Message", text: $message, axis: .vertical)

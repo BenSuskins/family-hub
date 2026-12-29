@@ -41,6 +41,8 @@ jobs:
       - name: Lint
         working-directory: ios
         run: '"$RUNNER_TEMP/swiftlint-static" lint --strict'
+      - name: Check design system
+        run: ios/check-design.sh
 
   package:
     name: FamilyHubKit (Linux)

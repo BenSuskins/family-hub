@@ -1,6 +1,6 @@
 "use client";
 
-import { CookingPot, ChevronLeft, ChevronRight } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { Typography } from "@/components/typography";
 import { displayRequest } from "@/features/display/api/display-api";
@@ -181,7 +181,7 @@ function RecipeList({
           onClick={() => onOpen(recipe.ID)}
         >
           <span className="recipe-row-icon">
-            <CookingPot size={20} strokeWidth={1.7} aria-hidden="true" />
+            <BookOpen size={20} strokeWidth={1.7} aria-hidden="true" />
           </span>
           <span className="recipe-row-copy">
             <Typography as="span" variant="body" className="recipe-row-title">

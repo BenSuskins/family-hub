@@ -135,15 +135,15 @@ struct RecipeDetailView: View {
             VStack(alignment: .leading, spacing: 0) {
                 heroSection(r)
                 recipeMetadata(r)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
+                    .pageMargin()
+                    .padding(.top, 12)
 
                 Button("Start cooking", systemImage: "flame") { showCookMode = true }
                     .buttonStyle(AppPrimaryButtonStyle())
                     .disabled((r.steps ?? []).isEmpty)
-                    .padding(.horizontal, 20)
+                    .pageMargin()
                     .padding(.top, 20)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 4)
 
                 if fullRecipe == nil {
                     if isLoading {
@@ -168,7 +168,7 @@ struct RecipeDetailView: View {
                             .font(.footnote)
                             .foregroundStyle(AppTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 20)
+                            .pageMargin()
                             .padding(.top, 20)
                     }
                 }
@@ -205,7 +205,7 @@ struct RecipeDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
-            .padding(.horizontal, 20)
+            .pageMargin()
         }
     }
 
@@ -229,8 +229,8 @@ struct RecipeDetailView: View {
     private func ingredientsSection(_ groups: [IngredientGroup]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Ingredients")
-                .font(.system(.title3, design: .rounded, weight: .bold))
-                .padding(.horizontal, 20)
+                .sectionTitle()
+                .pageMargin()
                 .padding(.top, 24)
                 .padding(.bottom, 12)
 
@@ -239,7 +239,7 @@ struct RecipeDetailView: View {
                     Text(group.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AppTheme.secondary)
-                        .padding(.horizontal, 20)
+                        .pageMargin()
                         .padding(.top, 8)
                         .padding(.bottom, 4)
                 }
@@ -253,8 +253,8 @@ struct RecipeDetailView: View {
                         }
                     }
                 }
-                .groupedCard(radius: 12)
-                .padding(.horizontal, 16)
+                .groupedCard()
+                .pageMargin()
                 .padding(.bottom, 8)
             }
         }
@@ -265,21 +265,21 @@ struct RecipeDetailView: View {
     private func stepsSection(_ steps: [String]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Method")
-                .font(.system(.title3, design: .rounded, weight: .bold))
-                .padding(.horizontal, 20)
+                .sectionTitle()
+                .pageMargin()
                 .padding(.top, 24)
                 .padding(.bottom, 12)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .top, spacing: 12) {
                         ZStack {
                             Circle()
-                                .fill(Color.accentColor)
+                                .fill(AppTheme.accent)
                                 .frame(width: 24, height: 24)
                             Text("\(index + 1)")
                                 .font(.footnote.weight(.bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppTheme.onAccent)
                         }
                         .padding(.top, 1)
 
@@ -290,12 +290,11 @@ struct RecipeDetailView: View {
 
                         Spacer(minLength: 0)
                     }
-                    .padding(14)
-                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-
+                    .padding(AppMetrics.cardPadding)
+                    .groupedCard()
                 }
             }
-            .padding(.horizontal, 16)
+            .pageMargin()
         }
     }
 
@@ -315,6 +314,7 @@ struct RecipeDetailView: View {
 // MARK: - IngredientRow
 
 private struct IngredientRow: View {
+    private static let checkSize: CGFloat = 20
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: String
     let showDivider: Bool
@@ -325,26 +325,14 @@ private struct IngredientRow: View {
     var body: some View {
         VStack(spacing: 0) {
             if showDivider {
-                Divider().padding(.leading, 46)
+                Divider().padding(.leading, AppMetrics.dividerInset(after: Self.checkSize))
             }
             HStack(spacing: 0) {
                 Button {
                     withAnimation(reduceMotion ? nil : .spring(duration: 0.2)) { checked.toggle() }
                 } label: {
                     HStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .strokeBorder(checked ? Color.accentColor : Color(UIColor.tertiaryLabel), lineWidth: 1.5)
-                                .frame(width: 20, height: 20)
-                            if checked {
-                                Circle()
-                                    .fill(Color.accentColor)
-                                    .frame(width: 20, height: 20)
-                                Image(systemName: "checkmark")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.white)
-                            }
-                        }
+                        CheckCircleView(isSelected: checked, size: Self.checkSize)
                         Text(item)
                             .font(.body)
                             .foregroundStyle(checked ? .tertiary : .primary)
@@ -352,8 +340,8 @@ private struct IngredientRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
-                    .padding(.leading, 14)
-                    .padding(.vertical, 11)
+                    .padding(.leading, AppMetrics.cardPadding)
+                    .padding(.vertical, 12)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
@@ -373,7 +361,7 @@ private struct IngredientRow: View {
                     .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.borderless)
-                .padding(.trailing, 6)
+                .padding(.trailing, 4)
                 .disabled(shoppingState != .ready)
                 .accessibilityLabel(shoppingState == .added ? "Added \(item) to shopping list" : "Add \(item) to shopping list")
                 .accessibilityValue(shoppingState == .adding ? "Adding" : "")

@@ -22,8 +22,8 @@ struct MoreView: View {
     var body: some View {
         List {
             Section {
-                Text("Shopping, stock, chores, bills and more.").foregroundStyle(AppTheme.secondary)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                Text("Shopping, stock, chores, bills and more.")
+                    .introRow()
             }.listRowBackground(Color.clear)
             householdSection
             moneySection
@@ -47,7 +47,7 @@ struct MoreView: View {
             .accessibilityLabel("Shopping list")
             .accessibilityHint(shoppingSummary)
             NavigationLink(value: MoreDestination.inventory) {
-                FeatureEntryLabel(title: "Inventory", subtitle: inventorySummary, systemImage: "cabinet")
+                FeatureEntryLabel(title: "Inventory", subtitle: inventorySummary, systemImage: "shippingbox")
             }
             .accessibilityLabel("Inventory")
             .accessibilityHint(inventorySummary)

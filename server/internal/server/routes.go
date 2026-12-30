@@ -30,6 +30,7 @@ type endpoints struct {
 	upkeep         *httpapi.UpkeepHandler
 	profiles       *httpapi.ProfileHandler
 	images         *httpapi.ImageHandler
+	cookPages      *httpapi.CookPageHandler
 	calendars      *httpapi.CalendarSubscriptionsHandler
 	scratchpad     *httpapi.ScratchpadHandler
 	displayCommute *httpapi.DisplayCommuteHandler
@@ -73,6 +74,8 @@ func newRouter(
 	}
 	router.Get("/api/client-config", endpoints.api.ClientConfig)
 	router.With(limitByAddress(10)).Post("/api/auth/exchange", endpoints.api.ExchangeToken)
+	router.Get("/cook/{code}", endpoints.cookPages.Page)
+	router.Get("/cook/{code}/image", endpoints.cookPages.Image)
 
 	router.Group(func(routes chi.Router) {
 		routes.Use(middleware.RequireUser(authenticator, users))
@@ -183,6 +186,7 @@ func (e endpoints) foodRoutes(routes chi.Router) {
 	routes.Put("/api/recipes/{id}", e.api.UpdateRecipe)
 	routes.Delete("/api/recipes/{id}", e.api.DeleteRecipe)
 	routes.Get("/api/recipes/{id}/image", e.images.ServeRecipeImage)
+	routes.Post("/api/recipes/{id}/cook-link", e.cookPages.CreateLink)
 }
 
 func (e endpoints) inventoryRoutes(routes chi.Router) {

@@ -445,6 +445,8 @@ curl -s $BASE_URL/api/dashboard -H "Authorization: Bearer $API_TOKEN" | jq
 The response also includes `bin_collections_tomorrow`. It contains the uploaded
 bin schedule entries for the household's next calendar day, or an empty array.
 The iOS Home screen shows this list only when at least one bin is due tomorrow.
+`next_bin_collections` lists every bin due on the next collection day, which can
+be today. The Bins widget and Siri use it.
 
 ### `GET /api/bin-collections`
 
@@ -638,6 +640,41 @@ curl -s "$BASE_URL/api/recipes/<recipeID>/image?size=thumb" -H "Authorization: B
 # Revalidate with the ETag from a previous response — expect 304.
 curl -s -o /dev/null -w "%{http_code}\n" $BASE_URL/api/recipes/<recipeID>/image \
   -H "Authorization: Bearer $API_TOKEN" -H 'If-None-Match: "full-<hash>"'
+```
+
+### `POST /api/recipes/{id}/cook-link`
+- **Usecase:** Create a link that opens one recipe as a web page, so an iPhone
+  can hand it to a screen that cannot run the app, such as Apple HomeView.
+- **Callers:** iOS app recipe screen.
+- **Security:** API token.
+- **Response:** `201` with a `path` to add to the server address, and `expiresAt`.
+  Links last 12 hours and stop working when the server restarts.
+
+```bash
+curl -s -X POST $BASE_URL/api/recipes/<recipeID>/cook-link -H "Authorization: Bearer $API_TOKEN" | jq
+```
+
+### `GET /cook/{code}`
+- **Usecase:** Show a recipe as a web page. The page carries schema.org `Recipe`
+  data, which [Safari on HomeView](https://webkit.org/blog/18608/safari-on-apple-homeview/)
+  turns into step-by-step instructions.
+- **Callers:** Browsers, through a cook link.
+- **Security:** None beyond the signed code. Anyone who has the link and can reach
+  the server can read that recipe until the link expires.
+- **Errors:** An HTML page with status `404` when the link is wrong or expired.
+
+```bash
+curl -s $BASE_URL/cook/<code>
+```
+
+### `GET /cook/{code}/image`
+- **Usecase:** Serve the photo for a cooking page. It takes the same `size` value
+  and sends the same cache headers as the recipe image route.
+- **Callers:** The cooking page and Safari's recipe view.
+- **Security:** The signed code, as above.
+
+```bash
+curl -s $BASE_URL/cook/<code>/image -o recipe.jpg
 ```
 
 ### `GET /api/calendar?view=year|month|week|day&date=YYYY-MM-DD|month=YYYY-MM|year=YYYY`

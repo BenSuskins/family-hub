@@ -399,6 +399,9 @@ final class DemoAPIClient: APIClientProtocol {
         return recipe
     }
 
+    /// The demo has no server to hand a recipe to.
+    func createCookLink(recipeID: String) async throws -> CookLink { throw APIError.notFound }
+
     func fetchRecipeImage(id: String) async throws -> Data {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-marketing-screenshots") {

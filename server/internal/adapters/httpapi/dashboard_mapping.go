@@ -24,6 +24,7 @@ type dashboardResponse struct {
 	MealsThisWeek          int                     `json:"meals_this_week"`
 	TodayMeals             []mealResponse          `json:"today_meals"`
 	BinCollectionsTomorrow []dashboardBinResponse  `json:"bin_collections_tomorrow"`
+	NextBinCollections     []dashboardBinResponse  `json:"next_bin_collections"`
 }
 
 func mapDashboard(stats dashboardapp.Stats) dashboardResponse {
@@ -34,7 +35,8 @@ func mapDashboard(stats dashboardapp.Stats) dashboardResponse {
 		ChoresDueTodayList:     make([]choreResponse, 0, len(stats.ChoresToday)),
 		ChoresOverdueList:      make([]choreResponse, 0, len(stats.ChoresOverdue)),
 		TodayMeals:             make([]mealResponse, 0, len(stats.TodayMeals)),
-		BinCollectionsTomorrow: make([]dashboardBinResponse, 0, len(stats.BinCollectionsTomorrow)),
+		BinCollectionsTomorrow: dashboardBinResponses(stats.BinCollectionsTomorrow),
+		NextBinCollections:     dashboardBinResponses(stats.NextBinCollections),
 	}
 	response.Events = mapDashboardEvents(stats.Events)
 	response.TomorrowEvents = mapDashboardEvents(stats.TomorrowEvents)
@@ -55,12 +57,6 @@ func mapDashboard(stats dashboardapp.Stats) dashboardResponse {
 	for _, item := range stats.TodayMeals {
 		response.TodayMeals = append(response.TodayMeals, mealResponse(item))
 	}
-	for _, item := range stats.BinCollectionsTomorrow {
-		response.BinCollectionsTomorrow = append(
-			response.BinCollectionsTomorrow,
-			dashboardBinResponse{item.Date, item.Type, item.Name},
-		)
-	}
 	return response
 }
 
@@ -68,6 +64,14 @@ func mapDashboardEvents(events []dashboardapp.Event) []calendarEventResponse {
 	result := make([]calendarEventResponse, len(events))
 	for i, event := range events {
 		result[i] = calendarEventResponse(event)
+	}
+	return result
+}
+
+func dashboardBinResponses(collections []dashboardapp.BinCollection) []dashboardBinResponse {
+	result := make([]dashboardBinResponse, 0, len(collections))
+	for _, item := range collections {
+		result = append(result, dashboardBinResponse{item.Date, item.Type, item.Name})
 	}
 	return result
 }

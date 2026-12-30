@@ -585,6 +585,10 @@ public final class APIClient: APIClientProtocol {
         return recipe
     }
 
+    public func createCookLink(recipeID: String) async throws -> CookLink {
+        try await send(path: "api/recipes/\(recipeID)/cook-link", method: "POST")
+    }
+
     public func fetchRecipeImage(id: String) async throws -> Data {
         try await fetchRecipeImage(id: id, variant: .original)
     }

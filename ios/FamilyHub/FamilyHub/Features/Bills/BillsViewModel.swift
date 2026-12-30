@@ -66,7 +66,9 @@ final class BillsViewModel {
             latestUsers = try await users
             return try await book
         }
-        if isLoaded { users = latestUsers }
+        guard isLoaded else { return }
+        users = latestUsers
+        WidgetPublisher.publish(.bills(book), for: .bills)
     }
 
     func save(_ request: BillRequest, id: String?) async -> Bool {

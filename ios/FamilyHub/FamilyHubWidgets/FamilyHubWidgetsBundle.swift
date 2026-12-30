@@ -10,5 +10,20 @@ struct FamilyHubWidgetsBundle: WidgetBundle {
         UpNextWidget()
         ChoresWidget()
         GoalsWidget()
+        HubWidgetsBundle().body
+    }
+}
+
+/// Kept apart because one bundle takes ten widgets at most.
+struct HubWidgetsBundle: WidgetBundle {
+    var body: some Widget {
+        TomorrowWidget()
+        BinsWidget()
+        LeaveByWidget()
+        TrainsWidget()
+        ShoppingWidget()
+        LowStockWidget()
+        UpkeepWidget()
+        BillsWidget()
     }
 }

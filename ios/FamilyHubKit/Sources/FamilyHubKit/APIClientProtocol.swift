@@ -28,6 +28,8 @@ public extension TokenProviding {
 public protocol APIClientProtocol: AnyObject {
     func fetchDashboardStats() async throws -> DashboardStats
     func fetchDashboardStats(forceRefresh: Bool) async throws -> DashboardStats
+    /// Never returns a saved copy, and leaves out driving times.
+    func fetchWidgetDashboard() async throws -> DashboardStats
     func fetchChores() async throws -> [Chore]
     func fetchChoreDefinitions(includeInactive: Bool) async throws -> [ChoreDefinition]
     func fetchChoreDefinitions(includeInactive: Bool, forceRefresh: Bool) async throws -> [ChoreDefinition]
@@ -47,6 +49,8 @@ public protocol APIClientProtocol: AnyObject {
     func fetchRecipe(id: String) async throws -> Recipe
     func fetchRecipeImage(id: String) async throws -> Data
     func fetchRecipeImage(id: String, variant: RecipeImageVariant) async throws -> Data
+    /// Makes a link that opens this recipe as a web page for a few hours.
+    func createCookLink(recipeID: String) async throws -> CookLink
     func createRecipe(_ request: RecipeRequest) async throws -> Recipe
     func updateRecipe(id: String, _ request: RecipeRequest) async throws -> Recipe
     func deleteRecipe(id: String) async throws
@@ -136,7 +140,7 @@ public protocol APIClientProtocol: AnyObject {
     func fetchGoalPreferences() async throws -> GoalPreferences
     func updateGoalPreferences(_ preferences: GoalPreferences) async throws -> GoalPreferences
 
-    // Bills. Never save a copy on the device, because they include pay.
+    // Bills. Never save a copy on the device, because they include pay. The Bills widget keeps bill amounts only.
     func fetchBills() async throws -> BillBook
     func createBill(_ request: BillRequest) async throws -> Bill
     func updateBill(id: String, _ request: BillRequest) async throws -> Bill
@@ -187,6 +191,7 @@ public struct BinScheduleSettings: Codable, Equatable {
 }
 
 extension APIClientProtocol {
+    public func fetchWidgetDashboard() async throws -> DashboardStats { try await fetchDashboardStats(forceRefresh: true) }
     public func fetchDashboardStats(forceRefresh: Bool) async throws -> DashboardStats { try await fetchDashboardStats() }
     public func fetchMeals(week: Date, forceRefresh: Bool) async throws -> [MealPlan] { try await fetchMeals(week: week) }
     public func fetchCalendar(view: String, date: Date, forceRefresh: Bool) async throws -> CalendarResponse { try await fetchCalendar(view: view, date: date) }

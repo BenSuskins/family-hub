@@ -25,6 +25,12 @@ public enum SharedContainer {
         public nonisolated static let goalsSnapshot = "goals_widget_snapshot"
         /// Progress the widget is sending or could not save, by goal.
         public nonisolated static let goalsWidgetLogs = "goals_widget_logs"
+        /// JSON-encoded ``HubWidgetData`` by widget. Add the source's raw value.
+        public nonisolated static let hubSnapshotPrefix = "hub_widget_snapshot_"
+        /// Shopping ticks the widget is sending or could not save, by item.
+        public nonisolated static let shoppingWidgetTicks = "shopping_widget_ticks"
+        /// The signed-in person's train settings, copied from the app for the Trains widget.
+        public nonisolated static let commutePreferences = "commute_widget_preferences"
     }
 
     /// The shared defaults, or `nil` when the app group is unavailable — a

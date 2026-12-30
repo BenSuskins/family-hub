@@ -55,6 +55,7 @@ final class HomeViewModel {
         _ = await (users, profile)
         if let stats = dashboard, stats.canPublishWidget, refreshErrors["dashboard"] == nil {
             WidgetPublisher.publish(stats: stats, events: todayEvents, users: self.users)
+            if !stats.unavailable.contains("bins") { WidgetPublisher.publish(.bins(stats), for: .bins) }
         }
     }
 

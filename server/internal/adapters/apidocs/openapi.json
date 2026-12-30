@@ -3897,7 +3897,10 @@
             "name": "departures",
             "in": "query",
             "description": "Request driving estimates for today's events when configured.",
-            "schema": { "type": "boolean", "default": false }
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -4699,7 +4702,10 @@
             "name": "departures",
             "in": "query",
             "description": "Request driving estimates for today's events when configured.",
-            "schema": { "type": "boolean", "default": false }
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -5957,16 +5963,29 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "boards"],
+                  "required": [
+                    "status",
+                    "boards"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["setup_required", "available", "partial", "unavailable", "outside_schedule"]
+                      "enum": [
+                        "setup_required",
+                        "available",
+                        "partial",
+                        "unavailable",
+                        "outside_schedule"
+                      ]
                     },
-                    "timezone": {"type": "string"},
+                    "timezone": {
+                      "type": "string"
+                    },
                     "boards": {
                       "type": "array",
-                      "items": {"$ref": "#/components/schemas/CommuteBoard"}
+                      "items": {
+                        "$ref": "#/components/schemas/CommuteBoard"
+                      }
                     }
                   }
                 }
@@ -11912,6 +11931,255 @@
           }
         }
       }
+    },
+    "/api/recipes/{id}/cook-link": {
+      "post": {
+        "operationId": "post_api_recipes__id__cook_link",
+        "summary": "Create Recipe Cook Link",
+        "tags": [
+          "recipes"
+        ],
+        "x-access": "member",
+        "x-handler": "CookPageHandler.CreateLink",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "path",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "MemberToken": []
+          }
+        ]
+      }
+    },
+    "/cook/{code}": {
+      "get": {
+        "operationId": "get_cook__code_",
+        "summary": "Open Recipe Cooking Page",
+        "tags": [
+          "recipes"
+        ],
+        "x-access": "public",
+        "x-handler": "CookPageHandler.Page",
+        "responses": {
+          "200": {
+            "description": "Recipe page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Expired link",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": []
+      }
+    },
+    "/cook/{code}/image": {
+      "get": {
+        "operationId": "get_cook__code__image",
+        "summary": "Serve Cooking Page Image",
+        "tags": [
+          "recipes"
+        ],
+        "x-access": "public",
+        "x-handler": "CookPageHandler.Image",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified"
+          },
+          "404": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "JSON error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": []
+      }
     }
   },
   "components": {
@@ -13943,14 +14211,22 @@
         "properties": {
           "events": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/Event" }
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            }
           },
           "tomorrow_events": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/Event" }
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            }
           },
-          "weather": { "$ref": "#/components/schemas/Weather" },
-          "departures": { "$ref": "#/components/schemas/Departures" },
+          "weather": {
+            "$ref": "#/components/schemas/Weather"
+          },
+          "departures": {
+            "$ref": "#/components/schemas/Departures"
+          },
           "household_date": {
             "type": "string",
             "format": "date"
@@ -13962,7 +14238,14 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["chores", "meals", "bins", "calendar", "weather", "departures"]
+              "enum": [
+                "chores",
+                "meals",
+                "bins",
+                "calendar",
+                "weather",
+                "departures"
+              ]
             }
           },
           "chores_due_today": {
@@ -13997,6 +14280,12 @@
             "items": {
               "$ref": "#/components/schemas/BinCollection"
             }
+          },
+          "next_bin_collections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BinCollection"
+            }
           }
         },
         "required": [
@@ -14010,7 +14299,8 @@
           "chores_overdue_list",
           "meals_this_week",
           "today_meals",
-          "bin_collections_tomorrow"
+          "bin_collections_tomorrow",
+          "next_bin_collections"
         ]
       },
       "Departure": {

@@ -170,3 +170,87 @@ struct InventoryAreaQuery: EntityStringQuery {
         return areas.map { InventoryAreaEntity(rawID: $0.id, scope: scope, title: $0.name, detail: "") }
     }
 }
+
+nonisolated struct GoalEntity: AppEntity {
+    let rawID: String
+    let scope: String
+    let title: String
+    let detail: String
+    var id: String { scope + "|" + rawID }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Goal" }
+    static var defaultQuery: GoalQuery { GoalQuery() }
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(detail)")
+    }
+}
+
+struct GoalQuery: EntityStringQuery {
+    nonisolated init() {}
+
+    @MainActor
+    func entities(for identifiers: [String]) async throws -> [GoalEntity] {
+        try await load().filter { identifiers.contains($0.id) }
+    }
+
+    @MainActor
+    func entities(matching string: String) async throws -> [GoalEntity] {
+        let matches = try await load().filter { SiriNames.normalized($0.title).contains(SiriNames.normalized(string)) }
+        return matches
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [GoalEntity] {
+        guard SharedContainer.isConfigured else { return [] }
+        return Array(try await load().prefix(10))
+    }
+
+    @MainActor
+    private func load() async throws -> [GoalEntity] {
+        let service = try SiriEnvironment.service()
+        let scope = try await SiriEnvironment.scope(service)
+        let goals = try await service.loggableGoals()
+        return goals.map { GoalEntity(rawID: $0.id, scope: scope, title: $0.title, detail: $0.progress) }
+    }
+}
+
+nonisolated struct UpkeepEntity: AppEntity {
+    let rawID: String
+    let scope: String
+    let title: String
+    let detail: String
+    var id: String { scope + "|" + rawID }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Upkeep job" }
+    static var defaultQuery: UpkeepQuery { UpkeepQuery() }
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(detail)")
+    }
+}
+
+struct UpkeepQuery: EntityStringQuery {
+    nonisolated init() {}
+
+    @MainActor
+    func entities(for identifiers: [String]) async throws -> [UpkeepEntity] {
+        try await load().filter { identifiers.contains($0.id) }
+    }
+
+    @MainActor
+    func entities(matching string: String) async throws -> [UpkeepEntity] {
+        let matches = try await load().filter { SiriNames.normalized($0.title).contains(SiriNames.normalized(string)) }
+        return matches
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [UpkeepEntity] {
+        guard SharedContainer.isConfigured else { return [] }
+        return Array(try await load().prefix(10))
+    }
+
+    @MainActor
+    private func load() async throws -> [UpkeepEntity] {
+        let service = try SiriEnvironment.service()
+        let scope = try await SiriEnvironment.scope(service)
+        let jobs = try await service.client.fetchUpkeep().jobs
+        return jobs.map { UpkeepEntity(rawID: $0.id, scope: scope, title: $0.name, detail: UpkeepDates.text($0.dueDate)) }
+    }
+}

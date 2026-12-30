@@ -8,6 +8,21 @@ nonisolated enum SiriMealType: String, AppEnum {
     }
 }
 
+nonisolated enum SiriQuestionType: String, AppEnum {
+    case today, bins, leave, chores, lowStock
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Question" }
+    /// Siri matches these words, so each says the whole question.
+    static var caseDisplayRepresentations: [Self: DisplayRepresentation] {
+        [
+            .today: DisplayRepresentation(title: "What's the plan today", synonyms: ["What's on today", "What's happening today"]),
+            .bins: DisplayRepresentation(title: "Which bins go out", synonyms: ["What bins go out", "When are the bins", "Which bin is it"]),
+            .leave: DisplayRepresentation(title: "When do I need to leave", synonyms: ["When should I leave", "What time do I leave"]),
+            .chores: DisplayRepresentation(title: "What are my chores", synonyms: ["Read my chores"]),
+            .lowStock: DisplayRepresentation(title: "What's low in stock", synonyms: ["Read low stock", "What are we running low on"]),
+        ]
+    }
+}
+
 nonisolated enum SiriStockOperation: String, AppEnum {
     case setCount, addCount, subtractCount, setPercentage
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Stock change" }

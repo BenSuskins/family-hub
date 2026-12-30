@@ -20,7 +20,11 @@ func NewImageHandler(recipeRepo recipeImageReader) *ImageHandler {
 }
 
 func (i *ImageHandler) ServeRecipeImage(writer http.ResponseWriter, request *http.Request) {
-	imageData, err := i.recipeRepo.FindImageData(request.Context(), chi.URLParam(request, "id"))
+	i.serveRecipeImage(writer, request, chi.URLParam(request, "id"))
+}
+
+func (i *ImageHandler) serveRecipeImage(writer http.ResponseWriter, request *http.Request, recipeID string) {
+	imageData, err := i.recipeRepo.FindImageData(request.Context(), recipeID)
 	if err != nil || imageData == "" {
 		writeJSONError(writer, http.StatusNotFound, "recipe image not found")
 		return

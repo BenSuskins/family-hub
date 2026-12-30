@@ -125,6 +125,24 @@ func TestDashboardCopiesMutableValues(t *testing.T) {
 	}
 }
 
+func TestDashboardFindsTheNextBinDay(t *testing.T) {
+	now := time.Date(2024, 4, 3, 9, 0, 0, 0, time.UTC)
+	schedule := []BinCollection{
+		{Date: "2024-04-17", Name: "Food"},
+		{Date: "2024-04-02", Name: "Missed"},
+		{Date: "2024-04-10", Name: "Food"},
+		{Date: "2024-04-10", Name: "Garden"},
+	}
+	fake := &fakeSources{collections: schedule}
+	result, err := New(Sources{Bins: fake, Chores: fake}, func() time.Time { return now }).Stats(context.Background(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(result.NextBinCollections, schedule[2:]) {
+		t.Fatalf("next collections: %+v", result.NextBinCollections)
+	}
+}
+
 func TestDashboardWithoutOptionalSourcesReturnsEmptyLists(t *testing.T) {
 	fake := &fakeSources{}
 	result, err := New(Sources{Chores: fake}, time.Now).Stats(context.Background(), true)

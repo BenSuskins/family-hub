@@ -1,0 +1,86 @@
+import Foundation
+
+/// One part of Family Hub, ready for a small widget to draw. See ``HubWidgetSource``.
+public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
+    /// What a shared screen hides until it recognises someone.
+    public enum Private: String, Codable, Sendable { case nothing, title, detail, everything }
+
+    public struct Row: Codable, Equatable, Identifiable, Sendable {
+        public let id: String
+        public let title: String
+        public let detail: String?
+        public let isUrgent: Bool
+        public let hides: Private
+        /// The row becomes urgent at this time, for example when it is time to leave.
+        public let urgentAfter: Date?
+        /// The row is no longer true after this time.
+        public let hideAfter: Date?
+        /// A shopping item's version, so an old tick cannot overwrite a newer change.
+        public let version: Int?
+
+        public init(id: String, title: String, detail: String? = nil, isUrgent: Bool = false, hides: Private = .nothing,
+                    urgentAfter: Date? = nil, hideAfter: Date? = nil, version: Int? = nil) {
+            self.id = id
+            self.title = title
+            self.detail = detail
+            self.isUrgent = isUrgent
+            self.hides = hides
+            self.urgentAfter = urgentAfter
+            self.hideAfter = hideAfter
+            self.version = version
+        }
+
+        public var isTitlePrivate: Bool { hides == .title || hides == .everything }
+        public var isDetailPrivate: Bool { hides == .detail || hides == .everything }
+
+        public func isUrgent(at date: Date) -> Bool { isUrgent || urgentAfter.map { $0 <= date } ?? false }
+    }
+
+    /// A widget draws three rows at most. The rest are counted.
+    static let maxRows = 6
+
+    public let headline: String?
+    public let headlineIsPrivate: Bool
+    public let rows: [Row]
+    /// Includes rows that were left out.
+    public let total: Int
+    public let emptyText: String
+    public let capturedAt: Date
+    /// After this the snapshot is wrong, not just old, so it must not be shown.
+    public let validUntil: Date
+
+    public init(headline: String? = nil, headlineIsPrivate: Bool = false, rows: [Row] = [], total: Int? = nil, emptyText: String,
+                capturedAt: Date, validUntil: Date) {
+        self.headline = headline
+        self.headlineIsPrivate = headlineIsPrivate
+        self.rows = Array(rows.prefix(Self.maxRows))
+        self.total = total ?? rows.count
+        self.emptyText = emptyText
+        self.capturedAt = capturedAt
+        self.validUntil = validUntil
+    }
+
+    public func rows(at date: Date) -> [Row] {
+        rows.filter { $0.hideAfter.map { $0 > date } ?? true }
+    }
+
+    public func hiddenCount(at date: Date, shown: Int) -> Int {
+        max(0, total - (rows.count - rows(at: date).count) - shown)
+    }
+
+    /// Times when the widget must be drawn again without new data.
+    public func changes(after date: Date) -> [Date] {
+        Set(rows.flatMap { [$0.urgentAfter, $0.hideAfter] }.compactMap { $0 }.filter { $0 > date && $0 < validUntil }).sorted()
+    }
+
+    /// Whether the widget would look the same, whenever each was captured.
+    public func looksLike(_ other: HubWidgetData) -> Bool {
+        rows == other.rows && total == other.total && headline == other.headline && emptyText == other.emptyText
+    }
+
+    public func removing(rowID: String) -> HubWidgetData {
+        guard rows.contains(where: { $0.id == rowID }) else { return self }
+        return HubWidgetData(headline: headline, headlineIsPrivate: headlineIsPrivate, rows: rows.filter { $0.id != rowID }, total: total - 1,
+                             emptyText: emptyText, capturedAt: capturedAt, validUntil: validUntil)
+    }
+}

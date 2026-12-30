@@ -81,6 +81,7 @@ struct BinCollectionsView: View {
         defer { isUploading = false }
         do {
             settings = try await apiClient.uploadBinSchedule(from: url)
+            WidgetPublisher.invalidate(.bins, .tomorrow)
             statusMessage = "Calendar imported. \(settings?.collectionCount ?? 0) collection dates loaded."
             actionError = nil
         } catch { actionError = .from(error) }

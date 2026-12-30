@@ -30,7 +30,7 @@ serves only the QR-paired wall display.
 - **iCal subscriptions** — admin-managed feeds (school, sports, etc.)
 - **Meal planning** — weekly planner (breakfast/lunch/dinner) linked to the recipe library, with Fill my week to suggest recipes for empty meals
 - **Recipes** — ingredient groups, cooking times, import from URL (JSON-LD + HTML fallback)
-- **Apple integrations** — Today and Goals widgets, Siri and Shortcuts, a recipe share sheet, and cook mode on Apple Watch
+- **Apple integrations** — widgets for iPhone and Apple HomeView, Siri and Shortcuts, recipes that hand off to a nearby browser, a recipe share sheet, and cook mode on Apple Watch
 - **Wall display** — a household dashboard paired and configured from iOS; see the [web guide](../web/README.md)
 - **REST API** — scoped Bearer tokens for iOS and paired displays. See [`endpoints.md`](endpoints.md)
 - **Admin operations** — user/role management, chore categories, API tokens, and database backup/restore through the API

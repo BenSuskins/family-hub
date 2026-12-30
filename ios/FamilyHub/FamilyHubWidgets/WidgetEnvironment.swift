@@ -54,6 +54,15 @@ enum WidgetEnvironment {
         }
     }
 
+    /// Loads and saves what one small widget shows, or `nil` when the server could not be reached.
+    @MainActor
+    static func refresh(_ source: HubWidgetSource) async -> HubWidgetData? {
+        guard let client = client() else { return nil }
+        return await HubWidgetSync.refresh(source) {
+            try await HubWidgetLoader(client: client, preferences: HubWidgetCache.commutePreferences()).load(source)
+        }
+    }
+
     /// Loads and saves the signed-in person's goals, or `nil` when the server
     /// could not be reached.
     @MainActor

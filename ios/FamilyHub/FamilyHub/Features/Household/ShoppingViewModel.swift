@@ -199,6 +199,7 @@ final class ShoppingViewModel {
 
     private func saveCache() {
         capturedAt = now()
+        WidgetPublisher.publish(.shopping(items), for: .shopping)
         if let server = apiClient.serverIdentifier, let userID {
             cache.save(items, server: server, userID: userID)
         }

@@ -56,6 +56,10 @@ final class AppNavigation {
         selectedTab = .more
     }
 
+    private static let moreLinks: [String: MoreDestination] = [
+        "chores": .chores, "upkeep": .upkeep, "shopping": .shopping, "inventory": .inventory, "bills": .bills,
+    ]
+
     private func openMore(_ destination: MoreDestination) {
         dismissSettingsID = UUID()
         morePath = [destination]
@@ -64,8 +68,8 @@ final class AppNavigation {
 
     func open(_ url: URL) {
         guard url.scheme == "familyhub" else { return }
+        if let host = url.host, let destination = Self.moreLinks[host] { return openMore(destination) }
         switch url.host {
-        case "chores": openMore(.chores)
         case "today":
             dismissSettingsID = UUID()
             rootRefreshIDs[.today] = UUID()
@@ -81,12 +85,6 @@ final class AppNavigation {
                 goalsPath = [.detail(id)]
             }
         case "meals": openMealPlan()
-        case "upkeep":
-            dismissSettingsID = UUID()
-            openUpkeep()
-        case "shopping": openMore(.shopping)
-        case "inventory": openMore(.inventory)
-        case "bills": openMore(.bills)
         default: break
         }
     }

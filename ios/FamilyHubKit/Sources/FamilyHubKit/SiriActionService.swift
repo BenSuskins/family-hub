@@ -8,7 +8,7 @@ public struct SiriChoreCompletion {
 
 public final class SiriActionService {
     public let client: any APIClientProtocol
-    private let now: () -> Date
+    let now: () -> Date
     private let retainedTokenProvider: (any TokenProviding)?
 
     public init(client: any APIClientProtocol, now: @escaping () -> Date = Date.init, tokenProvider: (any TokenProviding)? = nil) {
@@ -114,7 +114,7 @@ public final class SiriActionService {
         return try await write { try await self.client.addShopping(name: name, inventoryItemID: inventoryItemID) }
     }
 
-    private func write<Value>(_ operation: () async throws -> Value) async throws -> Value {
+    func write<Value>(_ operation: () async throws -> Value) async throws -> Value {
         do { return try await operation() }
         catch {
             switch APIError.from(error) {

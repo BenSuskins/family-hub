@@ -92,6 +92,8 @@ type Stats struct {
 	MealsThisWeek              int
 	TodayMeals                 []Meal
 	BinCollectionsTomorrow     []BinCollection
+	// NextBinCollections holds every bin due on the next collection day, which can be today.
+	NextBinCollections []BinCollection
 }
 type Sources struct {
 	Home       HomeSource
@@ -123,16 +125,7 @@ func (s *Service) Stats(ctx context.Context, includeDepartures bool) (Stats, err
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	tomorrow := midnight.AddDate(0, 0, 1)
 	first := now.Format(time.DateOnly)
-	result := Stats{
-		HouseholdDate:          first,
-		Timezone:               now.Location().String(),
-		ChoresToday:            []Chore{},
-		ChoresOverdue:          []Chore{},
-		TodayMeals:             []Meal{},
-		BinCollectionsTomorrow: []BinCollection{},
-		Events:                 []Event{},
-		TomorrowEvents:         []Event{},
-	}
+	result := emptyStats(now)
 	reads := s.startReads(ctx, now)
 	sections := sectionResults{stats: &result, attempted: 3}
 	// Independent reads start together. Only driving estimates depend on
@@ -179,6 +172,21 @@ func (s *Service) Stats(ctx context.Context, includeDepartures bool) (Stats, err
 	return result, errors.Join(sections.failures...)
 }
 
+// emptyStats uses empty lists, because clients expect a list even when a section fails.
+func emptyStats(now time.Time) Stats {
+	return Stats{
+		HouseholdDate:          now.Format(time.DateOnly),
+		Timezone:               now.Location().String(),
+		ChoresToday:            []Chore{},
+		ChoresOverdue:          []Chore{},
+		TodayMeals:             []Meal{},
+		BinCollectionsTomorrow: []BinCollection{},
+		NextBinCollections:     []BinCollection{},
+		Events:                 []Event{},
+		TomorrowEvents:         []Event{},
+	}
+}
+
 type dueChores struct{ today, overdue []Chore }
 
 type dailyReads struct {
@@ -202,7 +210,7 @@ func (d dailyReads) collect(sections *sectionResults, today, tomorrow string) {
 		"bins",
 		ErrBins,
 		d.bins,
-		func(collections []BinCollection) { stats.addBins(collections, tomorrow) },
+		func(collections []BinCollection) { stats.addBins(collections, today, tomorrow) },
 	)
 }
 
@@ -338,8 +346,17 @@ func (s *Stats) addMeals(week []Meal, today string) {
 	}
 }
 
-func (s *Stats) addBins(collections []BinCollection, tomorrow string) {
+func (s *Stats) addBins(collections []BinCollection, today, tomorrow string) {
+	next := ""
 	for _, collection := range collections {
+		if collection.Date >= today && (next == "" || collection.Date < next) {
+			next = collection.Date
+		}
+	}
+	for _, collection := range collections {
+		if next != "" && collection.Date == next {
+			s.NextBinCollections = append(s.NextBinCollections, collection)
+		}
 		if collection.Date == tomorrow {
 			s.BinCollectionsTomorrow = append(s.BinCollectionsTomorrow, collection)
 		}

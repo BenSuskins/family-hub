@@ -53,6 +53,11 @@ public struct SiriDateRules {
         return SiriDay(key: String(format: "%04d-%02d-%02d", year, month, day), spoken: formatter.string(from: date), queryDate: queryDate)
     }
 
+    public func day(after now: Date) throws -> SiriDay {
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) else { throw SiriActionError.invalid("Choose a valid calendar date.") }
+        return try day(nil, now: tomorrow)
+    }
+
     public func eligibleChores(_ chores: [Chore], userID: String, now: Date) -> [Chore] {
         guard let today = try? day(nil, now: now).key else { return [] }
         return chores.filter { chore in

@@ -28,6 +28,7 @@ final class CommuteViewModel {
         stop()
         self.userID = userID
         preferences = store.load(server: apiClient.serverIdentifier ?? "demo", userID: userID)
+        WidgetPublisher.publish(preferences)
         tick()
     }
 

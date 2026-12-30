@@ -49,11 +49,35 @@ enum WidgetPublisher {
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.goals)
     }
 
+    /// A list loaded or changed in the app. Redraws the widget only when it would look different.
+    static func publish(_ data: HubWidgetData, for source: HubWidgetSource) {
+        guard SharedContainer.isConfigured else { return }
+        let isSame = HubWidgetCache.load(source)?.looksLike(data) == true
+        HubWidgetCache.save(data, for: source)
+        if !isSame { WidgetCenter.shared.reloadTimelines(ofKind: source.kind) }
+    }
+
+    /// Something changed that the app cannot turn into a snapshot, so the widgets fetch it.
+    static func invalidate(_ sources: HubWidgetSource...) {
+        guard SharedContainer.isConfigured else { return }
+        for source in sources {
+            HubWidgetCache.invalidate(source)
+            WidgetCenter.shared.reloadTimelines(ofKind: source.kind)
+        }
+    }
+
+    /// Train settings live in the app, so the Trains widget needs a copy.
+    static func publish(_ preferences: CommutePreferences) {
+        guard SharedContainer.isConfigured, HubWidgetCache.save(preferences) else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: HubWidgetSource.trains.kind)
+    }
+
     /// Sign-out. The widget must not carry on showing the family's day to
     /// whoever picks the phone up next.
     static func clear() {
         TodayWidgetCache.clear()
         GoalsWidgetCache.clear()
+        HubWidgetCache.clear()
         reload()
     }
 

@@ -112,13 +112,22 @@ widget saves its entry ID before sending, so a repeated tap cannot count twice.
 and their rules in `internal/domain/bills/`. Amounts are whole pence. Bills are
 direct debits, so they have no paid state. The server stores pay and the split;
 `FamilyHubKit` works out the breakdown. Do not save pay on the device or show it
-on a wall display.
+on a wall display. The Bills widget saves bill amounts only.
 
 **Home upkeep** — Jobs, completions and reminders live in
 `internal/application/upkeep/` and their rules in `internal/domain/upkeep/`.
 The next due date counts from the day a job was done. Completions use a
 client-supplied ID so a retry cannot count twice. Upkeep has no paperwork and
 no link to Bills.
+
+**Small widgets** — Each `HubWidgetSource` is one small widget. `FamilyHubKit`
+builds its `HubWidgetData`; the extension only draws it. The app publishes a
+snapshot when a list loads, and the widget fetches when that is stale. A snapshot
+is not shown after `validUntil`. Set `hides` on anything a shared screen must not show.
+
+**Cooking pages** — `POST /api/recipes/{id}/cook-link` signs a code that opens
+`/cook/{code}` without signing in. The page carries schema.org `Recipe` data, which
+Safari on HomeView turns into steps. The iOS recipe screen offers it with Handoff.
 
 **Startup and shutdown** — `server/internal/server/` composes shared HTTP and
 worker dependencies. `server/main.go` configures push and starts them.
@@ -134,7 +143,8 @@ token for a Family Hub API token. All other authenticated routes require
 The API does not issue web sessions. An opt-in setting serves the API explorer.
 
 **Errors and media** — API errors use a JSON object with an `error` field.
-Image and database backup routes return binary data on success.
+Image and database backup routes return binary data on success. `/cook/{code}`
+returns HTML, including its errors.
 
 **SSRF guard** — Any handler that fetches an external URL for a user must use
 `safehttp.ValidateExternalURL` and `safehttp.NewClient` in

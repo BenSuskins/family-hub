@@ -61,6 +61,8 @@ public struct DashboardStats: Codable {
     public let mealsThisWeek: Int
     public let todayMeals: [MealPlan]
     public let binCollectionsTomorrow: [BinCollection]
+    /// Every bin due on the next collection day, which can be today. Older servers only send tomorrow's.
+    public let nextBinCollections: [BinCollection]
 
     public init(
         choresDueToday: Int,
@@ -70,14 +72,17 @@ public struct DashboardStats: Codable {
         mealsThisWeek: Int,
         todayMeals: [MealPlan],
         binCollectionsTomorrow: [BinCollection] = [],
+        nextBinCollections: [BinCollection]? = nil,
         events: [CalendarEvent] = [],
         tomorrowEvents: [CalendarEvent] = [],
         weather: HouseholdWeather? = nil,
         departures: HouseholdDepartures? = nil,
-        unavailable: [String] = []
+        unavailable: [String] = [],
+        householdDate: String? = nil,
+        timezone: String? = nil
     ) {
-        householdDate = nil
-        timezone = nil
+        self.householdDate = householdDate
+        self.timezone = timezone
         self.unavailable = unavailable
         self.events = events
         self.tomorrowEvents = tomorrowEvents
@@ -90,6 +95,7 @@ public struct DashboardStats: Codable {
         self.mealsThisWeek = mealsThisWeek
         self.todayMeals = todayMeals
         self.binCollectionsTomorrow = binCollectionsTomorrow
+        self.nextBinCollections = nextBinCollections ?? binCollectionsTomorrow
     }
 
     enum CodingKeys: String, CodingKey {
@@ -103,6 +109,7 @@ public struct DashboardStats: Codable {
         case mealsThisWeek = "meals_this_week"
         case todayMeals = "today_meals"
         case binCollectionsTomorrow = "bin_collections_tomorrow"
+        case nextBinCollections = "next_bin_collections"
     }
 
     public init(from decoder: Decoder) throws {
@@ -121,5 +128,6 @@ public struct DashboardStats: Codable {
         mealsThisWeek = try values.decode(Int.self, forKey: .mealsThisWeek)
         todayMeals = try values.decode([MealPlan].self, forKey: .todayMeals)
         binCollectionsTomorrow = try values.decodeIfPresent([BinCollection].self, forKey: .binCollectionsTomorrow) ?? []
+        nextBinCollections = try values.decodeIfPresent([BinCollection].self, forKey: .nextBinCollections) ?? binCollectionsTomorrow
     }
 }

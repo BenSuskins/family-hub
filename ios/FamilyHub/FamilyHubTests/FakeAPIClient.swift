@@ -181,6 +181,7 @@ final class FakeAPIClient: APIClientProtocol {
     func fetchRecipes(forceRefresh: Bool) async throws -> [Recipe] { try recipesResult.get() }
     func fetchRecipe(id: String) async throws -> Recipe { try recipeResult.get() }
     func fetchRecipeImage(id: String) async throws -> Data { try recipeImageResult.get() }
+    func createCookLink(recipeID: String) async throws -> CookLink { throw APIError.notFound }
     func createRecipe(_ request: RecipeRequest) async throws -> Recipe { try createRecipeResult.get() }
     func updateRecipe(id: String, _ request: RecipeRequest) async throws -> Recipe { try updateRecipeResult.get() }
     func deleteRecipe(id: String) async throws { try deleteRecipeResult.get() }

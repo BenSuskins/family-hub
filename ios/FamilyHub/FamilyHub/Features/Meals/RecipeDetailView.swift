@@ -14,6 +14,8 @@ struct RecipeDetailView: View {
     @State private var isLoading = true
     @State private var loadError: APIError?
     @State private var imageData: Data?
+    /// A web copy of the recipe, for a nearby screen that cannot run the app.
+    @State private var cookURL: URL?
 
     @State private var showEditForm = false
     @State private var showDeleteConfirm = false
@@ -102,9 +104,17 @@ struct RecipeDetailView: View {
             Text("This recipe will be permanently deleted.")
         }
         .errorAlert($viewModel.actionError)
+        // Not listed in Info.plist, so the other device opens it in a browser.
+        .userActivity("uk.co.suskins.familyhub.cook", isActive: cookURL != nil) { activity in
+            activity.title = displayRecipe.title
+            activity.webpageURL = cookURL
+            activity.isEligibleForHandoff = true
+        }
         .task {
             viewModel.beginRecipeVisit()
             await loadRecipe()
+            // Servers before 1.5 have no cooking page. The recipe still works without it.
+            cookURL = try? await apiClient.createCookLink(recipeID: recipe.id).url(server: configStore.baseURL)
         }
         .task(id: displayRecipe.hasImage) {
             guard displayRecipe.hasImage else { return }

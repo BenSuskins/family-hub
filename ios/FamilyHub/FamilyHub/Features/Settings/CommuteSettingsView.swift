@@ -202,6 +202,7 @@ struct CommuteSettingsView: View {
                 try await apiClient.updatePairedDisplayCommute(id: displayID, preferences: preferences)
             } else {
                 guard store.save(preferences, server: apiClient.serverIdentifier ?? "demo", userID: ownerID) else { return }
+                WidgetPublisher.publish(preferences)
             }
             savedPreferences = preferences
             saveMessage = "Settings saved to this display."

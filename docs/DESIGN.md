@@ -264,7 +264,16 @@ meal plan it opens.
 - Draw the goal’s flower in the Goals widget. Tinted Home Screens flatten color, so
   progress must also read from text or a bar.
 - Use absolute event dates for ordering and skip all-day events when selecting
-  “Up next.” Apply WidgetKit privacy redaction to event and meal titles.
+  “Up next.”
+- Small widgets also appear on Apple HomeView, which a whole room can see. Apply
+  WidgetKit privacy redaction to event and trip names, goals, and all money. Leave
+  meals, chores, bins, shopping, stock and upkeep jobs visible.
+- Give each small widget one subject, an icon and title, and three rows at most.
+  Count the rest. The text must make sense without a background and in one color.
+- Never put pay in a widget or its saved snapshot.
+- Offer a tick only for chores and shopping. An accidental tap on an upkeep job
+  would move it on by months, so complete those in the app or with Siri.
+- Siri answers can be overheard. Say event times, not names.
 
 ## Wall display calendar
 

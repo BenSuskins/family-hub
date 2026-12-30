@@ -1,4 +1,5 @@
 import Foundation
+import FamilyHubKit
 
 /// Where a widget row sends you when it's tapped.
 ///
@@ -10,5 +11,6 @@ enum WidgetLink {
     static let calendar = URL(string: "familyhub://calendar")!
     static let meals = URL(string: "familyhub://meals")!
     static let goals = URL(string: "familyhub://goals")!
+    static func hub(_ source: HubWidgetSource) -> URL { URL(string: "familyhub://\(source.destination)") ?? today }
     static func goal(_ id: String) -> URL { goals.appending(path: id) }
 }

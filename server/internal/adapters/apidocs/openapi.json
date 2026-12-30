@@ -14280,6 +14280,12 @@
             "items": {
               "$ref": "#/components/schemas/BinCollection"
             }
+          },
+          "next_bin_collections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BinCollection"
+            }
           }
         },
         "required": [
@@ -14293,7 +14299,8 @@
           "chores_overdue_list",
           "meals_this_week",
           "today_meals",
-          "bin_collections_tomorrow"
+          "bin_collections_tomorrow",
+          "next_bin_collections"
         ]
       },
       "Departure": {

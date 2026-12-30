@@ -47,6 +47,7 @@ final class UpkeepViewModel {
     func load() async {
         let isLoaded = await loader.load { try await apiClient.fetchUpkeep() }
         if isLoaded, let undo, !book.history.contains(where: { $0.id == undo.entryID }) { self.undo = nil }
+        if isLoaded { WidgetPublisher.publish(.upkeep(book), for: .upkeep) }
     }
 
     func save(_ request: UpkeepJobRequest, id: String?) async -> Bool {

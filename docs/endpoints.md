@@ -445,6 +445,8 @@ curl -s $BASE_URL/api/dashboard -H "Authorization: Bearer $API_TOKEN" | jq
 The response also includes `bin_collections_tomorrow`. It contains the uploaded
 bin schedule entries for the household's next calendar day, or an empty array.
 The iOS Home screen shows this list only when at least one bin is due tomorrow.
+`next_bin_collections` lists every bin due on the next collection day, which can
+be today. The Bins widget and Siri use it.
 
 ### `GET /api/bin-collections`
 

@@ -135,21 +135,16 @@ struct TodayView: View {
 
     private var tonight: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header(title: "Dinner · Today")
+            SmallWidgetHeader(title: "Tonight", symbol: "fork.knife", savedAt: savedAt)
             if let problem = entry.problem {
                 ProblemMessage(text: problem)
             } else if let dinner = entry.data.dinner {
                 Link(destination: WidgetLink.meals) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "fork.knife")
-                            .font(.title2.weight(.medium))
-                            .foregroundStyle(AppTheme.accent)
-                            .frame(width: AppMetrics.iconTile, height: AppMetrics.iconTile)
-                            .background(AppTheme.sage, in: Circle())
                         Text(dinner.name)
-                            .font(.title3.weight(.semibold))
-                            .lineLimit(3)
-                            .privacySensitive()
+                            .font(.title2.weight(.semibold))
+                            .lineLimit(4)
+                            .minimumScaleFactor(0.8)
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -191,12 +186,11 @@ struct TodayView: View {
                             Text(meal.name)
                                 .font(meal.slot == .dinner ? .subheadline.weight(.semibold) : .subheadline)
                                 .lineLimit(1)
-                                .privacySensitive()
                             Spacer(minLength: 0)
                         }
                         .frame(minHeight: 36)
                         .padding(.horizontal, meal.slot == .dinner ? 8 : 0)
-                        .background(meal.slot == .dinner ? AppTheme.sage : .clear, in: RoundedRectangle(cornerRadius: AppRadius.control))
+                        .widgetPanel(meal.slot == .dinner ? AppTheme.sage : .clear)
                     }
                 }
                 if largeText && entry.data.meals.count > meals.count {
@@ -238,30 +232,45 @@ struct TodayView: View {
 
     private var smallChores: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header(title: "Chores")
+            SmallWidgetHeader(title: "Chores", symbol: "checklist", savedAt: savedAt)
             if let problem = entry.problem {
                 ProblemMessage(text: problem)
-            } else {
-                Text("\(entry.data.choreCount)")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .foregroundStyle(AppTheme.accent)
-                Text(entry.data.overdueCount > 0 ? "to do · \(entry.data.overdueCount) overdue" : "chores to do")
-                    .font(.caption)
+            } else if entry.chores.isEmpty {
+                Text("No chores to do")
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(AppTheme.secondary)
-                if entry.failedChoreID != nil {
-                    Text("Could not complete · still open")
-                        .font(.caption2)
-                        .foregroundStyle(AppTheme.clay)
+            } else {
+                FittedRows(rows: entry.chores, hiddenCount: { max(0, entry.data.choreCount - $0) }, row: smallChore)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func smallChore(_ item: TodayWidgetData.Item) -> some View {
+        let isSaving = item.choreID == entry.pendingChoreID
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                if isSaving || item.choreID == entry.failedChoreID {
+                    SmallSaveStatus(isSaving: isSaving)
+                } else {
+                    Text([item.initials ?? "Anyone", item.timeLabel].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(item.isOverdue ? AppTheme.clay : AppTheme.secondary)
+                        .lineLimit(1)
+                        .accessibilityLabel(item.subtitle ?? "Anyone")
                 }
-                if entry.pendingChoreID != nil {
-                    Text("Saving chore…")
-                        .font(.caption2)
-                        .foregroundStyle(AppTheme.secondary)
-                }
-                Spacer(minLength: 0)
+            }
+            Spacer(minLength: 0)
+            if let choreID = item.choreID {
+                SmallTickButton(intent: CompleteChoreIntent(choreID: choreID), label: "Complete \(item.title)", isSaving: isSaving)
             }
         }
     }
+
+    /// When the snapshot was taken, if the server could not be reached since.
+    private var savedAt: Date? { entry.status == .cached ? entry.data.capturedAt : nil }
 
     private var mediumChores: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -296,7 +305,7 @@ struct TodayView: View {
             if let problem = entry.problem {
                 Text(problem)
             } else if let dinner = entry.data.dinner {
-                Text("Dinner: \(dinner.name)").privacySensitive()
+                Text("Dinner: \(dinner.name)")
             } else {
                 Text("No dinner planned")
             }
@@ -342,7 +351,7 @@ struct TodayView: View {
     private func header(title: String) -> some View {
         HStack(spacing: 4) {
             Text(title).font(.footnote.weight(.semibold))
-            if presentation == .today || presentation == .tonight {
+            if presentation == .today {
                 Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
                     .font(.caption)
                     .foregroundStyle(AppTheme.secondary)
@@ -429,12 +438,13 @@ private struct EventHighlight: View {
                                 .font(.caption)
                                 .foregroundStyle(AppTheme.secondary)
                                 .lineLimit(1)
+                                .privacySensitive()
                         }
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .padding(8)
-                    .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: AppRadius.control))
+                    .widgetPanel(AppTheme.sage)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
@@ -447,7 +457,7 @@ private struct EventHighlight: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(8)
-                .background(AppTheme.sage, in: RoundedRectangle(cornerRadius: AppRadius.control))
+                .widgetPanel(AppTheme.sage)
             }
         }
     }
@@ -467,7 +477,6 @@ private struct MealHighlight: View {
                     Text(meal.name)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(3)
-                        .privacySensitive()
                 } else {
                     Text("No dinner planned")
                         .font(.subheadline)
@@ -477,7 +486,7 @@ private struct MealHighlight: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(8)
-            .background(AppTheme.departure, in: RoundedRectangle(cornerRadius: AppRadius.control))
+            .widgetPanel(AppTheme.departure)
         }
     }
 }

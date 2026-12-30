@@ -198,6 +198,7 @@ func newEndpoints(
 	sender := dependencies.MessageSender
 	pairingStore := sqlite.NewDisplayPairingRepository(database)
 	displaySettings := displayapp.NewSettings(pairingStore)
+	images := httpapi.NewImageHandler(stores.recipes)
 	return endpoints{
 		api: newAPIHandler(cfg, stores, app, dependencies),
 		household: httpapi.NewHouseholdHandler(
@@ -220,12 +221,13 @@ func newEndpoints(
 			sender != nil,
 			now,
 		),
-		backups:  httpapi.NewBackupHandler(sqlite.NewBackupStore(database, cfg.DatabasePath)),
-		goals:    httpapi.NewGoalHandler(app.goals, app.pushEnabled),
-		bills:    httpapi.NewBillHandler(billapp.New(sqlite.NewBillRepository(database), uuid.NewString)),
-		upkeep:   httpapi.NewUpkeepHandler(app.upkeep, app.pushEnabled),
-		profiles: httpapi.NewProfileHandler(stores.users),
-		images:   httpapi.NewImageHandler(stores.recipes),
+		backups:   httpapi.NewBackupHandler(sqlite.NewBackupStore(database, cfg.DatabasePath)),
+		goals:     httpapi.NewGoalHandler(app.goals, app.pushEnabled),
+		bills:     httpapi.NewBillHandler(billapp.New(sqlite.NewBillRepository(database), uuid.NewString)),
+		upkeep:    httpapi.NewUpkeepHandler(app.upkeep, app.pushEnabled),
+		profiles:  httpapi.NewProfileHandler(stores.users),
+		images:    images,
+		cookPages: newCookPageHandler(stores, app, images, now),
 		calendars: httpapi.NewCalendarSubscriptionsHandler(
 			calendarapp.NewSubscriptions(stores.calendars, app.calendar, uuid.NewString),
 		),
@@ -244,6 +246,19 @@ func newEndpoints(
 		)),
 		commute: httpapi.NewCommuteHandler(app.commute),
 	}
+}
+
+func newCookPageHandler(
+	stores repositories,
+	app application,
+	images *httpapi.ImageHandler,
+	now func() time.Time,
+) *httpapi.CookPageHandler {
+	return httpapi.NewCookPageHandler(
+		recipeapp.NewCatalogue(stores.recipes, stores.recipes, app.meals),
+		images,
+		recipeapp.NewCookLinks(credentials.NewSigner(), now),
+	)
 }
 
 func newAPIHandler(

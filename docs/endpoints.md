@@ -640,6 +640,41 @@ curl -s -o /dev/null -w "%{http_code}\n" $BASE_URL/api/recipes/<recipeID>/image 
   -H "Authorization: Bearer $API_TOKEN" -H 'If-None-Match: "full-<hash>"'
 ```
 
+### `POST /api/recipes/{id}/cook-link`
+- **Usecase:** Create a link that opens one recipe as a web page, so an iPhone
+  can hand it to a screen that cannot run the app, such as Apple HomeView.
+- **Callers:** iOS app recipe screen.
+- **Security:** API token.
+- **Response:** `201` with a `path` to add to the server address, and `expiresAt`.
+  Links last 12 hours and stop working when the server restarts.
+
+```bash
+curl -s -X POST $BASE_URL/api/recipes/<recipeID>/cook-link -H "Authorization: Bearer $API_TOKEN" | jq
+```
+
+### `GET /cook/{code}`
+- **Usecase:** Show a recipe as a web page. The page carries schema.org `Recipe`
+  data, which [Safari on HomeView](https://webkit.org/blog/18608/safari-on-apple-homeview/)
+  turns into step-by-step instructions.
+- **Callers:** Browsers, through a cook link.
+- **Security:** None beyond the signed code. Anyone who has the link and can reach
+  the server can read that recipe until the link expires.
+- **Errors:** An HTML page with status `404` when the link is wrong or expired.
+
+```bash
+curl -s $BASE_URL/cook/<code>
+```
+
+### `GET /cook/{code}/image`
+- **Usecase:** Serve the photo for a cooking page. It takes the same `size` value
+  and sends the same cache headers as the recipe image route.
+- **Callers:** The cooking page and Safari's recipe view.
+- **Security:** The signed code, as above.
+
+```bash
+curl -s $BASE_URL/cook/<code>/image -o recipe.jpg
+```
+
 ### `GET /api/calendar?view=year|month|week|day&date=YYYY-MM-DD|month=YYYY-MM|year=YYYY`
 - **Usecase:** Unified view: chores + iCal events + meals for the range.
   Periods use UTC dates, with an inclusive start and an exclusive end.

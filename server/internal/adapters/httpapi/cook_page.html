@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{with .Recipe}}{{.Name}}{{else}}Recipe link expired{{end}}</title>
+{{with .Recipe}}<script type="application/ld+json">{{.}}</script>{{end}}
+<style>
+:root { --paper: #f7f1e7; --surface: #fffcf6; --ink: #343c31; --secondary: #646357; --accent: #3c654c; --on-accent: #ffffff; --border: #e6dfd2; }
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #201f1a; --surface: #2d3028; --ink: #f7f0e2; --secondary: #c3beaf; --accent: #bad0ab; --on-accent: #201f1a; --border: #494a3e; }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 720px; padding: 16px; background: var(--paper); color: var(--ink); font: 20px/1.4 ui-rounded, system-ui, sans-serif; overflow-wrap: anywhere; }
+header { display: flex; gap: 16px; align-items: center; }
+header img { width: 96px; height: 96px; flex: none; object-fit: cover; border-radius: 12px; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+h2 { margin: 0 0 8px; font-size: 22px; }
+h3 { margin: 16px 0 4px; font-size: 18px; color: var(--secondary); }
+header p, footer { margin: 4px 0 0; font-size: 16px; color: var(--secondary); }
+section { margin-top: 16px; padding: 16px; border-radius: 24px; background: var(--surface); }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+li { padding: 8px 0; }
+li + li { border-top: 1px solid var(--border); }
+ol { counter-reset: step; }
+ol li { display: flex; gap: 12px; padding: 12px 0; counter-increment: step; }
+ol li::before { content: counter(step); flex: none; width: 32px; height: 32px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 700; line-height: 32px; text-align: center; }
+footer { margin: 16px 0 0; }
+a { color: var(--accent); }
+</style>
+</head>
+<body>
+{{if .Recipe}}
+<header>
+{{if .ImageURL}}<img src="{{.ImageURL}}" alt="">{{end}}
+<div>
+<h1>{{.Recipe.Name}}</h1>
+{{if .Facts}}<p>{{range $index, $fact := .Facts}}{{if $index}} · {{end}}{{$fact}}{{end}}</p>{{end}}
+</div>
+</header>
+{{if .Recipe.Ingredients}}
+<section>
+<h2>Ingredients</h2>
+{{range .Ingredients}}{{if .Items}}{{if .Name}}<h3>{{.Name}}</h3>{{end}}
+<ul>{{range .Items}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
+</section>
+{{end}}
+{{if .Recipe.Instructions}}
+<section>
+<h2>Method</h2>
+<ol>{{range .Recipe.Instructions}}<li><span>{{.Text}}</span></li>{{end}}</ol>
+</section>
+{{end}}
+{{if .SourceURL}}<footer>From <a href="{{.SourceURL}}">{{.SourceName}}</a></footer>{{end}}
+{{else}}
+<h1>This recipe link has expired</h1>
+<p>Open the recipe in Family Hub on your iPhone, then hand it over again.</p>
+{{end}}
+</body>
+</html>

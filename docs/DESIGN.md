@@ -256,23 +256,34 @@ meal plan it opens.
 
 ### Widgets
 
-- Lead with the next timed event and dinner. Keep chore counts secondary unless
-  the user chooses a Chores widget.
-- Keep widget actions direct. Report pending and failed saves.
-- Show unfinished goals in the Goals widget and log one step per tap. Hide the
-  button when the week, month or year ends, so progress cannot count late.
-- Draw the goal’s flower in the Goals widget. Tinted Home Screens flatten color, so
-  progress must also read from text or a bar.
-- Use absolute event dates for ordering and skip all-day events when selecting
-  “Up next.”
+- Give each widget one subject and one large fact: a time, a date, an amount or a
+  count. Everything else supports it. Lists show a count above up to three rows.
+- Set the fact in the rounded system font. Use it nowhere else.
+- Do not put panels inside a widget. The widget is already a card. The background
+  carries the mood instead: the event’s calendar color, sage for bins and goals,
+  the departure color for travel, and clay when it is time to leave.
+- Show real things: the recipe photo, the household’s bins, the goal’s flower.
+- Never let content overflow. When room is short, drop details first, then rows,
+  and keep the fact whole. `FamilyHubWidgetsTests` draws every widget at the
+  smallest, middle and largest iPhone sizes and fails when anything spills out.
+- Tinted and clear Home Screens flatten color, so shape, words and opacity must
+  carry the meaning. Hide photos there.
+- Ask to come forward in a Smart Stack only when it matters, with the shared scores
+  in `WidgetWindow`. Lists such as Shopping never ask.
+- Do not show yesterday’s plan. A snapshot ends at the household’s midnight.
+- Say when a saved snapshot was taken if the server is out of reach. An unknown day
+  must not look like a clear one.
+- Put the tick at the start of a chore or shopping row. Keep actions direct, and
+  report pending and failed saves.
+- Show unfinished goals and log one step per tap. Hide the button when a goal needs
+  a choice, and when the week, month or year ends, so progress cannot count late.
 - Small widgets also appear on Apple HomeView, which a whole room can see. Apply
   WidgetKit privacy redaction to event and trip names, goals, and all money. Leave
-  meals, chores, bins, shopping, stock and upkeep jobs visible.
-- Give each small widget one subject, an icon and title, and three rows at most.
-  Count the rest. The text must make sense without a background and in one color.
+  meals, chores, bins, shopping, stock and upkeep visible.
 - Never put pay in a widget or its saved snapshot.
 - Offer a tick only for chores and shopping. An accidental tap on an upkeep job
   would move it on by months, so complete those in the app or with Siri.
+- Use absolute event dates for ordering, and skip all-day events in “Up next.”
 - Siri answers can be overheard. Say event times, not names.
 
 ## Wall display calendar

@@ -1,99 +1,83 @@
-import Foundation
 import SwiftUI
 import WidgetKit
 import FamilyHubKit
 
 /// The family's day on the Home Screen: the agenda, what still needs doing and what's for dinner.
 struct TodayWidget: Widget {
-    // Shared with the app, which reloads this widget by name.
-    static let kind = WidgetKind.today
-
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind, provider: TodayProvider()) { entry in
-            TodayView(entry: entry, presentation: .today)
-                // Preserve the existing URL when the app's navigation changes.
-                .widgetURL(URL(string: "familyhub://today"))
-                .containerBackground(for: .widget) { AppTheme.background }
-        }
-        .configurationDisplayName("Today")
-        .description("Your family's day: calendar events, chores due, and tonight's meal.")
-        .supportedFamilies([
-            .systemSmall,
-            .systemMedium,
-            .systemLarge,
-            .accessoryCircular,
-            .accessoryRectangular,
-            .accessoryInline,
-        ])
+        dayConfiguration(WidgetKind.today, url: WidgetLink.today, face: TodayWidgetView.init) { _ in AppTheme.surface }
+            .familyHubWidget("Today", "Your family's day: events, chores due and tonight's dinner.",
+                             [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
-}
-
-private func focusedFamilyConfiguration(
-    kind: String,
-    name: String,
-    description: String,
-    presentation: WidgetPresentation,
-    families: [WidgetFamily],
-    destination: URL
-) -> some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: TodayProvider()) { entry in
-        TodayView(entry: entry, presentation: presentation)
-            .widgetURL(destination)
-            .containerBackground(for: .widget) { AppTheme.background }
-    }
-    .configurationDisplayName(name)
-    .description(description)
-    .supportedFamilies(families)
 }
 
 struct TonightWidget: Widget {
     var body: some WidgetConfiguration {
-        focusedFamilyConfiguration(
-            kind: WidgetKind.tonight,
-            name: "Tonight",
-            description: "See what is for dinner.",
-            presentation: .tonight,
-            families: [.systemSmall, .accessoryInline],
-            destination: WidgetLink.meals
-        )
+        dayConfiguration(WidgetKind.tonight, url: WidgetLink.meals, face: TonightWidgetView.init) { TonightBackground(entry: $0) }
+            .familyHubWidget("Tonight", "See what is for dinner.", [.systemSmall, .accessoryInline])
     }
 }
 
 struct MealPlanWidget: Widget {
     var body: some WidgetConfiguration {
-        focusedFamilyConfiguration(
-            kind: WidgetKind.mealPlan,
-            name: "Meal plan",
-            description: "See today's breakfast, lunch, and dinner.",
-            presentation: .mealPlan,
-            families: [.systemMedium],
-            destination: WidgetLink.meals
-        )
+        dayConfiguration(WidgetKind.mealPlan, url: WidgetLink.meals, face: MealPlanFace.init) { MealPlanBackground(photo: $0.photo) }
+            .familyHubWidget("Meal plan", "See today's breakfast, lunch and dinner.", [.systemMedium])
     }
 }
 
 struct UpNextWidget: Widget {
     var body: some WidgetConfiguration {
-        focusedFamilyConfiguration(
-            kind: WidgetKind.upNext,
-            name: "Up next",
-            description: "See the next event and where it is.",
-            presentation: .upNext,
-            families: [.systemSmall, .accessoryRectangular],
-            destination: WidgetLink.calendar
-        )
+        dayConfiguration(WidgetKind.upNext, url: WidgetLink.calendar, face: UpNextFace.init) { UpNextBackground(entry: $0) }
+            .familyHubWidget("Up next", "See the next event and where it is.", [.systemSmall, .accessoryRectangular])
     }
 }
 
 struct ChoresWidget: Widget {
     var body: some WidgetConfiguration {
-        focusedFamilyConfiguration(
-            kind: WidgetKind.chores,
-            name: "Chores",
-            description: "See outstanding chores and complete them from the widget.",
-            presentation: .chores,
-            families: [.systemSmall, .systemMedium, .accessoryCircular],
-            destination: WidgetLink.today
-        )
+        dayConfiguration(WidgetKind.chores, url: WidgetLink.today, face: ChoresFace.init) { _ in AppTheme.surface }
+            .familyHubWidget("Chores", "See chores and tick them off.", [.systemSmall, .systemMedium, .accessoryCircular])
+    }
+}
+
+private func dayConfiguration<Face: View, Background: View>(_ kind: String, url: URL, face: @escaping (TodayEntry) -> Face,
+                                                            @ViewBuilder background: @escaping (TodayEntry) -> Background) -> some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: TodayProvider(kind: kind)) { entry in
+        WidgetSurfaceReader {
+            face(entry)
+                .widgetURL(url)
+                .containerBackground(for: .widget) { background(entry) }
+        }
+    }
+}
+
+/// Today also comes to the Lock Screen, where each shape shows one part of the day.
+struct TodayWidgetView: View {
+    @Environment(\.widgetSurface) private var surface
+    let entry: TodayEntry
+
+    var body: some View {
+        switch surface.family {
+        case .accessoryInline: LockScreenDinner(entry: entry)
+        case .accessoryCircular: LockScreenChores(entry: entry)
+        case .accessoryRectangular: LockScreenEvent(entry: entry)
+        default: TodayFace(entry: entry)
+        }
+    }
+}
+
+struct TonightWidgetView: View {
+    @Environment(\.widgetSurface) private var surface
+    let entry: TodayEntry
+
+    var body: some View {
+        if surface.family == .accessoryInline { LockScreenDinner(entry: entry) } else { TonightFace(entry: entry) }
+    }
+}
+
+struct TonightBackground: View {
+    let entry: TodayEntry
+
+    var body: some View {
+        if entry.hasData, entry.data.dinner != nil { DinnerBackground(photo: entry.photo) } else { AppTheme.departure }
     }
 }

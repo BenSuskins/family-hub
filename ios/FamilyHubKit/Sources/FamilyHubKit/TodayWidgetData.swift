@@ -42,6 +42,10 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
         /// Set on chores only: the id ``CompleteChoreIntent`` ticks off. Its
         /// presence is what gives a row a tick button.
         public let choreID: String?
+        /// The first name of a chore's assignee.
+        public let assignee: String?
+        /// "Tuesday" or "12 Sep", for a chore that should be done already.
+        public let overdueSince: String?
         /// Up to two initials for a chore's assignee. Widgets deliberately
         /// don't fetch avatar images: that would mean a network round-trip and
         /// an image cache inside a process with milliseconds to render.
@@ -61,6 +65,8 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             timeLabel: String? = nil,
             isOverdue: Bool = false,
             choreID: String? = nil,
+            assignee: String? = nil,
+            overdueSince: String? = nil,
             initials: String? = nil,
             colorHex: String? = nil,
             eventStart: Date? = nil,
@@ -74,6 +80,8 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             self.timeLabel = timeLabel
             self.isOverdue = isOverdue
             self.choreID = choreID
+            self.assignee = assignee
+            self.overdueSince = overdueSince
             self.initials = initials
             self.colorHex = colorHex
             self.eventStart = eventStart
@@ -82,7 +90,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
         }
 
         @MainActor
-        public static func chore(_ chore: Chore, user: User?, isOverdue: Bool) -> Item {
+        public static func chore(_ chore: Chore, user: User?, isOverdue: Bool, now: Date = Date()) -> Item {
             Item(
                 id: "chore-\(chore.id)",
                 kind: .chore,
@@ -93,6 +101,8 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
                 timeLabel: isOverdue ? "Overdue" : TodayWidgetData.clockLabel(clock: chore.dueTime),
                 isOverdue: isOverdue,
                 choreID: chore.id,
+                assignee: user?.name.split(separator: " ").first.map(String.init),
+                overdueSince: isOverdue ? APIDate.parse(chore.dueDate).flatMap { overdueSince($0, now: now) } : nil,
                 initials: user.map(\.initials)
             )
         }
@@ -122,6 +132,13 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             if let name = user?.name { parts.append(name) }
             if isOverdue, let due = chore.formattedDueDate { parts.append(due) }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        }
+
+        private static func overdueSince(_ due: Date, now: Date) -> String? {
+            let calendar = Calendar.current
+            guard let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: due), to: calendar.startOfDay(for: now)).day, days > 0 else { return nil }
+            if days == 1 { return "yesterday" }
+            return days < 7 ? due.formatted(.dateTime.weekday(.wide)) : due.formatted(.dateTime.day().month(.abbreviated))
         }
 
         private static func nonEmpty(_ value: String) -> String? {
@@ -161,12 +178,15 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
 
         public let slot: Slot
         public let name: String
+        /// Set when the meal was planned from a recipe, which may have a photo.
+        public let recipeID: String?
 
         public var id: String { slot.rawValue }
 
-        public init(slot: Slot, name: String) {
+        public init(slot: Slot, name: String, recipeID: String? = nil) {
             self.slot = slot
             self.name = name
+            self.recipeID = recipeID
         }
     }
 
@@ -191,6 +211,12 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
     public let meals: [Meal]
     /// When this was built, so the widget can say how stale it is.
     public let capturedAt: Date
+    /// The household's midnight. After this the plan is yesterday's, so it must not be shown.
+    /// Missing from snapshots saved by older versions of the app.
+    public let validUntil: Date?
+
+    /// Whether this is still today's plan.
+    public func isCurrent(at date: Date) -> Bool { validUntil.map { date < $0 } ?? true }
 
     public var choreCount: Int { overdueCount + dueTodayCount }
     public var chores: [Item] { choreItems ?? items.filter { $0.kind == .chore } }
@@ -228,7 +254,8 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
         dueTodayCount: Int,
         eventCount: Int,
         meals: [Meal],
-        capturedAt: Date
+        capturedAt: Date,
+        validUntil: Date? = nil
     ) {
         self.items = items
         self.choreItems = choreItems
@@ -239,6 +266,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
         self.eventCount = eventCount
         self.meals = meals
         self.capturedAt = capturedAt
+        self.validUntil = validUntil
     }
 
     /// An empty day, never refreshed — the placeholder a widget shows before it
@@ -283,7 +311,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
         // that order through the merge.
         for (index, chore) in stats.choresOverdueList.sorted(by: earliestFirst).enumerated() {
             placed.append(Placed(
-                item: .chore(chore, user: assignee(of: chore, in: users), isOverdue: true),
+                item: .chore(chore, user: assignee(of: chore, in: users), isOverdue: true, now: capturedAt),
                 band: Band.overdue,
                 minute: index,
                 tiebreak: chore.id
@@ -325,7 +353,8 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             dueTodayCount: stats.choresDueTodayList.count,
             eventCount: events.count,
             meals: plannedMeals(from: stats.todayMeals),
-            capturedAt: capturedAt
+            capturedAt: capturedAt,
+            validUntil: HouseholdDay(stats: stats, now: capturedAt).end
         )
     }
 
@@ -346,7 +375,8 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             dueTodayCount: removed.isOverdue ? dueTodayCount : max(0, dueTodayCount - 1),
             eventCount: eventCount,
             meals: meals,
-            capturedAt: capturedAt
+            capturedAt: capturedAt,
+            validUntil: validUntil
         )
     }
 
@@ -367,7 +397,8 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             dueTodayCount: dueTodayCount,
             eventCount: eventCount,
             meals: meals,
-            capturedAt: .distantPast
+            capturedAt: .distantPast,
+            validUntil: validUntil
         )
     }
 
@@ -429,7 +460,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             guard let slot = Meal.Slot(rawValue: plan.mealType.lowercased()) else { return nil }
             let name = plan.name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return nil }
-            return Meal(slot: slot, name: name)
+            return Meal(slot: slot, name: name, recipeID: plan.recipeID)
         }
         .sorted { $0.slot.order < $1.slot.order }
     }

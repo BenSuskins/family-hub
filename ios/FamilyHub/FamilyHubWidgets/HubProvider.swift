@@ -12,34 +12,22 @@ struct HubEntry: TimelineEntry {
 
     var rows: [HubWidgetData.Row] { data?.rows(at: date) ?? [] }
 
+    var relevance: TimelineEntryRelevance? { TimelineEntryRelevance(data?.windows(for: source) ?? [], at: date) }
+
+    /// Bills still have a total when none of them has a date.
+    private var isEmpty: Bool { rows.isEmpty && (source != .bills || data?.headline == nil) }
+
     /// Shown in place of the rows.
     var message: String? {
         switch status {
         case .signedOut: "Open Family Hub to sign in"
         case .unavailable: "Can't reach the hub"
-        case .ok, .cached: rows.isEmpty ? data?.emptyText ?? "Waiting for an update" : nil
+        case .ok, .cached: isEmpty ? data?.emptyText ?? "Waiting for an update" : nil
         }
     }
 
     func at(_ date: Date, expired: Bool = false) -> HubEntry {
         HubEntry(date: date, source: source, data: expired ? nil : data, status: status, ticks: ticks)
-    }
-
-    static func preview(_ source: HubWidgetSource) -> HubEntry {
-        let now = Date()
-        let samples: [(String, String?)] = switch source {
-        case .bins: [("Food caddy", "Tomorrow"), ("Garden", "Tomorrow")]
-        case .upkeep: [("Boiler service", "Due in 5 days"), ("Car MOT", "Due in 12 days")]
-        case .leaveBy: [("Leave 17:25", "Swimming")]
-        case .trains: [("17:42", "On time · Platform 2"), ("17:58", "On time")]
-        case .tomorrow: [("Swimming", "10:00"), ("Butter chicken", "Dinner")]
-        case .lowStock: [("Dishwasher tablets", "3 left"), ("Olive oil", "10% left")]
-        case .shopping: [("Milk", nil), ("Bananas", nil), ("Coffee", nil)]
-        case .bills: [("Council tax", "£180 · 1 Feb"), ("Broadband", "£32 · 4 Feb")]
-        }
-        let rows = samples.map { HubWidgetData.Row(id: $0.0, title: $0.0, detail: $0.1, version: source == .shopping ? 0 : nil) }
-        let headline: String? = source == .bills ? "£640 a month" : nil
-        return HubEntry(date: now, source: source, data: HubWidgetData(headline: headline, rows: rows, emptyText: "", capturedAt: now, validUntil: .distantFuture), status: .ok)
     }
 }
 
@@ -63,7 +51,7 @@ struct HubProvider: TimelineProvider {
             var entries = [entry]
             var refresh = entry.date.addingTimeInterval(refreshInterval(entry))
             if let data = entry.data {
-                entries += data.changes(after: entry.date).map { entry.at($0) }
+                entries += data.redraws(for: source, after: entry.date).map { entry.at($0) }
                 // Covers a late refresh, so yesterday's plan never passes for today's.
                 entries.append(entry.at(data.validUntil, expired: true))
                 refresh = min(refresh, data.validUntil)

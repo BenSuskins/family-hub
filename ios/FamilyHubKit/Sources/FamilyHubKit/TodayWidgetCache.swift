@@ -110,6 +110,6 @@ public enum TodayWidgetCache {
 
     public nonisolated static func isFresh(_ snapshot: TodayWidgetData, now: Date = Date()) -> Bool {
         let age = now.timeIntervalSince(snapshot.capturedAt)
-        return age >= 0 && age < freshFor
+        return age >= 0 && age < freshFor && snapshot.isCurrent(at: now)
     }
 }

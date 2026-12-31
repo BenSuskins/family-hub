@@ -78,6 +78,7 @@ enum WidgetPublisher {
         TodayWidgetCache.clear()
         GoalsWidgetCache.clear()
         HubWidgetCache.clear()
+        RecipePhotoCache.clear()
         reload()
     }
 

@@ -109,18 +109,19 @@ struct WidgetListHeading: View {
         ViewThatFits(in: .horizontal) {
             line(showsBadge: true)
             line(showsBadge: false)
+            line(showsBadge: false, shrinksCount: true)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(count)")
     }
 
     /// The count matters more than the icon, so it keeps its room.
-    private func line(showsBadge: Bool) -> some View {
+    private func line(showsBadge: Bool, shrinksCount: Bool = false) -> some View {
         HStack(spacing: 4) {
             if showsBadge { WidgetBadge(symbol: symbol, tint: tint) }
             Spacer(minLength: 0)
             if let savedAt { SavedAt(date: savedAt) }
-            Text(count, format: .number).font(WidgetText.count).lineLimit(1).fixedSize()
+            Text(count, format: .number).font(WidgetText.count).lineLimit(1).minimumScaleFactor(0.5).fixedSize(horizontal: !shrinksCount, vertical: false)
         }
     }
 }

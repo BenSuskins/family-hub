@@ -21,10 +21,11 @@ type RecipeSummary = {
 };
 
 export function RecipesApp({ token, ...shopping }: RecipeShoppingProps) {
-  const { data: recipes, error } = useKioskResource<RecipeSummary[]>(
-    "/api/display/recipes",
-    token,
-  );
+  const {
+    data: recipes,
+    error,
+    reload,
+  } = useKioskResource<RecipeSummary[]>("/api/display/recipes", token);
   const [details, setDetails] = useState<
     Partial<Record<string, DisplayRecipe>>
   >({});
@@ -56,7 +57,8 @@ export function RecipesApp({ token, ...shopping }: RecipeShoppingProps) {
     if (!details[id] && !recipeErrors[id]) void loadRecipe(id);
   }
 
-  if (!recipes) return <ResourceStatus error={error} />;
+  if (!recipes)
+    return <ResourceStatus error={error} onRetry={() => void reload()} />;
 
   if (selectedRecipe) {
     return (

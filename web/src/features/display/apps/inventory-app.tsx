@@ -49,7 +49,8 @@ export function InventoryApp({
       onShoppingChanged,
     });
 
-  if (!areas) return <ResourceStatus error={error} />;
+  if (!areas)
+    return <ResourceStatus error={error} onRetry={() => void reload()} />;
   const lowAreas = areas
     .map((area) => ({
       ...area,

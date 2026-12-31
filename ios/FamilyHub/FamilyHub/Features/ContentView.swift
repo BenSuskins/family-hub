@@ -4,7 +4,7 @@ import FamilyHubKit
 enum AppTab: CaseIterable {
     case today, calendar, food, goals, more
 }
-enum FoodDestination: Hashable { case mealPlan, recipes }
+enum FoodDestination: Hashable { case mealPlan, recipes, recipe(String) }
 enum GoalsDestination: Hashable { case detail(String), past }
 enum MoreDestination: Hashable { case shopping, inventory, chores, upkeep, bills, familyMessage }
 
@@ -46,6 +46,23 @@ final class AppNavigation {
         selectedTab = .food
     }
 
+    private func openGoals(_ url: URL) {
+        dismissSettingsID = UUID()
+        selectedTab = .goals
+        if url.path == "/check-in" {
+            goalsPath = []
+            goalCheckInID = UUID()
+        } else if let id = NotificationLink.goalID(url) {
+            goalsPath = [.detail(id)]
+        }
+    }
+
+    private func openRecipe(_ id: String) {
+        guard UUID(uuidString: id) != nil else { return }
+        foodPath = [.recipe(id)]
+        selectedTab = .food
+    }
+
     func openFillWeek() {
         openMealPlan()
         fillWeekID = UUID()
@@ -75,16 +92,9 @@ final class AppNavigation {
             rootRefreshIDs[.today] = UUID()
             selectedTab = .today
         case "calendar": selectedTab = .calendar
-        case "goals":
-            dismissSettingsID = UUID()
-            selectedTab = .goals
-            if url.path == "/check-in" {
-                goalsPath = []
-                goalCheckInID = UUID()
-            } else if let id = NotificationLink.goalID(url) {
-                goalsPath = [.detail(id)]
-            }
+        case "goals": openGoals(url)
         case "meals": openMealPlan()
+        case "recipes": openRecipe(url.lastPathComponent)
         default: break
         }
     }
@@ -122,6 +132,7 @@ struct ContentView: View {
                         switch destination {
                         case .mealPlan: MealsView(apiClient: apiClient, navigation: navigation)
                         case .recipes: RecipesView(apiClient: apiClient)
+                        case .recipe(let id): LinkedRecipeView(id: id, apiClient: apiClient).id(id)
                         }
                     }
                 }
@@ -163,5 +174,22 @@ struct ContentView: View {
         guard let url = notifications.pendingNotificationURL else { return }
         notifications.pendingNotificationURL = nil
         navigation.open(url)
+    }
+}
+
+/// A recipe opened from a widget, which knows only its identifier.
+private struct LinkedRecipeView: View {
+    let id: String
+    let apiClient: any APIClientProtocol
+    @State private var viewModel: RecipesViewModel
+
+    init(id: String, apiClient: any APIClientProtocol) {
+        self.id = id
+        self.apiClient = apiClient
+        _viewModel = State(wrappedValue: RecipesViewModel(apiClient: apiClient))
+    }
+
+    var body: some View {
+        RecipeDetailView(recipe: Recipe(id: id, title: ""), apiClient: apiClient, viewModel: viewModel)
     }
 }

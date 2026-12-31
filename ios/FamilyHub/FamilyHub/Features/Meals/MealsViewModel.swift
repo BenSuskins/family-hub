@@ -103,6 +103,7 @@ final class MealsViewModel {
         actionError = nil
         do {
             _ = try await apiClient.saveMeal(date: date, mealType: mealType, name: name, recipeID: recipeID)
+            WidgetPublisher.mealsChanged()
             await load()
             return true
         } catch {
@@ -127,6 +128,7 @@ final class MealsViewModel {
     func finishFilling(_ meals: [MealPlan]) async {
         guard !meals.isEmpty else { return }
         filledMeals = meals
+        WidgetPublisher.mealsChanged()
         await load()
     }
 
@@ -144,6 +146,7 @@ final class MealsViewModel {
         } catch {
             actionError = .from(error)
         }
+        WidgetPublisher.mealsChanged()
         await load()
     }
 
@@ -151,6 +154,7 @@ final class MealsViewModel {
         actionError = nil
         do {
             try await apiClient.deleteMeal(date: date, mealType: mealType)
+            WidgetPublisher.mealsChanged()
             await load()
             return true
         } catch {

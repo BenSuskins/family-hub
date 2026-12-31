@@ -2,10 +2,10 @@ import Foundation
 
 /// The small widgets that each show one part of Family Hub.
 public nonisolated enum HubWidgetSource: String, CaseIterable, Sendable {
-    case bins, upkeep, leaveBy, trains, tomorrow, lowStock, shopping, bills
+    case bins, upkeep, leaveBy, trains, tomorrow, lowStock, shopping, bills, dinners
 
     /// What WidgetKit registers. Changing one removes that widget from people's screens.
-    public var kind: String { "FamilyHub.\(rawValue)" }
+    public var kind: String { self == .dinners ? WidgetKind.mealPlan : "FamilyHub.\(rawValue)" }
 
     public var title: String {
         switch self {
@@ -17,6 +17,7 @@ public nonisolated enum HubWidgetSource: String, CaseIterable, Sendable {
         case .lowStock: "Low stock"
         case .shopping: "Shopping"
         case .bills: "Bills"
+        case .dinners: "Dinners"
         }
     }
 
@@ -30,6 +31,7 @@ public nonisolated enum HubWidgetSource: String, CaseIterable, Sendable {
         case .lowStock: "See what is running low at home."
         case .shopping: "See the shopping list and tick things off."
         case .bills: "See what bills cost each month and which are next."
+        case .dinners: "See what is for dinner this week."
         }
     }
 
@@ -43,6 +45,15 @@ public nonisolated enum HubWidgetSource: String, CaseIterable, Sendable {
         case .lowStock: "shippingbox"
         case .shopping: "cart"
         case .bills: "sterlingsign"
+        case .dinners: "fork.knife"
+        }
+    }
+
+    /// Whether the Right now widget draws on this too.
+    public var feedsRightNow: Bool {
+        switch self {
+        case .bins, .leaveBy, .trains, .tomorrow: true
+        case .upkeep, .lowStock, .shopping, .bills, .dinners: false
         }
     }
 
@@ -55,6 +66,7 @@ public nonisolated enum HubWidgetSource: String, CaseIterable, Sendable {
         case .lowStock: "inventory"
         case .shopping: "shopping"
         case .bills: "bills"
+        case .dinners: "meals"
         }
     }
 }

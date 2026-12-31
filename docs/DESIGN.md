@@ -270,6 +270,10 @@ meal plan it opens.
   carry the meaning. Hide photos there.
 - Ask to come forward in a Smart Stack only when it matters, with the shared scores
   in `WidgetWindow`. Lists such as Shopping never ask.
+- “Right now” is the one widget that changes subject. Add a subject only when it
+  needs someone at that moment. Bins show on bin night and on no other day.
+- Offer a setting only where households differ: whose chores, which goal comes
+  first, and which way the trains go. The default must work untouched.
 - Do not show yesterday’s plan. A snapshot ends at the household’s midnight.
 - Say when a saved snapshot was taken if the server is out of reach. An unknown day
   must not look like a clear one.
@@ -281,6 +285,7 @@ meal plan it opens.
   WidgetKit privacy redaction to event and trip names, goals, and all money. Leave
   meals, chores, bins, shopping, stock and upkeep visible.
 - Never put pay in a widget or its saved snapshot.
+- Let low stock go on the shopping list with one tap, and show when it is there.
 - Offer a tick only for chores and shopping. An accidental tap on an upkeep job
   would move it on by months, so complete those in the app or with Siri.
 - Use absolute event dates for ordering, and skip all-day events in “Up next.”

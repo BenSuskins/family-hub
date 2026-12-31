@@ -10,5 +10,7 @@ public enum WidgetKind {
     public nonisolated static let mealPlan = "FamilyHubMealPlanWidget"
     public nonisolated static let upNext = "FamilyHubUpNextWidget"
     public nonisolated static let chores = "FamilyHubChoresWidget"
+    /// Shows whatever matters most at the moment.
+    public nonisolated static let rightNow = "FamilyHub.rightNow"
     public nonisolated static let goals = "FamilyHubGoalsWidget"
 }

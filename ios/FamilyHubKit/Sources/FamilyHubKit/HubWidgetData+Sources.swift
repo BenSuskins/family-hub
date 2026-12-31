@@ -32,7 +32,7 @@ extension HubWidgetData {
 
     /// Nil preferences mean the app has not saved any trains.
     public static func trains(_ board: CommuteBoard?, preferences: CommutePreferences?, now: Date = Date()) -> HubWidgetData {
-        guard let preferences, preferences.hasValidStations, preferences.nextChange(after: now) != nil else {
+        guard let preferences, preferences.hasValidStations, board != nil || preferences.nextChange(after: now) != nil else {
             return HubWidgetData(emptyText: "Set up trains in Settings", capturedAt: now, validUntil: now.addingTimeInterval(24 * 60 * 60))
         }
         guard let board else {
@@ -61,11 +61,24 @@ extension HubWidgetData {
         return HubWidgetData(rows: rows, emptyText: "Nothing planned yet", capturedAt: now, validUntil: day.end)
     }
 
-    public static func lowStock(_ areas: [InventoryArea], now: Date = Date()) -> HubWidgetData {
+    /// `listed` holds the stock items that are on the shopping list.
+    public static func lowStock(_ areas: [InventoryArea], listed: Set<String> = [], now: Date = Date()) -> HubWidgetData {
         let rows = areas.flatMap(\.lowItems).map { item in
-            Row(id: item.id, title: item.name, detail: "\(item.statusLabel) left", look: Look(level: item.trackingMode == .level ? Double(item.level) / 100 : nil))
+            Row(id: item.id, title: item.name, detail: "\(item.statusLabel) left", look: Look(level: item.trackingMode == .level ? Double(item.level) / 100 : nil, isListed: listed.contains(item.id)))
         }
         return HubWidgetData(rows: rows, emptyText: "Nothing is running low", capturedAt: now, validUntil: now.addingTimeInterval(24 * 60 * 60))
+    }
+
+    /// Six days of dinners from today. A day with nothing planned has no title.
+    public static func dinners(_ meals: [MealPlan], now: Date = Date()) -> HubWidgetData {
+        let calendar = Calendar.current
+        let dinners = Dictionary(meals.filter { $0.mealType == "dinner" }.map { ($0.date, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let rows = (0..<maxRows).compactMap { offset -> Row? in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: now) else { return nil }
+            let day = APIDate.dayString(date)
+            return Row(id: day, title: dinners[day]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "", look: Look(days: offset))
+        }
+        return HubWidgetData(rows: rows, emptyText: "No dinners planned", capturedAt: now, validUntil: endOfDay(now))
     }
 
     public static func shopping(_ items: [ShoppingItem], now: Date = Date()) -> HubWidgetData {

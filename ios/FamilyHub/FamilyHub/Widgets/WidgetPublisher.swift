@@ -54,7 +54,18 @@ enum WidgetPublisher {
         guard SharedContainer.isConfigured else { return }
         let isSame = HubWidgetCache.load(source)?.looksLike(data) == true
         HubWidgetCache.save(data, for: source)
-        if !isSame { WidgetCenter.shared.reloadTimelines(ofKind: source.kind) }
+        if !isSame { reload(source) }
+    }
+
+    /// Stock does not say what is on the shopping list, so keep what the widget already knew.
+    static func publish(stock areas: [InventoryArea]) {
+        publish(.lowStock(areas, listed: HubWidgetCache.load(.lowStock)?.listedIDs ?? []), for: .lowStock)
+    }
+
+    /// A meal was planned, changed or removed.
+    static func mealsChanged() {
+        invalidate()
+        invalidate(.dinners, .tomorrow)
     }
 
     /// Something changed that the app cannot turn into a snapshot, so the widgets fetch it.
@@ -62,14 +73,14 @@ enum WidgetPublisher {
         guard SharedContainer.isConfigured else { return }
         for source in sources {
             HubWidgetCache.invalidate(source)
-            WidgetCenter.shared.reloadTimelines(ofKind: source.kind)
+            reload(source)
         }
     }
 
     /// Train settings live in the app, so the Trains widget needs a copy.
     static func publish(_ preferences: CommutePreferences) {
         guard SharedContainer.isConfigured, HubWidgetCache.save(preferences) else { return }
-        WidgetCenter.shared.reloadTimelines(ofKind: HubWidgetSource.trains.kind)
+        reload(.trains)
     }
 
     /// Sign-out. The widget must not carry on showing the family's day to
@@ -80,6 +91,11 @@ enum WidgetPublisher {
         HubWidgetCache.clear()
         RecipePhotoCache.clear()
         reload()
+    }
+
+    private static func reload(_ source: HubWidgetSource) {
+        WidgetCenter.shared.reloadTimelines(ofKind: source.kind)
+        if source.feedsRightNow { WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.rightNow) }
     }
 
     private static func reload() {

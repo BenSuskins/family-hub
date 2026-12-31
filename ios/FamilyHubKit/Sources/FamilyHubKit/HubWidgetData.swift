@@ -19,14 +19,17 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
         public var days: Int?
         /// A second detail, such as how long the drive takes.
         public var note: String?
+        /// Already on the shopping list.
+        public var isListed: Bool?
 
-        public init(symbol: String? = nil, colorHex: String? = nil, imageName: String? = nil, level: Double? = nil, days: Int? = nil, note: String? = nil) {
+        public init(symbol: String? = nil, colorHex: String? = nil, imageName: String? = nil, level: Double? = nil, days: Int? = nil, note: String? = nil, isListed: Bool? = nil) {
             self.symbol = symbol
             self.colorHex = colorHex
             self.imageName = imageName
             self.level = level
             self.days = days
             self.note = note
+            self.isListed = isListed
         }
     }
 
@@ -107,6 +110,21 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
     /// Whether the widget would look the same, whenever each was captured.
     public func looksLike(_ other: HubWidgetData) -> Bool {
         rows == other.rows && total == other.total && headline == other.headline && parts == other.parts && emptyText == other.emptyText
+    }
+
+    /// The low stock that is on the shopping list.
+    public var listedIDs: Set<String> { Set(rows.filter { $0.look?.isListed == true }.map(\.id)) }
+
+    public func listing(rowID: String) -> HubWidgetData {
+        let rows = rows.map { row in
+            guard row.id == rowID else { return row }
+            var look = row.look ?? Look()
+            look.isListed = true
+            return Row(id: row.id, title: row.title, detail: row.detail, isUrgent: row.isUrgent, hides: row.hides, urgentAfter: row.urgentAfter,
+                       hideAfter: row.hideAfter, version: row.version, look: look)
+        }
+        return HubWidgetData(headline: headline, headlineIsPrivate: headlineIsPrivate, parts: parts, rows: rows, total: total,
+                             emptyText: emptyText, capturedAt: capturedAt, validUntil: validUntil)
     }
 
     public func removing(rowID: String) -> HubWidgetData {

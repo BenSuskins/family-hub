@@ -5,7 +5,7 @@ import FamilyHubKit
 
 struct GoalsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetKind.goals, provider: GoalsProvider()) { entry in
+        AppIntentConfiguration(kind: WidgetKind.goals, intent: GoalsWidgetSettings.self, provider: GoalsProvider()) { entry in
             WidgetSurfaceReader {
                 GoalsWidgetView(entry: entry)
                     .containerBackground(for: .widget) { GoalsBackground(entry: entry) }

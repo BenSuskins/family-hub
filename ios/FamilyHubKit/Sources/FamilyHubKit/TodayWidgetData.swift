@@ -42,6 +42,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
         /// Set on chores only: the id ``CompleteChoreIntent`` ticks off. Its
         /// presence is what gives a row a tick button.
         public let choreID: String?
+        public let assigneeID: String?
         /// The first name of a chore's assignee.
         public let assignee: String?
         /// "Tuesday" or "12 Sep", for a chore that should be done already.
@@ -65,6 +66,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             timeLabel: String? = nil,
             isOverdue: Bool = false,
             choreID: String? = nil,
+            assigneeID: String? = nil,
             assignee: String? = nil,
             overdueSince: String? = nil,
             initials: String? = nil,
@@ -80,6 +82,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             self.timeLabel = timeLabel
             self.isOverdue = isOverdue
             self.choreID = choreID
+            self.assigneeID = assigneeID
             self.assignee = assignee
             self.overdueSince = overdueSince
             self.initials = initials
@@ -101,6 +104,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
                 timeLabel: isOverdue ? "Overdue" : TodayWidgetData.clockLabel(clock: chore.dueTime),
                 isOverdue: isOverdue,
                 choreID: chore.id,
+                assigneeID: chore.assignedToUserID,
                 assignee: user?.name.split(separator: " ").first.map(String.init),
                 overdueSince: isOverdue ? APIDate.parse(chore.dueDate).flatMap { overdueSince($0, now: now) } : nil,
                 initials: user.map(\.initials)
@@ -289,6 +293,8 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
     /// the cap keeps the app-group payload small, since `UserDefaults` is a
     /// poor home for unbounded data.
     public static let maxItems = 10
+    /// Enough to find one person's chores among everyone's.
+    static let maxChores = 40
 
     /// Build a day from a dashboard payload, the day's calendar events and the
     /// family's users.
@@ -346,7 +352,7 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
 
         return TodayWidgetData(
             items: Array(ordered.prefix(maxItems)),
-            choreItems: Array(ordered.filter { $0.kind == .chore }.prefix(maxItems)),
+            choreItems: Array(ordered.filter { $0.kind == .chore }.prefix(maxChores)),
             eventItems: Array(ordered.filter { $0.kind == .event }.prefix(maxItems)),
             totalItemCount: ordered.count,
             overdueCount: stats.choresOverdueList.count,
@@ -400,6 +406,15 @@ public nonisolated struct TodayWidgetData: Codable, Equatable, Sendable {
             capturedAt: .distantPast,
             validUntil: validUntil
         )
+    }
+
+    /// The same day with only one person's chores.
+    public func chores(of userID: String) -> TodayWidgetData {
+        let theirs = chores.filter { $0.assigneeID == userID }
+        let overdue = theirs.filter(\.isOverdue).count
+        return TodayWidgetData(items: items.filter { $0.kind == .event || $0.assigneeID == userID }, choreItems: theirs, eventItems: eventItems,
+                               totalItemCount: eventCount + theirs.count, overdueCount: overdue, dueTodayCount: theirs.count - overdue, eventCount: eventCount,
+                               meals: meals, capturedAt: capturedAt, validUntil: validUntil)
     }
 
     // MARK: - Ordering

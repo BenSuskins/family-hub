@@ -41,6 +41,9 @@ final class WidgetFaceTests: XCTestCase {
         }
     }
 
+    /// Dinners only show inside Meals.
+    private static let sources = HubWidgetSource.allCases.filter { $0 != .dinners }
+
     /// Thursday 31 December 2026, 15:45 in London.
     private static let now = Date(timeIntervalSince1970: 1_798_731_900)
 
@@ -147,6 +150,17 @@ final class WidgetFaceTests: XCTestCase {
         Face(name, family, background: GoalsBackground(entry: entry).environment(\.widgetSurface, WidgetSurface(family: family)), GoalsFace(entry: entry))
     }
 
+    private static func rightNow(_ name: String, _ entry: RightNowEntry, _ family: WidgetFamily = .systemSmall) -> Face {
+        Face(name, family, background: RightNowBackground(entry: entry).environment(\.widgetSurface, WidgetSurface(family: family)), RightNowFace(entry: entry))
+    }
+
+    /// Right now through the day, in both sizes.
+    private static func rightNow(_ prefix: String, _ entry: RightNowEntry, _ times: [(String, Date)]) -> [Face] {
+        times.flatMap { name, date in
+            [rightNow("\(prefix)Right now, \(name)", entry.at(date)), rightNow("\(prefix)Right now, \(name), medium", entry.at(date), .systemMedium)]
+        }
+    }
+
     private static func day(_ entry: TodayEntry, prefix: String = "") -> [Face] {
         [Face(prefix + "Today", TodayFace(entry: entry)),
          Face(prefix + "Up next", background: UpNextBackground(entry: entry), UpNextFace(entry: entry)),
@@ -157,6 +171,7 @@ final class WidgetFaceTests: XCTestCase {
          Face(prefix + "Today, medium", .systemMedium, TodayFace(entry: entry)),
          Face(prefix + "Chores, medium", .systemMedium, ChoresFace(entry: entry)),
          Face(prefix + "Meal plan", .systemMedium, background: MealPlanBackground(photo: entry.photo), MealPlanFace(entry: entry)),
+         Face(prefix + "Meals, large", .systemLarge, background: WeekBackground(photo: entry.photo), WeekFace(entry: entry)),
          Face(prefix + "Today, large", .systemLarge, TodayFace(entry: entry))]
     }
 
@@ -165,13 +180,22 @@ final class WidgetFaceTests: XCTestCase {
         let goal = GoalsEntry.sample(now: now)
         let trip = HubEntry.sample(.leaveBy, now: now)
         let noPhoto = TodayEntry.sample(now: now)
-        return day(.sample(now: now, photo: photo)) + HubWidgetSource.allCases.map { hub($0.title, .sample($0, now: now)) } + [
+        let stock = HubEntry.sample(.lowStock, now: now)
+        let listed = HubEntry(date: now, source: .lowStock, data: stock.data?.listing(rowID: "a"), status: .ok)
+        let trains = HubEntry.sample(.trains, now: now), changing = RightNowEntry.sample(now: now, photo: photo)
+        let hour = { (hour: Double) in now.addingTimeInterval((hour - 15.75) * 3600) }
+        let commute = RightNowEntry(date: now, now: RightNow(day: changing.now.day, trains: trains.data), day: changing.day)
+        let evening = RightNowEntry(date: now, now: RightNow(day: changing.now.day, bins: changing.now.bins, tomorrow: HubEntry.sample(.tomorrow, now: now).data), day: changing.day)
+        let quiet = RightNowEntry(date: now, now: RightNow(day: TodayWidgetData.blank(at: now)), day: TodayEntry(date: now, data: .blank(at: now), status: .ok))
+        return day(.sample(now: now, photo: photo)) + sources.map { hub($0.title, .sample($0, now: now)) } + [
+            hub("Low stock, one added", listed),
             hub("Leave now", trip.at(now.addingTimeInterval(35 * 60))),
             hub("Leave by, Lock Screen", trip, .accessoryRectangular),
             goals("Goals", goal), goals("Goals, medium", goal, .systemMedium), goals("Goals, Lock Screen", goal, .accessoryCircular),
             Face("Tonight, no photo", background: TonightBackground(entry: noPhoto), TonightFace(entry: noPhoto)),
             Face("Meal plan, no photo", .systemMedium, MealPlanFace(entry: noPhoto)),
-        ]
+        ] + rightNow("", changing, [("before a trip", now), ("leaving", hour(16.4)), ("dinner", hour(17.5))]) + rightNow("", commute, [("commute", hour(14))])
+            + rightNow("", evening, [("bin night", hour(20.5)), ("late", hour(21.5)), ("chore", hour(10))]) + rightNow("", quiet, [("clear", now)])
     }
 
     /// Long names, big numbers and old snapshots.
@@ -186,8 +210,10 @@ final class WidgetFaceTests: XCTestCase {
         let data = TodayWidgetData(items: [], choreItems: ["a", "b", "c", "d"].map(chore), eventItems: ["e", "f", "g"].map(event), totalItemCount: 70, overdueCount: 128,
                                    dueTodayCount: 10, eventCount: 3, meals: [.init(slot: .breakfast, name: words), .init(slot: .lunch, name: words), .init(slot: .dinner, name: words)],
                                    capturedAt: now)
-        let entry = TodayEntry(date: now, data: data, status: .cached, failedChoreID: "a", pendingChoreID: "b", photo: photo)
-        let hubs = HubWidgetSource.allCases.map { source in
+        let dinners = (0..<6).map { HubWidgetData.Row(id: "\($0)", title: words, look: .init(days: $0)) }
+        let week = HubWidgetData(rows: dinners, emptyText: "", capturedAt: now, validUntil: .distantFuture)
+        let entry = TodayEntry(date: now, data: data, status: .cached, failedChoreID: "a", pendingChoreID: "b", photo: photo, week: week)
+        let hubs = sources.map { source in
             let rows = (0..<6).map { index in
                 HubWidgetData.Row(id: "\(index)", title: source == .trains ? "00:00" : words, detail: source == .bins ? "Wednesday" : words, isUrgent: index == 0, hides: source == .tomorrow ? .title : .nothing,
                                   urgentAfter: now.addingTimeInterval(59 * 60), version: 1,
@@ -200,7 +226,8 @@ final class WidgetFaceTests: XCTestCase {
         let goal = GoalsEntry(date: now, data: GoalsWidgetData(items: ["a", "b", "c"].map {
             .init(id: $0, periodID: $0, title: words, progress: "1,250 of 12,500 pages read", fraction: 0.99, action: .addOne, periodEnd: .distantFuture, flower: "lupin")
         }, hasGoals: true, capturedAt: now), status: .cached)
-        return day(entry, prefix: "Long ") + hubs + [goals("Long Goals", goal), goals("Long Goals, medium", goal, .systemMedium)]
+        let changing = RightNowEntry(date: now, now: RightNow(day: data, leaveBy: HubEntry.sample(.leaveBy, now: now).data, bins: HubEntry.sample(.bins, now: now).data), day: entry)
+        return day(entry, prefix: "Long ") + hubs + rightNow("Long ", changing, [("trip", now), ("dinner", now.addingTimeInterval(9000)), ("chore", now.addingTimeInterval(-6 * 3600))]) + [goals("Long Goals", goal), goals("Long Goals, medium", goal, .systemMedium)]
     }
 
     /// Nothing to show, one thing to show, and no way to know.
@@ -209,7 +236,7 @@ final class WidgetFaceTests: XCTestCase {
         let one = TodayEntry(date: now, data: TodayWidgetData(items: [.init(id: "c", kind: .chore, title: "Water the plants", choreID: "c")], totalItemCount: 1, overdueCount: 0, dueTodayCount: 1,
                                                               eventCount: 0, meals: [.init(slot: .dinner, name: "Curry")], capturedAt: now), status: .ok)
         let unknown = TodayEntry(date: now, data: .blank(at: now), status: .unavailable)
-        let hubs = HubWidgetSource.allCases.map { source in
+        let hubs = sources.map { source in
             hub("No \(source.title)", HubEntry(date: now, source: source, data: HubWidgetData(emptyText: "Set your home address in Settings", capturedAt: now, validUntil: .distantFuture), status: .ok))
         }
         let noDates = HubWidgetData(headline: "£45", parts: [4500], emptyText: "Add due dates to see what is next", capturedAt: now, validUntil: .distantFuture)

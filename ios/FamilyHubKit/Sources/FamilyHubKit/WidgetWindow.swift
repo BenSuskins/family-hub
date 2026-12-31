@@ -70,7 +70,7 @@ extension HubWidgetData {
             return dueWithin(7) ? [WidgetWindow(from: today(at: 9), to: today(at: 21), .worthALook)].compactMap { $0 } : []
         case .bills:
             return dueWithin(1) ? [WidgetWindow(from: today(at: 9), to: today(at: 21), .worthALook)].compactMap { $0 } : []
-        case .shopping, .lowStock:
+        case .shopping, .lowStock, .dinners:
             return []
         }
     }

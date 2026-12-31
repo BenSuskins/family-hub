@@ -22,7 +22,7 @@ extension TodayEntry {
                                                            dueTodayCount: 3, eventCount: 2,
                                                            meals: [.init(slot: .breakfast, name: "Porridge"), .init(slot: .lunch, name: "Tomato soup"),
                                                                    .init(slot: .dinner, name: "Chicken stir-fry", recipeID: "sample")],
-                                                           capturedAt: now), status: .ok, photo: photo)
+                                                           capturedAt: now, validUntil: .distantFuture), status: .ok, photo: photo, week: HubEntry.sample(.dinners, now: now).data)
     }
 }
 
@@ -56,6 +56,9 @@ extension HubEntry {
         case .shopping:
             total = 7
             rows = ["Milk", "Bananas", "Coffee"].map { Row(id: $0, title: $0, version: 0) }
+        case .dinners:
+            rows = ["Chicken stir-fry", "Tomato soup", "Roast vegetables", "Roast chicken", "Pasta salad", ""].enumerated()
+                .map { Row(id: "\($0.offset)", title: $0.element, look: .init(days: $0.offset)) }
         case .bills:
             headline = "£1,240"
             parts = [57_000, 27_000, 18_000, 12_000, 10_000]
@@ -63,6 +66,15 @@ extension HubEntry {
         }
         return HubEntry(date: now, source: source, data: HubWidgetData(headline: headline, headlineIsPrivate: source == .bills, parts: parts, rows: rows, total: total, emptyText: "",
                                                                       capturedAt: now, validUntil: .distantFuture), status: .ok)
+    }
+}
+
+extension RightNowEntry {
+    static var preview: RightNowEntry { sample() }
+
+    static func sample(now: Date = Date(), photo: Data? = nil) -> RightNowEntry {
+        let day = TodayEntry.sample(now: now, photo: photo)
+        return RightNowEntry(date: now, now: RightNow(day: day.data, leaveBy: HubEntry.sample(.leaveBy, now: now).data, bins: HubEntry.sample(.bins, now: now).data), day: day)
     }
 }
 

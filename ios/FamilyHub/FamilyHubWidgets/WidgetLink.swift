@@ -10,7 +10,12 @@ enum WidgetLink {
     static let today = URL(string: "familyhub://today")!
     static let calendar = URL(string: "familyhub://calendar")!
     static let meals = URL(string: "familyhub://meals")!
+    static let recipes = URL(string: "familyhub://recipes")!
     static let goals = URL(string: "familyhub://goals")!
     static func hub(_ source: HubWidgetSource) -> URL { URL(string: "familyhub://\(source.destination)") ?? today }
+    /// The recipe itself when dinner comes from one, or the meal plan.
+    static func dinner(_ meal: TodayWidgetData.Meal?) -> URL {
+        meal?.recipeID.map { recipes.appending(path: $0) } ?? meals
+    }
     static func goal(_ id: String) -> URL { goals.appending(path: id) }
 }

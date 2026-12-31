@@ -26,20 +26,24 @@ struct TodayEntry: TimelineEntry {
     let pendingChoreID: String?
     /// Tonight's dinner, for the widgets that show it.
     let photo: Data?
+    /// The next few dinners, for the large Meals widget.
+    let week: HubWidgetData?
     let relevance: TimelineEntryRelevance?
 
-    init(date: Date, data: TodayWidgetData, status: Status, failedChoreID: String? = nil, pendingChoreID: String? = nil, photo: Data? = nil, relevance: TimelineEntryRelevance? = nil) {
+    init(date: Date, data: TodayWidgetData, status: Status, failedChoreID: String? = nil, pendingChoreID: String? = nil, photo: Data? = nil, week: HubWidgetData? = nil,
+         relevance: TimelineEntryRelevance? = nil) {
         self.date = date
         self.data = data
         self.status = status
         self.failedChoreID = failedChoreID
         self.pendingChoreID = pendingChoreID
         self.photo = photo
+        self.week = week
         self.relevance = relevance
     }
 
     func at(_ date: Date, kind: String) -> TodayEntry {
-        TodayEntry(date: date, data: data, status: status, failedChoreID: failedChoreID, pendingChoreID: pendingChoreID, photo: photo,
+        TodayEntry(date: date, data: data, status: status, failedChoreID: failedChoreID, pendingChoreID: pendingChoreID, photo: photo, week: week,
                    relevance: hasData ? TimelineEntryRelevance(data.windows(for: kind, on: date), at: date) : nil)
     }
 

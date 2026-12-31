@@ -4,6 +4,7 @@ import WidgetKit
 @main
 struct FamilyHubWidgetsBundle: WidgetBundle {
     var body: some Widget {
+        RightNowWidget()
         TodayWidget()
         TonightWidget()
         MealPlanWidget()

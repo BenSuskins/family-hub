@@ -7,10 +7,18 @@ struct GoalsEntry: TimelineEntry {
     let data: GoalsWidgetData
     let status: TodayEntry.Status
     var logs: [String: GoalsWidgetLog] = [:]
+    /// The goal chosen in the widget's settings.
+    var chosenID: String?
 
-    var items: [GoalsWidgetData.Item] { data.items(at: date) }
+    /// The chosen goal leads until it is hit, and then the next one takes its place.
+    var items: [GoalsWidgetData.Item] {
+        let items = data.items(at: date)
+        return items.filter { $0.id == chosenID } + items.filter { $0.id != chosenID }
+    }
 
-    func at(_ date: Date) -> GoalsEntry { GoalsEntry(date: date, data: data, status: status, logs: logs) }
+    func leading(with goalID: String?) -> GoalsEntry { GoalsEntry(date: date, data: data, status: status, logs: logs, chosenID: goalID) }
+
+    func at(_ date: Date) -> GoalsEntry { GoalsEntry(date: date, data: data, status: status, logs: logs, chosenID: chosenID) }
 
     func logStatus(_ item: GoalsWidgetData.Item) -> GoalsWidgetLog.Status? {
         guard let log = logs[item.id], log.periodID == item.periodID else { return nil }
@@ -21,29 +29,24 @@ struct GoalsEntry: TimelineEntry {
 }
 
 /// Reads the app's snapshot first, then the server, then an old snapshot.
-struct GoalsProvider: TimelineProvider {
+struct GoalsProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> GoalsEntry { .preview }
 
-    func getSnapshot(in context: Context, completion: @escaping (GoalsEntry) -> Void) {
-        if context.isPreview {
-            completion(.preview)
-            return
-        }
-        Task { completion(await currentEntry()) }
+    func snapshot(for settings: GoalsWidgetSettings, in context: Context) async -> GoalsEntry {
+        context.isPreview ? .preview : await currentEntry().leading(with: settings.goal?.id)
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<GoalsEntry>) -> Void) {
-        Task {
-            let entry = await currentEntry()
-            let refresh = entry.date.addingTimeInterval(60 * 60)
-            var entries = [entry]
-            entries += entry.data.windows.map(\.start).filter { $0 > entry.date && $0 < refresh }.sorted().prefix(1).map { entry.at($0) }
-            // Take the buttons away when the period ends, even if the refresh is late.
-            if let end = entry.data.nextPeriodEnd, end > entry.date {
-                entries.append(entry.at(end))
-            }
-            completion(Timeline(entries: entries.sorted { $0.date < $1.date }, policy: .after(min(refresh, entry.data.nextPeriodEnd.flatMap { $0 > entry.date ? $0 : nil } ?? refresh))))
+    func timeline(for settings: GoalsWidgetSettings, in context: Context) async -> Timeline<GoalsEntry> {
+        let entry = await currentEntry().leading(with: settings.goal?.id)
+        var refresh = entry.date.addingTimeInterval(60 * 60)
+        var entries = [entry]
+        entries += entry.data.windows.map(\.start).filter { $0 > entry.date && $0 < refresh }.sorted().prefix(1).map { entry.at($0) }
+        // Take the buttons away when the period ends, even if the refresh is late.
+        if let end = entry.data.nextPeriodEnd, end > entry.date {
+            entries.append(entry.at(end))
+            refresh = min(refresh, end)
         }
+        return Timeline(entries: entries.sorted { $0.date < $1.date }, policy: .after(refresh))
     }
 
     private func currentEntry() async -> GoalsEntry {

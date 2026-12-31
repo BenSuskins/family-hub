@@ -7,7 +7,7 @@ extension HubWidgetData {
         let day = HouseholdDay(stats: stats, now: now)
         let rows = stats.nextBinCollections.map { bin in
             let days = UpkeepDates.days(from: day.today, to: bin.date)
-            return Row(id: bin.id, title: bin.name, detail: day.name(of: bin.date), isUrgent: days <= 1)
+            return Row(id: bin.id, title: bin.name, detail: day.name(of: bin.date), isUrgent: days <= 1, look: Look(imageName: bin.imageName, days: days))
         }
         return HubWidgetData(rows: rows, emptyText: "No bin days coming up", capturedAt: now, validUntil: day.end)
     }
@@ -15,7 +15,8 @@ extension HubWidgetData {
     public static func upkeep(_ book: UpkeepBook, now: Date = Date()) -> HubWidgetData {
         let today = APIDate.dayString(now)
         let rows = book.due(within: 30, of: today).map { job in
-            Row(id: job.id, title: job.name, detail: UpkeepDates.dueText(job.dueDate, today: today), isUrgent: job.dueDate <= today)
+            Row(id: job.id, title: job.name, detail: UpkeepDates.dueText(job.dueDate, today: today), isUrgent: job.dueDate <= today,
+                look: Look(days: UpkeepDates.days(from: today, to: job.dueDate)))
         }
         return HubWidgetData(rows: rows, emptyText: book.jobs.isEmpty ? "No jobs yet" : "Nothing due this month", capturedAt: now, validUntil: endOfDay(now))
     }
@@ -23,7 +24,7 @@ extension HubWidgetData {
     public static func leaveBy(_ departures: HouseholdDepartures, now: Date = Date()) -> HubWidgetData {
         let rows = departures.upcoming(at: now).map { trip in
             Row(id: trip.departure.id, title: "Leave \(clock(trip.leaveAt))", detail: trip.departure.title, hides: .detail,
-                urgentAfter: trip.leaveAt, hideAfter: trip.start)
+                urgentAfter: trip.leaveAt, hideAfter: trip.start, look: Look(note: "\(max(1, trip.departure.drivingSeconds / 60)) min drive"))
         }
         return HubWidgetData(rows: rows, emptyText: departures.status == "setup_required" ? "Set your home address in Settings" : "Nowhere to be today",
                              capturedAt: now, validUntil: endOfDay(now))
@@ -39,7 +40,7 @@ extension HubWidgetData {
         }
         let rows = board.trains.compactMap { train -> Row? in
             guard let leaves = departureDate(of: train, timezone: board.timezone, now: now), leaves > now else { return nil }
-            let detail = train.isCancelled ? "Cancelled" : [train.statusLabel, train.platform.map { "Platform \($0)" }].compactMap { $0 }.joined(separator: " · ")
+            let detail = train.isCancelled ? "Cancelled" : [train.statusLabel, train.platform.map { "platform \($0)" }].compactMap { $0 }.joined(separator: ", ")
             return Row(id: train.id, title: train.departure.display, detail: detail, isUrgent: train.isCancelled || train.status == "delayed", hideAfter: leaves)
         }
         return HubWidgetData(headline: "\(board.origin.code) to \(board.destination.code)", rows: rows, emptyText: "No trains listed", capturedAt: now,
@@ -50,17 +51,20 @@ extension HubWidgetData {
         let day = HouseholdDay(stats: stats, now: now)
         let events = stats.tomorrowEvents.sorted { ($0.allDay ? 1 : 0, $0.startTime) < ($1.allDay ? 1 : 0, $1.startTime) }
         var rows = events.map { event in
-            Row(id: "event-\(event.id)", title: event.title, detail: event.allDay ? "All day" : clock(event.startTime, in: day.timezone), hides: .title)
+            Row(id: "event-\(event.id)", title: event.title, detail: event.allDay ? "All day" : clock(event.startTime, in: day.timezone), hides: .title,
+                look: Look(symbol: "calendar", colorHex: event.color.isEmpty ? nil : event.color))
         }
-        if let dinner { rows.insert(Row(id: "dinner", title: dinner, detail: "Dinner"), at: min(1, rows.count)) }
+        if let dinner { rows.insert(Row(id: "dinner", title: dinner, detail: "Dinner", look: Look(symbol: "fork.knife")), at: min(1, rows.count)) }
         if !stats.binCollectionsTomorrow.isEmpty {
-            rows.insert(Row(id: "bins", title: stats.binCollectionsTomorrow.names, detail: "Bins"), at: min(2, rows.count))
+            rows.insert(Row(id: "bins", title: stats.binCollectionsTomorrow.names, detail: "Bins", look: Look(symbol: "trash")), at: min(2, rows.count))
         }
         return HubWidgetData(rows: rows, emptyText: "Nothing planned yet", capturedAt: now, validUntil: day.end)
     }
 
     public static func lowStock(_ areas: [InventoryArea], now: Date = Date()) -> HubWidgetData {
-        let rows = areas.flatMap(\.lowItems).map { Row(id: $0.id, title: $0.name, detail: "\($0.statusLabel) left") }
+        let rows = areas.flatMap(\.lowItems).map { item in
+            Row(id: item.id, title: item.name, detail: "\(item.statusLabel) left", look: Look(level: item.trackingMode == .level ? Double(item.level) / 100 : nil))
+        }
         return HubWidgetData(rows: rows, emptyText: "Nothing is running low", capturedAt: now, validUntil: now.addingTimeInterval(24 * 60 * 60))
     }
 
@@ -72,13 +76,15 @@ extension HubWidgetData {
     /// Keeps bill amounts only. Never add pay, because this is saved on the device and shown on shared screens.
     public static func bills(_ book: BillBook, now: Date = Date()) -> HubWidgetData {
         guard !book.bills.isEmpty else { return HubWidgetData(emptyText: "No bills yet", capturedAt: now, validUntil: endOfDay(now)) }
-        let total = BillBreakdown(BillBook(bills: book.bills), period: .monthly).total
+        let today = APIDate.dayString(now)
+        let breakdown = BillBreakdown(BillBook(bills: book.bills), period: .monthly)
         let next = book.bills.compactMap { bill in bill.nextMonthlyDate(from: now).map { (bill: bill, date: $0) } }
             .sorted { ($0.date, $0.bill.name) < ($1.date, $1.bill.name) }
         let rows = next.map { bill, date in
-            Row(id: bill.id, title: bill.name, detail: "\(Money.text(bill.amountPence)) · \(shortDay.string(from: date))", hides: .everything)
+            Row(id: bill.id, title: bill.name, detail: "\(Money.text(bill.amountPence)) on \(shortDay.string(from: date))", hides: .everything,
+                look: Look(days: UpkeepDates.days(from: today, to: APIDate.dayString(date))))
         }
-        return HubWidgetData(headline: "\(Money.text(total)) a month", headlineIsPrivate: true, rows: rows, emptyText: "Add due dates to see what is next",
+        return HubWidgetData(headline: Money.text(breakdown.total), headlineIsPrivate: true, parts: breakdown.groups.map(\.total), rows: rows, emptyText: "Add due dates to see what is next",
                              capturedAt: now, validUntil: endOfDay(now))
     }
 

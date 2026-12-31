@@ -36,6 +36,7 @@ final class HubWidgetTests: XCTestCase {
         XCTAssertEqual(soon.rows.map(\.detail), ["Tomorrow"])
         XCTAssertTrue(soon.rows[0].isUrgent)
         XCTAssertEqual(soon.rows[0].hides, .nothing)
+        XCTAssertEqual(soon.rows[0].look, .init(imageName: food.imageName, days: 1))
         XCTAssertEqual(soon.validUntil, Self.friday.addingTimeInterval(12 * 60 * 60))
         let later = HubWidgetData.bins(stats(next: [garden]), now: Self.friday)
         XCTAssertEqual(later.rows.map(\.detail), ["Wednesday"])
@@ -82,7 +83,7 @@ final class HubWidgetTests: XCTestCase {
         let data = HubWidgetData.trains(board, preferences: preferences, now: Self.friday)
         XCTAssertEqual(data.headline, "BBB to AAA")
         XCTAssertEqual(data.rows.map(\.title), ["12:10", "12:20"])
-        XCTAssertEqual(data.rows.map(\.detail), ["Delayed · Platform 2", "Cancelled"])
+        XCTAssertEqual(data.rows.map(\.detail), ["Delayed, platform 2", "Cancelled"])
         XCTAssertEqual(data.rows(at: Self.friday.addingTimeInterval(11 * 60)).map(\.id), ["off"])
     }
 
@@ -114,8 +115,10 @@ final class HubWidgetTests: XCTestCase {
                      Bill(id: "mot", BillRequest(name: "MOT", category: .transport, amountPence: 12_000, period: .yearly, due: 3))]
         let book = BillBook(bills: bills, people: [BillPerson(userID: "me", payPence: 98_765_43, period: .monthly)])
         let data = HubWidgetData.bills(book, now: Self.friday)
-        XCTAssertEqual(data.headline, "£640 a month")
-        XCTAssertEqual(data.rows.map(\.detail), ["£30 · 20 Jan", "£600 · 5 Feb"])
+        XCTAssertEqual(data.headline, "£640")
+        XCTAssertEqual(data.parts, [60_000, 3_000, 1_000])
+        XCTAssertEqual(data.rows.map(\.look?.days), [12, 28])
+        XCTAssertEqual(data.rows.map(\.detail), ["£30 on 20 Jan", "£600 on 5 Feb"])
         XCTAssertTrue(data.headlineIsPrivate && data.rows.allSatisfy { $0.hides == .everything })
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(data), as: UTF8.self).contains("98"))
     }

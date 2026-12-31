@@ -10,20 +10,14 @@ struct GoalsEntry: TimelineEntry {
 
     var items: [GoalsWidgetData.Item] { data.items(at: date) }
 
+    func at(_ date: Date) -> GoalsEntry { GoalsEntry(date: date, data: data, status: status, logs: logs) }
+
     func logStatus(_ item: GoalsWidgetData.Item) -> GoalsWidgetLog.Status? {
         guard let log = logs[item.id], log.periodID == item.periodID else { return nil }
         return log.status(at: date)
     }
 
-    static var preview: GoalsEntry {
-        let now = Date()
-        let end = now.addingTimeInterval(3 * 86_400)
-        return GoalsEntry(date: now, data: GoalsWidgetData(items: [
-            .init(id: "run", periodID: "run", title: "Go for a run", progress: "2 of 3 runs", fraction: 0.67, action: .addOne, periodEnd: end, flower: "daisy"),
-            .init(id: "room", periodID: "room", title: "Redecorate the spare room", progress: "1 of 3 steps", fraction: 0.33, action: .open, periodEnd: end, flower: "lupin"),
-            .init(id: "read", periodID: "read", title: "Read more books", progress: "8 of 12 books", fraction: 0.67, action: .addOne, periodEnd: end, flower: "sunflower"),
-        ], hasGoals: true, capturedAt: now), status: .ok)
-    }
+    var relevance: TimelineEntryRelevance? { TimelineEntryRelevance(data.windows, at: date) }
 }
 
 /// Reads the app's snapshot first, then the server, then an old snapshot.
@@ -43,12 +37,12 @@ struct GoalsProvider: TimelineProvider {
             let entry = await currentEntry()
             let refresh = entry.date.addingTimeInterval(60 * 60)
             var entries = [entry]
+            entries += entry.data.windows.map(\.start).filter { $0 > entry.date && $0 < refresh }.sorted().prefix(1).map { entry.at($0) }
             // Take the buttons away when the period ends, even if the refresh is late.
             if let end = entry.data.nextPeriodEnd, end > entry.date {
-                entries.append(GoalsEntry(date: end, data: entry.data, status: entry.status, logs: entry.logs))
+                entries.append(entry.at(end))
             }
-            let next = entries.count > 1 ? min(refresh, entries[1].date) : refresh
-            completion(Timeline(entries: entries, policy: .after(next)))
+            completion(Timeline(entries: entries.sorted { $0.date < $1.date }, policy: .after(min(refresh, entry.data.nextPeriodEnd.flatMap { $0 > entry.date ? $0 : nil } ?? refresh))))
         }
     }
 

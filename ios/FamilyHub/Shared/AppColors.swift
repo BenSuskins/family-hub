@@ -31,5 +31,8 @@ enum AppTheme {
     static let clay = Color(light: 0x8b503c, dark: 0xe0baa0)
     static let iconBackground = Color(light: 0xf3e5d4, dark: 0x473c2d)
     static let departure = Color(light: 0xf0e4d2, dark: 0x3c3428)
+    /// Text over a photo, which a dark gradient keeps readable in light and dark.
+    static let onPhoto = Color(light: 0xffffff, dark: 0xffffff)
+    static let photoShade = Color(light: 0x14120c, dark: 0x14120c)
     static let destructive = Color(light: 0x9d3c34, dark: 0xf0b6a5)
 }

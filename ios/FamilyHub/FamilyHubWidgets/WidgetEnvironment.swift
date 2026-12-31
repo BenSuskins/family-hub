@@ -1,4 +1,7 @@
 import Foundation
+import ImageIO
+import UIKit
+import WidgetKit
 import FamilyHubKit
 
 /// Everything the widget needs to reach the server, assembled from the app
@@ -73,5 +76,31 @@ enum WidgetEnvironment {
             async let user = client.fetchMe()
             return try await (goals, user.id)
         }
+    }
+
+    /// A photo of tonight's dinner, from the phone when the server is out of reach.
+    @MainActor
+    static func recipePhoto(_ recipeID: String) async -> Data? {
+        guard let client = client() else { return nil }
+        return await RecipePhotoCache.load(recipeID: recipeID, fetch: { try await client.fetchRecipeImage(id: recipeID, variant: .thumbnail) }, prepare: shrink)
+    }
+
+    /// WidgetKit refuses to draw images much larger than the widget.
+    static func shrink(_ photo: Data) -> Data? {
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                       kCGImageSourceThumbnailMaxPixelSize: 600] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(photo as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        return UIImage(cgImage: image).jpegData(compressionQuality: 0.8)
+    }
+}
+
+extension TimelineEntryRelevance {
+    /// A score of zero keeps a widget from coming forward by itself.
+    init(_ windows: [WidgetWindow], at date: Date) {
+        guard let window = windows.active(at: date) else {
+            self.init(score: 0)
+            return
+        }
+        self.init(score: Float(window.importance.rawValue), duration: window.end.timeIntervalSince(date))
     }
 }

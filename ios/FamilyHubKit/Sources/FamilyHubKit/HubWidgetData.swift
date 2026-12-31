@@ -5,6 +5,31 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
     /// What a shared screen hides until it recognises someone.
     public enum Private: String, Codable, Sendable { case nothing, title, detail, everything }
 
+    /// Facts that a widget draws as a picture, bar or ring.
+    public struct Look: Codable, Equatable, Sendable {
+        /// An SF Symbol for rows that mix several features.
+        public var symbol: String?
+        /// The event's calendar colour, as `RRGGBB`.
+        public var colorHex: String?
+        /// The picture of a bin.
+        public var imageName: String?
+        /// How full something is, from 0 to 1.
+        public var level: Double?
+        /// Days until something is due. Negative when it is overdue.
+        public var days: Int?
+        /// A second detail, such as how long the drive takes.
+        public var note: String?
+
+        public init(symbol: String? = nil, colorHex: String? = nil, imageName: String? = nil, level: Double? = nil, days: Int? = nil, note: String? = nil) {
+            self.symbol = symbol
+            self.colorHex = colorHex
+            self.imageName = imageName
+            self.level = level
+            self.days = days
+            self.note = note
+        }
+    }
+
     public struct Row: Codable, Equatable, Identifiable, Sendable {
         public let id: String
         public let title: String
@@ -17,9 +42,11 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
         public let hideAfter: Date?
         /// A shopping item's version, so an old tick cannot overwrite a newer change.
         public let version: Int?
+        /// How to draw the row, beyond its words. Missing from snapshots saved by older versions of the app.
+        public let look: Look?
 
         public init(id: String, title: String, detail: String? = nil, isUrgent: Bool = false, hides: Private = .nothing,
-                    urgentAfter: Date? = nil, hideAfter: Date? = nil, version: Int? = nil) {
+                    urgentAfter: Date? = nil, hideAfter: Date? = nil, version: Int? = nil, look: Look? = nil) {
             self.id = id
             self.title = title
             self.detail = detail
@@ -28,6 +55,7 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
             self.urgentAfter = urgentAfter
             self.hideAfter = hideAfter
             self.version = version
+            self.look = look
         }
 
         public var isTitlePrivate: Bool { hides == .title || hides == .everything }
@@ -41,6 +69,8 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
 
     public let headline: String?
     public let headlineIsPrivate: Bool
+    /// What the headline is made of, largest first, such as bills by category.
+    public let parts: [Int]?
     public let rows: [Row]
     /// Includes rows that were left out.
     public let total: Int
@@ -49,10 +79,11 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
     /// After this the snapshot is wrong, not just old, so it must not be shown.
     public let validUntil: Date
 
-    public init(headline: String? = nil, headlineIsPrivate: Bool = false, rows: [Row] = [], total: Int? = nil, emptyText: String,
+    public init(headline: String? = nil, headlineIsPrivate: Bool = false, parts: [Int]? = nil, rows: [Row] = [], total: Int? = nil, emptyText: String,
                 capturedAt: Date, validUntil: Date) {
         self.headline = headline
         self.headlineIsPrivate = headlineIsPrivate
+        self.parts = parts
         self.rows = Array(rows.prefix(Self.maxRows))
         self.total = total ?? rows.count
         self.emptyText = emptyText
@@ -75,12 +106,12 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
 
     /// Whether the widget would look the same, whenever each was captured.
     public func looksLike(_ other: HubWidgetData) -> Bool {
-        rows == other.rows && total == other.total && headline == other.headline && emptyText == other.emptyText
+        rows == other.rows && total == other.total && headline == other.headline && parts == other.parts && emptyText == other.emptyText
     }
 
     public func removing(rowID: String) -> HubWidgetData {
         guard rows.contains(where: { $0.id == rowID }) else { return self }
-        return HubWidgetData(headline: headline, headlineIsPrivate: headlineIsPrivate, rows: rows.filter { $0.id != rowID }, total: total - 1,
+        return HubWidgetData(headline: headline, headlineIsPrivate: headlineIsPrivate, parts: parts, rows: rows.filter { $0.id != rowID }, total: total - 1,
                              emptyText: emptyText, capturedAt: capturedAt, validUntil: validUntil)
     }
 }

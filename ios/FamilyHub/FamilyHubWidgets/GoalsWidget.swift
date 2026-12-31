@@ -6,19 +6,28 @@ import FamilyHubKit
 struct GoalsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.goals, provider: GoalsProvider()) { entry in
-            GoalsWidgetView(entry: entry)
-                .containerBackground(for: .widget) { GoalsWidgetBackground(entry: entry) }
+            WidgetSurfaceReader {
+                GoalsWidgetView(entry: entry)
+                    .containerBackground(for: .widget) { GoalsBackground(entry: entry) }
+            }
         }
-        .configurationDisplayName("Goals")
-        .description("See your goals and log progress.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+        .familyHubWidget("Goals", "See your goals and log progress.", [.systemSmall, .systemMedium, .accessoryCircular])
     }
 }
 
+/// Opens the goal it shows, or the list when it shows several.
 struct GoalsWidgetView: View {
-    @Environment(\.widgetFamily) private var family
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.widgetSurface) private var surface
+    let entry: GoalsEntry
+
+    var body: some View {
+        GoalsFace(entry: entry)
+            .widgetURL(surface.family == .systemMedium ? WidgetLink.goals : entry.items.first.map { WidgetLink.goal($0.id) } ?? WidgetLink.goals)
+    }
+}
+
+struct GoalsFace: View {
+    @Environment(\.widgetSurface) private var surface
     let entry: GoalsEntry
 
     /// Shown in place of the goals.
@@ -34,136 +43,126 @@ struct GoalsWidgetView: View {
     }
 
     var body: some View {
-        Group {
-            switch family {
-            case .accessoryCircular: circular
-            case .systemSmall: small
-            default: medium
+        if surface.family == .accessoryCircular {
+            circular
+        } else if let message {
+            WidgetMessage(label: WidgetLabel(text: "Goals", symbol: "leaf", savedAt: entry.savedAt), symbol: entry.data.hasGoals ? "checkmark" : "leaf", text: message)
+        } else if surface.family == .systemMedium {
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(entry.items.prefix(3)) { GoalColumn(item: $0, status: entry.logStatus($0)) }
             }
+            .overlay(alignment: .topTrailing) { if let savedAt = entry.savedAt { SavedAt(date: savedAt) } }
+        } else if let item = entry.items.first {
+            small(item)
         }
-        .foregroundStyle(AppTheme.ink)
-        .widgetURL(family == .systemMedium ? WidgetLink.goals : entry.items.first.map { WidgetLink.goal($0.id) } ?? WidgetLink.goals)
     }
 
     private var circular: some View {
-        Group {
-            if let item = entry.items.first {
-                Gauge(value: min(max(item.fraction, 0), 1)) { Image(systemName: "leaf.fill") }
-                    .gaugeStyle(.accessoryCircularCapacity)
-                    .accessibilityLabel(item.title)
-                    .accessibilityValue(item.progress)
-            } else {
-                Image(systemName: entry.status == .ok && entry.data.hasGoals ? "checkmark" : "leaf")
-                    .font(.title2)
-                    .accessibilityLabel(message ?? "Goals")
-            }
+        Gauge(value: min(max(entry.items.first?.fraction ?? 0, 0), 1)) {
+            Text("Goals")
+        } currentValueLabel: {
+            Image(systemName: entry.items.isEmpty && entry.status == .ok && entry.data.hasGoals ? "checkmark" : "leaf.fill")
         }
+        .gaugeStyle(.accessoryCircularCapacity)
+        .widgetAccentable()
+        .accessibilityLabel(entry.items.first?.title ?? message ?? "Goals")
+        .accessibilityValue(entry.items.first?.progress ?? "")
         .privacySensitive()
     }
 
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // Two-line titles need the room, and the flower already says what this is.
-            if entry.items.isEmpty || entry.status == .cached { header }
-            if let item = entry.items.first {
-                Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2).privacySensitive()
-                GoalSubtitle(item: item, status: entry.logStatus(item))
+    private func small(_ item: GoalsWidgetData.Item) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(item.title).font(WidgetText.title).lineLimit(2).privacySensitive()
+            GoalProgressLine(item: item, status: entry.logStatus(item), font: WidgetText.detail)
+            if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
+            HStack(alignment: .bottom, spacing: 0) {
+                GoalPlantDrawing(variety: item.variety, fraction: item.fraction, isComplete: false, size: 72)
                 Spacer(minLength: 0)
-                HStack(alignment: .bottom) {
-                    GoalPlantDrawing(variety: item.variety, fraction: item.fraction, isComplete: false, size: 44)
-                    Spacer(minLength: 0)
-                    GoalWidgetButton(item: item, isSaving: entry.logStatus(item) == .saving)
-                }
-            } else {
-                messageView
+                GoalButton(item: item, isSaving: entry.logStatus(item) == .saving)
             }
+            // The plant grows out of the bottom edge.
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
-    }
-
-    private var medium: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            header
-            if entry.items.isEmpty {
-                messageView
-            } else {
-                ForEach(entry.items.prefix(dynamicTypeSize >= .xxLarge ? 2 : 3)) { item in
-                    HStack(spacing: 8) {
-                        Link(destination: WidgetLink.goal(item.id)) {
-                            HStack(spacing: 8) {
-                                GoalPlantTile(variety: item.variety, fraction: item.fraction, isComplete: false,
-                                              background: AppTheme.iconBackground.opacity(renderingMode == .fullColor ? 1 : 0.15), size: 32)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.title).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
-                                    GoalSubtitle(item: item, status: entry.logStatus(item))
-                                    GoalProgressBar(fraction: item.fraction, tint: AppTheme.accent, height: 3).padding(.top, 1)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        GoalWidgetButton(item: item, isSaving: entry.logStatus(item) == .saving)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: 4) {
-            Text("Goals").font(.footnote.weight(.semibold))
-            Spacer(minLength: 0)
-            if entry.status == .cached {
-                Label { Text(entry.data.capturedAt, style: .time) } icon: { Image(systemName: "clock") }
-                    .font(.caption2)
-                    .foregroundStyle(AppTheme.secondary)
-                    .accessibilityLabel("Saved at \(entry.data.capturedAt.formatted(date: .omitted, time: .shortened))")
-            }
-        }
-    }
-
-    private var messageView: some View {
-        Text(message ?? "")
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(AppTheme.secondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
-private struct GoalSubtitle: View {
+private extension GoalsEntry {
+    var savedAt: Date? { status == .cached ? data.capturedAt : nil }
+}
+
+private struct GoalColumn: View {
     let item: GoalsWidgetData.Item
     let status: GoalsWidgetLog.Status?
 
     var body: some View {
-        switch status {
-        case .saving: Text("Saving…").font(.caption2).foregroundStyle(AppTheme.secondary)
-        case .failed: Text("Not saved. Tap to retry").font(.caption2).foregroundStyle(AppTheme.clay)
-        case nil: Text(item.progress).font(.caption2).foregroundStyle(AppTheme.secondary).lineLimit(1).privacySensitive()
+        ViewThatFits(in: .vertical) {
+            column(plant: 64, lines: 2)
+            column(plant: 48, lines: 2)
+            column(plant: 48, lines: 1)
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func column(plant: CGFloat, lines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Spacer(minLength: 0)
+            HStack(alignment: .bottom, spacing: 0) {
+                GoalPlantDrawing(variety: item.variety, fraction: item.fraction, isComplete: false, size: plant)
+                GoalButton(item: item, isSaving: status == .saving, isCompact: true)
+            }
+            Link(destination: WidgetLink.goal(item.id)) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // Every title keeps its two lines, so the plants stand level.
+                    Text(item.title).font(WidgetText.row.weight(.semibold)).lineLimit(lines, reservesSpace: true).privacySensitive()
+                    GoalProgressLine(item: item, status: status, font: WidgetText.rowDetail)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    }
+}
+
+private struct GoalProgressLine: View {
+    let item: GoalsWidgetData.Item
+    let status: GoalsWidgetLog.Status?
+    let font: Font
+
+    var body: some View {
+        Group {
+            switch status {
+            case .saving: Text("Saving…").foregroundStyle(AppTheme.secondary)
+            case .failed: Text("Not saved, tap to retry").foregroundStyle(AppTheme.clay)
+            case nil: Text(item.progress).foregroundStyle(AppTheme.secondary).privacySensitive()
+            }
+        }
+        .font(font)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
 }
 
 /// The small widget fills with sage as its goal grows, like a card in the Goals tab.
-private struct GoalsWidgetBackground: View {
-    @Environment(\.widgetFamily) private var family
+struct GoalsBackground: View {
+    @Environment(\.widgetSurface) private var surface
     let entry: GoalsEntry
 
     var body: some View {
-        ZStack {
-            AppTheme.background
-            if family == .systemSmall, let item = entry.items.first {
-                GoalWave(level: 0.72 * min(max(item.fraction, 0), 1)).fill(AppTheme.sage)
+        if surface.family == .systemMedium && !entry.items.isEmpty {
+            AppTheme.sage
+        } else {
+            AppTheme.surface.overlay {
+                if let item = entry.items.first { GoalWave(level: 0.72 * min(max(item.fraction, 0), 1)).fill(AppTheme.sage) }
             }
         }
     }
 }
 
-private struct GoalWidgetButton: View {
+private struct GoalButton: View {
+    @Environment(\.widgetSurface) private var surface
     let item: GoalsWidgetData.Item
     let isSaving: Bool
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    /// Tinting makes every solid colour the same, which would hide the label.
-    private var isFullColor: Bool { renderingMode == .fullColor }
+    var isCompact = false
 
     var body: some View {
         if item.action != .open {
@@ -171,12 +170,11 @@ private struct GoalWidgetButton: View {
                 Group {
                     if item.action == .addOne { Text("+1") } else { Image(systemName: "checkmark") }
                 }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(AppTheme.accent)
-                .frame(width: 48, height: 36)
-                .background(AppTheme.sage.opacity(isFullColor ? 1 : 0.2), in: Capsule())
-                // Keeps the button visible when the small widget has filled with sage.
-                .overlay { if isFullColor { Capsule().stroke(AppTheme.background, lineWidth: 2) } }
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                // Tinting makes solid colours the same, which would hide the label.
+                .foregroundStyle(surface.isFullColor ? AppTheme.onAccent : AppTheme.accent)
+                .frame(width: isCompact ? 36 : 48, height: isCompact ? 32 : 36)
+                .background(AppTheme.accent.opacity(surface.isFullColor ? isSaving ? 0.5 : 1 : 0.2), in: Capsule())
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

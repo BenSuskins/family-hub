@@ -1,0 +1,379 @@
+import SwiftUI
+import WidgetKit
+import FamilyHubKit
+
+/// Draws the widget for one part of Family Hub.
+struct HubFace: View {
+    @Environment(\.widgetSurface) private var surface
+    let entry: HubEntry
+
+    var body: some View {
+        if surface.family == .accessoryRectangular {
+            LockScreenTrip(entry: entry)
+        } else if let message = entry.message {
+            WidgetMessage(label: WidgetLabel(text: entry.source.title, symbol: entry.source.symbol, savedAt: entry.savedAt),
+                          symbol: entry.messageSymbol, text: message)
+        } else {
+            switch entry.source {
+            case .bins: BinsFace(entry: entry)
+            case .upkeep: UpkeepFace(entry: entry)
+            case .leaveBy: LeaveByFace(entry: entry)
+            case .trains: TrainsFace(entry: entry)
+            case .tomorrow: TomorrowFace(entry: entry)
+            case .lowStock: LowStockFace(entry: entry)
+            case .shopping: ShoppingFace(entry: entry)
+            case .bills: BillsFace(entry: entry)
+            }
+        }
+    }
+}
+
+struct HubBackground: View {
+    let entry: HubEntry
+
+    var body: some View {
+        switch entry.source {
+        case .bins where !entry.rows.isEmpty: AppTheme.sage
+        case .leaveBy where entry.isTimeToLeave: AppTheme.clay
+        case .leaveBy where !entry.rows.isEmpty: AppTheme.departure
+        default: AppTheme.surface
+        }
+    }
+}
+
+extension HubEntry {
+    var savedAt: Date? { status == .cached ? data?.capturedAt : nil }
+
+    var isTimeToLeave: Bool { source == .leaveBy && rows.first?.isUrgent(at: date) == true }
+
+    /// Clear lists are good news. Anything that needs setting up, or is unknown, is not.
+    var messageSymbol: String {
+        guard status == .ok || status == .cached, data != nil else { return "exclamationmark.circle" }
+        switch source {
+        case .shopping, .lowStock, .upkeep: return "checkmark"
+        case .bins, .leaveBy, .trains, .tomorrow, .bills: return source.symbol
+        }
+    }
+}
+
+// MARK: - One fact
+
+private struct LeaveByFace: View {
+    @Environment(\.widgetSurface) private var surface
+    let entry: HubEntry
+
+    var body: some View {
+        if let trip = entry.rows.first {
+            // The background turns to clay when it is time to go, so the words turn light.
+            let isFilled = entry.isTimeToLeave && surface.isFullColor && surface.hasBackground
+            WidgetFactFace(label: WidgetLabel(text: trip.countdown(at: entry.date), symbol: "car", tint: isFilled ? AppTheme.onAccent : AppTheme.clay, savedAt: entry.savedAt),
+                           fact: trip.leaveTime, title: trip.detail ?? "", detail: trip.look?.note, hidesTitle: trip.isDetailPrivate,
+                           detailTint: isFilled ? AppTheme.onAccent : AppTheme.secondary)
+                .foregroundStyle(isFilled ? AppTheme.onAccent : AppTheme.ink)
+        }
+    }
+}
+
+private extension HubWidgetData.Row {
+    func countdown(at date: Date) -> String {
+        guard let urgentAfter, urgentAfter > date else { return "Leave now" }
+        return WidgetCountdown.minutes(to: urgentAfter, at: date).map { "Leave in \($0) min" } ?? "Leave by"
+    }
+
+    var leaveTime: String { urgentAfter?.formatted(date: .omitted, time: .shortened) ?? title }
+}
+
+private struct LockScreenTrip: View {
+    let entry: HubEntry
+
+    var body: some View {
+        if let trip = entry.rows.first {
+            HStack(spacing: 8) {
+                Image(systemName: "car.fill").font(.title3).widgetAccentable().accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(entry.isTimeToLeave ? "Leave now" : "Leave \(trip.leaveTime)").font(.headline)
+                    if let detail = trip.detail { Text(detail).font(.subheadline).privacySensitive(trip.isDetailPrivate) }
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(entry.message ?? "").font(.headline)
+        }
+    }
+}
+
+private struct TrainsFace: View {
+    let entry: HubEntry
+
+    var body: some View {
+        if let next = entry.rows.first {
+            ViewThatFits(in: .vertical) {
+                board(next, later: 2)
+                board(next, later: 1)
+                board(next, later: 0)
+            }
+        }
+    }
+
+    private func board(_ next: HubWidgetData.Row, later: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WidgetLabel(text: entry.data?.headline ?? "Trains", symbol: "tram", savedAt: entry.savedAt)
+            WidgetFact(text: next.title)
+            if let status = next.detail {
+                Text(status).font(WidgetText.detail.weight(.medium)).foregroundStyle(next.isUrgent ? AppTheme.clay : AppTheme.accent).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(entry.rows.dropFirst().prefix(later)) { train in
+                    HStack(spacing: 4) {
+                        Text(train.title).font(WidgetText.row.weight(.semibold).monospacedDigit())
+                        Text(train.detail ?? "").font(WidgetText.detail).foregroundStyle(train.isUrgent ? AppTheme.clay : AppTheme.secondary)
+                    }
+                    .lineLimit(1)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+private struct UpkeepFace: View {
+    let entry: HubEntry
+
+    var body: some View {
+        if let job = entry.rows.first {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 4) {
+                    CountdownRing(days: job.look?.days ?? 0)
+                    Spacer(minLength: 0)
+                    if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
+                    Image(systemName: entry.source.symbol).font(WidgetText.title).foregroundStyle(AppTheme.accent).widgetAccentable().accessibilityHidden(true)
+                }
+                Spacer(minLength: 0)
+                Text(job.title).font(WidgetText.title)
+                if entry.rows.count > 1 {
+                    Text("Next: \(entry.rows[1].title)").font(WidgetText.detail).foregroundStyle(AppTheme.secondary)
+                }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+/// Empties as the day comes closer. Turns to clay on the day and after it.
+private struct CountdownRing: View {
+    let days: Int
+
+    private var tint: Color { days > 0 ? AppTheme.accent : AppTheme.clay }
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(tint.opacity(0.2), lineWidth: 8)
+            Circle()
+                .trim(from: 0, to: days > 0 ? min(1, Double(days) / 30) : 1)
+                .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .widgetAccentable()
+            VStack(spacing: 0) {
+                if days == 0 {
+                    Text("Today").font(WidgetText.label)
+                } else {
+                    Text("\(abs(days))").font(.system(.title3, design: .rounded, weight: .bold))
+                    Text(days < 0 ? "late" : days == 1 ? "day" : "days").font(.caption2.weight(.medium)).foregroundStyle(AppTheme.secondary)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(8)
+        }
+        .padding(4)
+        .frame(width: 68, height: 68)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(days < 0 ? "\(-days) days overdue" : days == 0 ? "Due today" : "Due in \(days) days")
+    }
+}
+
+private struct BillsFace: View {
+    private static let palette = [AppTheme.accent, GoalPalette.petalBlue, GoalPalette.petalGold, GoalPalette.petalCoral, GoalPalette.petalPurple]
+
+    @Environment(\.widgetSurface) private var surface
+    let entry: HubEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WidgetLabel(text: "Monthly bills", symbol: "sterlingsign", savedAt: entry.savedAt)
+            WidgetFact(text: entry.data?.headline ?? "").privacySensitive(entry.data?.headlineIsPrivate == true)
+            if let parts = entry.data?.parts, parts.reduce(0, +) > 0 { split(parts).padding(.top, 4) }
+            Spacer(minLength: 0)
+            if let next = entry.rows.first {
+                Text(next.title).font(WidgetText.row.weight(.semibold)).privacySensitive(next.isTitlePrivate)
+                Text(next.detail ?? "").font(WidgetText.detail).foregroundStyle(AppTheme.secondary).privacySensitive(next.isDetailPrivate)
+            } else {
+                Text(entry.data?.emptyText ?? "").font(WidgetText.detail).foregroundStyle(AppTheme.secondary).lineLimit(2)
+            }
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// The share of each kind of bill, largest first.
+    private func split(_ parts: [Int]) -> some View {
+        let shown = parts.filter { $0 > 0 }.prefix(Self.palette.count)
+        let total = max(1, shown.reduce(0, +))
+        return GeometryReader { proxy in
+            let room = proxy.size.width - CGFloat(shown.count - 1) * 2
+            HStack(spacing: 2) {
+                ForEach(Array(shown.enumerated()), id: \.offset) { index, part in
+                    Capsule()
+                        // One tint cannot show five colours, so each part fades instead.
+                        .fill(surface.isFullColor ? Self.palette[index] : AppTheme.ink.opacity(1 - Double(index) * 0.17))
+                        .frame(width: room * CGFloat(part) / CGFloat(total))
+                }
+            }
+        }
+        .frame(height: 8)
+        .privacySensitive()
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - A day
+
+private struct TomorrowFace: View {
+    let entry: HubEntry
+
+    private var day: Date { Calendar.current.date(byAdding: .day, value: 1, to: entry.data?.capturedAt ?? entry.date) ?? entry.date }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WidgetDate(title: "Tomorrow", date: day.formatted(.dateTime.weekday(.abbreviated).day()), savedAt: entry.savedAt)
+            FittedRows(rows: entry.rows) { row in
+                HStack(spacing: 8) {
+                    Group {
+                        if row.isTitlePrivate {
+                            WidgetEventBar(colorHex: row.look?.colorHex)
+                        } else {
+                            Image(systemName: row.look?.symbol ?? "circle").font(.caption2).foregroundStyle(row.id == "dinner" ? AppTheme.clay : AppTheme.accent).widgetAccentable()
+                        }
+                    }
+                    .frame(width: 16)
+                    .accessibilityHidden(true)
+                    HStack(spacing: 4) {
+                        if row.isTitlePrivate, let time = row.detail, time != "All day" { Text(time).foregroundStyle(AppTheme.secondary).fixedSize() }
+                        Text(row.title).privacySensitive(row.isTitlePrivate)
+                    }
+                    .font(WidgetText.row)
+                    .lineLimit(1)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+private struct BinsFace: View {
+    @Environment(\.widgetSurface) private var surface
+    let entry: HubEntry
+
+    /// Only the next day. Later ones can wait their turn.
+    private var bins: [HubWidgetData.Row] { entry.rows.filter { $0.look?.days == entry.rows.first?.look?.days } }
+
+    private var names: String {
+        guard let first = bins.first?.title else { return "" }
+        return ([first] + bins.dropFirst().map { $0.title.lowercased() }).joined(separator: ", ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Text(bins.first?.detail ?? "Bins").font(WidgetText.headline).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
+            }
+            Text(names).font(WidgetText.detail).foregroundStyle(AppTheme.secondary).lineLimit(2)
+            HStack(alignment: .bottom, spacing: 4) {
+                Spacer(minLength: 0)
+                pictures
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.top, 8)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Bins: \(names), \(bins.first?.detail ?? "")")
+    }
+
+    private var pictures: some View {
+        Group {
+            if surface.isFullColor, bins.contains(where: { $0.look?.imageName != nil }) {
+                // The small caddy stands in front, so the tall bins line up at the edge.
+                ForEach(bins.sorted { $0.isCaddy && !$1.isCaddy }.prefix(3)) { bin in
+                    if let name = bin.look?.imageName {
+                        Image(name, bundle: WidgetPictures.bundle).resizable().scaledToFit().frame(maxHeight: bin.isCaddy ? 48 : 80, alignment: .bottom)
+                    }
+                }
+            } else {
+                Image(systemName: "trash").resizable().scaledToFit().fontWeight(.light).frame(maxHeight: 52).foregroundStyle(AppTheme.accent).widgetAccentable()
+            }
+        }
+    }
+}
+
+private extension HubWidgetData.Row {
+    var isCaddy: Bool { look?.imageName == "BinFoodCaddy" }
+}
+
+// MARK: - Lists
+
+private struct ShoppingFace: View {
+    let entry: HubEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            WidgetListHeading(name: "Shopping", symbol: entry.source.symbol, count: entry.data?.total ?? 0, savedAt: entry.savedAt)
+            FittedRows(rows: entry.rows, spacing: 0) { item in
+                WidgetTickRow(title: item.title, state: state(item), actionLabel: "Tick off \(item.title)",
+                              intent: item.version.map { BuyShoppingItemIntent(itemID: item.id, version: $0) })
+            }
+        }
+    }
+
+    private func state(_ item: HubWidgetData.Row) -> WidgetTickState {
+        switch entry.ticks[item.id]?.status(at: entry.date) {
+        case .saving: .saving
+        case .failed: .failed
+        case nil: .ready
+        }
+    }
+}
+
+private struct LowStockFace: View {
+    let entry: HubEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            WidgetListHeading(name: "Running low", symbol: entry.source.symbol, count: entry.data?.total ?? 0, tint: AppTheme.clay, savedAt: entry.savedAt)
+            FittedRows(rows: entry.rows) { item in
+                VStack(spacing: 4) {
+                    HStack(spacing: 4) {
+                        Text(item.title).font(WidgetText.row)
+                        Spacer(minLength: 0)
+                        Text(item.look?.level.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? item.detail ?? "")
+                            .font(WidgetText.label)
+                            .foregroundStyle(AppTheme.clay)
+                            .layoutPriority(1)
+                    }
+                    .lineLimit(1)
+                    if let level = item.look?.level { GoalProgressBar(fraction: level, tint: AppTheme.clay, height: 4) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}

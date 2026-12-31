@@ -24,13 +24,28 @@ struct TodayEntry: TimelineEntry {
     let status: Status
     let failedChoreID: String?
     let pendingChoreID: String?
+    /// Tonight's dinner, for the widgets that show it.
+    let photo: Data?
+    let relevance: TimelineEntryRelevance?
 
-    init(date: Date, data: TodayWidgetData, status: Status, failedChoreID: String? = nil, pendingChoreID: String? = nil) {
+    init(date: Date, data: TodayWidgetData, status: Status, failedChoreID: String? = nil, pendingChoreID: String? = nil, photo: Data? = nil, relevance: TimelineEntryRelevance? = nil) {
         self.date = date
         self.data = data
         self.status = status
         self.failedChoreID = failedChoreID
         self.pendingChoreID = pendingChoreID
+        self.photo = photo
+        self.relevance = relevance
+    }
+
+    func at(_ date: Date, kind: String) -> TodayEntry {
+        TodayEntry(date: date, data: data, status: status, failedChoreID: failedChoreID, pendingChoreID: pendingChoreID, photo: photo,
+                   relevance: hasData ? TimelineEntryRelevance(data.windows(for: kind, on: date), at: date) : nil)
+    }
+
+    /// Yesterday's plan must not pass for today's.
+    func expired(at date: Date) -> TodayEntry {
+        TodayEntry(date: date, data: .blank(at: date), status: .unavailable)
     }
 
     var hasData: Bool {
@@ -63,80 +78,5 @@ struct TodayEntry: TimelineEntry {
         case .signedOut:              minutes = 240
         }
         return date.addingTimeInterval(minutes * 60)
-    }
-
-    /// Sample data for the widget gallery and Xcode previews. The gallery must
-    /// not depend on the network, or on whether this phone happens to be
-    /// signed in.
-    static var preview: TodayEntry {
-        let now = Date()
-        let swimmingStart = now.addingTimeInterval(60 * 60)
-        let bookStart = now.addingTimeInterval(3 * 60 * 60)
-        return TodayEntry(
-            date: now,
-            data: TodayWidgetData(
-                items: [
-                    .init(
-                        id: "chore-1",
-                        kind: .chore,
-                        title: "Put the bins out",
-                        subtitle: "Ben · Sep 15",
-                        timeLabel: "Overdue",
-                        isOverdue: true,
-                        choreID: "1",
-                        initials: "B"
-                    ),
-                    .init(
-                        id: "event-1",
-                        kind: .event,
-                        title: "Swimming lesson",
-                        subtitle: "Leisure centre",
-                        timeLabel: swimmingStart.formatted(date: .omitted, time: .shortened),
-                        colorHex: "3B82F6",
-                        eventStart: swimmingStart,
-                        eventEnd: swimmingStart.addingTimeInterval(60 * 60),
-                        isAllDay: false
-                    ),
-                    .init(
-                        id: "chore-2",
-                        kind: .chore,
-                        title: "Hoover the front room",
-                        subtitle: "Alex",
-                        timeLabel: "18:00",
-                        choreID: "2",
-                        initials: "A"
-                    ),
-                    .init(
-                        id: "event-2",
-                        kind: .event,
-                        title: "Book club",
-                        subtitle: "The Crown",
-                        timeLabel: bookStart.formatted(date: .omitted, time: .shortened),
-                        colorHex: "F97316",
-                        eventStart: bookStart,
-                        eventEnd: bookStart.addingTimeInterval(60 * 60),
-                        isAllDay: false
-                    ),
-                    .init(
-                        id: "chore-3",
-                        kind: .chore,
-                        title: "Load the dishwasher",
-                        subtitle: "Sam",
-                        choreID: "3",
-                        initials: "S"
-                    ),
-                ],
-                totalItemCount: 5,
-                overdueCount: 1,
-                dueTodayCount: 2,
-                eventCount: 2,
-                meals: [
-                    .init(slot: .lunch, name: "Jacket potatoes"),
-                    .init(slot: .dinner, name: "Spaghetti bolognese"),
-                ],
-                capturedAt: now
-            ),
-            status: .ok
-        )
     }
 }

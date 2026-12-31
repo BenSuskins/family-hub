@@ -74,6 +74,17 @@
             parallelizable = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A5000005000000000000001A"
+               BuildableName = "FamilyHubWidgetsTests.xctest"
+               BlueprintName = "FamilyHubWidgetsTests"
+               ReferencedContainer = "container:FamilyHub.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "545AC8DF2F6361A9009E96B7"
                BuildableName = "FamilyHubUITests.xctest"
                BlueprintName = "FamilyHubUITests"

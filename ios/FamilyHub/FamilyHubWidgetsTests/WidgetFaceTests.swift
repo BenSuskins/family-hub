@@ -1,0 +1,231 @@
+import FamilyHubKit
+import SwiftUI
+import WidgetKit
+import XCTest
+
+/// Draws every widget at the sizes iPhones use and checks that nothing spills out of it.
+///
+/// Set `TEST_RUNNER_WIDGET_PICTURES` to a folder when running `xcodebuild test` to save the pictures.
+final class WidgetFaceTests: XCTestCase {
+    private struct Face {
+        let name: String
+        let family: WidgetFamily
+        var background: AnyView
+        let view: AnyView
+
+        init(_ name: String, _ family: WidgetFamily = .systemSmall, background: some View = AppTheme.surface, _ view: some View) {
+            self.name = name
+            self.family = family
+            self.background = AnyView(background)
+            self.view = AnyView(view)
+        }
+    }
+
+    private enum Phone: CaseIterable {
+        /// The smallest is an iPhone SE with larger display zoom.
+        case smallest, middle, largest
+
+        func size(_ family: WidgetFamily) -> CGSize {
+            if family == .accessoryCircular { return CGSize(width: 72, height: 72) }
+            if family == .accessoryRectangular { return CGSize(width: 160, height: 72) }
+            let (small, wide, tall): (CGFloat, CGFloat, CGFloat) = switch self {
+            case .smallest: (141, 292, 311)
+            case .middle: (158, 338, 354)
+            case .largest: (170, 364, 382)
+            }
+            return CGSize(width: family == .systemSmall ? small : wide, height: family == .systemLarge ? tall : small)
+        }
+    }
+
+    /// Thursday 31 December 2026, 15:45 in London.
+    private static let now = Date(timeIntervalSince1970: 1_798_731_900)
+
+    private static func isAccessory(_ family: WidgetFamily) -> Bool { family == .accessoryCircular || family == .accessoryRectangular }
+    private static func margin(_ family: WidgetFamily) -> CGFloat { isAccessory(family) ? 0 : 16 }
+
+    // MARK: - Tests
+
+    func testNothingSpillsOutOfItsWidget() async throws {
+        for face in Self.everyday + Self.long + Self.quiet {
+            for phone in Phone.allCases {
+                for type in [DynamicTypeSize.large, .xxLarge] {
+                    let spill = try spill(face, on: phone, type: type)
+                    XCTAssertLessThanOrEqual(spill, 1, "\(face.name) spills by \(spill) points at the \(phone) size with \(type) text")
+                }
+            }
+        }
+    }
+
+    func testSmallerPhonesKeepEveryWidgetReadable() async throws {
+        try save(Self.everyday, "smallest", phone: .smallest)
+        try save(Self.everyday, "large-text", type: .xxLarge)
+        try save(Self.long, "long")
+        try save(Self.quiet, "quiet")
+        try save(Self.everyday, "everyday")
+        try save(Self.everyday, "dark", scheme: .dark)
+        try save(Self.everyday, "tinted", scheme: .dark, isFullColor: false)
+    }
+
+    // MARK: - Drawing
+
+    private func render(_ view: some View, scale: CGFloat = 2) throws -> CGImage {
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = scale
+        return try XCTUnwrap(renderer.cgImage)
+    }
+
+    /// How far, in points, the face draws outside the room that the system gives it.
+    private func spill(_ face: Face, on phone: Phone, type: DynamicTypeSize) throws -> CGFloat {
+        let size = phone.size(face.family), margin = Self.margin(face.family), around: CGFloat = 60
+        let room = CGSize(width: size.width - 2 * margin, height: size.height - 2 * margin)
+        let image = try render(face.view.foregroundStyle(AppTheme.ink).environment(\.widgetSurface, WidgetSurface(family: face.family))
+            .dynamicTypeSize(type).frame(width: room.width, height: room.height).padding(around), scale: 1)
+        let width = image.width, height = image.height
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        try alpha.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let rows = 0..<height, columns = 0..<width
+        let usedRows = rows.filter { row in columns.contains { alpha[row * width + $0] > 40 } }
+        let usedColumns = columns.filter { column in rows.contains { alpha[$0 * width + column] > 40 } }
+        let top = try XCTUnwrap(usedRows.first, "\(face.name) drew nothing"), bottom = try XCTUnwrap(usedRows.last)
+        let left = try XCTUnwrap(usedColumns.first), right = try XCTUnwrap(usedColumns.last)
+        return max(around - CGFloat(top), CGFloat(bottom + 1) - around - room.height, around - CGFloat(left), CGFloat(right + 1) - around - room.width)
+    }
+
+    private func save(_ faces: [Face], _ name: String, phone: Phone = .middle, type: DynamicTypeSize = .large, scheme: ColorScheme = .light, isFullColor: Bool = true) throws {
+        guard let folder = ProcessInfo.processInfo.environment["WIDGET_PICTURES"] else { return }
+        let small = faces.filter { $0.family == .systemSmall || Self.isAccessory($0.family) }, wide = faces.filter { !small.map(\.name).contains($0.name) }
+        for (part, items, columns) in [("small", small, 4), ("wide", wide, 2)] where !items.isEmpty {
+            let rows = stride(from: 0, to: items.count, by: columns).map { Array(items[$0..<min($0 + columns, items.count)]) }
+            let sheet = VStack(alignment: .leading, spacing: 20) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    HStack(alignment: .top, spacing: 20) {
+                        ForEach(row, id: \.name) { face in
+                            VStack(spacing: 4) {
+                                self.widget(face, phone: phone, isFullColor: isFullColor)
+                                Text(face.name).font(.caption)
+                            }
+                            .dynamicTypeSize(type)
+                        }
+                    }
+                }
+            }
+            .padding(24)
+            .background(isFullColor ? Color(light: 0xddd5c5, dark: 0x11110e) : Color(light: 0x3f5a48, dark: 0x3f5a48))
+            .environment(\.colorScheme, scheme)
+            let image = try render(sheet)
+            try XCTUnwrap(UIImage(cgImage: image).jpegData(compressionQuality: 0.75)).write(to: URL(filePath: folder).appending(path: "\(name)-\(part).jpg"))
+        }
+    }
+
+    private func widget(_ face: Face, phone: Phone, isFullColor: Bool) -> some View {
+        let size = phone.size(face.family), isAccessory = Self.isAccessory(face.family)
+        return face.view
+            .foregroundStyle(isAccessory ? Color.primary : AppTheme.ink)
+            .padding(Self.margin(face.family))
+            .frame(width: size.width, height: size.height)
+            .background { if isFullColor && !isAccessory { face.background } else { Color.primary.opacity(0.14) } }
+            .clipShape(RoundedRectangle(cornerRadius: isAccessory ? 12 : 26, style: .continuous))
+            .grayscale(isFullColor ? 0 : 1)
+            .environment(\.widgetSurface, WidgetSurface(family: face.family, isFullColor: isFullColor, hasBackground: isFullColor))
+    }
+
+    // MARK: - Faces
+
+    private static func hub(_ name: String, _ entry: HubEntry, _ family: WidgetFamily = .systemSmall) -> Face {
+        Face(name, family, background: HubBackground(entry: entry), HubFace(entry: entry))
+    }
+
+    private static func goals(_ name: String, _ entry: GoalsEntry, _ family: WidgetFamily = .systemSmall) -> Face {
+        Face(name, family, background: GoalsBackground(entry: entry).environment(\.widgetSurface, WidgetSurface(family: family)), GoalsFace(entry: entry))
+    }
+
+    private static func day(_ entry: TodayEntry, prefix: String = "") -> [Face] {
+        [Face(prefix + "Today", TodayFace(entry: entry)),
+         Face(prefix + "Up next", background: UpNextBackground(entry: entry), UpNextFace(entry: entry)),
+         Face(prefix + "Tonight", background: TonightBackground(entry: entry), TonightFace(entry: entry)),
+         Face(prefix + "Chores", ChoresFace(entry: entry)),
+         Face(prefix + "Up next, Lock Screen", .accessoryRectangular, UpNextFace(entry: entry)),
+         Face(prefix + "Chores, Lock Screen", .accessoryCircular, ChoresFace(entry: entry)),
+         Face(prefix + "Today, medium", .systemMedium, TodayFace(entry: entry)),
+         Face(prefix + "Chores, medium", .systemMedium, ChoresFace(entry: entry)),
+         Face(prefix + "Meal plan", .systemMedium, background: MealPlanBackground(photo: entry.photo), MealPlanFace(entry: entry)),
+         Face(prefix + "Today, large", .systemLarge, TodayFace(entry: entry))]
+    }
+
+    /// What most days look like.
+    private static var everyday: [Face] {
+        let goal = GoalsEntry.sample(now: now)
+        let trip = HubEntry.sample(.leaveBy, now: now)
+        let noPhoto = TodayEntry.sample(now: now)
+        return day(.sample(now: now, photo: photo)) + HubWidgetSource.allCases.map { hub($0.title, .sample($0, now: now)) } + [
+            hub("Leave now", trip.at(now.addingTimeInterval(35 * 60))),
+            hub("Leave by, Lock Screen", trip, .accessoryRectangular),
+            goals("Goals", goal), goals("Goals, medium", goal, .systemMedium), goals("Goals, Lock Screen", goal, .accessoryCircular),
+            Face("Tonight, no photo", background: TonightBackground(entry: noPhoto), TonightFace(entry: noPhoto)),
+            Face("Meal plan, no photo", .systemMedium, MealPlanFace(entry: noPhoto)),
+        ]
+    }
+
+    /// Long names, big numbers and old snapshots.
+    private static var long: [Face] {
+        let words = "Slow-roasted shoulder of lamb with rosemary potatoes and greens"
+        func event(_ id: String) -> TodayWidgetData.Item {
+            .init(id: id, kind: .event, title: words, subtitle: words, colorHex: "FACC15", eventStart: now.addingTimeInterval(600), eventEnd: now.addingTimeInterval(7200), isAllDay: false)
+        }
+        func chore(_ id: String) -> TodayWidgetData.Item {
+            .init(id: id, kind: .chore, title: words, isOverdue: true, choreID: id, assignee: "Bartholomew", overdueSince: "Wednesday", initials: "WM")
+        }
+        let data = TodayWidgetData(items: [], choreItems: ["a", "b", "c", "d"].map(chore), eventItems: ["e", "f", "g"].map(event), totalItemCount: 70, overdueCount: 128,
+                                   dueTodayCount: 10, eventCount: 3, meals: [.init(slot: .breakfast, name: words), .init(slot: .lunch, name: words), .init(slot: .dinner, name: words)],
+                                   capturedAt: now)
+        let entry = TodayEntry(date: now, data: data, status: .cached, failedChoreID: "a", pendingChoreID: "b", photo: photo)
+        let hubs = HubWidgetSource.allCases.map { source in
+            let rows = (0..<6).map { index in
+                HubWidgetData.Row(id: "\(index)", title: source == .trains ? "00:00" : words, detail: source == .bins ? "Wednesday" : words, isUrgent: index == 0, hides: source == .tomorrow ? .title : .nothing,
+                                  urgentAfter: now.addingTimeInterval(59 * 60), version: 1,
+                                  look: .init(colorHex: "FACC15", imageName: ["BinGrey", "BinMixedRecycling", "BinFoodCaddy", "BinGarden"][index % 4], level: 0.15, days: -128, note: words))
+            }
+            let data = HubWidgetData(headline: source == .trains ? "ECR to VIC" : source == .bills ? "£12,345.67" : nil, parts: [9, 8, 7, 6, 5, 4], rows: rows, total: 128, emptyText: "",
+                                     capturedAt: now, validUntil: .distantFuture)
+            return hub("Long \(source.title)", HubEntry(date: now, source: source, data: data, status: .cached))
+        }
+        let goal = GoalsEntry(date: now, data: GoalsWidgetData(items: ["a", "b", "c"].map {
+            .init(id: $0, periodID: $0, title: words, progress: "1,250 of 12,500 pages read", fraction: 0.99, action: .addOne, periodEnd: .distantFuture, flower: "lupin")
+        }, hasGoals: true, capturedAt: now), status: .cached)
+        return day(entry, prefix: "Long ") + hubs + [goals("Long Goals", goal), goals("Long Goals, medium", goal, .systemMedium)]
+    }
+
+    /// Nothing to show, one thing to show, and no way to know.
+    private static var quiet: [Face] {
+        let clear = TodayEntry(date: now, data: .blank(at: now), status: .ok)
+        let one = TodayEntry(date: now, data: TodayWidgetData(items: [.init(id: "c", kind: .chore, title: "Water the plants", choreID: "c")], totalItemCount: 1, overdueCount: 0, dueTodayCount: 1,
+                                                              eventCount: 0, meals: [.init(slot: .dinner, name: "Curry")], capturedAt: now), status: .ok)
+        let unknown = TodayEntry(date: now, data: .blank(at: now), status: .unavailable)
+        let hubs = HubWidgetSource.allCases.map { source in
+            hub("No \(source.title)", HubEntry(date: now, source: source, data: HubWidgetData(emptyText: "Set your home address in Settings", capturedAt: now, validUntil: .distantFuture), status: .ok))
+        }
+        let noDates = HubWidgetData(headline: "£45", parts: [4500], emptyText: "Add due dates to see what is next", capturedAt: now, validUntil: .distantFuture)
+        return day(clear, prefix: "Clear ") + day(one, prefix: "One ") + day(unknown, prefix: "Unknown ") + hubs + [
+            hub("Bills without dates", HubEntry(date: now, source: .bills, data: noDates, status: .ok)),
+            hub("Signed out", HubEntry(date: now, source: .shopping, data: nil, status: .signedOut)),
+            goals("No goals", GoalsEntry(date: now, data: GoalsWidgetData(capturedAt: now), status: .ok)),
+            goals("No goals, medium", GoalsEntry(date: now, data: GoalsWidgetData(hasGoals: true, capturedAt: now), status: .ok), .systemMedium),
+        ]
+    }
+
+    /// Stands in for a recipe photo: light at the top, where text would be hardest to read.
+    private static let photo: Data? = {
+        UIGraphicsImageRenderer(size: CGSize(width: 480, height: 360)).jpegData(withCompressionQuality: 0.8) { context in
+            UIColor(red: 0.86, green: 0.82, blue: 0.74, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 480, height: 360))
+            UIColor.white.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 90, y: 30, width: 300, height: 300))
+            UIColor(red: 0.75, green: 0.42, blue: 0.2, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 130, y: 70, width: 220, height: 220))
+        }
+    }()
+}

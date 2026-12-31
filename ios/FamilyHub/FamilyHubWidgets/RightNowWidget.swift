@@ -303,7 +303,7 @@ private struct ClearFace: View {
     private func face(flower: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             WidgetLabel(text: "All clear", symbol: "leaf")
-            Text("Nothing right now").font(WidgetText.headline).lineLimit(2)
+            Text("Nothing on").font(WidgetText.headline).lineLimit(1)
             GoalPlantDrawing(variety: .daisy, fraction: 1, isComplete: true, size: flower)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }

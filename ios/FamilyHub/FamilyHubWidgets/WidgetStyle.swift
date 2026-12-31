@@ -309,7 +309,7 @@ struct WidgetTickRow<Intent: AppIntent>: View {
     let intent: Intent?
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             if let intent {
                 Button(intent: intent) { circle }
                     .buttonStyle(.plain)
@@ -341,6 +341,7 @@ struct WidgetTickRow<Intent: AppIntent>: View {
             .foregroundStyle(state == .failed ? AppTheme.clay : AppTheme.secondary)
             // Reaches past the circle, so it is easier to hit.
             .frame(minWidth: 24, minHeight: 28, alignment: .leading)
+            .padding(.trailing, 4)
             .contentShape(Rectangle())
             .widgetAccentable()
     }

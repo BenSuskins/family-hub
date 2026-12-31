@@ -297,9 +297,9 @@ private struct BinsFace: View {
 
     /// The bins go out the evening before, so say so once that is close.
     private var headline: String {
-        if bins.first?.look?.days == 0 { return "Bins out today" }
+        if bins.first?.look?.days == 0 { return "Bins today" }
         let isEvening = Calendar.current.component(.hour, from: entry.date) >= 16
-        return next.isTonight && isEvening ? "Bins out tonight" : bins.first?.detail ?? "Bins"
+        return next.isTonight && isEvening ? "Bins tonight" : bins.first?.detail ?? "Bins"
     }
 
     var body: some View {
@@ -388,12 +388,13 @@ private struct LowStockRow: View {
     private var isListed: Bool { item.look?.isListed == true }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             Button(intent: AddLowStockIntent(itemID: item.id, name: item.title)) {
                 Image(systemName: isListed ? "cart.fill" : state == .saving ? "circle.dotted" : "plus.circle")
                     .font(isListed ? .footnote : .title3)
                     .foregroundStyle(state == .failed ? AppTheme.clay : AppTheme.accent)
                     .frame(minWidth: 24, minHeight: 24, alignment: .leading)
+                    .padding(.trailing, 4)
                     .contentShape(Rectangle())
                     .widgetAccentable()
             }

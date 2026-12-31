@@ -115,40 +115,11 @@ func (s *Sender) SendMessage(
 	if !time.Now().Before(expires) {
 		return &notifications.PushError{Reason: "notification expired"}
 	}
-	request, err := s.newRequest(ctx, device, map[string]any{
-		"aps": map[string]any{
-			"alert":     map[string]string{"title": message.Title, "body": message.Body},
-			"sound":     "default",
-			"thread-id": message.ThreadID,
-		},
-		"url": message.URL,
-	})
-	if err != nil {
-		return err
-	}
-	request.Header.Set("apns-topic", s.topic)
-	request.Header.Set("apns-push-type", "alert")
-	request.Header.Set("apns-priority", "10")
-	request.Header.Set("apns-id", deliveryID)
-	request.Header.Set("apns-collapse-id", deliveryID)
-	request.Header.Set("apns-expiration", strconv.FormatInt(expires.Unix(), 10))
-	return s.deliver(request)
-}
-
-// RefreshWidgets asks WidgetKit to reload the app's widgets. See
-// https://developer.apple.com/documentation/widgetkit/updating-widgets-with-widgetkit-push-notifications
-func (s *Sender) RefreshWidgets(ctx context.Context, device notifications.Device) error {
-	request, err := s.newRequest(ctx, device, map[string]any{"aps": map[string]bool{"content-changed": true}})
-	if err != nil {
-		return err
-	}
-	request.Header.Set("apns-topic", s.topic+".push-type.widgets")
-	request.Header.Set("apns-push-type", "widgets")
-	return s.deliver(request)
-}
-
-func (s *Sender) deliver(request *http.Request) error {
 	authorization, err := s.authorization(time.Now())
+	if err != nil {
+		return err
+	}
+	request, err := s.newRequest(ctx, device, message, deliveryID, expires)
 	if err != nil {
 		return err
 	}
@@ -184,9 +155,18 @@ func readRejection(response *http.Response) *notifications.PushError {
 func (s *Sender) newRequest(
 	ctx context.Context,
 	device notifications.Device,
-	content any,
+	message notifications.PushMessage,
+	deliveryID string,
+	expires time.Time,
 ) (*http.Request, error) {
-	payload, err := json.Marshal(content)
+	payload, err := json.Marshal(map[string]any{
+		"aps": map[string]any{
+			"alert":     map[string]string{"title": message.Title, "body": message.Body},
+			"sound":     "default",
+			"thread-id": message.ThreadID,
+		},
+		"url": message.URL,
+	})
 	if err != nil {
 		return nil, errors.New("failed to encode APNs payload")
 	}
@@ -200,5 +180,11 @@ func (s *Sender) newRequest(
 		return nil, errors.New("failed to create APNs request")
 	}
 	request.Header.Set("content-type", "application/json")
+	request.Header.Set("apns-topic", s.topic)
+	request.Header.Set("apns-push-type", "alert")
+	request.Header.Set("apns-priority", "10")
+	request.Header.Set("apns-id", deliveryID)
+	request.Header.Set("apns-collapse-id", deliveryID)
+	request.Header.Set("apns-expiration", strconv.FormatInt(expires.Unix(), 10))
 	return request, nil
 }

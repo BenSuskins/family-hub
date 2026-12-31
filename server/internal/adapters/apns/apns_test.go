@@ -104,27 +104,3 @@ func checkAlertPayload(t *testing.T, request *http.Request) {
 		t.Errorf("payload: %s", data)
 	}
 }
-
-func TestWidgetPushCarriesNoHouseholdData(t *testing.T) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	assert.NoError(t, err)
-	encoded, err := x509.MarshalPKCS8PrivateKey(key)
-	assert.NoError(t, err)
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
-		checkProviderToken(t, &key.PublicKey, request)
-		body, err := io.ReadAll(request.Body)
-		assert.Check(t, err)
-		if string(body) != `{"aps":{"content-changed":true}}` {
-			t.Errorf("payload: %s", body)
-		}
-		if request.URL.Path != "/3/device/abcdef" || request.Header.Get("apns-push-type") != "widgets" ||
-			request.Header.Get("apns-topic") != "uk.co.suskins.familyhub.push-type.widgets" {
-			t.Errorf("request: %s %v", request.URL.Path, request.Header)
-		}
-	}))
-	defer server.Close()
-	sender, err := NewSender("key-id", "team-id", "uk.co.suskins.familyhub", pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: encoded}), server.Client())
-	assert.NoError(t, err)
-	sender.endpoint = func(string) string { return server.URL }
-	assert.NoError(t, sender.RefreshWidgets(context.Background(), notifications.Device{Token: "abcdef", Environment: "sandbox"}))
-}

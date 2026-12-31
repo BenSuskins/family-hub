@@ -146,7 +146,7 @@ final class HubWidgetTests: XCTestCase {
             let data = HubWidgetData.shopping([], now: Self.friday)
             HubWidgetCache.save(data, for: .shopping, to: defaults)
             XCTAssertTrue(HubWidgetCache.isFresh(data, for: .shopping, now: Self.friday, in: defaults))
-            XCTAssertFalse(HubWidgetCache.isFresh(data, for: .shopping, now: Self.friday.addingTimeInterval(61), in: defaults))
+            XCTAssertFalse(HubWidgetCache.isFresh(data, for: .shopping, now: Self.friday.addingTimeInterval(16 * 60), in: defaults))
             HubWidgetCache.invalidate(.shopping, in: defaults)
             XCTAssertFalse(HubWidgetCache.isFresh(data, for: .shopping, now: Self.friday, in: defaults))
             XCTAssertEqual(HubWidgetCache.load(.shopping, from: defaults), data)

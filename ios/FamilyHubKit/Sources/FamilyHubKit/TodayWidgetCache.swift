@@ -17,9 +17,7 @@ import Foundation
 ///
 /// `nonisolated` throughout: a timeline provider reads this off the main actor.
 public enum TodayWidgetCache {
-    /// Long enough for one reload to feed several widgets. The server waits longer than this
-    /// before it asks widgets to reload, so a widget never answers a push with an old copy.
-    public nonisolated static let freshFor: TimeInterval = 60
+    public nonisolated static let freshFor: TimeInterval = 15 * 60
 
     public nonisolated static func load() -> TodayWidgetData? {
         load(from: SharedContainer.defaults)

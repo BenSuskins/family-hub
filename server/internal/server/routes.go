@@ -22,7 +22,6 @@ type endpoints struct {
 	api            *httpapi.APIHandler
 	household      *httpapi.HouseholdHandler
 	reminders      *httpapi.ChoreReminderHandler
-	widgetDevices  *httpapi.WidgetDeviceHandler
 	bins           *httpapi.BinCollectionsHandler
 	broadcasts     *httpapi.BroadcastHandler
 	backups        *httpapi.BackupHandler
@@ -44,7 +43,6 @@ func newRouter(
 	authenticator middleware.Authenticator,
 	users middleware.Users,
 	endpoints endpoints,
-	householdChanged func(),
 ) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.ClientAddress(cfg.TrustedProxies))
@@ -79,50 +77,28 @@ func newRouter(
 	router.Get("/cook/{code}", endpoints.cookPages.Page)
 	router.Get("/cook/{code}/image", endpoints.cookPages.Image)
 
-	endpoints.signedInRoutes(router, authenticator, users, middleware.ReportChanges(householdChanged))
-	router.With(limitByAddress(5)).Post("/api/display-pairing/challenges", endpoints.displays.CreateChallenge)
-	router.With(limitByAddress(10)).Post("/api/display-pairing/challenges/{id}/claim", endpoints.displays.Claim)
-	return router
-}
-
-func (e endpoints) signedInRoutes(
-	router chi.Router,
-	authenticator middleware.Authenticator,
-	users middleware.Users,
-	reportChanges func(http.Handler) http.Handler,
-) {
 	router.Group(func(routes chi.Router) {
 		routes.Use(middleware.RequireUser(authenticator, users))
-		e.householdRoutes(routes)
-		e.recipeToolRoutes(routes)
-		routes.Group(func(routes chi.Router) {
-			routes.Use(reportChanges)
-			e.household.RegisterShopping(routes)
-			e.choreRoutes(routes)
-			e.goalRoutes(routes)
-			e.billRoutes(routes)
-			e.upkeepRoutes(routes)
-			e.foodRoutes(routes)
-			e.inventoryRoutes(routes)
-		})
+		endpoints.householdRoutes(routes)
+		endpoints.choreRoutes(routes)
+		endpoints.goalRoutes(routes)
+		endpoints.billRoutes(routes)
+		endpoints.upkeepRoutes(routes)
+		endpoints.foodRoutes(routes)
+		endpoints.inventoryRoutes(routes)
 		routes.Group(func(routes chi.Router) {
 			routes.Use(middleware.RequireAdmin)
-			e.adminRoutes(routes)
-			e.displayAdminRoutes(routes)
-			routes.Group(func(routes chi.Router) {
-				routes.Use(reportChanges)
-				e.adminPlanRoutes(routes)
-			})
+			endpoints.adminRoutes(routes)
+			endpoints.displayAdminRoutes(routes)
 		})
 	})
 	router.Group(func(routes chi.Router) {
 		routes.Use(middleware.RequireDisplay(authenticator))
-		e.displayRoutes(routes)
-		routes.Group(func(routes chi.Router) {
-			routes.Use(reportChanges)
-			e.displayChangeRoutes(routes)
-		})
+		endpoints.displayRoutes(routes)
 	})
+	router.With(limitByAddress(5)).Post("/api/display-pairing/challenges", endpoints.displays.CreateChallenge)
+	router.With(limitByAddress(10)).Post("/api/display-pairing/challenges/{id}/claim", endpoints.displays.Claim)
+	return router
 }
 
 func (e endpoints) householdRoutes(routes chi.Router) {
@@ -130,6 +106,7 @@ func (e endpoints) householdRoutes(routes chi.Router) {
 	routes.Get("/api/home-info", e.household.HomeInfo)
 	routes.Get("/api/weather", e.household.Weather)
 	routes.Get("/api/departures", e.household.Departures)
+	e.household.RegisterShopping(routes)
 	routes.Get("/api/me", e.api.Me)
 	routes.Post("/api/profile/avatar", e.api.UploadAvatar)
 	routes.Delete("/api/profile/avatar", e.api.DeleteAvatar)
@@ -140,8 +117,6 @@ func (e endpoints) householdRoutes(routes chi.Router) {
 	routes.Get("/api/bin-collections", e.bins.Get)
 	routes.Put("/api/notification-devices/{id}", e.reminders.Register)
 	routes.Delete("/api/notification-devices/{id}", e.reminders.Remove)
-	routes.Put("/api/widget-devices/{id}", e.widgetDevices.Register)
-	routes.Delete("/api/widget-devices/{id}", e.widgetDevices.Remove)
 	routes.Get("/api/users", e.api.ListUsers)
 	routes.Get("/api/users/{id}", e.api.GetUser)
 	routes.Get("/api/categories", e.api.ListCategories)
@@ -204,17 +179,13 @@ func (e endpoints) foodRoutes(routes chi.Router) {
 	routes.Get("/api/meals", e.api.ListMeals)
 	routes.Post("/api/meals", e.api.SaveMeal)
 	routes.Delete("/api/meals", e.api.DeleteMeal)
+	routes.Post("/api/recipes/extract", e.api.ExtractRecipe)
 	routes.Get("/api/recipes", e.api.ListRecipes)
 	routes.Get("/api/recipes/{id}", e.api.GetRecipe)
 	routes.Post("/api/recipes", e.api.CreateRecipe)
 	routes.Put("/api/recipes/{id}", e.api.UpdateRecipe)
 	routes.Delete("/api/recipes/{id}", e.api.DeleteRecipe)
 	routes.Get("/api/recipes/{id}/image", e.images.ServeRecipeImage)
-}
-
-// recipeToolRoutes save nothing, so widgets need no refresh after them.
-func (e endpoints) recipeToolRoutes(routes chi.Router) {
-	routes.Post("/api/recipes/extract", e.api.ExtractRecipe)
 	routes.Post("/api/recipes/{id}/cook-link", e.cookPages.CreateLink)
 }
 
@@ -234,8 +205,11 @@ func (e endpoints) adminRoutes(routes chi.Router) {
 	routes.Post("/api/users/{id}/demote", e.api.DemoteUser)
 	routes.Patch("/api/settings", e.api.PatchSettings)
 	routes.Patch("/api/chore-reminders", e.reminders.Update)
+	routes.Post("/api/bin-collections", e.bins.Upload)
+	routes.Patch("/api/bin-collections", e.bins.Update)
 	routes.Put("/api/upkeep/reminders", e.upkeep.SaveReminders)
 	routes.With(limitByAddress(5)).Post("/api/notifications/broadcast", e.broadcasts.Send)
+	routes.Patch("/api/home-info", e.household.UpdateHomeInfo)
 	routes.Post("/api/categories", e.api.CreateCategory)
 	routes.Put("/api/categories/{id}", e.api.UpdateCategory)
 	routes.Delete("/api/categories/{id}", e.api.DeleteCategory)
@@ -243,18 +217,11 @@ func (e endpoints) adminRoutes(routes chi.Router) {
 	routes.Post("/api/tokens", e.api.CreateToken)
 	routes.Delete("/api/tokens/{id}", e.api.DeleteToken)
 	routes.Get("/api/calendars", e.calendars.List)
-	routes.Get("/api/admin/backup", e.backups.Backup)
-}
-
-// adminPlanRoutes change what widgets show.
-func (e endpoints) adminPlanRoutes(routes chi.Router) {
-	routes.Post("/api/bin-collections", e.bins.Upload)
-	routes.Patch("/api/bin-collections", e.bins.Update)
-	routes.Patch("/api/home-info", e.household.UpdateHomeInfo)
 	routes.Post("/api/calendars", e.calendars.Create)
 	routes.Patch("/api/calendars/{id}/color", e.calendars.UpdateColor)
 	routes.Post("/api/calendars/{id}/refresh", e.calendars.Refresh)
 	routes.Delete("/api/calendars/{id}", e.calendars.Delete)
+	routes.Get("/api/admin/backup", e.backups.Backup)
 	routes.Post("/api/admin/restore", e.backups.Restore)
 }
 
@@ -278,25 +245,21 @@ func (e endpoints) displayRoutes(routes chi.Router) {
 	routes.Get("/api/display/chores", e.api.ListChores)
 	routes.Get("/api/display/dashboard", e.api.DashboardStats)
 	routes.Get("/api/display/people", e.api.ListDisplayPeople)
+	routes.Post("/api/display/chores/{id}/complete", e.api.CompleteDisplayChore)
 	routes.Get("/api/display/meals", e.api.ListMeals)
+	routes.Post("/api/display/meals", e.api.SaveDisplayMeal)
 	routes.Get("/api/display/calendar", e.api.ListCalendar)
 	routes.Get("/api/display/shopping", e.household.ListShopping)
+	routes.Post("/api/display/shopping/items", e.household.CreateShopping)
+	routes.Patch("/api/display/shopping/items/{id}", e.household.UpdateShopping)
 	routes.Get("/api/display/inventory", e.api.ListInventory)
+	routes.Put("/api/display/inventory/items/{id}/stock", e.api.UpdateInventoryStock)
 	routes.Get("/api/display/commute", e.displays.CommutePreferences)
 	routes.Get("/api/display/trains", e.displayCommute.Trains)
 	routes.Get("/api/display/scratchpad", e.scratchpad.Get)
 	routes.Put("/api/display/scratchpad", e.scratchpad.Save)
 	routes.Get("/api/display/recipes", e.api.ListRecipes)
 	routes.Get("/api/display/recipes/{id}", e.api.GetRecipe)
-}
-
-// displayChangeRoutes change what widgets show.
-func (e endpoints) displayChangeRoutes(routes chi.Router) {
-	routes.Post("/api/display/chores/{id}/complete", e.api.CompleteDisplayChore)
-	routes.Post("/api/display/meals", e.api.SaveDisplayMeal)
-	routes.Post("/api/display/shopping/items", e.household.CreateShopping)
-	routes.Patch("/api/display/shopping/items/{id}", e.household.UpdateShopping)
-	routes.Put("/api/display/inventory/items/{id}/stock", e.api.UpdateInventoryStock)
 }
 
 // limitByAddress counts requests per minute from the connecting address.

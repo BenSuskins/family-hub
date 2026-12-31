@@ -19,7 +19,8 @@ public enum HubWidgetCache {
 
     public static func isFresh(_ data: HubWidgetData, for source: HubWidgetSource, now: Date = Date(), in defaults: UserDefaults? = SharedContainer.defaults) -> Bool {
         let age = now.timeIntervalSince(data.capturedAt)
-        return age >= 0 && age < TodayWidgetCache.freshFor && now < data.validUntil && defaults?.bool(forKey: staleKey(source)) != true
+        let limit: TimeInterval = source == .trains ? 5 * 60 : 15 * 60
+        return age >= 0 && age < limit && now < data.validUntil && defaults?.bool(forKey: staleKey(source)) != true
     }
 
     /// On sign-out, so the next person sees nothing from this account.

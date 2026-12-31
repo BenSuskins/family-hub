@@ -1038,7 +1038,6 @@
 		A3000008000000000000001A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				APNS_ENVIRONMENT = development;
 				CODE_SIGN_ENTITLEMENTS = FamilyHubWidgets/FamilyHubWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 3;
@@ -1069,7 +1068,6 @@
 		A3000009000000000000001A /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				APNS_ENVIRONMENT = production;
 				CODE_SIGN_ENTITLEMENTS = FamilyHubWidgets/FamilyHubWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 3;

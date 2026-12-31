@@ -1,7 +1,6 @@
 import Foundation
 import UIKit
 import UserNotifications
-import WidgetKit
 import FamilyHubKit
 
 @MainActor
@@ -63,9 +62,6 @@ final class ChoreNotificationManager {
         if let account, account != nextAccount { try await disconnect() }
         self.apiClient = apiClient
         account = nextAccount
-        if let token = WidgetCenter.shared.currentPushInfo?.token {
-            await WidgetPushRegistration.register(token: token, bundle: .main, client: apiClient)
-        }
         isEnabled = defaults.bool(forKey: preferenceKey)
         if isEnabled {
             if await system.hasPermission() {
@@ -98,7 +94,6 @@ final class ChoreNotificationManager {
 
     func disconnect() async throws {
         try await disable()
-        if let apiClient { await WidgetPushRegistration.remove(client: apiClient) }
         apiClient = nil
         account = nil
         pendingNotificationURL = nil
@@ -159,7 +154,7 @@ final class NotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNoti
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        let environment = WidgetPushRegistration.environment(of: .main)
+        let environment = Bundle.main.object(forInfoDictionaryKey: "APNsEnvironment") as? String == "development" ? "sandbox" : "production"
         Task { @MainActor in await ChoreNotificationManager.shared.receivedToken(deviceToken, environment: environment) }
     }
 

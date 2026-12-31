@@ -762,8 +762,6 @@ extension DemoAPIClient {
     func updateChoreReminders(_ settings: ChoreReminders) async throws { choreReminders = settings }
     func registerNotificationDevice(_ device: NotificationDevice) async throws { notificationDevices[device.id] = device }
     func removeNotificationDevice(id: String) async throws { notificationDevices.removeValue(forKey: id) }
-    func registerWidgetDevice(_ device: NotificationDevice) async throws {}
-    func removeWidgetDevice(id: String) async throws {}
 
     func fetchHomeInfo() async throws -> HomeInfo { homeInfo }
     func updateHomeInfo(_ home: HomeInfo) async throws { homeInfo = home }

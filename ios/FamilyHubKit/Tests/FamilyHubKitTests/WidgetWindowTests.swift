@@ -97,9 +97,9 @@ final class WidgetWindowTests: XCTestCase {
         XCTAssertTrue(today().isCurrent(at: at(23, 59)))
         XCTAssertFalse(today().isCurrent(at: at(24)))
         XCTAssertFalse(today().markedStale().isCurrent(at: at(24)))
-        let late = TodayWidgetData(items: [], totalItemCount: 0, overdueCount: 0, dueTodayCount: 0, eventCount: 0, meals: [], capturedAt: at(24).addingTimeInterval(-30), validUntil: at(24))
-        XCTAssertTrue(TodayWidgetCache.isFresh(late, now: at(24).addingTimeInterval(-1)))
-        XCTAssertFalse(TodayWidgetCache.isFresh(late, now: at(24).addingTimeInterval(1)))
+        let late = TodayWidgetData(items: [], totalItemCount: 0, overdueCount: 0, dueTodayCount: 0, eventCount: 0, meals: [], capturedAt: at(23, 55), validUntil: at(24))
+        XCTAssertTrue(TodayWidgetCache.isFresh(late, now: at(23, 58)))
+        XCTAssertFalse(TodayWidgetCache.isFresh(late, now: at(24, 1)))
         XCTAssertTrue(today().redraws(for: WidgetKind.today, after: Self.noon, before: at(24), calendar: Self.calendar).allSatisfy { $0 < at(24) })
     }
 

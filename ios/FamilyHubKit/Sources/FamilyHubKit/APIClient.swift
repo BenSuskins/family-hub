@@ -1036,14 +1036,6 @@ extension APIClient {
         try await delete("api/notification-devices/\(id)")
     }
 
-    public func registerWidgetDevice(_ device: NotificationDevice) async throws {
-        try await sendVoid(path: "api/widget-devices/\(device.id)", method: "PUT", body: device)
-    }
-
-    public func removeWidgetDevice(id: String) async throws {
-        try await delete("api/widget-devices/\(id)")
-    }
-
     public func fetchHomeInfo() async throws -> HomeInfo { try await get("api/home-info") }
     public func updateHomeInfo(_ home: HomeInfo) async throws { try await patch("api/home-info", body: home) }
     public func fetchWeather() async throws -> HouseholdWeather { try await get("api/weather") }

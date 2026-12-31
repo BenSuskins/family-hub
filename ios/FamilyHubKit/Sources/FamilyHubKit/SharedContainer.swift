@@ -31,8 +31,6 @@ public enum SharedContainer {
         public nonisolated static let shoppingWidgetTicks = "shopping_widget_ticks"
         /// The signed-in person's train settings, copied from the app for the Trains widget.
         public nonisolated static let commutePreferences = "commute_widget_preferences"
-        /// Names this phone when it asks the server to refresh its widgets.
-        public nonisolated static let widgetDeviceID = "widget_device_id"
     }
 
     /// The shared defaults, or `nil` when the app group is unavailable — a

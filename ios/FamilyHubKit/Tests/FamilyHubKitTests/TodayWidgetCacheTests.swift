@@ -37,7 +37,7 @@ final class TodayWidgetCacheTests: XCTestCase {
 
     func testARecentSnapshotIsFresh() {
         let now = Date()
-        let snapshot = makeSnapshot(capturedAt: now.addingTimeInterval(-30))
+        let snapshot = makeSnapshot(capturedAt: now.addingTimeInterval(-60))
 
         XCTAssertTrue(TodayWidgetCache.isFresh(snapshot, now: now))
     }

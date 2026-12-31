@@ -84,8 +84,6 @@ public protocol APIClientProtocol: AnyObject {
     func updateChoreReminders(_ settings: ChoreReminders) async throws
     func registerNotificationDevice(_ device: NotificationDevice) async throws
     func removeNotificationDevice(id: String) async throws
-    func registerWidgetDevice(_ device: NotificationDevice) async throws
-    func removeWidgetDevice(id: String) async throws
 
     // Settings
     func fetchSettings() async throws -> AppSettings

@@ -77,15 +77,32 @@ func (c *ChoreReminderHandler) Update(writer http.ResponseWriter, request *http.
 }
 
 func (c *ChoreReminderHandler) Register(writer http.ResponseWriter, request *http.Request) {
-	device, ok := decodePushDevice(writer, request)
-	if !ok {
+	var input struct {
+		ID          string `json:"id"`
+		Token       string `json:"token"`
+		Environment string `json:"environment"`
+	}
+	if !decodeJSONBody(writer, request, &input) {
 		return
+	}
+	device := notifications.Device{
+		ID:          chi.URLParam(request, "id"),
+		UserID:      middleware.User(request.Context()).ID,
+		Token:       input.Token,
+		Environment: input.Environment,
 	}
 	var bearer *string
 	if authorization := request.Header.Get("Authorization"); strings.HasPrefix(authorization, "Bearer ") {
 		value := strings.TrimPrefix(authorization, "Bearer ")
 		bearer = &value
 	}
+	token, err := hex.DecodeString(device.Token)
+	if len(device.ID) == 0 || len(device.ID) > 128 || err != nil || len(token) < 16 || len(token) > 256 ||
+		(device.Environment != "sandbox" && device.Environment != "production") {
+		writeJSONError(writer, 400, "valid device identifier, hexadecimal token, and push environment required")
+		return
+	}
+	device.Token = hex.EncodeToString(token)
 	if err := c.service.Register(request.Context(), device, bearer); err != nil {
 		if errors.Is(err, notifications.ErrDeviceOwnership) {
 			writeJSONError(writer, 409, "device is registered to another user")
@@ -108,30 +125,4 @@ func (c *ChoreReminderHandler) Remove(writer http.ResponseWriter, request *http.
 		return
 	}
 	writer.WriteHeader(http.StatusNoContent)
-}
-
-// decodePushDevice writes the response itself when the device is not valid.
-func decodePushDevice(writer http.ResponseWriter, request *http.Request) (notifications.Device, bool) {
-	var input struct {
-		ID          string `json:"id"`
-		Token       string `json:"token"`
-		Environment string `json:"environment"`
-	}
-	if !decodeJSONBody(writer, request, &input) {
-		return notifications.Device{}, false
-	}
-	device := notifications.Device{
-		ID:          chi.URLParam(request, "id"),
-		UserID:      middleware.User(request.Context()).ID,
-		Token:       input.Token,
-		Environment: input.Environment,
-	}
-	token, err := hex.DecodeString(device.Token)
-	if len(device.ID) == 0 || len(device.ID) > 128 || err != nil || len(token) < 16 || len(token) > 256 ||
-		(device.Environment != "sandbox" && device.Environment != "production") {
-		writeJSONError(writer, 400, "valid device identifier, hexadecimal token, and push environment required")
-		return notifications.Device{}, false
-	}
-	device.Token = hex.EncodeToString(token)
-	return device, true
 }

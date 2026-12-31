@@ -10,14 +10,18 @@ final class WidgetFaceTests: XCTestCase {
     private struct Face {
         let name: String
         let family: WidgetFamily
-        var background: AnyView
+        let background: AnyView
         let view: AnyView
 
-        init(_ name: String, _ family: WidgetFamily = .systemSmall, background: some View = AppTheme.surface, _ view: some View) {
+        init(_ name: String, _ family: WidgetFamily = .systemSmall, background: some View, _ view: some View) {
             self.name = name
             self.family = family
             self.background = AnyView(background)
             self.view = AnyView(view)
+        }
+
+        init(_ name: String, _ family: WidgetFamily = .systemSmall, _ view: some View) {
+            self.init(name, family, background: AppTheme.surface, view)
         }
     }
 

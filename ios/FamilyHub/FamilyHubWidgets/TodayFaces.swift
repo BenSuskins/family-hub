@@ -94,11 +94,15 @@ struct TodayFace: View {
         WidgetDate(title: entry.date.formatted(.dateTime.weekday(.wide)), date: entry.date.formatted(date), savedAt: entry.savedAt)
     }
 
-    private var small: some View {
-        ViewThatFits(in: .vertical) {
-            small(showsDetail: true, showsDinner: true)
-            small(showsDetail: false, showsDinner: true)
-            small(showsDetail: false, showsDinner: false)
+    @ViewBuilder private var small: some View {
+        if entry.eventsLeft.isEmpty && entry.data.choreCount == 0 && entry.data.dinner == nil {
+            WidgetEmptyDay(heading: heading(.dateTime.day()), art: .sky(at: entry.date), text: "Nothing on")
+        } else {
+            ViewThatFits(in: .vertical) {
+                small(showsDetail: true, showsDinner: true)
+                small(showsDetail: false, showsDinner: true)
+                small(showsDetail: false, showsDinner: false)
+            }
         }
     }
 
@@ -111,7 +115,6 @@ struct TodayFace: View {
             } else if entry.data.choreCount > 0 {
                 WidgetIconRow(symbol: "checklist", text: entry.data.choreCount == 1 ? "1 chore to do" : "\(entry.data.choreCount) chores to do")
             } else {
-                if entry.data.dinner == nil { sky(size: 40) }
                 WidgetIconRow(symbol: "checkmark", text: "Nothing on")
             }
             if showsDinner, let dinner = entry.data.dinner {

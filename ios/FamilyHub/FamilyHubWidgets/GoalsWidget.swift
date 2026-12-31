@@ -45,7 +45,7 @@ struct GoalsFace: View {
     /// In flower once every goal is hit, and a sprout before the first one.
     private var art: WidgetArt {
         if entry.isEveryGoalHit { return .plant(.daisy, 1) }
-        return entry.hasProblem ? .symbol("exclamationmark.circle.fill", AppTheme.secondary) : .plant(.daisy, 0.2)
+        return entry.hasProblem ? .symbol("exclamationmark.circle.fill", AppTheme.secondary) : .plant(.daisy, 0.4)
     }
 
     var body: some View {

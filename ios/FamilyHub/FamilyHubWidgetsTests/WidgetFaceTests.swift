@@ -245,12 +245,12 @@ final class WidgetFaceTests: XCTestCase {
         let one = TodayEntry(date: now, data: TodayWidgetData(items: [.init(id: "c", kind: .chore, title: "Water the plants", choreID: "c")], totalItemCount: 1, overdueCount: 0, dueTodayCount: 1,
                                                               eventCount: 0, meals: [.init(slot: .dinner, name: "Curry")], capturedAt: now), status: .ok)
         let unknown = TodayEntry(date: now, data: .blank(at: now), status: .unavailable)
-        let empty: [HubWidgetSource: String] = [.bins: "No bin days coming up", .upkeep: "Nothing due this month", .leaveBy: "Nowhere to be today", .trains: "Trains show at commuting times",
+        let empty: [HubWidgetSource: String] = [.bins: "No bin days coming up", .upkeep: "Nothing due this month", .leaveBy: "Nowhere to be today", .trains: "Shows when you commute",
                                                 .tomorrow: "Nothing planned yet", .lowStock: "Nothing is running low", .shopping: "Nothing to buy", .bills: "No bills yet"]
         let hubs = sources.map { source in
             hub("No \(source.title)", HubEntry(date: now, source: source, data: HubWidgetData(emptyText: empty[source] ?? "", capturedAt: now, validUntil: .distantFuture), status: .ok))
         }
-        let noHome = HubWidgetData(emptyText: "Set your home address in Settings", needsSetup: true, capturedAt: now, validUntil: .distantFuture)
+        let noHome = HubWidgetData(emptyText: "Add your home address", needsSetup: true, capturedAt: now, validUntil: .distantFuture)
         let evening = clear.at(now.addingTimeInterval(4 * 3600), kind: WidgetKind.upNext)
         let noDates = HubWidgetData(headline: "£45", parts: [4500], emptyText: "Add due dates to see what is next", capturedAt: now, validUntil: .distantFuture)
         return day(clear, prefix: "Clear ") + day(one, prefix: "One ") + day(unknown, prefix: "Unknown ") + hubs + [

@@ -273,17 +273,18 @@ private struct TomorrowFace: View {
     private var day: Date { Calendar.current.date(byAdding: .day, value: 1, to: entry.data?.capturedAt ?? entry.date) ?? entry.date }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            WidgetDate(title: "Tomorrow", date: day.formatted(.dateTime.weekday(.abbreviated).day()), savedAt: entry.savedAt)
-            if let message = entry.message { empty(message) } else { rows }
+        if let message = entry.message {
+            WidgetEmptyDay(heading: heading, art: entry.art, text: message)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                heading
+                rows
+            }
         }
     }
 
-    private func empty(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(message).font(WidgetText.title).lineLimit(1).minimumScaleFactor(0.8)
-            WidgetArtwork(art: entry.art, size: 40).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-        }
+    private var heading: WidgetDate {
+        WidgetDate(title: "Tomorrow", date: day.formatted(.dateTime.weekday(.abbreviated).day()), savedAt: entry.savedAt)
     }
 
     private var rows: some View {

@@ -26,7 +26,7 @@ extension HubWidgetData {
             Row(id: trip.departure.id, title: "Leave \(clock(trip.leaveAt))", detail: trip.departure.title, hides: .detail,
                 urgentAfter: trip.leaveAt, hideAfter: trip.start, look: Look(note: "\(max(1, trip.departure.drivingSeconds / 60)) min drive"))
         }
-        return HubWidgetData(rows: rows, emptyText: departures.status == "setup_required" ? "Set your home address in Settings" : "Nowhere to be today",
+        return HubWidgetData(rows: rows, emptyText: departures.status == "setup_required" ? "Add your home address" : "Nowhere to be today",
                              needsSetup: departures.status == "setup_required", capturedAt: now, validUntil: endOfDay(now))
     }
 
@@ -36,7 +36,7 @@ extension HubWidgetData {
             return HubWidgetData(emptyText: "Set up trains in Settings", needsSetup: true, capturedAt: now, validUntil: now.addingTimeInterval(24 * 60 * 60))
         }
         guard let board else {
-            return HubWidgetData(emptyText: "Trains show at commuting times", capturedAt: now, validUntil: preferences.nextChange(after: now) ?? endOfDay(now))
+            return HubWidgetData(emptyText: "Shows when you commute", capturedAt: now, validUntil: preferences.nextChange(after: now) ?? endOfDay(now))
         }
         let rows = board.trains.compactMap { train -> Row? in
             guard let leaves = departureDate(of: train, timezone: board.timezone, now: now), leaves > now else { return nil }

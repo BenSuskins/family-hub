@@ -275,7 +275,7 @@ struct WidgetMessage: View {
                 WidgetArtwork(art: art, size: 88)
             }
         } else {
-            let sizes: [CGFloat] = surface.family == .systemLarge ? [160] : [68, 56, 44, 32]
+            let sizes: [CGFloat] = surface.family == .systemLarge ? [112] : [68, 56, 44, 32]
             ViewThatFits(in: .vertical) {
                 ForEach(sizes, id: \.self) { size in
                     VStack(alignment: .leading, spacing: 4) {
@@ -292,6 +292,33 @@ struct WidgetMessage: View {
         VStack(alignment: .leading, spacing: 4) {
             label
             Text(text).font(WidgetText.headline).lineLimit(3).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A date with nothing on it. The picture shrinks before the words do.
+struct WidgetEmptyDay: View {
+    let heading: WidgetDate
+    let art: WidgetArt
+    let text: String
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach([48, 40, 32, 24] as [CGFloat], id: \.self) { size in
+                VStack(alignment: .leading, spacing: 0) {
+                    words
+                    WidgetArtwork(art: art, size: size).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
+            }
+            words.frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            heading
+            Text(text).font(WidgetText.title).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

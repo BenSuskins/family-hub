@@ -48,6 +48,7 @@ final class FakeAPIClient: APIClientProtocol {
         return binSchedule
     }
     var notificationDevices: [String: NotificationDevice] = [:]
+    var widgetDevices: [String: NotificationDevice] = [:]
 
     var weatherResult: Result<HouseholdWeather, Error> = .failure(APIError.offline)
     var shoppingItems: [ShoppingItem] = []
@@ -343,6 +344,8 @@ extension FakeAPIClient {
         if let removeNotificationDeviceError { throw removeNotificationDeviceError }
         notificationDevices.removeValue(forKey: id)
     }
+    func registerWidgetDevice(_ device: NotificationDevice) async throws { widgetDevices[device.id] = device }
+    func removeWidgetDevice(id: String) async throws { widgetDevices.removeValue(forKey: id) }
 
     func fetchHomeInfo() async throws -> HomeInfo { homeInfo }
     func updateHomeInfo(_ home: HomeInfo) async throws {}

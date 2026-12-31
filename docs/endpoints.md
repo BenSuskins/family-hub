@@ -1224,6 +1224,22 @@ Bearer registrations stop receiving reminders when their API token expires or is
 Remove the authenticated user's installation. Return 204, including when it is absent.
 This endpoint does not remove another user's registration.
 
+### `PUT /api/widget-devices/{id}`
+
+Register or update the device that shows the authenticated user's widgets. Return 204.
+The body is the same as for `PUT /api/notification-devices/{id}`, but with the token that WidgetKit gives.
+Widgets work without permission for notifications, so the two registrations are separate.
+The device moves to the user who registered it last.
+
+After a saved change to chores, meals, recipes, shopping, stock, goals, bills, upkeep, bins, calendars or Home Info,
+the server asks every registered device to reload its widgets. It waits 90 seconds for more changes,
+and sends each device at most one push every 15 minutes. The push carries no household data.
+Apple can delay or drop these pushes, so widgets also refresh by themselves.
+
+### `DELETE /api/widget-devices/{id}`
+
+Remove the authenticated user's device. Return 204, including when it is absent.
+
 See [Chore reminder setup](chore-reminders.md) for Apple credentials and device checks.
 
 ### `POST /api/notifications/broadcast`

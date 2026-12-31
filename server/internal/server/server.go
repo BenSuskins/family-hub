@@ -32,6 +32,7 @@ type Dependencies struct {
 	RecipeClient   *http.Client
 	ReminderSender notifications.ReminderSender
 	MessageSender  notifications.MessageSender
+	WidgetSender   notifications.WidgetSender
 }
 
 type Worker struct {
@@ -46,7 +47,13 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 	stores := newRepositories(database)
 	app := newApplication(ctx, database, cfg, stores, dependencies)
 	authenticator := identityapp.NewAuthenticator(stores.tokens, credentials.Hash, dependencies.Now)
-	router := newRouter(cfg, authenticator, stores.users, newEndpoints(database, cfg, stores, app, dependencies))
+	router := newRouter(
+		cfg,
+		authenticator,
+		stores.users,
+		newEndpoints(database, cfg, stores, app, dependencies),
+		app.widgets.HouseholdChanged,
+	)
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           router,

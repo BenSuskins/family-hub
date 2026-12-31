@@ -21,7 +21,7 @@ public nonisolated struct GoalsWidgetLog: Codable, Equatable, Sendable {
 
 /// Shares goals between the app and the widget. See ``TodayWidgetCache``.
 public enum GoalsWidgetCache {
-    public nonisolated static let freshFor: TimeInterval = 15 * 60
+    public nonisolated static let freshFor = TodayWidgetCache.freshFor
 
     public nonisolated static func load(from defaults: UserDefaults? = SharedContainer.defaults) -> GoalsWidgetData? {
         decode(SharedContainer.Key.goalsSnapshot, from: defaults)

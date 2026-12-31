@@ -59,6 +59,7 @@ func compose(
 ) (*server.Server, []worker, error) {
 	var reminderSender notifications.ReminderSender
 	var messageSender notifications.MessageSender
+	var widgetSender notifications.WidgetSender
 	if cfg.PushConfigured() {
 		key, err := os.ReadFile(cfg.APNsKeyPath)
 		if err != nil {
@@ -70,12 +71,18 @@ func compose(
 		}
 		reminderSender = sender
 		messageSender = sender
+		widgetSender = sender
 	}
 	srv, composedWorkers := server.Compose(
 		ctx,
 		database,
 		cfg,
-		server.Dependencies{Now: now, ReminderSender: reminderSender, MessageSender: messageSender},
+		server.Dependencies{
+			Now:            now,
+			ReminderSender: reminderSender,
+			MessageSender:  messageSender,
+			WidgetSender:   widgetSender,
+		},
 	)
 	workers := make([]worker, len(composedWorkers))
 	for index, job := range composedWorkers {

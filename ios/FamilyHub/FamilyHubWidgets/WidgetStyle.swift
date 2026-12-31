@@ -45,7 +45,7 @@ struct WidgetSurfaceReader<Content: View>: View {
 
 extension WidgetConfiguration {
     func familyHubWidget(_ name: String, _ description: String, _ families: [WidgetFamily]) -> some WidgetConfiguration {
-        configurationDisplayName(name).description(description).supportedFamilies(families)
+        configurationDisplayName(name).description(description).supportedFamilies(families).pushHandler(WidgetPushes.self)
     }
 }
 

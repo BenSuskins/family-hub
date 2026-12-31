@@ -109,6 +109,7 @@ type application struct {
 	weather        *weatherapp.Service
 	departures     *commuteapp.DepartureService
 	upkeep         *upkeepapp.Service
+	widgets        *notifications.WidgetRefreshService
 	pushEnabled    bool
 }
 
@@ -143,12 +144,7 @@ func newApplication(
 			Timezone:        storedsettings.ChoreTimezone(stores.settings),
 		}),
 		meals: mealapp.New(sqlite.NewMealPlanRepository(database)),
-		goals: goalapp.New(
-			sqlite.NewGoalRepository(database),
-			reminderConfig.HouseholdLocation,
-			uuid.NewString,
-			now,
-		),
+		goals: goalapp.New(sqlite.NewGoalRepository(database), reminderConfig.HouseholdLocation, uuid.NewString, now),
 		bins: binsapp.New(
 			storedsettings.NewBinSchedule(stores.settings),
 			ical.BinCalendarParser{},
@@ -171,8 +167,18 @@ func newApplication(
 			uuid.NewString,
 			now,
 		),
+		widgets:     newWidgetRefresh(database, dependencies),
 		pushEnabled: pushEnabled,
 	}
+}
+
+func newWidgetRefresh(database *sql.DB, dependencies Dependencies) *notifications.WidgetRefreshService {
+	return notifications.NewWidgetRefreshService(
+		sqlite.NewWidgetDeviceRepository(database),
+		dependencies.WidgetSender,
+		credentials.Hash,
+		dependencies.Now,
+	)
 }
 
 func newDashboard(cfg config.Config, app application, now func() time.Time) *dashboardapp.Service {
@@ -211,7 +217,8 @@ func newEndpoints(
 			notifications.NewReminderManagement(app.reminderConfig, stores.notifications, credentials.Hash),
 			app.pushEnabled,
 		),
-		bins: httpapi.NewBinCollectionsHandler(app.bins),
+		widgetDevices: httpapi.NewWidgetDeviceHandler(app.widgets),
+		bins:          httpapi.NewBinCollectionsHandler(app.bins),
 		broadcasts: httpapi.NewBroadcastHandler(
 			notifications.NewBroadcastService(
 				sqlite.NewBroadcastRepository(database),
@@ -325,37 +332,21 @@ func newWorkers(database *sql.DB, stores repositories, app application, dependen
 		sender,
 	)
 	return []Worker{
-		{
-			Name:     "sending chore reminders",
-			Interval: 30 * time.Second,
-			Timeout:  25 * time.Second,
-			Run:      func(ctx context.Context) error { return reminders.Check(ctx, now()) },
-		},
-		{
-			Name:     "sending bin reminders",
-			Interval: 30 * time.Second,
-			Timeout:  25 * time.Second,
-			Run:      func(ctx context.Context) error { return bins.Check(ctx, now()) },
-		},
-		{
-			Name:     "sending goal check-ins",
-			Interval: 30 * time.Second,
-			Timeout:  25 * time.Second,
-			Run:      func(ctx context.Context) error { return goalCheckIns.Check(ctx, now()) },
-		},
-		{
-			Name:     "sending goal assignments",
-			Interval: 30 * time.Second,
-			Timeout:  25 * time.Second,
-			Run:      func(ctx context.Context) error { return goalAssignments.Check(ctx, now()) },
-		},
-		{
-			Name:     "sending upkeep reminders",
-			Interval: 30 * time.Second,
-			Timeout:  25 * time.Second,
-			Run:      func(ctx context.Context) error { return upkeep.Check(ctx, now()) },
-		},
+		pushWorker("sending chore reminders", func(ctx context.Context) error { return reminders.Check(ctx, now()) }),
+		pushWorker("sending bin reminders", func(ctx context.Context) error { return bins.Check(ctx, now()) }),
+		pushWorker("sending goal check-ins", func(ctx context.Context) error { return goalCheckIns.Check(ctx, now()) }),
+		pushWorker(
+			"sending goal assignments",
+			func(ctx context.Context) error { return goalAssignments.Check(ctx, now()) },
+		),
+		pushWorker("sending upkeep reminders", func(ctx context.Context) error { return upkeep.Check(ctx, now()) }),
+		pushWorker("refreshing widgets", app.widgets.Check),
 		{Name: "updating goal periods", Interval: 5 * time.Minute, Run: app.goals.Rollover},
 		{Name: "updating overdue chores", Interval: 5 * time.Minute, Run: app.chores.UpdateOverdue},
 	}
+}
+
+// pushWorker looks for pushes to send, and gives up before its next turn.
+func pushWorker(name string, run func(context.Context) error) Worker {
+	return Worker{Name: name, Interval: 30 * time.Second, Timeout: 25 * time.Second, Run: run}
 }

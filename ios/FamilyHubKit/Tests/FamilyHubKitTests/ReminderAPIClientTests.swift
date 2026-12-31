@@ -66,4 +66,26 @@ final class ReminderAPIClientTests: XCTestCase {
         try await client.removeNotificationDevice(id: "phone")
         XCTAssertNil(ReminderURLProtocol.fixture.token(for: "phone"))
     }
+
+    func testWidgetsKeepOneDeviceAsTheirTokenChanges() async throws {
+        let client = ReminderURLProtocol.makeClient(host: "reminders.example")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let bundle = try Self.developmentBundle()
+        await WidgetPushRegistration.register(token: Data([0xab, 0x01]), bundle: bundle, client: client, defaults: defaults)
+        let id = try XCTUnwrap(defaults.string(forKey: SharedContainer.Key.widgetDeviceID))
+        XCTAssertEqual(ReminderURLProtocol.fixture.token(for: id), "ab01")
+        await WidgetPushRegistration.register(token: Data([0xcd]), bundle: bundle, client: client, defaults: defaults)
+        XCTAssertEqual(ReminderURLProtocol.fixture.token(for: id), "cd")
+        await WidgetPushRegistration.remove(client: client, defaults: defaults)
+        XCTAssertNil(ReminderURLProtocol.fixture.token(for: id))
+    }
+
+    /// The fixture accepts only sandbox devices, so this also covers the push environment.
+    private static func developmentBundle() throws -> Bundle {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).bundle")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let info = try PropertyListSerialization.data(fromPropertyList: ["APNsEnvironment": "development"], format: .xml, options: 0)
+        try info.write(to: folder.appendingPathComponent("Info.plist"))
+        return try XCTUnwrap(Bundle(url: folder))
+    }
 }

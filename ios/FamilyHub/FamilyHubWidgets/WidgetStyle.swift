@@ -68,7 +68,7 @@ struct WidgetLabel: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: symbol).accessibilityHidden(true)
-            Text(text).minimumScaleFactor(0.8)
+            Text(text).minimumScaleFactor(0.8).layoutPriority(1)
             Spacer(minLength: 0)
             if let savedAt { SavedAt(date: savedAt, tint: tint == AppTheme.accent ? AppTheme.secondary : tint) }
         }
@@ -106,14 +106,22 @@ struct WidgetListHeading: View {
     var savedAt: Date?
 
     var body: some View {
-        HStack(spacing: 4) {
-            WidgetBadge(symbol: symbol, tint: tint)
-            Spacer(minLength: 0)
-            if let savedAt { SavedAt(date: savedAt) }
-            Text(count, format: .number).font(WidgetText.count).lineLimit(1)
+        ViewThatFits(in: .horizontal) {
+            line(showsBadge: true)
+            line(showsBadge: false)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(count)")
+    }
+
+    /// The count matters more than the icon, so it keeps its room.
+    private func line(showsBadge: Bool) -> some View {
+        HStack(spacing: 4) {
+            if showsBadge { WidgetBadge(symbol: symbol, tint: tint) }
+            Spacer(minLength: 0)
+            if let savedAt { SavedAt(date: savedAt) }
+            Text(count, format: .number).font(WidgetText.count).lineLimit(1).fixedSize()
+        }
     }
 }
 
@@ -300,7 +308,7 @@ struct WidgetTickRow<Intent: AppIntent>: View {
     let intent: Intent?
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             if let intent {
                 Button(intent: intent) { circle }
                     .buttonStyle(.plain)
@@ -331,7 +339,7 @@ struct WidgetTickRow<Intent: AppIntent>: View {
             .font(.title3)
             .foregroundStyle(state == .failed ? AppTheme.clay : AppTheme.secondary)
             // Reaches past the circle, so it is easier to hit.
-            .frame(width: 28, height: 28, alignment: .leading)
+            .frame(minWidth: 24, minHeight: 28, alignment: .leading)
             .contentShape(Rectangle())
             .widgetAccentable()
     }

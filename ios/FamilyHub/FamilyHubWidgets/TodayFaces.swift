@@ -129,7 +129,7 @@ struct TodayFace: View {
                     Link(destination: WidgetLink.dinner(dinner)) {
                         VStack(alignment: .leading, spacing: 0) {
                             WidgetLabel(text: "Tonight", symbol: "fork.knife", tint: AppTheme.clay)
-                            Text(dinner.name).font(WidgetText.row.weight(.semibold)).lineLimit(2)
+                            Text(dinner.name).font(WidgetText.row.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                         }
                     }
                 }
@@ -212,7 +212,7 @@ private struct DinnerTile: View {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     WidgetLabel(text: "Tonight", symbol: "fork.knife", tint: AppTheme.clay)
-                    Text(dinner.name).font(WidgetText.title).lineLimit(2)
+                    Text(dinner.name).font(WidgetText.title).lineLimit(2).multilineTextAlignment(.leading)
                 }
                 .padding(12)
                 if DinnerPicture.isShown(photo, on: surface) { DinnerPicture(photo: photo).frame(width: 104) }
@@ -284,9 +284,19 @@ struct MealPlanFace: View {
 
     private var label: WidgetLabel { WidgetLabel(text: "Meals", symbol: "fork.knife", tint: AppTheme.clay, savedAt: entry.savedAt) }
 
+    /// Dinner stays when there is no room for every meal.
     private var meals: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(entry.data.meals) { meal in
+        ViewThatFits(in: .vertical) {
+            list(entry.data.meals, spacing: 8)
+            list(entry.data.meals, spacing: 4)
+            list(Array(entry.data.meals.suffix(2)), spacing: 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func list(_ meals: [TodayWidgetData.Meal], spacing: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            ForEach(meals) { meal in
                 let isDinner = meal.slot == .dinner
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 0) {
@@ -294,14 +304,13 @@ struct MealPlanFace: View {
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(isDinner ? AppTheme.clay : AppTheme.secondary)
                         Spacer(minLength: 0)
-                        if let savedAt = entry.savedAt, meal.id == entry.data.meals.first?.id { SavedAt(date: savedAt) }
+                        if let savedAt = entry.savedAt, meal.id == meals.first?.id { SavedAt(date: savedAt) }
                     }
                     Text(meal.name).font(isDinner ? WidgetText.headline : WidgetText.row).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
@@ -475,9 +484,8 @@ struct ChoresFace: View {
     private var medium: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
-                WidgetBadge(symbol: "checklist", tint: AppTheme.clay)
+                if let savedAt = entry.savedAt { SavedAt(date: savedAt) } else { WidgetBadge(symbol: "checklist", tint: AppTheme.clay) }
                 Spacer(minLength: 0)
-                if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
                 WidgetFact(text: "\(entry.data.choreCount)")
                 Text(entry.data.choreCount == 1 ? "chore to do" : "chores to do").font(WidgetText.detail).foregroundStyle(AppTheme.secondary)
                 if entry.data.overdueCount > 0 {
@@ -485,6 +493,7 @@ struct ChoresFace: View {
                 }
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .frame(width: 80, alignment: .leading)
             .accessibilityElement(children: .combine)
             FittedRows(rows: entry.chores, spacing: 12) { ChoreTickRow(item: $0, entry: entry, showsInitials: true) }

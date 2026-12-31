@@ -293,10 +293,18 @@ private struct OverdueChoreFace: View {
 
 private struct ClearFace: View {
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            face(flower: 72)
+            face(flower: 56)
+            face(flower: 36)
+        }
+    }
+
+    private func face(flower: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             WidgetLabel(text: "All clear", symbol: "leaf")
-            Text("Nothing right now").font(WidgetText.headline).lineLimit(2).minimumScaleFactor(0.8)
-            GoalPlantDrawing(variety: .daisy, fraction: 1, isComplete: true, size: 72)
+            Text("Nothing right now").font(WidgetText.headline).lineLimit(2)
+            GoalPlantDrawing(variety: .daisy, fraction: 1, isComplete: true, size: flower)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

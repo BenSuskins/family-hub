@@ -159,12 +159,13 @@ private struct UpkeepFace: View {
                 HStack(alignment: .top, spacing: 4) {
                     CountdownRing(days: job.look?.days ?? 0)
                     Spacer(minLength: 0)
-                    if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
                     Image(systemName: entry.source.symbol).font(WidgetText.title).foregroundStyle(AppTheme.accent).widgetAccentable().accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
                 Text(job.title).font(WidgetText.title)
-                if entry.rows.count > 1 {
+                if let savedAt = entry.savedAt {
+                    SavedAt(date: savedAt)
+                } else if entry.rows.count > 1 {
                     Text("Next: \(entry.rows[1].title)").font(WidgetText.detail).foregroundStyle(AppTheme.secondary)
                 }
             }
@@ -273,7 +274,7 @@ private struct TomorrowFace: View {
                     .frame(width: 16)
                     .accessibilityHidden(true)
                     HStack(spacing: 4) {
-                        if row.isTitlePrivate, let time = row.detail, time != "All day" { Text(time).foregroundStyle(AppTheme.secondary).fixedSize() }
+                        if row.isTitlePrivate, let time = row.detail, time != "All day" { Text(time).foregroundStyle(AppTheme.secondary).layoutPriority(1) }
                         Text(row.title).privacySensitive(row.isTitlePrivate)
                     }
                     .font(WidgetText.row)
@@ -304,7 +305,7 @@ private struct BinsFace: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                Text(headline).font(WidgetText.headline).minimumScaleFactor(0.8)
+                Text(headline).font(WidgetText.headline).minimumScaleFactor(0.8).layoutPriority(1)
                 Spacer(minLength: 0)
                 if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
             }
@@ -387,12 +388,12 @@ private struct LowStockRow: View {
     private var isListed: Bool { item.look?.isListed == true }
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             Button(intent: AddLowStockIntent(itemID: item.id, name: item.title)) {
                 Image(systemName: isListed ? "cart.fill" : state == .saving ? "circle.dotted" : "plus.circle")
                     .font(isListed ? .footnote : .title3)
                     .foregroundStyle(state == .failed ? AppTheme.clay : AppTheme.accent)
-                    .frame(width: 28, height: 24, alignment: .leading)
+                    .frame(minWidth: 24, minHeight: 24, alignment: .leading)
                     .contentShape(Rectangle())
                     .widgetAccentable()
             }

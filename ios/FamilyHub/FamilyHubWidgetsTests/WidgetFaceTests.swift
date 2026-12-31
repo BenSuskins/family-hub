@@ -13,15 +13,15 @@ final class WidgetFaceTests: XCTestCase {
         let background: AnyView
         let view: AnyView
 
-        init(_ name: String, _ family: WidgetFamily = .systemSmall, background: some View, _ view: some View) {
+        init(_ name: String, _ family: WidgetFamily = .systemSmall, background: some View, face: some View) {
             self.name = name
             self.family = family
             self.background = AnyView(background)
-            self.view = AnyView(view)
+            self.view = AnyView(face)
         }
 
-        init(_ name: String, _ family: WidgetFamily = .systemSmall, _ view: some View) {
-            self.init(name, family, background: AppTheme.surface, view)
+        init(_ name: String, _ family: WidgetFamily = .systemSmall, face: some View) {
+            self.init(name, family, background: AppTheme.surface, face: face)
         }
     }
 
@@ -143,15 +143,15 @@ final class WidgetFaceTests: XCTestCase {
     // MARK: - Faces
 
     private static func hub(_ name: String, _ entry: HubEntry, _ family: WidgetFamily = .systemSmall) -> Face {
-        Face(name, family, background: HubBackground(entry: entry), HubFace(entry: entry))
+        Face(name, family, background: HubBackground(entry: entry), face: HubFace(entry: entry))
     }
 
     private static func goals(_ name: String, _ entry: GoalsEntry, _ family: WidgetFamily = .systemSmall) -> Face {
-        Face(name, family, background: GoalsBackground(entry: entry).environment(\.widgetSurface, WidgetSurface(family: family)), GoalsFace(entry: entry))
+        Face(name, family, background: GoalsBackground(entry: entry).environment(\.widgetSurface, WidgetSurface(family: family)), face: GoalsFace(entry: entry))
     }
 
     private static func rightNow(_ name: String, _ entry: RightNowEntry, _ family: WidgetFamily = .systemSmall) -> Face {
-        Face(name, family, background: RightNowBackground(entry: entry).environment(\.widgetSurface, WidgetSurface(family: family)), RightNowFace(entry: entry))
+        Face(name, family, background: RightNowBackground(entry: entry).environment(\.widgetSurface, WidgetSurface(family: family)), face: RightNowFace(entry: entry))
     }
 
     /// Right now through the day, in both sizes.
@@ -162,17 +162,17 @@ final class WidgetFaceTests: XCTestCase {
     }
 
     private static func day(_ entry: TodayEntry, prefix: String = "") -> [Face] {
-        [Face(prefix + "Today", TodayFace(entry: entry)),
-         Face(prefix + "Up next", background: UpNextBackground(entry: entry), UpNextFace(entry: entry)),
-         Face(prefix + "Tonight", background: TonightBackground(entry: entry), TonightFace(entry: entry)),
-         Face(prefix + "Chores", ChoresFace(entry: entry)),
-         Face(prefix + "Up next, Lock Screen", .accessoryRectangular, UpNextFace(entry: entry)),
-         Face(prefix + "Chores, Lock Screen", .accessoryCircular, ChoresFace(entry: entry)),
-         Face(prefix + "Today, medium", .systemMedium, TodayFace(entry: entry)),
-         Face(prefix + "Chores, medium", .systemMedium, ChoresFace(entry: entry)),
-         Face(prefix + "Meal plan", .systemMedium, background: MealPlanBackground(photo: entry.photo), MealPlanFace(entry: entry)),
-         Face(prefix + "Meals, large", .systemLarge, background: WeekBackground(photo: entry.photo), WeekFace(entry: entry)),
-         Face(prefix + "Today, large", .systemLarge, TodayFace(entry: entry))]
+        [Face(prefix + "Today", face: TodayFace(entry: entry)),
+         Face(prefix + "Up next", background: UpNextBackground(entry: entry), face: UpNextFace(entry: entry)),
+         Face(prefix + "Tonight", background: TonightBackground(entry: entry), face: TonightFace(entry: entry)),
+         Face(prefix + "Chores", face: ChoresFace(entry: entry)),
+         Face(prefix + "Up next, Lock Screen", .accessoryRectangular, face: UpNextFace(entry: entry)),
+         Face(prefix + "Chores, Lock Screen", .accessoryCircular, face: ChoresFace(entry: entry)),
+         Face(prefix + "Today, medium", .systemMedium, face: TodayFace(entry: entry)),
+         Face(prefix + "Chores, medium", .systemMedium, face: ChoresFace(entry: entry)),
+         Face(prefix + "Meal plan", .systemMedium, background: MealPlanBackground(photo: entry.photo), face: MealPlanFace(entry: entry)),
+         Face(prefix + "Meals, large", .systemLarge, background: WeekBackground(photo: entry.photo), face: WeekFace(entry: entry)),
+         Face(prefix + "Today, large", .systemLarge, face: TodayFace(entry: entry))]
     }
 
     /// What most days look like.
@@ -187,15 +187,20 @@ final class WidgetFaceTests: XCTestCase {
         let commute = RightNowEntry(date: now, now: RightNow(day: changing.now.day, trains: trains.data), day: changing.day)
         let evening = RightNowEntry(date: now, now: RightNow(day: changing.now.day, bins: changing.now.bins, tomorrow: HubEntry.sample(.tomorrow, now: now).data), day: changing.day)
         let quiet = RightNowEntry(date: now, now: RightNow(day: TodayWidgetData.blank(at: now)), day: TodayEntry(date: now, data: .blank(at: now), status: .ok))
-        return day(.sample(now: now, photo: photo)) + sources.map { hub($0.title, .sample($0, now: now)) } + [
+        var faces = day(.sample(now: now, photo: photo))
+        faces += sources.map { hub($0.title, .sample($0, now: now)) }
+        faces += [
             hub("Low stock, one added", listed),
             hub("Leave now", trip.at(now.addingTimeInterval(35 * 60))),
             hub("Leave by, Lock Screen", trip, .accessoryRectangular),
             goals("Goals", goal), goals("Goals, medium", goal, .systemMedium), goals("Goals, Lock Screen", goal, .accessoryCircular),
-            Face("Tonight, no photo", background: TonightBackground(entry: noPhoto), TonightFace(entry: noPhoto)),
-            Face("Meal plan, no photo", .systemMedium, MealPlanFace(entry: noPhoto)),
-        ] + rightNow("", changing, [("before a trip", now), ("leaving", hour(16.4)), ("dinner", hour(17.5))]) + rightNow("", commute, [("commute", hour(14))])
-            + rightNow("", evening, [("bin night", hour(20.5)), ("late", hour(21.5)), ("chore", hour(10))]) + rightNow("", quiet, [("clear", now)])
+            Face("Tonight, no photo", background: TonightBackground(entry: noPhoto), face: TonightFace(entry: noPhoto)),
+            Face("Meal plan, no photo", .systemMedium, face: MealPlanFace(entry: noPhoto)),
+        ]
+        faces += rightNow("", changing, [("before a trip", now), ("leaving", hour(16.4)), ("dinner", hour(17.5))])
+        faces += rightNow("", commute, [("commute", hour(14))])
+        faces += rightNow("", evening, [("bin night", hour(20.5)), ("late", hour(21.5)), ("chore", hour(10))])
+        return faces + rightNow("", quiet, [("clear", now)])
     }
 
     /// Long names, big numbers and old snapshots.
@@ -227,7 +232,9 @@ final class WidgetFaceTests: XCTestCase {
             .init(id: $0, periodID: $0, title: words, progress: "1,250 of 12,500 pages read", fraction: 0.99, action: .addOne, periodEnd: .distantFuture, flower: "lupin")
         }, hasGoals: true, capturedAt: now), status: .cached)
         let changing = RightNowEntry(date: now, now: RightNow(day: data, leaveBy: HubEntry.sample(.leaveBy, now: now).data, bins: HubEntry.sample(.bins, now: now).data), day: entry)
-        return day(entry, prefix: "Long ") + hubs + rightNow("Long ", changing, [("trip", now), ("dinner", now.addingTimeInterval(9000)), ("chore", now.addingTimeInterval(-6 * 3600))]) + [goals("Long Goals", goal), goals("Long Goals, medium", goal, .systemMedium)]
+        var faces = day(entry, prefix: "Long ") + hubs
+        faces += rightNow("Long ", changing, [("trip", now), ("dinner", now.addingTimeInterval(9000)), ("chore", now.addingTimeInterval(-6 * 3600))])
+        return faces + [goals("Long Goals", goal), goals("Long Goals, medium", goal, .systemMedium)]
     }
 
     /// Nothing to show, one thing to show, and no way to know.

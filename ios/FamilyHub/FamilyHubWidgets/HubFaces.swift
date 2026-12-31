@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 import FamilyHubKit
@@ -23,6 +24,7 @@ struct HubFace: View {
             case .lowStock: LowStockFace(entry: entry)
             case .shopping: ShoppingFace(entry: entry)
             case .bills: BillsFace(entry: entry)
+            case .dinners: if let data = entry.data { WeekDinners(data: data) }
             }
         }
     }
@@ -44,6 +46,14 @@ struct HubBackground: View {
 extension HubEntry {
     var savedAt: Date? { status == .cached ? data?.capturedAt : nil }
 
+    func state(_ item: HubWidgetData.Row) -> WidgetTickState {
+        switch ticks[item.id]?.status(at: date) {
+        case .saving: .saving
+        case .failed: .failed
+        case nil: .ready
+        }
+    }
+
     var isTimeToLeave: Bool { source == .leaveBy && rows.first?.isUrgent(at: date) == true }
 
     /// Clear lists are good news. Anything that needs setting up, or is unknown, is not.
@@ -51,7 +61,7 @@ extension HubEntry {
         guard status == .ok || status == .cached, data != nil else { return "exclamationmark.circle" }
         switch source {
         case .shopping, .lowStock, .upkeep: return "checkmark"
-        case .bins, .leaveBy, .trains, .tomorrow, .bills: return source.symbol
+        case .bins, .leaveBy, .trains, .tomorrow, .bills, .dinners: return source.symbol
         }
     }
 }
@@ -74,7 +84,7 @@ private struct LeaveByFace: View {
     }
 }
 
-private extension HubWidgetData.Row {
+extension HubWidgetData.Row {
     func countdown(at date: Date) -> String {
         guard let urgentAfter, urgentAfter > date else { return "Leave now" }
         return WidgetCountdown.minutes(to: urgentAfter, at: date).map { "Leave in \($0) min" } ?? "Leave by"
@@ -149,12 +159,13 @@ private struct UpkeepFace: View {
                 HStack(alignment: .top, spacing: 4) {
                     CountdownRing(days: job.look?.days ?? 0)
                     Spacer(minLength: 0)
-                    if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
                     Image(systemName: entry.source.symbol).font(WidgetText.title).foregroundStyle(AppTheme.accent).widgetAccentable().accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
                 Text(job.title).font(WidgetText.title)
-                if entry.rows.count > 1 {
+                if let savedAt = entry.savedAt {
+                    SavedAt(date: savedAt)
+                } else if entry.rows.count > 1 {
                     Text("Next: \(entry.rows[1].title)").font(WidgetText.detail).foregroundStyle(AppTheme.secondary)
                 }
             }
@@ -263,7 +274,7 @@ private struct TomorrowFace: View {
                     .frame(width: 16)
                     .accessibilityHidden(true)
                     HStack(spacing: 4) {
-                        if row.isTitlePrivate, let time = row.detail, time != "All day" { Text(time).foregroundStyle(AppTheme.secondary).fixedSize() }
+                        if row.isTitlePrivate, let time = row.detail, time != "All day" { Text(time).foregroundStyle(AppTheme.secondary).layoutPriority(1) }
                         Text(row.title).privacySensitive(row.isTitlePrivate)
                     }
                     .font(WidgetText.row)
@@ -280,18 +291,21 @@ private struct BinsFace: View {
     @Environment(\.widgetSurface) private var surface
     let entry: HubEntry
 
-    /// Only the next day. Later ones can wait their turn.
-    private var bins: [HubWidgetData.Row] { entry.rows.filter { $0.look?.days == entry.rows.first?.look?.days } }
+    private var next: (bins: [HubWidgetData.Row], names: String, isTonight: Bool) { entry.data?.nextBins ?? ([], "", false) }
+    private var bins: [HubWidgetData.Row] { next.bins }
+    private var names: String { next.names }
 
-    private var names: String {
-        guard let first = bins.first?.title else { return "" }
-        return ([first] + bins.dropFirst().map { $0.title.lowercased() }).joined(separator: ", ")
+    /// The bins go out the evening before, so say so once that is close.
+    private var headline: String {
+        if bins.first?.look?.days == 0 { return "Bins today" }
+        let isEvening = Calendar.current.component(.hour, from: entry.date) >= 16
+        return next.isTonight && isEvening ? "Bins tonight" : bins.first?.detail ?? "Bins"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                Text(bins.first?.detail ?? "Bins").font(WidgetText.headline).minimumScaleFactor(0.8)
+                Text(headline).font(WidgetText.headline).minimumScaleFactor(0.8).layoutPriority(1)
                 Spacer(minLength: 0)
                 if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
             }
@@ -306,7 +320,7 @@ private struct BinsFace: View {
         .lineLimit(1)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Bins: \(names), \(bins.first?.detail ?? "")")
+        .accessibilityLabel("\(headline): \(names)")
     }
 
     private var pictures: some View {
@@ -325,6 +339,16 @@ private struct BinsFace: View {
     }
 }
 
+extension HubWidgetData {
+    /// Only the next day. Later ones can wait their turn.
+    var nextBins: (bins: [Row], names: String, isTonight: Bool) {
+        let days = rows.first?.look?.days
+        let bins = rows.filter { $0.look?.days == days }
+        let names = bins.enumerated().map { $0.offset == 0 ? $0.element.title : $0.element.title.lowercased() }
+        return (bins, names.joined(separator: ", "), days == 1)
+    }
+}
+
 private extension HubWidgetData.Row {
     var isCaddy: Bool { look?.imageName == "BinFoodCaddy" }
 }
@@ -338,17 +362,9 @@ private struct ShoppingFace: View {
         VStack(alignment: .leading, spacing: 8) {
             WidgetListHeading(name: "Shopping", symbol: entry.source.symbol, count: entry.data?.total ?? 0, savedAt: entry.savedAt)
             FittedRows(rows: entry.rows, spacing: 0) { item in
-                WidgetTickRow(title: item.title, state: state(item), actionLabel: "Tick off \(item.title)",
+                WidgetTickRow(title: item.title, state: entry.state(item), actionLabel: "Tick off \(item.title)",
                               intent: item.version.map { BuyShoppingItemIntent(itemID: item.id, version: $0) })
             }
-        }
-    }
-
-    private func state(_ item: HubWidgetData.Row) -> WidgetTickState {
-        switch entry.ticks[item.id]?.status(at: entry.date) {
-        case .saving: .saving
-        case .failed: .failed
-        case nil: .ready
         }
     }
 }
@@ -359,21 +375,46 @@ private struct LowStockFace: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             WidgetListHeading(name: "Running low", symbol: entry.source.symbol, count: entry.data?.total ?? 0, tint: AppTheme.clay, savedAt: entry.savedAt)
-            FittedRows(rows: entry.rows) { item in
-                VStack(spacing: 4) {
-                    HStack(spacing: 4) {
-                        Text(item.title).font(WidgetText.row)
-                        Spacer(minLength: 0)
-                        Text(item.look?.level.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? item.detail ?? "")
-                            .font(WidgetText.label)
-                            .foregroundStyle(AppTheme.clay)
-                            .layoutPriority(1)
-                    }
-                    .lineLimit(1)
-                    if let level = item.look?.level { GoalProgressBar(fraction: level, tint: AppTheme.clay, height: 4) }
-                }
-                .accessibilityElement(children: .combine)
+            FittedRows(rows: entry.rows, spacing: 4) { LowStockRow(item: $0, state: entry.state($0)) }
+        }
+    }
+}
+
+/// A tap on the plus puts the item on the shopping list.
+private struct LowStockRow: View {
+    let item: HubWidgetData.Row
+    let state: WidgetTickState
+
+    private var isListed: Bool { item.look?.isListed == true }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(intent: AddLowStockIntent(itemID: item.id, name: item.title)) {
+                Image(systemName: isListed ? "cart.fill" : state == .saving ? "circle.dotted" : "plus.circle")
+                    .font(isListed ? .footnote : .title3)
+                    .foregroundStyle(state == .failed ? AppTheme.clay : AppTheme.accent)
+                    .frame(minWidth: 24, minHeight: 24, alignment: .leading)
+                    .padding(.trailing, 4)
+                    .contentShape(Rectangle())
+                    .widgetAccentable()
             }
+            .buttonStyle(.plain)
+            .disabled(isListed || state == .saving)
+            .accessibilityLabel(isListed ? "\(item.title) is on the shopping list" : "Add \(item.title) to the shopping list")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(WidgetText.row)
+                if state == .failed {
+                    Text("Not added, tap to retry").font(WidgetText.rowDetail).foregroundStyle(AppTheme.clay)
+                } else if let level = item.look?.level {
+                    GoalProgressBar(fraction: level, tint: AppTheme.clay, height: 4)
+                } else if let detail = item.detail {
+                    Text(detail).font(WidgetText.rowDetail).foregroundStyle(AppTheme.clay)
+                }
+            }
+            .lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([item.title, item.detail].compactMap { $0 }.joined(separator: ", "))
+            Spacer(minLength: 0)
         }
     }
 }

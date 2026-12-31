@@ -59,7 +59,7 @@ public enum HubWidgetCache {
     }
 }
 
-/// A shopping item ticked from the widget that has not been saved yet.
+/// A shopping or stock item tapped in a widget that has not been saved yet.
 public nonisolated struct ShoppingWidgetTick: Codable, Equatable, Sendable {
     public enum Status: Sendable { case saving, failed }
 
@@ -93,22 +93,38 @@ public enum HubWidgetSync {
     /// Calls `changed` when the widget should redraw. Does nothing while an earlier tap on the same item is saving.
     public static func buy(itemID: String, version: Int, now: Date = Date(), defaults: UserDefaults? = SharedContainer.defaults,
                            changed: @MainActor () -> Void, send: @MainActor (ShoppingChange) async throws -> ShoppingItem) async throws {
+        try await tap(itemID, in: .shopping, now: now, defaults: defaults, changed: changed) {
+            _ = try await send(ShoppingChange(purchased: true, version: version))
+        } then: { $0.removing(rowID: itemID) }
+    }
+
+    /// Puts something that is running low on the shopping list. The server ignores it when it is there already.
+    public static func addToList(itemID: String, now: Date = Date(), defaults: UserDefaults? = SharedContainer.defaults,
+                                 changed: @MainActor () -> Void, send: @MainActor () async throws -> ShoppingItem) async throws {
+        try await tap(itemID, in: .lowStock, now: now, defaults: defaults, changed: changed) {
+            _ = try await send()
+        } then: { $0.listing(rowID: itemID) }
+        HubWidgetCache.invalidate(.shopping, in: defaults)
+    }
+
+    private static func tap(_ itemID: String, in source: HubWidgetSource, now: Date, defaults: UserDefaults?, changed: @MainActor () -> Void,
+                            send: @MainActor () async throws -> Void, then update: (HubWidgetData) -> HubWidgetData) async throws {
         guard let session = SharedContainer.session(in: defaults), ticks(from: defaults)[itemID]?.status(at: now) != .saving else { return }
         setTick(ShoppingWidgetTick(startedAt: now), for: itemID, in: defaults)
         changed()
         defer { changed() }
         do {
-            _ = try await send(ShoppingChange(purchased: true, version: version))
+            try await send()
             guard SharedContainer.session(in: defaults) == session else { return }
             setTick(nil, for: itemID, in: defaults)
-            if let cached = HubWidgetCache.load(.shopping, from: defaults) {
-                HubWidgetCache.save(cached.removing(rowID: itemID), for: .shopping, to: defaults)
+            if let cached = HubWidgetCache.load(source, from: defaults) {
+                HubWidgetCache.save(update(cached), for: source, to: defaults)
             }
         } catch {
             guard SharedContainer.session(in: defaults) == session else { return }
             setTick(ShoppingWidgetTick(startedAt: now, failed: true), for: itemID, in: defaults)
             // The save may have worked, or someone else changed the item. Ask the server which.
-            HubWidgetCache.invalidate(.shopping, in: defaults)
+            HubWidgetCache.invalidate(source, in: defaults)
             throw error
         }
     }

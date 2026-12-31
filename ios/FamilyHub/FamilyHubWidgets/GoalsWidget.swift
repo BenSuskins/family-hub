@@ -5,7 +5,7 @@ import FamilyHubKit
 
 struct GoalsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetKind.goals, provider: GoalsProvider()) { entry in
+        AppIntentConfiguration(kind: WidgetKind.goals, intent: GoalsWidgetSettings.self, provider: GoalsProvider()) { entry in
             WidgetSurfaceReader {
                 GoalsWidgetView(entry: entry)
                     .containerBackground(for: .widget) { GoalsBackground(entry: entry) }
@@ -71,15 +71,20 @@ struct GoalsFace: View {
     }
 
     private func small(_ item: GoalsWidgetData.Item) -> some View {
+        ViewThatFits(in: .vertical) {
+            small(item, plant: 72, lines: 2)
+            small(item, plant: 56, lines: 2)
+            small(item, plant: 56, lines: 1)
+            small(item, plant: 40, lines: 1)
+        }
+    }
+
+    private func small(_ item: GoalsWidgetData.Item, plant: CGFloat, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(item.title).font(WidgetText.title).lineLimit(2).privacySensitive()
+            Text(item.title).font(WidgetText.title).lineLimit(lines).privacySensitive()
             GoalProgressLine(item: item, status: entry.logStatus(item), font: WidgetText.detail)
             if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
-            HStack(alignment: .bottom, spacing: 0) {
-                GoalPlantDrawing(variety: item.variety, fraction: item.fraction, isComplete: false, size: 72)
-                Spacer(minLength: 0)
-                GoalButton(item: item, isSaving: entry.logStatus(item) == .saving)
-            }
+            GoalPlantRow(item: item, plant: plant, isSaving: entry.logStatus(item) == .saving)
             // The plant grows out of the bottom edge.
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
@@ -89,6 +94,20 @@ struct GoalsFace: View {
 
 private extension GoalsEntry {
     var savedAt: Date? { status == .cached ? data.capturedAt : nil }
+}
+
+/// The plant and its button. They share the empty edge of the drawing, so both fit on a small phone.
+private struct GoalPlantRow: View {
+    let item: GoalsWidgetData.Item
+    let plant: CGFloat
+    let isSaving: Bool
+    var isCompact = false
+
+    var body: some View {
+        GoalPlantDrawing(variety: item.variety, fraction: item.fraction, isComplete: false, size: plant)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottomTrailing) { GoalButton(item: item, isSaving: isSaving, isCompact: isCompact) }
+    }
 }
 
 private struct GoalColumn: View {
@@ -107,16 +126,14 @@ private struct GoalColumn: View {
     private func column(plant: CGFloat, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Spacer(minLength: 0)
-            HStack(alignment: .bottom, spacing: 0) {
-                GoalPlantDrawing(variety: item.variety, fraction: item.fraction, isComplete: false, size: plant)
-                GoalButton(item: item, isSaving: status == .saving, isCompact: true)
-            }
+            GoalPlantRow(item: item, plant: plant, isSaving: status == .saving, isCompact: true)
             Link(destination: WidgetLink.goal(item.id)) {
                 VStack(alignment: .leading, spacing: 0) {
                     // Every title keeps its two lines, so the plants stand level.
-                    Text(item.title).font(WidgetText.row.weight(.semibold)).lineLimit(lines, reservesSpace: true).privacySensitive()
+                    Text(item.title).font(WidgetText.row.weight(.semibold)).lineLimit(lines, reservesSpace: true).multilineTextAlignment(.leading).privacySensitive()
                     GoalProgressLine(item: item, status: status, font: WidgetText.rowDetail)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)

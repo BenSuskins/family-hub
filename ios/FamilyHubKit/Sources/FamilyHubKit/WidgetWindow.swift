@@ -70,7 +70,7 @@ extension HubWidgetData {
             return dueWithin(7) ? [WidgetWindow(from: today(at: 9), to: today(at: 21), .worthALook)].compactMap { $0 } : []
         case .bills:
             return dueWithin(1) ? [WidgetWindow(from: today(at: 9), to: today(at: 21), .worthALook)].compactMap { $0 } : []
-        case .shopping, .lowStock:
+        case .shopping, .lowStock, .dinners:
             return []
         }
     }
@@ -91,7 +91,7 @@ extension TodayWidgetData {
         switch kind {
         case WidgetKind.today:
             return isClear ? [] : [WidgetWindow(from: at(5), to: at(10), .partOfTheDay)].compactMap { $0 }
-        case WidgetKind.tonight, WidgetKind.mealPlan:
+        case WidgetKind.mealPlan:
             return dinner == nil ? [] : [WidgetWindow(from: at(16), to: at(20), .partOfTheDay)].compactMap { $0 }
         case WidgetKind.upNext:
             return events.filter { $0.isAllDay != true }.compactMap(\.eventStart).compactMap { start in

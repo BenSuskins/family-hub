@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import WidgetKit
 import FamilyHubKit
@@ -26,32 +27,36 @@ struct TodayProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayEntry>) -> Void) {
         let family = context.family
-        Task {
-            let entry = await currentEntry(family)
-            var entries = [entry]
-            var refresh = entry.nextRefresh
-            if entry.hasData, let midnight = entry.data.validUntil {
-                entries += entry.data.redraws(for: kind, after: entry.date, before: midnight).map { entry.at($0, kind: kind) }
-                entries.append(entry.expired(at: midnight))
-                refresh = min(refresh, midnight)
-            }
-            completion(Timeline(entries: entries, policy: .after(refresh)))
-        }
+        Task { completion(await timeline(family)) }
     }
 
-    private func currentEntry(_ family: WidgetFamily) async -> TodayEntry {
+    /// `person` keeps only that person's chores.
+    func timeline(_ family: WidgetFamily, person: String? = nil) async -> Timeline<TodayEntry> {
+        let entry = await currentEntry(family, person: person)
+        var entries = [entry]
+        var refresh = entry.nextRefresh
+        if entry.hasData, let midnight = entry.data.validUntil {
+            entries += entry.data.redraws(for: kind, after: entry.date, before: midnight).map { entry.at($0, kind: kind) }
+            entries.append(entry.expired(at: midnight))
+            refresh = min(refresh, midnight)
+        }
+        return Timeline(entries: entries, policy: .after(refresh))
+    }
+
+    func currentEntry(_ family: WidgetFamily, person: String? = nil) async -> TodayEntry {
         let now = Date()
         let (data, status) = await currentDay(now)
         var photo: Data?
         if showsPhoto(family), let recipeID = data.dinner?.recipeID { photo = await WidgetEnvironment.recipePhoto(recipeID) }
-        return TodayEntry(date: now, data: data, status: status, failedChoreID: TodayWidgetCache.failedChoreID(),
-                          pendingChoreID: TodayWidgetCache.pendingChoreID(now: now), photo: photo).at(now, kind: kind)
+        let week = kind == WidgetKind.mealPlan && family == .systemLarge ? await HubProvider(source: .dinners).currentEntry().data : nil
+        return TodayEntry(date: now, data: person.map(data.chores(of:)) ?? data, status: status, failedChoreID: TodayWidgetCache.failedChoreID(),
+                          pendingChoreID: TodayWidgetCache.pendingChoreID(now: now), photo: photo, week: week).at(now, kind: kind)
     }
 
     private func showsPhoto(_ family: WidgetFamily) -> Bool {
         switch kind {
-        case WidgetKind.tonight: family == .systemSmall
-        case WidgetKind.mealPlan: true
+        case WidgetKind.mealPlan: family != .accessoryInline
+        case WidgetKind.rightNow: true
         case WidgetKind.today: family == .systemLarge
         default: false
         }
@@ -69,5 +74,20 @@ struct TodayProvider: TimelineProvider {
         // The hub is often out of reach away from home, so show what was last known, with its time.
         if let cached, cached.isCurrent(at: now) { return (cached, .cached) }
         return (.blank(at: now), .unavailable)
+    }
+}
+
+/// Today's chores, for everyone or one person.
+struct ChoresProvider: AppIntentTimelineProvider {
+    private let day = TodayProvider(kind: WidgetKind.chores)
+
+    func placeholder(in context: Context) -> TodayEntry { .preview }
+
+    func snapshot(for settings: ChoresWidgetSettings, in context: Context) async -> TodayEntry {
+        context.isPreview ? .preview : await day.currentEntry(context.family, person: settings.person?.id)
+    }
+
+    func timeline(for settings: ChoresWidgetSettings, in context: Context) async -> Timeline<TodayEntry> {
+        await day.timeline(context.family, person: settings.person?.id)
     }
 }

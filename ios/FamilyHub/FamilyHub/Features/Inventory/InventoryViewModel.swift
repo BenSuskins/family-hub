@@ -6,7 +6,7 @@ import FamilyHubKit
 @MainActor
 final class InventoryViewModel: @MainActor MutableListViewModel {
     var state: ViewState<[InventoryArea]> = .idle {
-        didSet { if case .loaded(let areas) = state { WidgetPublisher.publish(.lowStock(areas), for: .lowStock) } }
+        didSet { if case .loaded(let areas) = state { WidgetPublisher.publish(stock: areas) } }
     }
     var actionError: APIError?
     private var isLoading = false
@@ -24,7 +24,7 @@ final class InventoryViewModel: @MainActor MutableListViewModel {
     func addToShopping(_ item: InventoryItem) async {
         do {
             _ = try await apiClient.addShopping(name: item.name, inventoryItemID: item.id)
-            WidgetPublisher.invalidate(.shopping)
+            WidgetPublisher.invalidate(.shopping, .lowStock)
             shoppingMessage = "Added \(item.name) to the shopping list."
         } catch { actionError = .from(error) }
     }

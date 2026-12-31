@@ -11,6 +11,16 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertEqual(navigation.foodPath, [.mealPlan])
     }
 
+    func testDinnerWidgetOpensItsRecipe() {
+        let navigation = AppNavigation()
+        let id = "0b0e1f5c-3f0e-4c55-9d5e-0d4b2f1f7a10"
+        navigation.open(URL(string: "familyhub://recipes/\(id)")!)
+        XCTAssertEqual(navigation.selectedTab, .food)
+        XCTAssertEqual(navigation.foodPath, [.recipe(id)])
+        navigation.open(URL(string: "familyhub://recipes/other")!)
+        XCTAssertEqual(navigation.foodPath, [.recipe(id)])
+    }
+
     func testUpkeepNotificationOpensHomeUpkeep() {
         let navigation = AppNavigation()
         for (host, destination) in [("shopping", MoreDestination.shopping), ("inventory", .inventory), ("bills", .bills)] {

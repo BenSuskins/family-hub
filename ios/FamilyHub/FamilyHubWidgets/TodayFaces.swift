@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 import FamilyHubKit
@@ -31,7 +32,7 @@ extension TodayEntry {
     }
 }
 
-private extension TodayWidgetData.Item {
+extension TodayWidgetData.Item {
     var when: String {
         guard isAllDay != true, let eventStart else { return "All day" }
         return eventStart.formatted(date: .omitted, time: .shortened)
@@ -125,10 +126,10 @@ struct TodayFace: View {
                 heading(.dateTime.day())
                 Spacer(minLength: 0)
                 if let dinner = entry.data.dinner {
-                    Link(destination: WidgetLink.meals) {
+                    Link(destination: WidgetLink.dinner(dinner)) {
                         VStack(alignment: .leading, spacing: 0) {
                             WidgetLabel(text: "Tonight", symbol: "fork.knife", tint: AppTheme.clay)
-                            Text(dinner.name).font(WidgetText.row.weight(.semibold)).lineLimit(2)
+                            Text(dinner.name).font(WidgetText.row.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                         }
                     }
                 }
@@ -187,7 +188,7 @@ struct TodayFace: View {
                 }
                 .frame(maxHeight: .infinity)
             }
-            if let dinner = entry.data.dinner { DinnerTile(name: dinner.name, photo: entry.photo) }
+            if let dinner = entry.data.dinner { DinnerTile(dinner: dinner, photo: entry.photo) }
         }
     }
 
@@ -203,15 +204,15 @@ struct TodayFace: View {
 
 private struct DinnerTile: View {
     @Environment(\.widgetSurface) private var surface
-    let name: String
+    let dinner: TodayWidgetData.Meal
     let photo: Data?
 
     var body: some View {
-        Link(destination: WidgetLink.meals) {
+        Link(destination: WidgetLink.dinner(dinner)) {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     WidgetLabel(text: "Tonight", symbol: "fork.knife", tint: AppTheme.clay)
-                    Text(name).font(WidgetText.title).lineLimit(2)
+                    Text(dinner.name).font(WidgetText.title).lineLimit(2).multilineTextAlignment(.leading)
                 }
                 .padding(12)
                 if DinnerPicture.isShown(photo, on: surface) { DinnerPicture(photo: photo).frame(width: 104) }
@@ -283,9 +284,19 @@ struct MealPlanFace: View {
 
     private var label: WidgetLabel { WidgetLabel(text: "Meals", symbol: "fork.knife", tint: AppTheme.clay, savedAt: entry.savedAt) }
 
+    /// Dinner stays when there is no room for every meal.
     private var meals: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(entry.data.meals) { meal in
+        ViewThatFits(in: .vertical) {
+            list(entry.data.meals, spacing: 8)
+            list(entry.data.meals, spacing: 4)
+            list(Array(entry.data.meals.suffix(2)), spacing: 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func list(_ meals: [TodayWidgetData.Meal], spacing: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            ForEach(meals) { meal in
                 let isDinner = meal.slot == .dinner
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 0) {
@@ -293,14 +304,13 @@ struct MealPlanFace: View {
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(isDinner ? AppTheme.clay : AppTheme.secondary)
                         Spacer(minLength: 0)
-                        if let savedAt = entry.savedAt, meal.id == entry.data.meals.first?.id { SavedAt(date: savedAt) }
+                        if let savedAt = entry.savedAt, meal.id == meals.first?.id { SavedAt(date: savedAt) }
                     }
                     Text(meal.name).font(isDinner ? WidgetText.headline : WidgetText.row).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
@@ -310,6 +320,67 @@ struct MealPlanBackground: View {
 
     var body: some View {
         AppTheme.surface.overlay(alignment: .leading) { DinnerPicture(photo: photo).frame(width: MealPlanFace.photoWidth) }
+    }
+}
+
+/// The next six dinners, under a photo of tonight's.
+struct WeekFace: View {
+    static let photoHeight: CGFloat = 124
+
+    @Environment(\.widgetSurface) private var surface
+    let entry: TodayEntry
+
+    var body: some View {
+        if let problem = entry.problem {
+            ProblemFace(label: label, text: problem)
+        } else if let week = entry.week {
+            VStack(alignment: .leading, spacing: 8) {
+                if DinnerPicture.isShown(entry.photo, on: surface) { Color.clear.frame(height: Self.photoHeight - AppMetrics.cardPadding) } else { label }
+                WeekDinners(data: week)
+            }
+        } else {
+            ProblemFace(label: label, text: "Can't reach the hub")
+        }
+    }
+
+    private var label: WidgetLabel { WidgetLabel(text: "Dinners", symbol: "fork.knife", tint: AppTheme.clay, savedAt: entry.savedAt) }
+}
+
+struct WeekBackground: View {
+    let photo: Data?
+
+    var body: some View {
+        AppTheme.surface.overlay(alignment: .top) { DinnerPicture(photo: photo).frame(height: WeekFace.photoHeight) }
+    }
+}
+
+struct WeekDinners: View {
+    let data: HubWidgetData
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(data.rows) { row in
+                let offset = row.look?.days ?? 0
+                let day = Calendar.current.date(byAdding: .day, value: offset, to: data.capturedAt) ?? data.capturedAt
+                HStack(spacing: 8) {
+                    Text(day, format: .dateTime.weekday(.abbreviated))
+                        .font(WidgetText.label)
+                        .foregroundStyle(offset == 0 ? AppTheme.clay : AppTheme.secondary)
+                        .frame(width: 32, alignment: .leading)
+                    Text(day, format: .dateTime.day())
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .frame(width: 24, alignment: .leading)
+                    Text(row.title.isEmpty ? "Nothing planned" : row.title)
+                        .font(offset == 0 ? WidgetText.headline : WidgetText.row)
+                        .foregroundStyle(row.title.isEmpty ? AppTheme.secondary : AppTheme.ink)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxHeight: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -413,9 +484,8 @@ struct ChoresFace: View {
     private var medium: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
-                WidgetBadge(symbol: "checklist", tint: AppTheme.clay)
+                if let savedAt = entry.savedAt { SavedAt(date: savedAt) } else { WidgetBadge(symbol: "checklist", tint: AppTheme.clay) }
                 Spacer(minLength: 0)
-                if let savedAt = entry.savedAt { SavedAt(date: savedAt) }
                 WidgetFact(text: "\(entry.data.choreCount)")
                 Text(entry.data.choreCount == 1 ? "chore to do" : "chores to do").font(WidgetText.detail).foregroundStyle(AppTheme.secondary)
                 if entry.data.overdueCount > 0 {
@@ -423,6 +493,7 @@ struct ChoresFace: View {
                 }
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .frame(width: 80, alignment: .leading)
             .accessibilityElement(children: .combine)
             FittedRows(rows: entry.chores, spacing: 12) { ChoreTickRow(item: $0, entry: entry, showsInitials: true) }

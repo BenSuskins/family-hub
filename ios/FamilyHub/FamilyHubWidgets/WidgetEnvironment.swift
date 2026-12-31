@@ -78,6 +78,25 @@ enum WidgetEnvironment {
         }
     }
 
+    @MainActor
+    static func people() async throws -> [WidgetPerson] {
+        guard let client = client() else { return [] }
+        return try await client.fetchUsers().map { WidgetPerson(id: $0.id, name: $0.name) }.sorted { $0.name < $1.name }
+    }
+
+    @MainActor
+    static func goalChoices() async -> [WidgetGoal] {
+        let goals = await refreshGoals() ?? GoalsWidgetCache.load()
+        return (goals?.items ?? []).map { WidgetGoal(id: $0.id, title: $0.title) }
+    }
+
+    /// Trains in one direction at any time. Not saved, because old times are of no use.
+    @MainActor
+    static func trains(_ direction: CommuteDirection) async -> HubWidgetData? {
+        guard let client = client() else { return nil }
+        return try? await HubWidgetLoader(client: client, preferences: HubWidgetCache.commutePreferences()).trains(direction)
+    }
+
     /// A photo of tonight's dinner, from the phone when the server is out of reach.
     @MainActor
     static func recipePhoto(_ recipeID: String) async -> Data? {

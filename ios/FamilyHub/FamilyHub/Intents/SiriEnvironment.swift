@@ -28,7 +28,7 @@ enum SiriEnvironment {
 
     static func changed() {
         WidgetPublisher.invalidate()
-        WidgetPublisher.invalidate(.shopping, .lowStock, .upkeep, .tomorrow)
+        WidgetPublisher.invalidate(.shopping, .lowStock, .upkeep, .tomorrow, .dinners)
         ShoppingCache().clear()
         NotificationCenter.default.post(name: .familyHubIntentChanged, object: nil)
         FamilyHubShortcuts.updateAppShortcutParameters()

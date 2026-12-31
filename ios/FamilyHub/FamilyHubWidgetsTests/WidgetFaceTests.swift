@@ -164,13 +164,13 @@ final class WidgetFaceTests: XCTestCase {
     private static func day(_ entry: TodayEntry, prefix: String = "") -> [Face] {
         [Face(prefix + "Today", face: TodayFace(entry: entry)),
          Face(prefix + "Up next", background: UpNextBackground(entry: entry), face: UpNextFace(entry: entry)),
-         Face(prefix + "Tonight", background: TonightBackground(entry: entry), face: TonightFace(entry: entry)),
+         Face(prefix + "Meals", background: TonightBackground(entry: entry), face: TonightFace(entry: entry)),
          Face(prefix + "Chores", face: ChoresFace(entry: entry)),
          Face(prefix + "Up next, Lock Screen", .accessoryRectangular, face: UpNextFace(entry: entry)),
          Face(prefix + "Chores, Lock Screen", .accessoryCircular, face: ChoresFace(entry: entry)),
          Face(prefix + "Today, medium", .systemMedium, face: TodayFace(entry: entry)),
          Face(prefix + "Chores, medium", .systemMedium, face: ChoresFace(entry: entry)),
-         Face(prefix + "Meal plan", .systemMedium, background: MealPlanBackground(photo: entry.photo), face: MealPlanFace(entry: entry)),
+         Face(prefix + "Meals, medium", .systemMedium, background: MealPlanBackground(photo: entry.photo), face: MealPlanFace(entry: entry)),
          Face(prefix + "Meals, large", .systemLarge, background: WeekBackground(photo: entry.photo), face: WeekFace(entry: entry)),
          Face(prefix + "Today, large", .systemLarge, face: TodayFace(entry: entry))]
     }
@@ -194,8 +194,8 @@ final class WidgetFaceTests: XCTestCase {
             hub("Leave now", trip.at(now.addingTimeInterval(35 * 60))),
             hub("Leave by, Lock Screen", trip, .accessoryRectangular),
             goals("Goals", goal), goals("Goals, medium", goal, .systemMedium), goals("Goals, Lock Screen", goal, .accessoryCircular),
-            Face("Tonight, no photo", background: TonightBackground(entry: noPhoto), face: TonightFace(entry: noPhoto)),
-            Face("Meal plan, no photo", .systemMedium, face: MealPlanFace(entry: noPhoto)),
+            Face("Meals, no photo", background: TonightBackground(entry: noPhoto), face: TonightFace(entry: noPhoto)),
+            Face("Meals, medium, no photo", .systemMedium, face: MealPlanFace(entry: noPhoto)),
         ]
         faces += rightNow("", changing, [("before a trip", now), ("leaving", hour(16.4)), ("dinner", hour(17.5))])
         faces += rightNow("", commute, [("commute", hour(14))])

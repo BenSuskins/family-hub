@@ -76,8 +76,8 @@ final class WidgetWindowTests: XCTestCase {
     func testTheDayBringsItsWidgetsForward() {
         XCTAssertEqual(importance(today(), WidgetKind.today, at: at(7)), .partOfTheDay)
         XCTAssertNil(importance(today(), WidgetKind.today, at: at(12)))
-        XCTAssertEqual(importance(today(), WidgetKind.tonight, at: at(17)), .partOfTheDay)
-        XCTAssertNil(importance(today(dinner: false), WidgetKind.tonight, at: at(17)))
+        XCTAssertEqual(importance(today(), WidgetKind.mealPlan, at: at(17)), .partOfTheDay)
+        XCTAssertNil(importance(today(dinner: false), WidgetKind.mealPlan, at: at(17)))
         XCTAssertEqual(importance(today(eventAt: at(15)), WidgetKind.upNext, at: at(14, 30)), .soon)
         XCTAssertNil(importance(today(eventAt: at(15)), WidgetKind.upNext, at: at(13)))
         XCTAssertNil(importance(today(), WidgetKind.chores, at: at(12)))

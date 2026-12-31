@@ -54,8 +54,8 @@ struct TodayProvider: TimelineProvider {
 
     private func showsPhoto(_ family: WidgetFamily) -> Bool {
         switch kind {
-        case WidgetKind.tonight: family == .systemSmall
-        case WidgetKind.mealPlan, WidgetKind.rightNow: true
+        case WidgetKind.mealPlan: family != .accessoryInline
+        case WidgetKind.rightNow: true
         case WidgetKind.today: family == .systemLarge
         default: false
         }

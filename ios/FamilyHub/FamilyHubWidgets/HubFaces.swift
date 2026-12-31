@@ -11,9 +11,9 @@ struct HubFace: View {
     var body: some View {
         if surface.family == .accessoryRectangular {
             LockScreenTrip(entry: entry)
-        } else if let message = entry.message {
+        } else if let message = entry.message, !(entry.source == .tomorrow && entry.isClear) {
             WidgetMessage(label: WidgetLabel(text: entry.source.title, symbol: entry.source.symbol, savedAt: entry.savedAt),
-                          symbol: entry.messageSymbol, text: message)
+                          art: entry.art, text: message)
         } else {
             switch entry.source {
             case .bins: BinsFace(entry: entry)
@@ -35,6 +35,7 @@ struct HubBackground: View {
 
     var body: some View {
         switch entry.source {
+        case _ where entry.isGoodNews: AppTheme.sage
         case .bins where !entry.rows.isEmpty: AppTheme.sage
         case .leaveBy where entry.isTimeToLeave: AppTheme.clay
         case .leaveBy where !entry.rows.isEmpty: AppTheme.departure
@@ -56,12 +57,24 @@ extension HubEntry {
 
     var isTimeToLeave: Bool { source == .leaveBy && rows.first?.isUrgent(at: date) == true }
 
-    /// Clear lists are good news. Anything that needs setting up, or is unknown, is not.
-    var messageSymbol: String {
-        guard status == .ok || status == .cached, data != nil else { return "exclamationmark.circle" }
+    /// The answer is that there is nothing, rather than no answer.
+    var isClear: Bool { (status == .ok || status == .cached) && data != nil && message != nil && data?.needsSetup != true }
+
+    /// Nothing to do is good news. No trains or no bins is only a fact.
+    var isGoodNews: Bool { isClear && [.shopping, .lowStock, .upkeep, .leaveBy].contains(source) }
+
+    var art: WidgetArt {
+        guard status == .ok || status == .cached, data != nil else { return .symbol("exclamationmark.circle.fill", AppTheme.secondary) }
         switch source {
-        case .shopping, .lowStock, .upkeep: return "checkmark"
-        case .bins, .leaveBy, .trains, .tomorrow, .bills, .dinners: return source.symbol
+        case .bins: return .bin
+        case .upkeep: return isClear ? .symbol("house.fill", AppTheme.accent) : .symbol(source.symbol, AppTheme.accent)
+        case .leaveBy: return isClear ? .symbol("house.fill", AppTheme.accent) : .symbol("car.fill", AppTheme.clay)
+        case .trains: return .symbol("tram.fill", AppTheme.accent)
+        case .tomorrow: return .symbol("sun.max.fill", GoalPalette.petalGold)
+        case .lowStock: return .symbol("shippingbox.fill", AppTheme.accent)
+        case .shopping: return .symbol("cart.fill", AppTheme.accent)
+        case .bills: return .symbol("sterlingsign.circle.fill", AppTheme.accent)
+        case .dinners: return .plate
         }
     }
 }
@@ -262,27 +275,38 @@ private struct TomorrowFace: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             WidgetDate(title: "Tomorrow", date: day.formatted(.dateTime.weekday(.abbreviated).day()), savedAt: entry.savedAt)
-            FittedRows(rows: entry.rows) { row in
-                HStack(spacing: 8) {
-                    Group {
-                        if row.isTitlePrivate {
-                            WidgetEventBar(colorHex: row.look?.colorHex)
-                        } else {
-                            Image(systemName: row.look?.symbol ?? "circle").font(.caption2).foregroundStyle(row.id == "dinner" ? AppTheme.clay : AppTheme.accent).widgetAccentable()
-                        }
+            if let message = entry.message { empty(message) } else { rows }
+        }
+    }
+
+    private func empty(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(message).font(WidgetText.title).lineLimit(1).minimumScaleFactor(0.8)
+            WidgetArtwork(art: entry.art, size: 40).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        }
+    }
+
+    private var rows: some View {
+        FittedRows(rows: entry.rows) { row in
+            HStack(spacing: 8) {
+                Group {
+                    if row.isTitlePrivate {
+                        WidgetEventBar(colorHex: row.look?.colorHex)
+                    } else {
+                        Image(systemName: row.look?.symbol ?? "circle").font(.caption2).foregroundStyle(row.id == "dinner" ? AppTheme.clay : AppTheme.accent).widgetAccentable()
                     }
-                    .frame(width: 16)
-                    .accessibilityHidden(true)
-                    HStack(spacing: 4) {
-                        if row.isTitlePrivate, let time = row.detail, time != "All day" { Text(time).foregroundStyle(AppTheme.secondary).layoutPriority(1) }
-                        Text(row.title).privacySensitive(row.isTitlePrivate)
-                    }
-                    .font(WidgetText.row)
-                    .lineLimit(1)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+                HStack(spacing: 4) {
+                    if row.isTitlePrivate, let time = row.detail, time != "All day" { Text(time).foregroundStyle(AppTheme.secondary).layoutPriority(1) }
+                    Text(row.title).privacySensitive(row.isTitlePrivate)
+                }
+                .font(WidgetText.row)
+                .lineLimit(1)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
         }
     }
 }

@@ -1,6 +1,7 @@
 import AppIntents
 import SwiftUI
 import WidgetKit
+import FamilyHubKit
 
 // The parts every widget is built from. docs/DESIGN.md explains the rules behind them.
 
@@ -208,20 +209,91 @@ struct WidgetFactFace: View {
     }
 }
 
-/// Nothing to show, or no way to know.
+/// The picture on a widget with nothing to list. Drawn inside the margins, because tinted widgets lose their background.
+enum WidgetArt {
+    case symbol(String, Color)
+    case plant(GoalPlantVariety, Double)
+    case plate
+    case bin
+
+    static let done = WidgetArt.symbol("checkmark.circle.fill", AppTheme.accent)
+
+    /// The sun while there is day left, then the moon.
+    static func sky(at date: Date) -> WidgetArt {
+        (6..<18).contains(Calendar.current.component(.hour, from: date)) ? .symbol("sun.max.fill", GoalPalette.petalGold) : .symbol("moon.stars.fill", GoalPalette.petalBlue)
+    }
+}
+
+struct WidgetArtwork: View {
+    @Environment(\.widgetSurface) private var surface
+    let art: WidgetArt
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            switch art {
+            case .symbol(let name, let tint): symbol(name, tint)
+            case .plant(let variety, let fraction): GoalPlantDrawing(variety: variety, fraction: fraction, isComplete: fraction >= 1, size: size)
+            case .plate: plate
+            case .bin:
+                if surface.isFullColor {
+                    Image("BinGrey", bundle: WidgetPictures.bundle).resizable().scaledToFit()
+                } else {
+                    symbol("trash.fill", AppTheme.accent)
+                }
+            }
+        }
+        .frame(width: size, height: size, alignment: .bottomTrailing)
+        .accessibilityHidden(true)
+    }
+
+    private func symbol(_ name: String, _ tint: Color) -> some View {
+        Image(systemName: name).resizable().scaledToFit().symbolRenderingMode(.hierarchical).foregroundStyle(tint).widgetAccentable()
+    }
+
+    /// An empty plate, laid for dinner.
+    private var plate: some View {
+        ZStack {
+            Circle().fill(AppTheme.surface.opacity(surface.isFullColor ? 1 : 0.2))
+            Circle().stroke(AppTheme.border, lineWidth: 2).padding(size * 0.16)
+            Image(systemName: "fork.knife").resizable().scaledToFit().frame(height: size * 0.36).foregroundStyle(AppTheme.clay).widgetAccentable()
+        }
+    }
+}
+
+/// Nothing to show, or no way to know: the words, then a picture in the corner.
 struct WidgetMessage: View {
+    @Environment(\.widgetSurface) private var surface
     let label: WidgetLabel
-    let symbol: String
+    let art: WidgetArt
     let text: String
 
     var body: some View {
+        if surface.family == .systemMedium {
+            HStack(spacing: 16) {
+                words.frame(maxHeight: .infinity, alignment: .top)
+                WidgetArtwork(art: art, size: 88)
+            }
+        } else {
+            let sizes: [CGFloat] = surface.family == .systemLarge ? [160] : [68, 56, 44, 32]
+            ViewThatFits(in: .vertical) {
+                ForEach(sizes, id: \.self) { size in
+                    VStack(alignment: .leading, spacing: 4) {
+                        words
+                        WidgetArtwork(art: art, size: size).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    }
+                }
+                words.frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: 4) {
             label
-            Spacer(minLength: 0)
-            Image(systemName: symbol).font(.title2).foregroundStyle(AppTheme.accent).widgetAccentable().accessibilityHidden(true)
-            Text(text).font(WidgetText.title).lineLimit(3).minimumScaleFactor(0.8)
+            Text(text).font(WidgetText.headline).lineLimit(3).minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -32,7 +32,7 @@ struct UpNextWidget: Widget {
 struct ChoresWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: WidgetKind.chores, intent: ChoresWidgetSettings.self, provider: ChoresProvider()) { entry in
-            DayWidgetView(url: { _ in WidgetLink.today }) { ChoresFace(entry: entry) } background: { AppTheme.surface }
+            DayWidgetView(url: { _ in WidgetLink.today }) { ChoresFace(entry: entry) } background: { ChoresBackground(entry: entry) }
         }
         .familyHubWidget("Chores", "See chores and tick them off.", [.systemSmall, .systemMedium, .accessoryCircular])
     }
@@ -95,6 +95,7 @@ struct MealsBackground: View {
 
     var body: some View {
         switch surface.family {
+        case .systemMedium where entry.hasData && entry.data.meals.isEmpty: AppTheme.departure
         case .systemMedium: MealPlanBackground(photo: entry.photo)
         case .systemLarge: WeekBackground(photo: entry.photo)
         default: TonightBackground(entry: entry)

@@ -78,18 +78,21 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
     /// Includes rows that were left out.
     public let total: Int
     public let emptyText: String
+    /// Empty because something has to be set up first. Missing from older snapshots.
+    public let needsSetup: Bool?
     public let capturedAt: Date
     /// After this the snapshot is wrong, not just old, so it must not be shown.
     public let validUntil: Date
 
     public init(headline: String? = nil, headlineIsPrivate: Bool = false, parts: [Int]? = nil, rows: [Row] = [], total: Int? = nil, emptyText: String,
-                capturedAt: Date, validUntil: Date) {
+                needsSetup: Bool? = nil, capturedAt: Date, validUntil: Date) {
         self.headline = headline
         self.headlineIsPrivate = headlineIsPrivate
         self.parts = parts
         self.rows = Array(rows.prefix(Self.maxRows))
         self.total = total ?? rows.count
         self.emptyText = emptyText
+        self.needsSetup = needsSetup
         self.capturedAt = capturedAt
         self.validUntil = validUntil
     }
@@ -109,7 +112,7 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
 
     /// Whether the widget would look the same, whenever each was captured.
     public func looksLike(_ other: HubWidgetData) -> Bool {
-        rows == other.rows && total == other.total && headline == other.headline && parts == other.parts && emptyText == other.emptyText
+        rows == other.rows && total == other.total && headline == other.headline && parts == other.parts && emptyText == other.emptyText && needsSetup == other.needsSetup
     }
 
     /// The low stock that is on the shopping list.
@@ -124,12 +127,12 @@ public nonisolated struct HubWidgetData: Codable, Equatable, Sendable {
                        hideAfter: row.hideAfter, version: row.version, look: look)
         }
         return HubWidgetData(headline: headline, headlineIsPrivate: headlineIsPrivate, parts: parts, rows: rows, total: total,
-                             emptyText: emptyText, capturedAt: capturedAt, validUntil: validUntil)
+                             emptyText: emptyText, needsSetup: needsSetup, capturedAt: capturedAt, validUntil: validUntil)
     }
 
     public func removing(rowID: String) -> HubWidgetData {
         guard rows.contains(where: { $0.id == rowID }) else { return self }
         return HubWidgetData(headline: headline, headlineIsPrivate: headlineIsPrivate, parts: parts, rows: rows.filter { $0.id != rowID }, total: total - 1,
-                             emptyText: emptyText, capturedAt: capturedAt, validUntil: validUntil)
+                             emptyText: emptyText, needsSetup: needsSetup, capturedAt: capturedAt, validUntil: validUntil)
     }
 }

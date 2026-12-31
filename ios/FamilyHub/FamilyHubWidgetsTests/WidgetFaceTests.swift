@@ -68,6 +68,8 @@ final class WidgetFaceTests: XCTestCase {
         try save(Self.everyday, "large-text", type: .xxLarge)
         try save(Self.long, "long")
         try save(Self.quiet, "quiet")
+        try save(Self.quiet, "quiet-dark", scheme: .dark)
+        try save(Self.quiet, "quiet-tinted", scheme: .dark, isFullColor: false)
         try save(Self.everyday, "everyday")
         try save(Self.everyday, "dark", scheme: .dark)
         try save(Self.everyday, "tinted", scheme: .dark, isFullColor: false)
@@ -165,12 +167,12 @@ final class WidgetFaceTests: XCTestCase {
         [Face(prefix + "Today", face: TodayFace(entry: entry)),
          Face(prefix + "Up next", background: UpNextBackground(entry: entry), face: UpNextFace(entry: entry)),
          Face(prefix + "Meals", background: TonightBackground(entry: entry), face: TonightFace(entry: entry)),
-         Face(prefix + "Chores", face: ChoresFace(entry: entry)),
+         Face(prefix + "Chores", background: ChoresBackground(entry: entry), face: ChoresFace(entry: entry)),
          Face(prefix + "Up next, Lock Screen", .accessoryRectangular, face: UpNextFace(entry: entry)),
          Face(prefix + "Chores, Lock Screen", .accessoryCircular, face: ChoresFace(entry: entry)),
          Face(prefix + "Today, medium", .systemMedium, face: TodayFace(entry: entry)),
-         Face(prefix + "Chores, medium", .systemMedium, face: ChoresFace(entry: entry)),
-         Face(prefix + "Meals, medium", .systemMedium, background: MealPlanBackground(photo: entry.photo), face: MealPlanFace(entry: entry)),
+         Face(prefix + "Chores, medium", .systemMedium, background: ChoresBackground(entry: entry), face: ChoresFace(entry: entry)),
+         Face(prefix + "Meals, medium", .systemMedium, background: MealsBackground(entry: entry).environment(\.widgetSurface, WidgetSurface(family: .systemMedium)), face: MealPlanFace(entry: entry)),
          Face(prefix + "Meals, large", .systemLarge, background: WeekBackground(photo: entry.photo), face: WeekFace(entry: entry)),
          Face(prefix + "Today, large", .systemLarge, face: TodayFace(entry: entry))]
     }
@@ -243,14 +245,21 @@ final class WidgetFaceTests: XCTestCase {
         let one = TodayEntry(date: now, data: TodayWidgetData(items: [.init(id: "c", kind: .chore, title: "Water the plants", choreID: "c")], totalItemCount: 1, overdueCount: 0, dueTodayCount: 1,
                                                               eventCount: 0, meals: [.init(slot: .dinner, name: "Curry")], capturedAt: now), status: .ok)
         let unknown = TodayEntry(date: now, data: .blank(at: now), status: .unavailable)
+        let empty: [HubWidgetSource: String] = [.bins: "No bin days coming up", .upkeep: "Nothing due this month", .leaveBy: "Nowhere to be today", .trains: "Trains show at commuting times",
+                                                .tomorrow: "Nothing planned yet", .lowStock: "Nothing is running low", .shopping: "Nothing to buy", .bills: "No bills yet"]
         let hubs = sources.map { source in
-            hub("No \(source.title)", HubEntry(date: now, source: source, data: HubWidgetData(emptyText: "Set your home address in Settings", capturedAt: now, validUntil: .distantFuture), status: .ok))
+            hub("No \(source.title)", HubEntry(date: now, source: source, data: HubWidgetData(emptyText: empty[source] ?? "", capturedAt: now, validUntil: .distantFuture), status: .ok))
         }
+        let noHome = HubWidgetData(emptyText: "Set your home address in Settings", needsSetup: true, capturedAt: now, validUntil: .distantFuture)
+        let evening = clear.at(now.addingTimeInterval(4 * 3600), kind: WidgetKind.upNext)
         let noDates = HubWidgetData(headline: "£45", parts: [4500], emptyText: "Add due dates to see what is next", capturedAt: now, validUntil: .distantFuture)
         return day(clear, prefix: "Clear ") + day(one, prefix: "One ") + day(unknown, prefix: "Unknown ") + hubs + [
+            hub("Leave by, no address", HubEntry(date: now, source: .leaveBy, data: noHome, status: .ok)),
+            Face("Clear Up next, evening", background: UpNextBackground(entry: evening), face: UpNextFace(entry: evening)),
             hub("Bills without dates", HubEntry(date: now, source: .bills, data: noDates, status: .ok)),
             hub("Signed out", HubEntry(date: now, source: .shopping, data: nil, status: .signedOut)),
             goals("No goals", GoalsEntry(date: now, data: GoalsWidgetData(capturedAt: now), status: .ok)),
+            goals("Every goal hit", GoalsEntry(date: now, data: GoalsWidgetData(hasGoals: true, capturedAt: now), status: .ok)),
             goals("No goals, medium", GoalsEntry(date: now, data: GoalsWidgetData(hasGoals: true, capturedAt: now), status: .ok), .systemMedium),
         ]
     }

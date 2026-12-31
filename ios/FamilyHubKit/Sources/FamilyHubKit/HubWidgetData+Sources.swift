@@ -18,7 +18,7 @@ extension HubWidgetData {
             Row(id: job.id, title: job.name, detail: UpkeepDates.dueText(job.dueDate, today: today), isUrgent: job.dueDate <= today,
                 look: Look(days: UpkeepDates.days(from: today, to: job.dueDate)))
         }
-        return HubWidgetData(rows: rows, emptyText: book.jobs.isEmpty ? "No jobs yet" : "Nothing due this month", capturedAt: now, validUntil: endOfDay(now))
+        return HubWidgetData(rows: rows, emptyText: book.jobs.isEmpty ? "No jobs yet" : "Nothing due this month", needsSetup: book.jobs.isEmpty, capturedAt: now, validUntil: endOfDay(now))
     }
 
     public static func leaveBy(_ departures: HouseholdDepartures, now: Date = Date()) -> HubWidgetData {
@@ -26,17 +26,17 @@ extension HubWidgetData {
             Row(id: trip.departure.id, title: "Leave \(clock(trip.leaveAt))", detail: trip.departure.title, hides: .detail,
                 urgentAfter: trip.leaveAt, hideAfter: trip.start, look: Look(note: "\(max(1, trip.departure.drivingSeconds / 60)) min drive"))
         }
-        return HubWidgetData(rows: rows, emptyText: departures.status == "setup_required" ? "Set your home address in Settings" : "Nowhere to be today",
-                             capturedAt: now, validUntil: endOfDay(now))
+        return HubWidgetData(rows: rows, emptyText: departures.status == "setup_required" ? "Add your home address" : "Nowhere to be today",
+                             needsSetup: departures.status == "setup_required", capturedAt: now, validUntil: endOfDay(now))
     }
 
     /// Nil preferences mean the app has not saved any trains.
     public static func trains(_ board: CommuteBoard?, preferences: CommutePreferences?, now: Date = Date()) -> HubWidgetData {
         guard let preferences, preferences.hasValidStations, board != nil || preferences.nextChange(after: now) != nil else {
-            return HubWidgetData(emptyText: "Set up trains in Settings", capturedAt: now, validUntil: now.addingTimeInterval(24 * 60 * 60))
+            return HubWidgetData(emptyText: "Set up trains in Settings", needsSetup: true, capturedAt: now, validUntil: now.addingTimeInterval(24 * 60 * 60))
         }
         guard let board else {
-            return HubWidgetData(emptyText: "Trains show at commuting times", capturedAt: now, validUntil: preferences.nextChange(after: now) ?? endOfDay(now))
+            return HubWidgetData(emptyText: "Shows when you commute", capturedAt: now, validUntil: preferences.nextChange(after: now) ?? endOfDay(now))
         }
         let rows = board.trains.compactMap { train -> Row? in
             guard let leaves = departureDate(of: train, timezone: board.timezone, now: now), leaves > now else { return nil }
@@ -88,7 +88,7 @@ extension HubWidgetData {
 
     /// Keeps bill amounts only. Never add pay, because this is saved on the device and shown on shared screens.
     public static func bills(_ book: BillBook, now: Date = Date()) -> HubWidgetData {
-        guard !book.bills.isEmpty else { return HubWidgetData(emptyText: "No bills yet", capturedAt: now, validUntil: endOfDay(now)) }
+        guard !book.bills.isEmpty else { return HubWidgetData(emptyText: "No bills yet", needsSetup: true, capturedAt: now, validUntil: endOfDay(now)) }
         let today = APIDate.dayString(now)
         let breakdown = BillBreakdown(BillBook(bills: book.bills), period: .monthly)
         let next = book.bills.compactMap { bill in bill.nextMonthlyDate(from: now).map { (bill: bill, date: $0) } }

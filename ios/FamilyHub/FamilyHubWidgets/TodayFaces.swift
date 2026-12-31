@@ -45,7 +45,7 @@ struct ProblemFace: View {
     let label: WidgetLabel
     let text: String
 
-    var body: some View { WidgetMessage(label: label, symbol: "exclamationmark.circle", text: text) }
+    var body: some View { WidgetMessage(label: label, art: .symbol("exclamationmark.circle.fill", AppTheme.secondary), text: text) }
 }
 
 /// One chore with its tick.
@@ -94,11 +94,15 @@ struct TodayFace: View {
         WidgetDate(title: entry.date.formatted(.dateTime.weekday(.wide)), date: entry.date.formatted(date), savedAt: entry.savedAt)
     }
 
-    private var small: some View {
-        ViewThatFits(in: .vertical) {
-            small(showsDetail: true, showsDinner: true)
-            small(showsDetail: false, showsDinner: true)
-            small(showsDetail: false, showsDinner: false)
+    @ViewBuilder private var small: some View {
+        if entry.eventsLeft.isEmpty && entry.data.choreCount == 0 && entry.data.dinner == nil {
+            WidgetEmptyDay(heading: heading(.dateTime.day()), art: .sky(at: entry.date), text: "Nothing on")
+        } else {
+            ViewThatFits(in: .vertical) {
+                small(showsDetail: true, showsDinner: true)
+                small(showsDetail: false, showsDinner: true)
+                small(showsDetail: false, showsDinner: false)
+            }
         }
     }
 
@@ -167,11 +171,14 @@ struct TodayFace: View {
     }
 
     private var nothingOn: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: "checkmark").font(.title2).foregroundStyle(AppTheme.accent).widgetAccentable().accessibilityHidden(true)
-            Text("Nothing on today").font(WidgetText.title)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Nothing on today").font(WidgetText.headline).frame(maxWidth: .infinity, alignment: .leading)
+            sky(size: surface.family == .systemLarge ? 120 : 72).frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sky(size: CGFloat) -> some View {
+        WidgetArtwork(art: .sky(at: entry.date), size: size).frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var large: some View {
@@ -247,7 +254,7 @@ struct TonightFace: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         } else {
-            WidgetMessage(label: label(AppTheme.clay), symbol: "fork.knife", text: "No dinner planned")
+            WidgetMessage(label: label(AppTheme.clay), art: .plate, text: "No dinner planned")
         }
     }
 
@@ -266,7 +273,7 @@ struct MealPlanFace: View {
         if let problem = entry.problem {
             ProblemFace(label: label, text: problem)
         } else if entry.data.meals.isEmpty {
-            WidgetMessage(label: label, symbol: "fork.knife", text: "No meals planned today")
+            WidgetMessage(label: label, art: .plate, text: "No meals planned today")
         } else if DinnerPicture.isShown(entry.photo, on: surface) {
             meals.padding(.leading, Self.photoWidth)
         } else {
@@ -400,7 +407,7 @@ struct UpNextFace: View {
             WidgetFactFace(label: label(title, UpNextBackground.tint(event)), fact: start.formatted(date: .omitted, time: .shortened),
                            title: event.title, detail: event.subtitle, hidesTitle: true, hidesDetail: true)
         } else {
-            WidgetMessage(label: label("Up next", AppTheme.accent), symbol: "checkmark", text: "Nothing else today")
+            WidgetMessage(label: label("Up next", AppTheme.accent), art: .sky(at: entry.date), text: "Nothing else today")
         }
     }
 
@@ -419,7 +426,11 @@ struct UpNextBackground: View {
     }
 
     var body: some View {
-        AppTheme.surface.overlay(entry.nextEvent?.colorHex.flatMap { Color(hex: $0) }?.opacity(0.14) ?? .clear)
+        if entry.hasData && entry.nextEvent == nil {
+            AppTheme.sage
+        } else {
+            AppTheme.surface.overlay(entry.nextEvent?.colorHex.flatMap { Color(hex: $0) }?.opacity(0.14) ?? .clear)
+        }
     }
 }
 
@@ -458,6 +469,12 @@ struct LockScreenRow: View {
 
 // MARK: - Chores
 
+struct ChoresBackground: View {
+    let entry: TodayEntry
+
+    var body: some View { entry.hasData && entry.chores.isEmpty ? AppTheme.sage : AppTheme.surface }
+}
+
 struct ChoresFace: View {
     @Environment(\.widgetSurface) private var surface
     let entry: TodayEntry
@@ -468,7 +485,7 @@ struct ChoresFace: View {
         } else if let problem = entry.problem {
             ProblemFace(label: label, text: problem)
         } else if entry.chores.isEmpty {
-            WidgetMessage(label: label, symbol: "checkmark", text: "No chores to do")
+            WidgetMessage(label: label, art: .done, text: "No chores to do")
         } else if surface.family == .systemMedium {
             medium
         } else {

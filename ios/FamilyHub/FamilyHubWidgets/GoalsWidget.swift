@@ -42,11 +42,17 @@ struct GoalsFace: View {
         }
     }
 
+    /// In flower once every goal is hit, and a sprout before the first one.
+    private var art: WidgetArt {
+        if entry.isEveryGoalHit { return .plant(.daisy, 1) }
+        return entry.hasProblem ? .symbol("exclamationmark.circle.fill", AppTheme.secondary) : .plant(.daisy, 0.4)
+    }
+
     var body: some View {
         if surface.family == .accessoryCircular {
             circular
         } else if let message {
-            WidgetMessage(label: WidgetLabel(text: "Goals", symbol: "leaf", savedAt: entry.savedAt), symbol: entry.data.hasGoals ? "checkmark" : "leaf", text: message)
+            WidgetMessage(label: WidgetLabel(text: "Goals", symbol: "leaf", savedAt: entry.savedAt), art: art, text: message)
         } else if surface.family == .systemMedium {
             HStack(alignment: .top, spacing: 12) {
                 ForEach(entry.items.prefix(3)) { GoalColumn(item: $0, status: entry.logStatus($0)) }
@@ -93,6 +99,8 @@ struct GoalsFace: View {
 }
 
 private extension GoalsEntry {
+    var hasProblem: Bool { status == .signedOut || status == .unavailable || data.isOutOfDate(at: date) }
+    var isEveryGoalHit: Bool { !hasProblem && data.hasGoals && items.isEmpty }
     var savedAt: Date? { status == .cached ? data.capturedAt : nil }
 }
 
@@ -165,7 +173,7 @@ struct GoalsBackground: View {
     let entry: GoalsEntry
 
     var body: some View {
-        if surface.family == .systemMedium && !entry.items.isEmpty {
+        if entry.isEveryGoalHit || surface.family == .systemMedium && !entry.items.isEmpty {
             AppTheme.sage
         } else {
             AppTheme.surface.overlay {

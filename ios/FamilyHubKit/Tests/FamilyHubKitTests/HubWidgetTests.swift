@@ -64,7 +64,7 @@ final class HubWidgetTests: XCTestCase {
         XCTAssertTrue(data.rows[0].isUrgent(at: leaveAt))
         XCTAssertTrue(data.rows(at: start).isEmpty)
         XCTAssertEqual(data.hiddenCount(at: start, shown: 0), 0)
-        XCTAssertEqual(HubWidgetData.leaveBy(try departures("", status: "setup_required"), now: Self.friday).emptyText, "Set your home address in Settings")
+        XCTAssertEqual(HubWidgetData.leaveBy(try departures("", status: "setup_required"), now: Self.friday).emptyText, "Add your home address")
     }
 
     @MainActor
@@ -73,7 +73,7 @@ final class HubWidgetTests: XCTestCase {
         XCTAssertEqual(HubWidgetData.trains(nil, preferences: preferences, now: Self.friday).emptyText, "Set up trains in Settings")
         preferences.toHome.enabled = true
         let waiting = HubWidgetData.trains(nil, preferences: preferences, now: Self.friday)
-        XCTAssertEqual(waiting.emptyText, "Trains show at commuting times")
+        XCTAssertEqual(waiting.emptyText, "Shows when you commute")
         XCTAssertEqual(waiting.validUntil, Self.friday.addingTimeInterval(4 * 60 * 60))
 
         let trains = [CommuteTrain(serviceID: "gone", status: "on_time", scheduledDeparture: "11:59"),

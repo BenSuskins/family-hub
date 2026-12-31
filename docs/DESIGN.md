@@ -266,6 +266,9 @@ meal plan it opens.
 - Never let content overflow. When room is short, drop details first, then rows,
   and keep the fact whole. `FamilyHubWidgetsTests` draws every widget at the
   smallest, middle and largest iPhone sizes and fails when anything spills out.
+- Design the empty state as carefully as the full one, since many widgets are empty
+  most of the day: a short heading on top and one large picture in the corner. Use
+  sage when empty is good news, and the plain surface when something needs setting up.
 - Tinted and clear Home Screens flatten color, so shape, words and opacity must
   carry the meaning. Hide photos there.
 - Ask to come forward in a Smart Stack only when it matters, with the shared scores

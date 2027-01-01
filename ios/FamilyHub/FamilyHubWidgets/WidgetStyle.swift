@@ -45,7 +45,8 @@ struct WidgetSurfaceReader<Content: View>: View {
         content
             .foregroundStyle(family.isOnLockScreen ? Color.primary : AppTheme.ink)
             .environment(\.widgetSurface, WidgetSurface(family: family, isFullColor: renderingMode == .fullColor, hasBackground: hasBackground))
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            // The whole Text Size slider. A widget cannot grow, so the accessibility sizes past it stop here.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 

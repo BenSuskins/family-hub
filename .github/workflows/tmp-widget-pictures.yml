@@ -1,0 +1,41 @@
+name: Widget pictures (temporary)
+on:
+  push:
+    branches: [claude/project-thread-6qhpah]
+permissions:
+  contents: read
+concurrency:
+  group: widget-pictures
+  cancel-in-progress: true
+jobs:
+  pictures:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, xcode: /Applications/Xcode_26.2.app, ios: iOS-26-2 }
+          - { runner: xcode-27, xcode: /Applications/Xcode.app, ios: iOS-27 }
+    name: pictures ${{ matrix.ios }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      DEVELOPER_DIR: ${{ matrix.xcode }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        run: |
+          xcodebuild -version; xcrun simctl list runtimes
+          udid=$(xcrun simctl list devices available -j | jq -r '.devices | to_entries | map(select(.key | test("${{ matrix.ios }}"))) | map(.value[] | select(.name | startswith("iPhone"))) | first | .udid')
+          mkdir -p /tmp/pictures
+          TEST_RUNNER_WIDGET_PICTURES=/tmp/pictures xcodebuild test -project ios/FamilyHub/FamilyHub.xcodeproj -scheme FamilyHub \
+            -destination "platform=iOS Simulator,id=$udid" -only-testing:FamilyHubWidgetsTests -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > /tmp/build.log 2>&1 && ok=0 || ok=$?
+          grep -E "error:|warning: .*FamilyHubWidgets|spills|Test Case.*(passed|failed)|\*\* " /tmp/build.log | sort -u | head -150
+          [ $ok = 0 ] || tail -40 /tmp/build.log
+          exit $ok
+      - name: Print pictures
+        if: always()
+        run: |
+          for file in /tmp/pictures/*.jpg; do
+            [ -f "$file" ] || continue
+            echo "BEGIN $(basename "$file")"; base64 -b 4000 -i "$file"; echo "END"
+          done

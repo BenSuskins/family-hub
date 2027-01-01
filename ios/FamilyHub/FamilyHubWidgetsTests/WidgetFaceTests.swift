@@ -55,7 +55,7 @@ final class WidgetFaceTests: XCTestCase {
     func testNothingSpillsOutOfItsWidget() async throws {
         for face in Self.everyday + Self.long + Self.quiet {
             for phone in Phone.allCases {
-                for type in [DynamicTypeSize.large, .xxLarge] {
+                for type in [DynamicTypeSize.large, .xxxLarge] {
                     let spill = try spill(face, on: phone, type: type)
                     XCTAssertLessThanOrEqual(spill, 1, "\(face.name) spills by \(spill) points at the \(phone) size with \(type) text")
                 }
@@ -67,7 +67,7 @@ final class WidgetFaceTests: XCTestCase {
     func testSmallChoresShowsThreeChores() async throws {
         let entry = TodayEntry.sample(now: Self.now)
         for phone in [Phone.middle, .largest] {
-            for type in [DynamicTypeSize.large, .xLarge, .xxLarge] {
+            for type in [DynamicTypeSize.xSmall, .large, .xLarge, .xxLarge] {
                 let marks = try marksOnTheLeft(Face("Chores", face: ChoresFace(entry: entry)), on: phone, type: type)
                 XCTAssertEqual(marks, 4, "\(phone) with \(type) text")
             }
@@ -77,6 +77,8 @@ final class WidgetFaceTests: XCTestCase {
     func testSmallerPhonesKeepEveryWidgetReadable() async throws {
         try save(Self.everyday, "smallest", phone: .smallest)
         try save(Self.everyday, "large-text", type: .xxLarge)
+        try save(Self.everyday, "largest-text", type: .xxxLarge)
+        try save(Self.everyday, "smallest-text", type: .xSmall)
         try save(Self.long, "long")
         try save(Self.quiet, "quiet")
         try save(Self.quiet, "quiet-dark", scheme: .dark)

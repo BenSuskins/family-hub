@@ -49,6 +49,12 @@ const dayAndMonth = new Intl.DateTimeFormat("en-GB", {
   month: "long",
   timeZone: "UTC",
 });
+const dayMonthYear = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 const weekday = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   timeZone: "UTC",
@@ -83,7 +89,7 @@ export function CalendarApp({
   const dates = Array.from({ length: 7 }, (_, index) =>
     dateInWeek(week, index),
   );
-  const weekLabel = `${dayAndMonth.format(dates[0])} – ${dayAndMonth.format(dates[6])}`;
+  const weekLabel = formatWeekLabel(dates[0], dates[6], today);
 
   return (
     <div>
@@ -100,6 +106,7 @@ export function CalendarApp({
           dates={dates}
           events={events}
           weekLabel={weekLabel}
+          today={today}
           timezone={timezone}
         />
       ) : (
@@ -305,17 +312,28 @@ type WeekGridProps = {
   dates: Date[];
   events: DisplayEvent[];
   timezone: string;
+  today: string;
   onOpenEvent: (event: DisplayEvent, button: HTMLButtonElement) => void;
 };
 
-function WeekGrid({ dates, events, timezone, onOpenEvent }: WeekGridProps) {
+function WeekGrid({
+  dates,
+  events,
+  timezone,
+  today,
+  onOpenEvent,
+}: WeekGridProps) {
   const days = dates.map(dateKey);
   const rows = weekRows(days, events, timezone);
   return (
     <>
       <div className="week-corner" />
       {dates.map((date) => (
-        <div className="week-day" key={dateKey(date)}>
+        <div
+          className={`week-day${dateKey(date) === today ? " is-today" : ""}`}
+          key={dateKey(date)}
+          aria-current={dateKey(date) === today ? "date" : undefined}
+        >
           <Typography as="strong" variant="calendarWeekday">
             {weekday.format(date)}
           </Typography>
@@ -437,4 +455,14 @@ function dateInWeek(week: string, dayOffset: number) {
 
 function dateKey(date: Date) {
   return date.toISOString().slice(0, 10);
+}
+
+function formatWeekLabel(first: Date, last: Date, today: string) {
+  if (first.getUTCFullYear() !== last.getUTCFullYear())
+    return `${dayMonthYear.format(first)} – ${dayMonthYear.format(last)}`;
+  const end =
+    first.getUTCFullYear() === Number(today.slice(0, 4))
+      ? dayAndMonth.format(last)
+      : dayMonthYear.format(last);
+  return `${dayAndMonth.format(first)} – ${end}`;
 }

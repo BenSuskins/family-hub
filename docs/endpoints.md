@@ -881,7 +881,8 @@ These routes require a Bearer API token and the admin role.
 `GET /api/admin/backup` streams a gzip-compressed SQLite database with a
 `Content-Disposition` filename. `POST /api/admin/restore` accepts a multipart
 file field named `backup` whose filename ends in `.db.gz`. A successful restore
-replaces the database and restarts the server.
+replaces the database and restarts the server. A backup from a release
+without Goose migrations gets a 400, and the server keeps its database.
 
 ```bash
 curl -s $BASE_URL/api/admin/backup -H "Authorization: Bearer $API_TOKEN" -o backup.db.gz

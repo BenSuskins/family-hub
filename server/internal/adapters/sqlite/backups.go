@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/pressly/goose/v3"
+
 	"github.com/bensuskins/family-hub/internal/application/backups"
 	"github.com/bensuskins/family-hub/internal/cleanup"
 )
@@ -70,6 +72,15 @@ func (b *BackupStore) Replace(copied io.Reader) error {
 	restored, err := Open(path)
 	if err != nil {
 		return errors.Join(backups.ErrInvalidDatabase, err)
+	}
+	// A database that Goose has not migrated would stop the server at its next start.
+	var version int64
+	err = restored.QueryRowContext(
+		context.Background(),
+		"SELECT COALESCE(MAX(version_id), 0) FROM "+goose.DefaultTablename,
+	).Scan(&version)
+	if err != nil || version == 0 {
+		return errors.Join(backups.ErrInvalidDatabase, err, restored.Close())
 	}
 	if err := restored.Close(); err != nil {
 		return fmt.Errorf("closing validated database: %w", err)

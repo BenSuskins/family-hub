@@ -165,7 +165,7 @@ struct TodayFace: View {
 
     private func events(_ items: [TodayWidgetData.Item], showsDetail: Bool = true) -> some View {
         ForEach(items) { item in
-            Link(destination: WidgetLink.calendar) { WidgetEventRow(title: item.title, detail: showsDetail ? item.whenAndWhere : nil, colorHex: item.colorHex) }
+            Link(destination: WidgetLink.calendar) { WidgetEventRow(title: item.title, detail: showsDetail ? item.whenAndWhere : nil, time: showsDetail ? nil : item.when, colorHex: item.colorHex) }
         }
     }
 
@@ -492,7 +492,7 @@ struct ChoresFace: View {
         } else if surface.family == .systemMedium {
             medium
         } else {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 WidgetListHeading(name: "Chores to do", symbol: "checklist", count: entry.data.choreCount, tint: AppTheme.clay, savedAt: entry.savedAt)
                 FittedTickRows(rows: entry.chores) { ChoreTickRow(item: $0, entry: entry, showsDetail: $1) }
             }

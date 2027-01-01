@@ -390,13 +390,18 @@ struct WidgetEventBar: View {
 struct WidgetEventRow: View {
     let title: String
     var detail: String?
+    /// Goes before the title where there is no second line.
+    var time: String?
     let colorHex: String?
 
     var body: some View {
         HStack(spacing: 8) {
             WidgetEventBar(colorHex: colorHex)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(WidgetText.row.weight(.semibold))
+                HStack(spacing: 4) {
+                    if let time { Text(time).font(WidgetText.row).foregroundStyle(AppTheme.secondary).layoutPriority(1) }
+                    Text(title).font(WidgetText.row.weight(.semibold))
+                }
                 if let detail { Text(detail).font(WidgetText.rowDetail).foregroundStyle(AppTheme.secondary) }
             }
             .lineLimit(1)

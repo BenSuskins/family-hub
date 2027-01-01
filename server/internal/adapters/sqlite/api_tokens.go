@@ -8,7 +8,7 @@ import (
 	"time"
 
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
-	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -40,13 +40,13 @@ func (a *APITokenRepository) Create(
 	return token, nil
 }
 
-const tokenColumns = "id, name, token_hash, scope, COALESCE(created_by_user_id, ''), expires_at, created_at"
+const tokenColumns = "id, name, token_hash, scope, COALESCE(created_by_user_id, '') AS created_by_user_id, expires_at, created_at"
 
 func (a *APITokenRepository) FindByTokenHash(ctx context.Context, tokenHash string) (identityapp.TokenRecord, error) {
 	var token identityapp.TokenRecord
-	err := a.database.QueryRowContext(ctx,
+	err := sqlscan.Get(ctx, a.database, &token,
 		"SELECT "+tokenColumns+" FROM api_tokens WHERE token_hash = ?", tokenHash,
-	).Scan(tokenFields(&token)...)
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return identityapp.TokenRecord{}, identityapp.ErrTokenNotFound
 	}
@@ -73,35 +73,14 @@ func (a *APITokenRepository) find(
 	condition string,
 	arguments ...any,
 ) ([]identityapp.TokenRecord, error) {
-	rows, err := a.database.QueryContext(ctx,
+	var tokens []identityapp.TokenRecord
+	err := sqlscan.Select(ctx, a.database, &tokens,
 		"SELECT "+tokenColumns+" FROM api_tokens "+condition+" ORDER BY created_at DESC", arguments...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("finding tokens: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	var tokens []identityapp.TokenRecord
-	for rows.Next() {
-		var token identityapp.TokenRecord
-		if err := rows.Scan(tokenFields(&token)...); err != nil {
-			return nil, fmt.Errorf("scanning token: %w", err)
-		}
-		tokens = append(tokens, token)
-	}
-	return tokens, rows.Err()
-}
-
-func tokenFields(token *identityapp.TokenRecord) []any {
-	return []any{
-		&token.ID,
-		&token.Name,
-		&token.TokenHash,
-		&token.Scope,
-		&token.CreatedByUserID,
-		&token.ExpiresAt,
-		&token.CreatedAt,
-	}
+	return tokens, nil
 }
 
 func (a *APITokenRepository) Delete(ctx context.Context, id string) error {

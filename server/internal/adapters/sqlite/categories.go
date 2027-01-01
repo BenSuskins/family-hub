@@ -3,11 +3,12 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
-	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -21,10 +22,10 @@ func NewCategoryRepository(database *sql.DB) *CategoryRepository {
 
 func (c *CategoryRepository) FindByID(ctx context.Context, id string) (categoryapp.Category, error) {
 	var category categoryapp.Category
-	err := c.database.QueryRowContext(ctx,
+	err := sqlscan.Get(ctx, c.database, &category,
 		"SELECT id, name, created_by_user_id, created_at FROM categories WHERE id = ?", id,
-	).Scan(&category.ID, &category.Name, &category.CreatedByUserID, &category.CreatedAt)
-	if err == sql.ErrNoRows {
+	)
+	if errors.Is(err, sql.ErrNoRows) {
 		return categoryapp.Category{}, categoryapp.ErrNotFound
 	}
 	if err != nil {
@@ -34,23 +35,14 @@ func (c *CategoryRepository) FindByID(ctx context.Context, id string) (categorya
 }
 
 func (c *CategoryRepository) FindAll(ctx context.Context) ([]categoryapp.Category, error) {
-	rows, err := c.database.QueryContext(ctx,
+	var categories []categoryapp.Category
+	err := sqlscan.Select(ctx, c.database, &categories,
 		"SELECT id, name, created_by_user_id, created_at FROM categories ORDER BY name",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("finding all categories: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	var categories []categoryapp.Category
-	for rows.Next() {
-		var category categoryapp.Category
-		if err := rows.Scan(&category.ID, &category.Name, &category.CreatedByUserID, &category.CreatedAt); err != nil {
-			return nil, fmt.Errorf("scanning category: %w", err)
-		}
-		categories = append(categories, category)
-	}
-	return categories, rows.Err()
+	return categories, nil
 }
 
 func (c *CategoryRepository) Create(ctx context.Context, category categoryapp.Category) (categoryapp.Category, error) {

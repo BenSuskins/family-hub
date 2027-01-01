@@ -7,25 +7,21 @@ import (
 
 	goalapp "github.com/bensuskins/family-hub/internal/application/goals"
 	"github.com/bensuskins/family-hub/internal/application/notifications"
-	"github.com/bensuskins/family-hub/internal/cleanup"
 	goaldomain "github.com/bensuskins/family-hub/internal/domain/goals"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
 // QueueAssignment adds a notification for each of the person's devices.
 // Assigning the goal again replaces the earlier notification.
 func (g *goalTransaction) QueueAssignment(ctx context.Context, assignment goalapp.Assignment) error {
-	devices := []string{}
-	err := g.each(
+	var devices []string
+	err := sqlscan.Select(
 		ctx,
+		g.connection,
+		&devices,
 		`SELECT id FROM notification_devices WHERE user_id=?`,
-		[]any{assignment.UserID},
-		func(rows *sql.Rows) error {
-			var id string
-			err := rows.Scan(&id)
-			devices = append(devices, id)
-			return err
-		},
+		assignment.UserID,
 	)
 	if err != nil {
 		return err
@@ -57,9 +53,18 @@ func NewGoalAssignmentRepository(database *sql.DB) *GoalAssignmentRepository {
 // Pending checks everything again, because the goal, the person's choice or
 // the device can change after the notification was queued.
 func (g *GoalAssignmentRepository) Pending(ctx context.Context, now time.Time) ([]notifications.GoalAssignment, error) {
-	rows, err := g.database.QueryContext(
+	var records []struct {
+		notifications.GoalAssignment
+		Goal        goaldomain.Goal
+		ExpiresUnix int64
+	}
+	if err := sqlscan.Select(
 		ctx,
-		`SELECT q.id,q.expires_at,g.id,g.title,g.period,g.measure,g.repeating,g.target,g.unit,COALESCE(u.name,''),d.id,d.user_id,d.token,d.environment
+		g.database,
+		&records,
+		`SELECT q.id AS delivery_id,q.expires_at AS expires_unix,g.id AS goal_id,g.title,COALESCE(u.name,'') AS assigned_by,
+			g.period AS "goal.cadence",g.measure AS "goal.measure",g.repeating AS "goal.repeating",g.target AS "goal.target",g.unit AS "goal.unit",
+			d.id AS "device.id",d.user_id AS "device.user_id",d.token AS "device.token",d.environment AS "device.environment"
 		FROM goal_assignment_deliveries q
 		JOIN goals g ON g.id=q.goal_id AND g.archived=0
 		JOIN goal_assignees a ON a.goal_id=q.goal_id AND a.user_id=q.user_id
@@ -72,38 +77,16 @@ func (g *GoalAssignmentRepository) Pending(ctx context.Context, now time.Time) (
 		ORDER BY q.rowid`,
 		now.Unix(),
 		now.Unix(),
-	)
-	if err != nil {
+	); err != nil {
 		return nil, err
 	}
-	defer cleanup.Close(rows)
-	result := []notifications.GoalAssignment{}
-	for rows.Next() {
-		var item notifications.GoalAssignment
-		var goal goaldomain.Goal
-		var expires int64
-		if err := rows.Scan(
-			&item.DeliveryID,
-			&expires,
-			&item.GoalID,
-			&item.Title,
-			&goal.Cadence,
-			&goal.Measure,
-			&goal.Repeating,
-			&goal.Target,
-			&goal.Unit,
-			&item.AssignedBy,
-			&item.Device.ID,
-			&item.Device.UserID,
-			&item.Device.Token,
-			&item.Device.Environment,
-		); err != nil {
-			return nil, err
-		}
-		item.Expires, item.Target = time.Unix(expires, 0), goal.TargetText()
-		result = append(result, item)
+	assignments := make([]notifications.GoalAssignment, len(records))
+	for index, record := range records {
+		assignments[index] = record.GoalAssignment
+		assignments[index].Expires = time.Unix(record.ExpiresUnix, 0)
+		assignments[index].Target = record.Goal.TargetText()
 	}
-	return result, rows.Err()
+	return assignments, nil
 }
 
 func (g *GoalAssignmentRepository) Claim(ctx context.Context, id string, now time.Time) (bool, error) {

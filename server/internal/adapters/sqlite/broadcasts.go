@@ -7,6 +7,7 @@ import (
 
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -88,54 +89,29 @@ func queueDeliveries(ctx context.Context, transaction *sql.Tx, broadcastID strin
 }
 
 func reachableDevices(ctx context.Context, transaction *sql.Tx) ([]string, error) {
-	rows, err := transaction.QueryContext(
+	var devices []string
+	err := sqlscan.Select(
 		ctx,
+		transaction,
+		&devices,
 		`SELECT d.id FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))`,
 	)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup.Close(rows)
-	var devices []string
-	for rows.Next() {
-		var deviceID string
-		if err := rows.Scan(&deviceID); err != nil {
-			return nil, err
-		}
-		devices = append(devices, deviceID)
-	}
-	return devices, rows.Err()
+	return devices, err
 }
 
 func (b *BroadcastRepository) Deliveries(
 	ctx context.Context,
 	identifier string,
 ) ([]notifications.BroadcastDelivery, error) {
-	rows, err := b.database.QueryContext(
+	deliveries := []notifications.BroadcastDelivery{}
+	err := sqlscan.Select(
 		ctx,
-		`SELECT b.id,b.state,COALESCE(d.id,''),COALESCE(d.user_id,''),COALESCE(d.token,''),COALESCE(d.environment,'') FROM broadcast_deliveries b LEFT JOIN notification_devices d ON d.id=b.device_id AND (d.api_token_hash IS NULL OR EXISTS(SELECT 1 FROM api_tokens t WHERE t.token_hash=d.api_token_hash AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))) WHERE b.broadcast_id=? ORDER BY b.id`,
+		b.database,
+		&deliveries,
+		`SELECT b.id,b.state,COALESCE(d.id,'') AS "device.id",COALESCE(d.user_id,'') AS "device.user_id",COALESCE(d.token,'') AS "device.token",COALESCE(d.environment,'') AS "device.environment" FROM broadcast_deliveries b LEFT JOIN notification_devices d ON d.id=b.device_id AND (d.api_token_hash IS NULL OR EXISTS(SELECT 1 FROM api_tokens t WHERE t.token_hash=d.api_token_hash AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP))) WHERE b.broadcast_id=? ORDER BY b.id`,
 		identifier,
 	)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup.Close(rows)
-	result := []notifications.BroadcastDelivery{}
-	for rows.Next() {
-		var delivery notifications.BroadcastDelivery
-		if err := rows.Scan(
-			&delivery.ID,
-			&delivery.State,
-			&delivery.Device.ID,
-			&delivery.Device.UserID,
-			&delivery.Device.Token,
-			&delivery.Device.Environment,
-		); err != nil {
-			return nil, err
-		}
-		result = append(result, delivery)
-	}
-	return result, rows.Err()
+	return deliveries, err
 }
 
 func (b *BroadcastRepository) Claim(ctx context.Context, identifier string, now time.Time) (bool, error) {

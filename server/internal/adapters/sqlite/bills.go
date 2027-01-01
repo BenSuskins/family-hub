@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/bensuskins/family-hub/internal/cleanup"
 	billdomain "github.com/bensuskins/family-hub/internal/domain/bills"
+	"github.com/georgysavva/scany/v2/sqlscan"
 )
 
 const settingsKeyBillSplit = "bill_split"
@@ -38,48 +38,25 @@ func (b *BillRepository) Book(ctx context.Context) (billdomain.Book, error) {
 }
 
 func findBills(ctx context.Context, connection queryConnection) ([]billdomain.Bill, error) {
-	rows, err := connection.QueryContext(
-		ctx,
-		`SELECT id,name,category,amount_pence,period,due,COALESCE(user_id,'') FROM bills ORDER BY name COLLATE NOCASE,id`,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup.Close(rows)
 	bills := []billdomain.Bill{}
-	for rows.Next() {
-		var bill billdomain.Bill
-		if err := rows.Scan(
-			&bill.ID,
-			&bill.Name,
-			&bill.Category,
-			&bill.AmountPence,
-			&bill.Period,
-			&bill.Due,
-			&bill.UserID,
-		); err != nil {
-			return nil, err
-		}
-		bills = append(bills, bill)
-	}
-	return bills, rows.Err()
+	err := sqlscan.Select(
+		ctx,
+		connection,
+		&bills,
+		`SELECT id,name,category,amount_pence,period,due,COALESCE(user_id,'') AS user_id FROM bills ORDER BY name COLLATE NOCASE,id`,
+	)
+	return bills, err
 }
 
 func findBillPeople(ctx context.Context, connection queryConnection) ([]billdomain.Person, error) {
-	rows, err := connection.QueryContext(ctx, `SELECT user_id,pay_pence,period,share FROM bill_people ORDER BY rowid`)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup.Close(rows)
 	people := []billdomain.Person{}
-	for rows.Next() {
-		var person billdomain.Person
-		if err := rows.Scan(&person.UserID, &person.PayPence, &person.Period, &person.Share); err != nil {
-			return nil, err
-		}
-		people = append(people, person)
-	}
-	return people, rows.Err()
+	err := sqlscan.Select(
+		ctx,
+		connection,
+		&people,
+		`SELECT user_id,pay_pence,period,share FROM bill_people ORDER BY rowid`,
+	)
+	return people, err
 }
 
 func (b *BillRepository) InsertBill(ctx context.Context, bill billdomain.Bill) error {

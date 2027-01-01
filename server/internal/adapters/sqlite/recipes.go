@@ -9,7 +9,7 @@ import (
 	"time"
 
 	app "github.com/bensuskins/family-hub/internal/application/recipes"
-	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -27,24 +27,22 @@ type ingredientRecord struct {
 	Items []string `json:"items"`
 }
 
-const (
-	recipeHasImage     = "image_data != ''"
-	recipeTimesPlanned = "(SELECT COUNT(*) FROM meal_plans WHERE meal_plans.recipe_id = recipes.id)"
-)
+// recipeSummaryColumns leaves out instructions and steps, which only the recipe's own screen needs.
+const recipeSummaryColumns = `id, title, ingredients AS encoded_ingredients, servings, prep_time, cook_time,
+	source_url, category_id, meal_type, image_data != '' AS has_image,
+	(SELECT COUNT(*) FROM meal_plans WHERE meal_plans.recipe_id = recipes.id) AS times_planned,
+	created_by_user_id, created_at, updated_at`
+
+// recipeRecord is a stored recipe, whose lists are JSON text.
+type recipeRecord struct {
+	app.SavedRecipe
+	EncodedIngredients, EncodedSteps string
+}
 
 func (r *RecipeRepository) FindByID(ctx context.Context, identifier string) (app.SavedRecipe, error) {
-	var recipe app.SavedRecipe
-	var ingredients, steps string
-	err := r.database.QueryRowContext(ctx,
-		`SELECT id, title, ingredients, instructions, steps, servings, prep_time, cook_time,
-			source_url, category_id, meal_type, `+recipeHasImage+`, `+recipeTimesPlanned+`,
-			created_by_user_id, created_at, updated_at
-		FROM recipes WHERE id = ?`, identifier,
-	).Scan(
-		&recipe.ID, &recipe.Title, &ingredients, &recipe.Instructions, &steps,
-		&recipe.Servings, &recipe.PrepTime, &recipe.CookTime,
-		&recipe.SourceURL, &recipe.CategoryID, &recipe.MealType, &recipe.HasImage, &recipe.TimesPlanned,
-		&recipe.CreatedByUserID, &recipe.CreatedAt, &recipe.UpdatedAt,
+	var record recipeRecord
+	err := sqlscan.Get(ctx, r.database, &record,
+		"SELECT "+recipeSummaryColumns+", instructions, steps AS encoded_steps FROM recipes WHERE id = ?", identifier,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.SavedRecipe{}, app.ErrNotFound
@@ -52,46 +50,33 @@ func (r *RecipeRepository) FindByID(ctx context.Context, identifier string) (app
 	if err != nil {
 		return app.SavedRecipe{}, fmt.Errorf("finding recipe by id: %w", err)
 	}
-	if recipe.Ingredients, err = decodeIngredients(ingredients); err != nil {
+	recipe := record.SavedRecipe
+	if recipe.Ingredients, err = decodeIngredients(record.EncodedIngredients); err != nil {
 		return app.SavedRecipe{}, err
 	}
-	if err := json.Unmarshal([]byte(steps), &recipe.Steps); err != nil {
+	if err := json.Unmarshal([]byte(record.EncodedSteps), &recipe.Steps); err != nil {
 		return app.SavedRecipe{}, fmt.Errorf("unmarshalling steps: %w", err)
 	}
 	return recipe, nil
 }
 
-// FindAll leaves out instructions and steps, which only the recipe's own screen needs.
 func (r *RecipeRepository) FindAll(ctx context.Context) ([]app.SavedRecipe, error) {
-	rows, err := r.database.QueryContext(ctx,
-		`SELECT id, title, ingredients, servings, prep_time, cook_time,
-			source_url, category_id, meal_type, `+recipeHasImage+`, `+recipeTimesPlanned+`,
-			created_by_user_id, created_at, updated_at
-		FROM recipes ORDER BY title ASC`,
+	var records []recipeRecord
+	err := sqlscan.Select(ctx, r.database, &records,
+		"SELECT "+recipeSummaryColumns+" FROM recipes ORDER BY title ASC",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("finding recipes: %w", err)
 	}
-	defer cleanup.Close(rows)
-
 	var recipes []app.SavedRecipe
-	for rows.Next() {
-		var recipe app.SavedRecipe
-		var ingredients string
-		if err := rows.Scan(
-			&recipe.ID, &recipe.Title, &ingredients,
-			&recipe.Servings, &recipe.PrepTime, &recipe.CookTime,
-			&recipe.SourceURL, &recipe.CategoryID, &recipe.MealType, &recipe.HasImage, &recipe.TimesPlanned,
-			&recipe.CreatedByUserID, &recipe.CreatedAt, &recipe.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scanning recipe: %w", err)
-		}
-		if recipe.Ingredients, err = decodeIngredients(ingredients); err != nil {
+	for _, record := range records {
+		recipe := record.SavedRecipe
+		if recipe.Ingredients, err = decodeIngredients(record.EncodedIngredients); err != nil {
 			return nil, err
 		}
 		recipes = append(recipes, recipe)
 	}
-	return recipes, rows.Err()
+	return recipes, nil
 }
 
 func (r *RecipeRepository) Create(ctx context.Context, recipe app.SavedRecipe) (app.SavedRecipe, error) {

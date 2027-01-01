@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
+	"github.com/PuerkitoBio/goquery"
 	"github.com/bensuskins/family-hub/internal/adapters/safehttp"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	"github.com/bensuskins/family-hub/internal/cleanup"
@@ -197,9 +199,9 @@ type pageMetadata struct {
 }
 
 // recordMetaProperty keeps the first value for each property.
-func recordMetaProperty(node *html.Node, properties map[string]string) {
-	key := strings.ToLower(strings.TrimSpace(cmp.Or(getAttr(node, "property"), getAttr(node, "name"))))
-	content := strings.TrimSpace(getAttr(node, "content"))
+func recordMetaProperty(element *goquery.Selection, properties map[string]string) {
+	key := strings.ToLower(strings.TrimSpace(cmp.Or(element.AttrOr("property", ""), element.AttrOr("name", ""))))
+	content := strings.TrimSpace(element.AttrOr("content", ""))
 	if key == "" || content == "" {
 		return
 	}
@@ -208,23 +210,11 @@ func recordMetaProperty(node *html.Node, properties map[string]string) {
 	}
 }
 
-func extractMetadata(document *html.Node) pageMetadata {
+func extractMetadata(document *goquery.Document) pageMetadata {
 	properties := map[string]string{}
-	var documentTitle string
-
-	var walk func(*html.Node)
-	walk = func(node *html.Node) {
-		if node.Type == html.ElementNode && node.Data == "meta" {
-			recordMetaProperty(node, properties)
-		}
-		if node.Type == html.ElementNode && node.Data == "title" && documentTitle == "" {
-			documentTitle = textContent(node)
-		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			walk(child)
-		}
+	for _, element := range document.Find("meta").EachIter() {
+		recordMetaProperty(element, properties)
 	}
-	walk(document)
 
 	first := func(keys ...string) string {
 		for _, key := range keys {
@@ -237,7 +227,7 @@ func extractMetadata(document *html.Node) pageMetadata {
 
 	title := first("og:title", "twitter:title")
 	if title == "" {
-		title = strings.TrimSpace(htmlDecode(documentTitle))
+		title = strings.TrimSpace(htmlDecode(document.Find("title").First().Text()))
 	}
 
 	return pageMetadata{
@@ -267,7 +257,7 @@ func resolveURL(baseURL, reference string) string {
 
 // extractFromVideoJSONLD handles pages whose only structured data describes a
 // video (common on TikTok, Instagram Reels and YouTube).
-func extractFromVideoJSONLD(document *html.Node) (recipeapp.Recipe, bool) {
+func extractFromVideoJSONLD(document *goquery.Document) (recipeapp.Recipe, bool) {
 	for _, raw := range jsonLDValues(document) {
 		video, found := findObjectOfType(raw, "VideoObject")
 		if !found {
@@ -391,7 +381,7 @@ func captionEmbedPath(rawURL string) (string, bool) {
 	return match[1] + "/" + match[2] + "/embed/captioned/", true
 }
 
-func parseCaptionEmbed(document *html.Node) (recipeapp.Recipe, bool) {
+func parseCaptionEmbed(document *goquery.Document) (recipeapp.Recipe, bool) {
 	recipe := recipeapp.Recipe{ImageURL: embeddedMediaImage(document)}
 
 	if caption := embeddedCaption(document); caption != "" {
@@ -403,84 +393,33 @@ func parseCaptionEmbed(document *html.Node) (recipeapp.Recipe, bool) {
 	return recipe, true
 }
 
-func embeddedMediaImage(document *html.Node) string {
-	var fallback string
-	var found string
-
-	forEachElement(document, func(node *html.Node) {
-		if found != "" || node.Data != "img" {
-			return
-		}
-		source := getAttr(node, "src")
-		if source == "" {
-			return
-		}
-		if strings.Contains(getAttr(node, "class"), "EmbeddedMediaImage") {
-			found = source
-			return
-		}
-		if fallback == "" && (strings.Contains(source, "cdninstagram") || strings.Contains(source, "fbcdn")) {
-			fallback = source
-		}
-	})
-
-	if found != "" {
-		return found
-	}
-	return fallback
+func embeddedMediaImage(document *goquery.Document) string {
+	poster := document.Find(`img[class*="EmbeddedMediaImage"]:not([src=""])`).AttrOr("src", "")
+	hosted := document.Find(`img[src*="cdninstagram"], img[src*="fbcdn"]`).AttrOr("src", "")
+	return cmp.Or(poster, hosted)
 }
 
-func embeddedCaption(document *html.Node) string {
-	var caption string
-	var username string
-
-	forEachElement(document, func(node *html.Node) {
-		class := getAttr(node, "class")
-		switch {
-		case username == "" && strings.Contains(class, "CaptionUsername"):
-			username = textContent(node)
-		case caption == "" && strings.Contains(class, "Caption") && !strings.Contains(class, "CaptionUsername"):
-			caption = textWithLineBreaks(node)
+func embeddedCaption(document *goquery.Document) string {
+	username := trimmedText(document.Find(`[class*="CaptionUsername"]`).First())
+	for _, element := range document.Find(`[class*="Caption"]:not([class*="CaptionUsername"])`).EachIter() {
+		if caption := textWithLineBreaks(element.Get(0)); caption != "" {
+			return strings.TrimSpace(strings.TrimPrefix(caption, username))
 		}
-	})
-
-	caption = strings.TrimSpace(caption)
-	if username != "" {
-		caption = strings.TrimSpace(strings.TrimPrefix(caption, strings.TrimSpace(username)))
 	}
-	return caption
-}
-
-func forEachElement(node *html.Node, visit func(*html.Node)) {
-	if node.Type == html.ElementNode {
-		visit(node)
-	}
-	for child := node.FirstChild; child != nil; child = child.NextSibling {
-		forEachElement(child, visit)
-	}
+	return ""
 }
 
 // textWithLineBreaks preserves the line structure of a caption, which is what
 // separates one ingredient from the next.
 func textWithLineBreaks(node *html.Node) string {
 	var builder strings.Builder
-
-	var collect func(*html.Node)
-	collect = func(current *html.Node) {
-		if current.Type == html.TextNode {
-			builder.WriteString(current.Data)
-		}
-		if current.Type == html.ElementNode {
-			switch current.Data {
-			case "br", "p", "div", "li":
-				builder.WriteString("\n")
-			}
-		}
-		for child := current.FirstChild; child != nil; child = child.NextSibling {
-			collect(child)
+	for descendant := range node.Descendants() {
+		switch {
+		case descendant.Type == html.TextNode:
+			builder.WriteString(descendant.Data)
+		case slices.Contains([]string{"br", "p", "div", "li"}, descendant.Data):
+			builder.WriteString("\n")
 		}
 	}
-	collect(node)
-
 	return strings.TrimSpace(builder.String())
 }

@@ -10,6 +10,7 @@ import (
 	shoppingapp "github.com/bensuskins/family-hub/internal/application/shopping"
 	"github.com/bensuskins/family-hub/internal/cleanup"
 	shoppingdomain "github.com/bensuskins/family-hub/internal/domain/shopping"
+	"github.com/georgysavva/scany/v2/sqlscan"
 )
 
 type ShoppingRepository struct {
@@ -23,38 +24,15 @@ func NewShoppingRepository(database *sql.DB, inventory func(*sql.Tx) shoppingapp
 
 const shoppingColumns = "id,name,inventory_item_id,purchased,purchase_id,restocked,version"
 
-func scanShopping(row interface{ Scan(...any) error }) (shoppingdomain.Item, error) {
-	var item shoppingdomain.Item
-	err := row.Scan(
-		&item.ID,
-		&item.Name,
-		&item.InventoryItemID,
-		&item.Purchased,
-		&item.PurchaseID,
-		&item.Restocked,
-		&item.Version,
-	)
-	return item, err
-}
-
 func (s *ShoppingRepository) FindAll(ctx context.Context) ([]shoppingdomain.Item, error) {
-	rows, err := s.database.QueryContext(
+	items := []shoppingdomain.Item{}
+	err := sqlscan.Select(
 		ctx,
+		s.database,
+		&items,
 		"SELECT "+shoppingColumns+" FROM shopping_items ORDER BY purchased,created_at,id",
 	)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup.Close(rows)
-	items := []shoppingdomain.Item{}
-	for rows.Next() {
-		item, err := scanShopping(rows)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, item)
-	}
-	return items, rows.Err()
+	return items, err
 }
 
 func (s *ShoppingRepository) Delete(ctx context.Context, id string) error {
@@ -106,9 +84,7 @@ func (s *shoppingTransaction) Inventory() shoppingapp.Inventory {
 }
 
 func (s *shoppingTransaction) Find(ctx context.Context, id string) (shoppingdomain.Aggregate, error) {
-	item, err := scanShopping(
-		s.transaction.QueryRowContext(ctx, "SELECT "+shoppingColumns+" FROM shopping_items WHERE id=?", id),
-	)
+	item, err := s.item(ctx, id)
 	if err != nil {
 		return shoppingdomain.RestoreLegacy(item), shoppingError(err)
 	}
@@ -119,13 +95,23 @@ func (s *shoppingTransaction) Find(ctx context.Context, id string) (shoppingdoma
 	return aggregate, nil
 }
 
-func (s *shoppingTransaction) FindActive(ctx context.Context, id string) (shoppingdomain.Item, bool, error) {
-	item, err := scanShopping(
-		s.transaction.QueryRowContext(
-			ctx,
-			"SELECT "+shoppingColumns+" FROM shopping_items WHERE inventory_item_id=? AND purchased=0",
-			id,
-		),
+func (s *shoppingTransaction) item(ctx context.Context, id string) (shoppingdomain.Item, error) {
+	var item shoppingdomain.Item
+	err := sqlscan.Get(ctx, s.transaction, &item, "SELECT "+shoppingColumns+" FROM shopping_items WHERE id=?", id)
+	return item, err
+}
+
+func (s *shoppingTransaction) FindActive(
+	ctx context.Context,
+	inventoryItemID string,
+) (shoppingdomain.Item, bool, error) {
+	var item shoppingdomain.Item
+	err := sqlscan.Get(
+		ctx,
+		s.transaction,
+		&item,
+		"SELECT "+shoppingColumns+" FROM shopping_items WHERE inventory_item_id=? AND purchased=0",
+		inventoryItemID,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return shoppingdomain.Item{}, false, nil
@@ -144,9 +130,7 @@ func (s *shoppingTransaction) Insert(ctx context.Context, item shoppingdomain.It
 	if err != nil {
 		return shoppingdomain.Item{}, shoppingError(err)
 	}
-	return scanShopping(
-		s.transaction.QueryRowContext(ctx, "SELECT "+shoppingColumns+" FROM shopping_items WHERE id=?", item.ID),
-	)
+	return s.item(ctx, item.ID)
 }
 
 func (s *shoppingTransaction) InsertPurchase(ctx context.Context, purchaseID, itemID string) error {

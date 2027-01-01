@@ -8,7 +8,7 @@ import (
 	"time"
 
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
-	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -21,40 +21,23 @@ func NewICalSubscriptionRepository(database *sql.DB) *ICalSubscriptionRepository
 }
 
 func (i *ICalSubscriptionRepository) FindAll(ctx context.Context) ([]calendarapp.Subscription, error) {
-	rows, err := i.database.QueryContext(ctx,
+	var subs []calendarapp.Subscription
+	err := sqlscan.Select(ctx, i.database, &subs,
 		`SELECT id, name, url, color, cached_data, last_fetched_at, created_at
 		FROM ical_subscriptions ORDER BY created_at ASC`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("querying ical subscriptions: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	var subs []calendarapp.Subscription
-	for rows.Next() {
-		var sub calendarapp.Subscription
-		if err := rows.Scan(
-			&sub.ID,
-			&sub.Name,
-			&sub.URL,
-			&sub.Color,
-			&sub.CachedData,
-			&sub.LastFetchedAt,
-			&sub.CreatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scanning ical subscription: %w", err)
-		}
-		subs = append(subs, sub)
-	}
-	return subs, rows.Err()
+	return subs, nil
 }
 
 func (i *ICalSubscriptionRepository) FindByID(ctx context.Context, id string) (calendarapp.Subscription, error) {
 	var sub calendarapp.Subscription
-	err := i.database.QueryRowContext(ctx,
+	err := sqlscan.Get(ctx, i.database, &sub,
 		`SELECT id, name, url, color, cached_data, last_fetched_at, created_at
 		FROM ical_subscriptions WHERE id = ?`, id,
-	).Scan(&sub.ID, &sub.Name, &sub.URL, &sub.Color, &sub.CachedData, &sub.LastFetchedAt, &sub.CreatedAt)
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return calendarapp.Subscription{}, calendarapp.ErrNotFound
 	}

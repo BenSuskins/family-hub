@@ -8,8 +8,8 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
-	"github.com/bensuskins/family-hub/internal/cleanup"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -29,14 +29,8 @@ func NewChoreSeriesRepository(database *sql.DB) *ChoreSeriesRepository {
 
 func (c *ChoreSeriesRepository) FindByID(ctx context.Context, id string) (*choreapp.Series, error) {
 	var series choreapp.Series
-	err := c.database.QueryRowContext(ctx,
+	err := sqlscan.Get(ctx, c.database, &series,
 		fmt.Sprintf("SELECT %s FROM chore_series WHERE id = ?", choreSeriesColumns), id,
-	).Scan(
-		&series.ID, &series.Name, &series.Description, &series.CreatedByUserID, &series.CategoryID,
-		&series.DueTime,
-		&series.RecurrenceType, &series.RecurrenceValue, &series.RecurOnComplete, &series.RecurrenceUntil, &series.RecurrenceCount,
-		&series.RotationCursorUserID, &series.DeletedAt,
-		&series.CreatedAt, &series.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -170,45 +164,27 @@ func (c *ChoreSeriesRepository) SetEligibleAssignees(ctx context.Context, series
 }
 
 func (c *ChoreSeriesRepository) EligibleAssignees(ctx context.Context, seriesID string) ([]string, error) {
-	rows, err := c.database.QueryContext(ctx,
+	var userIDs []string
+	err := sqlscan.Select(ctx, c.database, &userIDs,
 		"SELECT user_id FROM chore_series_eligible_assignees WHERE series_id = ? ORDER BY user_id",
 		seriesID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("finding series eligible assignees: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	var userIDs []string
-	for rows.Next() {
-		var userID string
-		if err := rows.Scan(&userID); err != nil {
-			return nil, fmt.Errorf("scanning series eligible assignee: %w", err)
-		}
-		userIDs = append(userIDs, userID)
-	}
-	return userIDs, rows.Err()
+	return userIDs, nil
 }
 
 func (c *ChoreSeriesRepository) FindAll(ctx context.Context) ([]choreapp.Series, error) {
-	rows, err := c.database.QueryContext(ctx, "SELECT id FROM chore_series ORDER BY name COLLATE NOCASE,id")
-	if err != nil {
+	var identifiers []string
+	if err := sqlscan.Select(
+		ctx,
+		c.database,
+		&identifiers,
+		"SELECT id FROM chore_series ORDER BY name COLLATE NOCASE,id",
+	); err != nil {
 		return nil, err
 	}
-	identifiers := []string{}
-	for rows.Next() {
-		var identifier string
-		if err := rows.Scan(&identifier); err != nil {
-			cleanup.Close(rows)
-			return nil, err
-		}
-		identifiers = append(identifiers, identifier)
-	}
-	if err := rows.Err(); err != nil {
-		cleanup.Close(rows)
-		return nil, err
-	}
-	cleanup.Close(rows)
 	result := []choreapp.Series{}
 	for _, identifier := range identifiers {
 		definition, err := c.FindByID(ctx, identifier)

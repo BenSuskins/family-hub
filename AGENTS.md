@@ -64,6 +64,9 @@ passed in at startup.
 
 **Storage** — SQLite adapters live in `internal/adapters/sqlite/`. The ports they
 satisfy live in the application packages. Tests use in-memory SQLite (`:memory:`).
+Read rows with scany's `sqlscan.Select` and `sqlscan.Get`, which match each column to
+the field of the same name (`created_by_user_id` to `CreatedByUserID`). Name a computed
+column with `AS`.
 
 **Chores** — Chore operations and storage ports live in
 `internal/application/chores/`. Chore rules live in `internal/domain/chores/`.

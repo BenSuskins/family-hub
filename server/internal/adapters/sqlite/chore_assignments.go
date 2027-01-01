@@ -7,7 +7,7 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
-	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -44,16 +44,15 @@ func (c *ChoreAssignmentRepository) Create(
 }
 
 func (c *ChoreAssignmentRepository) FindByChoreID(ctx context.Context, choreID string) ([]choreapp.Assignment, error) {
-	rows, err := c.database.QueryContext(ctx,
+	var assignments []choreapp.Assignment
+	err := sqlscan.Select(ctx, c.database, &assignments,
 		`SELECT id, chore_id, user_id, assigned_at, completed_at, status
 		FROM chore_assignments WHERE chore_id = ? ORDER BY assigned_at DESC`, choreID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("finding assignments by chore: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	return scanChoreAssignments(rows)
+	return assignments, nil
 }
 
 func (c *ChoreAssignmentRepository) MarkReassigned(ctx context.Context, choreID string) error {
@@ -66,19 +65,4 @@ func (c *ChoreAssignmentRepository) MarkReassigned(ctx context.Context, choreID 
 		return fmt.Errorf("marking assignment reassigned: %w", err)
 	}
 	return nil
-}
-
-func scanChoreAssignments(rows *sql.Rows) ([]choreapp.Assignment, error) {
-	var assignments []choreapp.Assignment
-	for rows.Next() {
-		var assignment choreapp.Assignment
-		if err := rows.Scan(
-			&assignment.ID, &assignment.ChoreID, &assignment.UserID,
-			&assignment.AssignedAt, &assignment.CompletedAt, &assignment.Status,
-		); err != nil {
-			return nil, fmt.Errorf("scanning assignment: %w", err)
-		}
-		assignments = append(assignments, assignment)
-	}
-	return assignments, rows.Err()
 }

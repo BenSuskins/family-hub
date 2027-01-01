@@ -8,6 +8,7 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -68,23 +69,14 @@ func (n *NotificationRepository) Remove(ctx context.Context, identifier, userID 
 }
 
 func (n *NotificationRepository) Devices(ctx context.Context) ([]notifications.Device, error) {
-	rows, err := n.database.QueryContext(
+	devices := []notifications.Device{}
+	err := sqlscan.Select(
 		ctx,
+		n.database,
+		&devices,
 		`SELECT d.id,d.user_id,d.token,d.environment FROM notification_devices d LEFT JOIN api_tokens t ON t.token_hash=d.api_token_hash WHERE d.api_token_hash IS NULL OR (t.token_hash IS NOT NULL AND (t.expires_at IS NULL OR t.expires_at > CURRENT_TIMESTAMP)) ORDER BY d.id`,
 	)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup.Close(rows)
-	devices := []notifications.Device{}
-	for rows.Next() {
-		var device notifications.Device
-		if err := rows.Scan(&device.ID, &device.UserID, &device.Token, &device.Environment); err != nil {
-			return nil, err
-		}
-		devices = append(devices, device)
-	}
-	return devices, rows.Err()
+	return devices, err
 }
 
 func (n *NotificationRepository) Claim(

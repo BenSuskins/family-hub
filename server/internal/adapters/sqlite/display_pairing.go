@@ -11,6 +11,7 @@ import (
 	displayapp "github.com/bensuskins/family-hub/internal/application/displays"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -155,44 +156,44 @@ func insertDisplay(ctx context.Context, transaction *sql.Tx, display displayapp.
 	return nil
 }
 
-func (d *DisplayPairingRepository) List(ctx context.Context) ([]displayapp.Display, error) {
-	rows, err := d.database.QueryContext(
-		ctx,
-		`SELECT id,name,COALESCE(paired_by_user_id,''),created_at,enabled_sections,commute_preferences FROM paired_displays ORDER BY created_at DESC`,
-	)
+// displayRecord is a stored display, whose settings are JSON text.
+type displayRecord struct {
+	ID, Name, PairedByUserID string
+	CreatedAt                time.Time
+	EnabledSections          string
+	CommutePreferences       string
+}
+
+func (d displayRecord) display() (displayapp.Display, error) {
+	display := displayapp.Display{ID: d.ID, Name: d.Name, PairedByUserID: d.PairedByUserID, CreatedAt: d.CreatedAt}
+	if err := json.Unmarshal([]byte(d.EnabledSections), &display.EnabledSections); err != nil {
+		return displayapp.Display{}, fmt.Errorf("decoding paired display sections: %w", err)
+	}
+	preferences, err := decodeDisplayCommute(d.CommutePreferences)
 	if err != nil {
+		return displayapp.Display{}, fmt.Errorf("decoding paired display commute settings: %w", err)
+	}
+	display.CommutePreferences = preferences
+	return display, nil
+}
+
+func (d *DisplayPairingRepository) List(ctx context.Context) ([]displayapp.Display, error) {
+	var records []displayRecord
+	if err := sqlscan.Select(
+		ctx,
+		d.database,
+		&records,
+		`SELECT id,name,COALESCE(paired_by_user_id,'') AS paired_by_user_id,created_at,enabled_sections,commute_preferences FROM paired_displays ORDER BY created_at DESC`,
+	); err != nil {
 		return nil, fmt.Errorf("listing paired displays: %w", err)
 	}
-	defer cleanup.Close(rows)
-	var displays []displayapp.Display
-	for rows.Next() {
-		var display displayapp.Display
-		var sections, commute string
-		if err := rows.Scan(
-			&display.ID,
-			&display.Name,
-			&display.PairedByUserID,
-			&display.CreatedAt,
-			&sections,
-			&commute,
-		); err != nil {
-			return nil, fmt.Errorf("scanning paired display: %w", err)
+	displays := make([]displayapp.Display, len(records))
+	for index, record := range records {
+		display, err := record.display()
+		if err != nil {
+			return nil, err
 		}
-		if err := json.Unmarshal([]byte(sections), &display.EnabledSections); err != nil {
-			return nil, fmt.Errorf("decoding paired display sections: %w", err)
-		}
-		if preferences, err := decodeDisplayCommute(commute); err != nil {
-			return nil, fmt.Errorf("decoding paired display commute settings: %w", err)
-		} else {
-			display.CommutePreferences = preferences
-		}
-		displays = append(displays, display)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("reading paired displays: %w", err)
-	}
-	if displays == nil {
-		displays = []displayapp.Display{}
+		displays[index] = display
 	}
 	return displays, nil
 }

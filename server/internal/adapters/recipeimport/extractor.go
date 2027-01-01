@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"regexp"
@@ -12,10 +13,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PuerkitoBio/goquery"
 	"github.com/bensuskins/family-hub/internal/adapters/safehttp"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	"github.com/bensuskins/family-hub/internal/cleanup"
-	"golang.org/x/net/html"
 )
 
 type Extractor struct {
@@ -39,7 +40,7 @@ func NewExtractor(client *http.Client) *Extractor {
 	}
 }
 
-func (e *Extractor) fetchDocument(ctx context.Context, rawURL string) (*html.Node, string, error) {
+func (e *Extractor) fetchDocument(ctx context.Context, rawURL string) (*goquery.Document, string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, rawURL, fmt.Errorf("creating request: %w", err)
@@ -64,7 +65,7 @@ func (e *Extractor) fetchDocument(ctx context.Context, rawURL string) (*html.Nod
 	}
 
 	limitedBody := io.LimitReader(response.Body, 5*1024*1024)
-	document, err := html.Parse(limitedBody)
+	document, err := goquery.NewDocumentFromReader(limitedBody)
 	if err != nil {
 		return nil, finalURL, fmt.Errorf("parsing HTML: %w", err)
 	}
@@ -80,7 +81,7 @@ func (e *Extractor) extractViaOEmbedFor(ctx context.Context, rawURL string) (rec
 	return e.extractViaOEmbed(ctx, endpoint, rawURL)
 }
 
-func extractStructuredRecipe(document *html.Node) (recipeapp.Recipe, bool) {
+func extractStructuredRecipe(document *goquery.Document) (recipeapp.Recipe, bool) {
 	if recipe, found := extractFromJSONLD(document); found {
 		return recipe, true
 	}
@@ -90,7 +91,7 @@ func extractStructuredRecipe(document *html.Node) (recipeapp.Recipe, bool) {
 	return recipeapp.Recipe{}, false
 }
 
-func extractFromJSONLD(document *html.Node) (recipeapp.Recipe, bool) {
+func extractFromJSONLD(document *goquery.Document) (recipeapp.Recipe, bool) {
 	for _, raw := range jsonLDValues(document) {
 		if recipeMap, found := findRecipeObject(raw); found {
 			return parseRecipeMap(recipeMap), true
@@ -100,32 +101,15 @@ func extractFromJSONLD(document *html.Node) (recipeapp.Recipe, bool) {
 }
 
 // jsonLDValues decodes every JSON-LD script in the page, leaving out invalid ones.
-func jsonLDValues(document *html.Node) []any {
-	var scripts []string
-	findJSONLDScripts(document, &scripts)
+func jsonLDValues(document *goquery.Document) []any {
 	var values []any
-	for _, script := range scripts {
+	for _, script := range document.Find(`script[type="application/ld+json"]`).EachIter() {
 		var value any
-		if json.Unmarshal([]byte(script), &value) == nil {
+		if json.Unmarshal([]byte(script.Text()), &value) == nil {
 			values = append(values, value)
 		}
 	}
 	return values
-}
-
-func findJSONLDScripts(node *html.Node, results *[]string) {
-	if isJSONLDScript(node) {
-		*results = append(*results, node.FirstChild.Data)
-	}
-	for child := node.FirstChild; child != nil; child = child.NextSibling {
-		findJSONLDScripts(child, results)
-	}
-}
-
-func isJSONLDScript(node *html.Node) bool {
-	return node.Type == html.ElementNode && node.Data == "script" &&
-		getAttr(node, "type") == "application/ld+json" &&
-		node.FirstChild != nil && node.FirstChild.Type == html.TextNode
 }
 
 func findRecipeObject(data any) (map[string]any, bool) {
@@ -369,9 +353,11 @@ func quantity(count int, unit string) string {
 	return strconv.Itoa(count) + " " + unit
 }
 
-func extractFromMicrodata(document *html.Node) (recipeapp.Recipe, bool) {
+func extractFromMicrodata(document *goquery.Document) (recipeapp.Recipe, bool) {
 	var recipe recipeapp.Recipe
-	collectMicrodata(document, &recipe)
+	for _, element := range document.Find("[itemprop]").EachIter() {
+		applyMicrodata(element, &recipe)
+	}
 	found := len(recipe.Ingredients) > 0 || len(recipe.Steps) > 0 || recipe.Title != ""
 	if !found {
 		return recipeapp.Recipe{}, false
@@ -379,31 +365,22 @@ func extractFromMicrodata(document *html.Node) (recipeapp.Recipe, bool) {
 	return recipe, true
 }
 
-func collectMicrodata(node *html.Node, recipe *recipeapp.Recipe) {
-	if node.Type == html.ElementNode {
-		applyMicrodata(node, recipe)
-	}
-	for child := node.FirstChild; child != nil; child = child.NextSibling {
-		collectMicrodata(child, recipe)
-	}
-}
-
-func applyMicrodata(node *html.Node, recipe *recipeapp.Recipe) {
-	switch getAttr(node, "itemprop") {
+func applyMicrodata(element *goquery.Selection, recipe *recipeapp.Recipe) {
+	switch element.AttrOr("itemprop", "") {
 	case "recipeIngredient", "ingredients":
-		recipe.Ingredients = appendLines(recipe.Ingredients, textContent(node))
+		recipe.Ingredients = appendLines(recipe.Ingredients, trimmedText(element))
 	case "recipeInstructions":
-		recipe.Steps = appendLines(recipe.Steps, strings.Split(textContent(node), "\n")...)
+		recipe.Steps = appendLines(recipe.Steps, strings.Split(trimmedText(element), "\n")...)
 	case "name":
-		recipe.Title = cmp.Or(recipe.Title, textContent(node))
+		recipe.Title = cmp.Or(recipe.Title, trimmedText(element))
 	case "image":
-		recipe.ImageURL = cmp.Or(recipe.ImageURL, getAttr(node, "src"), getAttr(node, "content"))
+		recipe.ImageURL = cmp.Or(recipe.ImageURL, element.AttrOr("src", ""), element.AttrOr("content", ""))
 	case "prepTime":
-		applyDuration(node, &recipe.PrepTime)
+		applyDuration(element, &recipe.PrepTime)
 	case "cookTime":
-		applyDuration(node, &recipe.CookTime)
+		applyDuration(element, &recipe.CookTime)
 	case "recipeYield":
-		if servings := positiveInt(cmp.Or(getAttr(node, "content"), textContent(node))); servings != nil {
+		if servings := positiveInt(cmp.Or(element.AttrOr("content", ""), trimmedText(element))); servings != nil {
 			recipe.Servings = servings
 		}
 	}
@@ -418,45 +395,15 @@ func appendLines(result []string, lines ...string) []string {
 	return result
 }
 
-func applyDuration(node *html.Node, duration *string) {
-	if value := cmp.Or(getAttr(node, "content"), getAttr(node, "datetime")); value != "" {
+func applyDuration(element *goquery.Selection, duration *string) {
+	if value := cmp.Or(element.AttrOr("content", ""), element.AttrOr("datetime", "")); value != "" {
 		*duration = FormatDuration(value)
 	}
 }
 
-func getAttr(node *html.Node, key string) string {
-	for _, attr := range node.Attr {
-		if strings.EqualFold(attr.Key, key) {
-			return attr.Val
-		}
-	}
-	return ""
-}
+func trimmedText(element *goquery.Selection) string { return strings.TrimSpace(element.Text()) }
 
-func textContent(node *html.Node) string {
-	var builder strings.Builder
-	var collect func(*html.Node)
-	collect = func(n *html.Node) {
-		if n.Type == html.TextNode {
-			builder.WriteString(n.Data)
-		}
-		for child := n.FirstChild; child != nil; child = child.NextSibling {
-			collect(child)
-		}
-	}
-	collect(node)
-	return strings.TrimSpace(builder.String())
-}
-
+// htmlDecode also turns non-breaking spaces into ordinary ones, so that later matching sees them.
 func htmlDecode(text string) string {
-	replacer := strings.NewReplacer(
-		"&amp;", "&",
-		"&lt;", "<",
-		"&gt;", ">",
-		"&quot;", "\"",
-		"&#39;", "'",
-		"&apos;", "'",
-		"&nbsp;", " ",
-	)
-	return replacer.Replace(text)
+	return strings.ReplaceAll(html.UnescapeString(text), "\u00a0", " ")
 }

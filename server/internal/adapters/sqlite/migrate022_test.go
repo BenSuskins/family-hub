@@ -4,23 +4,16 @@ import (
 	"testing"
 
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
-	"github.com/golang-migrate/migrate/v4"
-	sqlitedriver "github.com/golang-migrate/migrate/v4/database/sqlite"
-	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
 func TestMigrate022PreservesHistoryAndOldestOwner(t *testing.T) {
 	connection, err := Open(":memory:")
 	assert.NoError(t, err)
 	defer assert.Succeeds(t, connection.Close)
-	source, err := iofs.New(migrationsFS, "migrations")
+	migrations, err := newMigrations(connection)
 	assert.NoError(t, err)
-	defer assert.Succeeds(t, source.Close)
-	driver, err := sqlitedriver.WithInstance(connection, &sqlitedriver.Config{NoTxWrap: true})
+	_, err = migrations.UpTo(t.Context(), 21)
 	assert.NoError(t, err)
-	migrator, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
-	assert.NoError(t, err)
-	assert.NoError(t, migrator.Migrate(21))
 	_, err = connection.Exec(`
  INSERT INTO users (id,oidc_subject,email,name) VALUES ('ben','ben','ben@x','Ben'),('alex','alex','alex@x','Alex');
  INSERT INTO chore_series (id,name,created_by_user_id,recurrence_type,rotation_cursor_user_id) VALUES ('bins','Bins','ben','daily','alex');
@@ -34,7 +27,8 @@ func TestMigrate022PreservesHistoryAndOldestOwner(t *testing.T) {
 UPDATE chores SET completed_by_user_id='alex',completed_at='2026-09-01' WHERE id='done';
  INSERT INTO chore_eligible_assignees (chore_id,user_id) VALUES ('old','ben');`)
 	assert.NoError(t, err)
-	assert.NoError(t, migrator.Migrate(22))
+	_, err = migrations.UpTo(t.Context(), 22)
+	assert.NoError(t, err)
 	if got := scalar(t, connection, "SELECT COUNT(*) FROM chores"); got != 5 {
 		t.Fatalf("lost history: %d", got)
 	}

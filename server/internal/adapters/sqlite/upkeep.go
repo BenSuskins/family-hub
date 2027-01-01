@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/bensuskins/family-hub/internal/cleanup"
 	upkeepdomain "github.com/bensuskins/family-hub/internal/domain/upkeep"
+	"github.com/georgysavva/scany/v2/sqlscan"
 )
 
 const settingsKeyUpkeepReminders = "upkeep_reminders"
@@ -35,43 +35,25 @@ func (u *UpkeepRepository) Book(ctx context.Context) (upkeepdomain.Book, error) 
 }
 
 func findUpkeepJobs(ctx context.Context, connection queryConnection) ([]upkeepdomain.Job, error) {
-	rows, err := connection.QueryContext(
-		ctx,
-		`SELECT id,name,due_date,repeat_months,cost_pence,contact FROM upkeep_jobs WHERE finished=0 ORDER BY due_date,name COLLATE NOCASE,id`,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup.Close(rows)
 	jobs := []upkeepdomain.Job{}
-	for rows.Next() {
-		var job upkeepdomain.Job
-		if err := rows.Scan(&job.ID, &job.Name, &job.Due, &job.RepeatMonths, &job.CostPence, &job.Contact); err != nil {
-			return nil, err
-		}
-		jobs = append(jobs, job)
-	}
-	return jobs, rows.Err()
+	err := sqlscan.Select(
+		ctx,
+		connection,
+		&jobs,
+		`SELECT id,name,due_date AS due,repeat_months,cost_pence,contact FROM upkeep_jobs WHERE finished=0 ORDER BY due_date,name COLLATE NOCASE,id`,
+	)
+	return jobs, err
 }
 
 func findUpkeepHistory(ctx context.Context, connection queryConnection) ([]upkeepdomain.Entry, error) {
-	rows, err := connection.QueryContext(
-		ctx,
-		`SELECT id,COALESCE(job_id,''),name,done_on,cost_pence FROM upkeep_history ORDER BY done_on DESC,sequence DESC`,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup.Close(rows)
 	history := []upkeepdomain.Entry{}
-	for rows.Next() {
-		var entry upkeepdomain.Entry
-		if err := rows.Scan(&entry.ID, &entry.JobID, &entry.Name, &entry.DoneOn, &entry.CostPence); err != nil {
-			return nil, err
-		}
-		history = append(history, entry)
-	}
-	return history, rows.Err()
+	err := sqlscan.Select(
+		ctx,
+		connection,
+		&history,
+		`SELECT id,COALESCE(job_id,'') AS job_id,name,done_on,cost_pence FROM upkeep_history ORDER BY done_on DESC,sequence DESC`,
+	)
+	return history, err
 }
 
 func findUpkeepReminders(ctx context.Context, connection queryConnection) (upkeepdomain.Reminders, error) {

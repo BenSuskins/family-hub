@@ -8,7 +8,7 @@ import (
 	"time"
 
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
-	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -24,9 +24,9 @@ const userColumns = "id, oidc_subject, email, name, avatar_url, role, created_at
 
 func (u *UserRepository) Find(ctx context.Context, id string) (userapp.User, error) {
 	var user userapp.User
-	err := u.database.QueryRowContext(ctx,
+	err := sqlscan.Get(ctx, u.database, &user,
 		fmt.Sprintf("SELECT %s FROM users WHERE id = ?", userColumns), id,
-	).Scan(scanUserFields(&user)...)
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return userapp.User{}, userapp.ErrNotFound
 	}
@@ -38,9 +38,9 @@ func (u *UserRepository) Find(ctx context.Context, id string) (userapp.User, err
 
 func (u *UserRepository) FindByOIDCSubject(ctx context.Context, subject string) (userapp.User, error) {
 	var user userapp.User
-	err := u.database.QueryRowContext(ctx,
+	err := sqlscan.Get(ctx, u.database, &user,
 		fmt.Sprintf("SELECT %s FROM users WHERE oidc_subject = ?", userColumns), subject,
-	).Scan(scanUserFields(&user)...)
+	)
 	if err != nil {
 		return userapp.User{}, fmt.Errorf("finding user by oidc subject: %w", err)
 	}
@@ -48,31 +48,14 @@ func (u *UserRepository) FindByOIDCSubject(ctx context.Context, subject string) 
 }
 
 func (u *UserRepository) List(ctx context.Context) ([]userapp.User, error) {
-	rows, err := u.database.QueryContext(ctx,
+	var users []userapp.User
+	err := sqlscan.Select(ctx, u.database, &users,
 		fmt.Sprintf("SELECT %s FROM users ORDER BY name, id", userColumns),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("finding all users: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	var users []userapp.User
-	for rows.Next() {
-		var user userapp.User
-		if err := rows.Scan(scanUserFields(&user)...); err != nil {
-			return nil, fmt.Errorf("scanning user: %w", err)
-		}
-		users = append(users, user)
-	}
-	return users, rows.Err()
-}
-
-func scanUserFields(user *userapp.User) []any {
-	return []any{
-		&user.ID, &user.OIDCSubject, &user.Email, &user.Name,
-		&user.AvatarURL, &user.Role, &user.CreatedAt, &user.UpdatedAt,
-		&user.OnboardedAt,
-	}
+	return users, nil
 }
 
 func (u *UserRepository) FindCandidateIDs(ctx context.Context) ([]string, error) {

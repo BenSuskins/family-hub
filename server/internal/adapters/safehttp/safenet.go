@@ -11,12 +11,17 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
+	"code.dny.dev/ssrf"
 	"github.com/bensuskins/family-hub/internal/cleanup"
 )
 
+// guard refuses private, reserved and multicast addresses. Calendars and recipes can use any port.
+var guard = ssrf.New(ssrf.WithAnyPort())
+
+// ValidateExternalURL gives early feedback. NewClient checks again when it connects,
+// because a name can resolve to a different address by then.
 func ValidateExternalURL(ctx context.Context, rawURL string) error {
 	parsed, err := url.ParseRequestURI(rawURL)
 	if err != nil {
@@ -32,77 +37,26 @@ func ValidateExternalURL(ctx context.Context, rawURL string) error {
 		return fmt.Errorf("missing hostname")
 	}
 
-	if isBlockedHost(hostname) {
-		return fmt.Errorf("disallowed host: %s", hostname)
-	}
-
 	addresses, err := net.DefaultResolver.LookupIPAddr(ctx, hostname)
 	if err != nil {
 		return fmt.Errorf("resolving host: %w", err)
 	}
 
 	for _, address := range addresses {
-		if isPrivateIP(address.IP) {
-			return fmt.Errorf("disallowed IP address: %s resolves to %s", hostname, address.IP)
+		if err := checkAddress(address.IP); err != nil {
+			return fmt.Errorf("%s resolves to %s: %w", hostname, address.IP, err)
 		}
 	}
 
 	return nil
 }
 
-func isBlockedHost(hostname string) bool {
-	lower := strings.ToLower(hostname)
-	blocked := []string{
-		"localhost",
-		"metadata.google.internal",
-		"169.254.169.254",
+func checkAddress(address net.IP) error {
+	network := "tcp6"
+	if address.To4() != nil {
+		network = "tcp4"
 	}
-	for _, blocked := range blocked {
-		if lower == blocked {
-			return true
-		}
-	}
-	return false
-}
-
-// isPrivateIP reports whether an address can reach this host or its networks.
-func isPrivateIP(address net.IP) bool {
-	if address.IsUnspecified() || address.IsMulticast() {
-		return true
-	}
-	privateRanges := []struct {
-		network *net.IPNet
-	}{
-		{parseCIDR("0.0.0.0/8")},
-		{parseCIDR("10.0.0.0/8")},
-		{parseCIDR("100.64.0.0/10")}, // carrier-grade NAT, which Tailscale uses
-		{parseCIDR("172.16.0.0/12")},
-		{parseCIDR("192.168.0.0/16")},
-		{parseCIDR("127.0.0.0/8")},
-		{parseCIDR("169.254.0.0/16")},
-		{parseCIDR("198.18.0.0/15")},
-		{parseCIDR("240.0.0.0/4")},
-		{parseCIDR("::1/128")},
-		{parseCIDR("64:ff9b::/96")}, // NAT64, which can carry a private IPv4 address
-		{parseCIDR("64:ff9b:1::/48")},
-		{parseCIDR("fc00::/7")},
-		{parseCIDR("fe80::/10")},
-	}
-
-	for _, r := range privateRanges {
-		if r.network.Contains(address) {
-			return true
-		}
-	}
-	return false
-}
-
-func parseCIDR(cidr string) *net.IPNet {
-	_, network, err := net.ParseCIDR(cidr)
-	if err != nil {
-		panic(err)
-	}
-	return network
+	return guard.Safe(network, net.JoinHostPort(address.String(), "443"), nil)
 }
 
 const maxProviderResponseBytes = 2 << 20
@@ -116,37 +70,11 @@ func Drain(body io.Reader) {
 
 // NewClient returns a client that refuses private addresses, including after a redirect.
 func NewClient(timeout time.Duration) *http.Client {
-	dialer := &net.Dialer{Timeout: 5 * time.Second}
-
-	transport := &http.Transport{
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			host, port, err := net.SplitHostPort(addr)
-			if err != nil {
-				return nil, fmt.Errorf("splitting host:port: %w", err)
-			}
-
-			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-			if err != nil {
-				return nil, fmt.Errorf("resolving host: %w", err)
-			}
-
-			for _, ip := range ips {
-				if isPrivateIP(ip.IP) {
-					return nil, fmt.Errorf("blocked connection to private IP: %s resolves to %s", host, ip.IP)
-				}
-			}
-
-			if len(ips) == 0 {
-				return nil, fmt.Errorf("no IP addresses for host: %s", host)
-			}
-
-			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
-		},
-	}
+	dialer := &net.Dialer{Timeout: 5 * time.Second, Control: guard.Safe}
 
 	return &http.Client{
 		Timeout:   timeout,
-		Transport: transport,
+		Transport: &http.Transport{DialContext: dialer.DialContext},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
 				return fmt.Errorf("too many redirects")

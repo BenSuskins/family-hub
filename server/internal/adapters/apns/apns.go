@@ -5,13 +5,9 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/sha256"
-	"crypto/x509"
-	"encoding/base64"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -21,6 +17,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/adapters/safehttp"
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 type Sender struct {
@@ -34,16 +31,11 @@ type Sender struct {
 }
 
 func NewSender(keyID, teamID, topic string, privateKey []byte, client *http.Client) (*Sender, error) {
-	block, _ := pem.Decode(privateKey)
-	if block == nil {
-		return nil, errors.New("APNs key must be a PEM private key")
-	}
-	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	key, err := jwt.ParseECPrivateKeyFromPEM(privateKey)
 	if err != nil {
-		return nil, errors.New("invalid APNs private key")
+		return nil, fmt.Errorf("reading APNs private key: %w", err)
 	}
-	key, ok := parsed.(*ecdsa.PrivateKey)
-	if !ok || key.Curve != elliptic.P256() {
+	if key.Curve != elliptic.P256() {
 		return nil, errors.New("APNs requires a P-256 private key")
 	}
 	if keyID == "" || teamID == "" || topic == "" {
@@ -73,25 +65,16 @@ func (s *Sender) authorization(now time.Time) (string, error) {
 	if s.providerToken != "" && now.Sub(s.tokenCreated) < 50*time.Minute {
 		return s.providerToken, nil
 	}
-	header, err := json.Marshal(map[string]string{"alg": "ES256", "kid": s.keyID})
+	token := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.RegisteredClaims{
+		Issuer:   s.teamID,
+		IssuedAt: jwt.NewNumericDate(now),
+	})
+	token.Header["kid"] = s.keyID
+	signed, err := token.SignedString(s.key)
 	if err != nil {
-		return "", errors.New("failed to encode APNs token header")
+		return "", fmt.Errorf("signing APNs provider token: %w", err)
 	}
-	claims, err := json.Marshal(map[string]any{"iss": s.teamID, "iat": now.Unix()})
-	if err != nil {
-		return "", errors.New("failed to encode APNs token claims")
-	}
-	unsigned := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(claims)
-	digest := sha256.Sum256([]byte(unsigned))
-	first, second, err := ecdsa.Sign(rand.Reader, s.key, digest[:])
-	if err != nil {
-		return "", errors.New("failed to sign APNs provider token")
-	}
-	signature := make([]byte, 64)
-	first.FillBytes(signature[:32])
-	second.FillBytes(signature[32:])
-	s.providerToken = unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)
-	s.tokenCreated = now
+	s.providerToken, s.tokenCreated = signed, now
 	return s.providerToken, nil
 }
 

@@ -1,0 +1,4 @@
+-- +goose Up
+ALTER TABLE recipes ADD COLUMN meal_type TEXT;
+ALTER TABLE recipes ADD COLUMN steps TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE recipes ADD COLUMN image_data TEXT NOT NULL DEFAULT '';

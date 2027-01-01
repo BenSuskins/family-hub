@@ -3,11 +3,11 @@ package recipeimport
 import (
 	"context"
 
+	"github.com/PuerkitoBio/goquery"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
-	"golang.org/x/net/html"
 )
 
-type recipePage struct{ document *html.Node }
+type recipePage struct{ document *goquery.Document }
 
 func (r recipePage) Structured() (recipeapp.Recipe, bool) {
 	return extractStructuredRecipe(r.document)

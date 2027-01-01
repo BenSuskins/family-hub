@@ -8,7 +8,7 @@ import (
 	"time"
 
 	mealapp "github.com/bensuskins/family-hub/internal/application/meals"
-	"github.com/bensuskins/family-hub/internal/cleanup"
+	"github.com/georgysavva/scany/v2/sqlscan"
 )
 
 type MealPlanRepository struct {
@@ -24,13 +24,15 @@ func (m *MealPlanRepository) FindByDateAndType(
 	date string,
 	mealType mealapp.Type,
 ) (mealapp.Meal, error) {
-	var meal mealRecord
-	err := m.database.QueryRowContext(ctx,
-		`SELECT date, meal_type, recipe_id, name, notes, COALESCE(created_by_user_id,''), created_at, updated_at
-		FROM meal_plans WHERE date = ? AND meal_type = ?`, date, mealType,
-	).Scan(
-		&meal.Date, &meal.MealType, &meal.RecipeID, &meal.Name,
-		&meal.Notes, &meal.CreatedByUserID, &meal.CreatedAt, &meal.UpdatedAt,
+	var meal mealapp.Meal
+	err := sqlscan.Get(
+		ctx,
+		m.database,
+		&meal,
+		`SELECT date, meal_type, recipe_id, name, notes, COALESCE(created_by_user_id,'') AS created_by_user_id, created_at, updated_at
+		FROM meal_plans WHERE date = ? AND meal_type = ?`,
+		date,
+		mealType,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -38,11 +40,11 @@ func (m *MealPlanRepository) FindByDateAndType(
 		}
 		return mealapp.Meal{}, fmt.Errorf("finding meal plan: %w", err)
 	}
-	return mealFromRecord(meal), nil
+	return meal, nil
 }
 
 func (m *MealPlanRepository) FindAll(ctx context.Context, filter mealapp.Filter) ([]mealapp.Meal, error) {
-	query := `SELECT date, meal_type, recipe_id, name, notes, COALESCE(created_by_user_id,''), created_at, updated_at
+	query := `SELECT date, meal_type, recipe_id, name, notes, COALESCE(created_by_user_id,'') AS created_by_user_id, created_at, updated_at
 	FROM meal_plans WHERE 1=1`
 
 	var args []any
@@ -58,17 +60,14 @@ func (m *MealPlanRepository) FindAll(ctx context.Context, filter mealapp.Filter)
 
 	query += " ORDER BY date ASC, CASE meal_type WHEN 'breakfast' THEN 1 WHEN 'lunch' THEN 2 WHEN 'dinner' THEN 3 END"
 
-	rows, err := m.database.QueryContext(ctx, query, args...)
-	if err != nil {
+	var meals []mealapp.Meal
+	if err := sqlscan.Select(ctx, m.database, &meals, query, args...); err != nil {
 		return nil, fmt.Errorf("finding meal plans: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	return scanMealPlans(rows)
+	return meals, nil
 }
 
-func (m *MealPlanRepository) Upsert(ctx context.Context, input mealapp.Meal) error {
-	meal := mealToRecord(input)
+func (m *MealPlanRepository) Upsert(ctx context.Context, meal mealapp.Meal) error {
 	now := time.Now()
 	_, err := m.database.ExecContext(ctx,
 		`INSERT INTO meal_plans (date, meal_type, recipe_id, name, notes, created_by_user_id, created_at, updated_at)
@@ -106,61 +105,4 @@ func (m *MealPlanRepository) ClearRecipeID(ctx context.Context, recipeID string)
 		return fmt.Errorf("clearing recipe id from meal plans: %w", err)
 	}
 	return nil
-}
-
-func scanMealPlans(rows *sql.Rows) ([]mealapp.Meal, error) {
-	var meals []mealapp.Meal
-	for rows.Next() {
-		var meal mealRecord
-		if err := rows.Scan(
-			&meal.Date, &meal.MealType, &meal.RecipeID, &meal.Name,
-			&meal.Notes, &meal.CreatedByUserID, &meal.CreatedAt, &meal.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scanning meal plan: %w", err)
-		}
-		meals = append(meals, mealFromRecord(meal))
-	}
-	return meals, rows.Err()
-}
-
-type mealRecord struct {
-	Date                         string
-	MealType                     string
-	RecipeID                     *string
-	Name, Notes, CreatedByUserID string
-	CreatedAt, UpdatedAt         time.Time
-}
-
-func mealFromRecord(record mealRecord) mealapp.Meal {
-	return mealapp.Meal{
-		Date:            record.Date,
-		MealType:        mealapp.Type(record.MealType),
-		RecipeID:        copyMealID(record.RecipeID),
-		Name:            record.Name,
-		Notes:           record.Notes,
-		CreatedByUserID: record.CreatedByUserID,
-		CreatedAt:       record.CreatedAt,
-		UpdatedAt:       record.UpdatedAt,
-	}
-}
-
-func mealToRecord(meal mealapp.Meal) mealRecord {
-	return mealRecord{
-		Date:            meal.Date,
-		MealType:        string(meal.MealType),
-		RecipeID:        copyMealID(meal.RecipeID),
-		Name:            meal.Name,
-		Notes:           meal.Notes,
-		CreatedByUserID: meal.CreatedByUserID,
-		CreatedAt:       meal.CreatedAt,
-		UpdatedAt:       meal.UpdatedAt,
-	}
-}
-
-func copyMealID(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	copied := *value
-	return &copied
 }

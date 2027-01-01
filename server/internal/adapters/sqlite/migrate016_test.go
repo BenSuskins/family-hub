@@ -6,9 +6,6 @@ import (
 	"testing"
 
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
-	"github.com/golang-migrate/migrate/v4"
-	sqlitedriver "github.com/golang-migrate/migrate/v4/database/sqlite"
-	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
 func TestMigrate016_DropsRuleColumnsAddsFKPreservesData(t *testing.T) {
@@ -16,16 +13,10 @@ func TestMigrate016_DropsRuleColumnsAddsFKPreservesData(t *testing.T) {
 	assert.NoError(t, err, "opening database")
 	defer assert.Succeeds(t, database.Close)
 
-	assert.NoError(t, convertLegacyMigrationsTable(database), "legacy conversion")
-	source, err := iofs.New(migrationsFS, "migrations")
-	assert.NoError(t, err, "source")
-	defer assert.Succeeds(t, source.Close)
-	driver, err := sqlitedriver.WithInstance(database, &sqlitedriver.Config{NoTxWrap: true})
-	assert.NoError(t, err, "driver")
-	migrator, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
-	assert.NoError(t, err, "migrator")
-
-	assert.NoError(t, migrator.Migrate(15), "migrate to 15")
+	migrations, err := newMigrations(database)
+	assert.NoError(t, err, "loading migrations")
+	_, err = migrations.UpTo(t.Context(), 15)
+	assert.NoError(t, err, "migrate to 15")
 
 	// Seed representative pre-016 data using the old schema (rule columns live
 	// on chores; no chore_series rows yet).
@@ -51,7 +42,8 @@ func TestMigrate016_DropsRuleColumnsAddsFKPreservesData(t *testing.T) {
 	exec(`INSERT INTO chore_assignments (id, chore_id, user_id, status) VALUES ('a1','c1','u1','assigned')`)
 	exec(`INSERT INTO chore_eligible_assignees (chore_id, user_id) VALUES ('c1','u1')`)
 
-	assert.NoError(t, migrator.Migrate(16), "migrate to 16")
+	_, err = migrations.UpTo(t.Context(), 16)
+	assert.NoError(t, err, "migrate to 16")
 
 	checkMigrated016Data(t, database)
 }

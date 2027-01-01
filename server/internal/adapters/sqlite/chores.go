@@ -9,8 +9,8 @@ import (
 	"time"
 
 	choreapp "github.com/bensuskins/family-hub/internal/application/chores"
-	"github.com/bensuskins/family-hub/internal/cleanup"
 	choredomain "github.com/bensuskins/family-hub/internal/domain/chores"
+	"github.com/georgysavva/scany/v2/sqlscan"
 	"github.com/google/uuid"
 )
 
@@ -24,9 +24,9 @@ func NewChoreRepository(database *sql.DB) *ChoreRepository {
 
 func (c *ChoreRepository) FindByID(ctx context.Context, id string) (choreapp.Chore, error) {
 	var chore choreapp.Chore
-	err := c.database.QueryRowContext(ctx,
+	err := sqlscan.Get(ctx, c.database, &chore,
 		fmt.Sprintf("SELECT %s %s WHERE c.id = ?", choreSelectColumns, choreJoin), id,
-	).Scan(choreFields(&chore)...)
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return choreapp.Chore{}, choreapp.ErrChoreNotFound
 	}
@@ -159,13 +159,11 @@ func (c *ChoreRepository) FindAll(ctx context.Context, filter choreapp.Filter) (
 		query += fmt.Sprintf(" LIMIT %d", filter.Limit)
 	}
 
-	rows, err := c.database.QueryContext(ctx, query, args...)
-	if err != nil {
+	var chores []choreapp.Chore
+	if err := sqlscan.Select(ctx, c.database, &chores, query, args...); err != nil {
 		return nil, fmt.Errorf("finding chores: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	return scanChores(rows)
+	return chores, nil
 }
 
 func (c *ChoreRepository) Create(ctx context.Context, chore choreapp.Chore) (choreapp.Chore, error) {
@@ -234,7 +232,8 @@ func (c *ChoreRepository) Delete(ctx context.Context, id string) error {
 func (c *ChoreRepository) FindOverdue(ctx context.Context, now time.Time) ([]choreapp.Chore, error) {
 	endOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Add(24 * time.Hour)
 
-	rows, err := c.database.QueryContext(ctx,
+	var candidates []choreapp.Chore
+	err := sqlscan.Select(ctx, c.database, &candidates,
 		fmt.Sprintf(`SELECT %s %s
 		WHERE cs.deleted_at IS NULL AND c.status IN ('pending', 'overdue') AND c.due_date IS NOT NULL AND c.due_date < ?
 		ORDER BY c.due_date ASC`, choreSelectColumns, choreJoin),
@@ -242,12 +241,6 @@ func (c *ChoreRepository) FindOverdue(ctx context.Context, now time.Time) ([]cho
 	)
 	if err != nil {
 		return nil, fmt.Errorf("finding overdue chores: %w", err)
-	}
-	defer cleanup.Close(rows)
-
-	candidates, err := scanChores(rows)
-	if err != nil {
-		return nil, err
 	}
 
 	var overdue []choreapp.Chore
@@ -295,24 +288,15 @@ func (c *ChoreRepository) SetEligibleAssignees(ctx context.Context, choreID stri
 }
 
 func (c *ChoreRepository) EligibleAssignees(ctx context.Context, choreID string) ([]string, error) {
-	rows, err := c.database.QueryContext(ctx,
+	var userIDs []string
+	err := sqlscan.Select(ctx, c.database, &userIDs,
 		"SELECT user_id FROM chore_eligible_assignees WHERE chore_id = ? ORDER BY user_id",
 		choreID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("finding eligible assignees: %w", err)
 	}
-	defer cleanup.Close(rows)
-
-	var userIDs []string
-	for rows.Next() {
-		var userID string
-		if err := rows.Scan(&userID); err != nil {
-			return nil, fmt.Errorf("scanning eligible assignee: %w", err)
-		}
-		userIDs = append(userIDs, userID)
-	}
-	return userIDs, rows.Err()
+	return userIDs, nil
 }
 
 // Reserve one slot for the current task. Migration duplicates do not consume a slot.
@@ -325,31 +309,6 @@ func (c *ChoreRepository) CountBySeries(ctx context.Context, seriesID string) (i
 		return 0, fmt.Errorf("counting chores by series: %w", err)
 	}
 	return count, nil
-}
-
-// choreFields lists the scan targets in the order of choreSelectColumns.
-func choreFields(chore *choreapp.Chore) []any {
-	return []any{
-		&chore.ID, &chore.Name, &chore.Description, &chore.CreatedByUserID, &chore.CategoryID,
-		&chore.AssignedToUserID, &chore.LastAssignedIndex,
-		&chore.DueDate, &chore.DueTime,
-		&chore.RecurrenceType, &chore.RecurrenceValue, &chore.RecurOnComplete, &chore.SeriesID,
-		&chore.RecurrenceUntil, &chore.RecurrenceCount,
-		&chore.Status, &chore.CompletedAt, &chore.CompletedByUserID, &chore.ResolvedAt, &chore.ResolvedByUserID,
-		&chore.CreatedAt, &chore.UpdatedAt,
-	}
-}
-
-func scanChores(rows *sql.Rows) ([]choreapp.Chore, error) {
-	var chores []choreapp.Chore
-	for rows.Next() {
-		var chore choreapp.Chore
-		if err := rows.Scan(choreFields(&chore)...); err != nil {
-			return nil, fmt.Errorf("scanning chore: %w", err)
-		}
-		chores = append(chores, chore)
-	}
-	return chores, rows.Err()
 }
 
 func (c *ChoreRepository) ReminderChores(ctx context.Context) ([]choreapp.Chore, error) {

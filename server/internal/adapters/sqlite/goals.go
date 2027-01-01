@@ -4,11 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	goalapp "github.com/bensuskins/family-hub/internal/application/goals"
-	"github.com/bensuskins/family-hub/internal/cleanup"
 	goaldomain "github.com/bensuskins/family-hub/internal/domain/goals"
+	"github.com/georgysavva/scany/v2/sqlscan"
 )
 
 type GoalRepository struct{ database *sql.DB }
@@ -25,8 +26,13 @@ func (g *GoalRepository) Transact(ctx context.Context, operation func(goalapp.Tr
 
 func (g *GoalRepository) Preferences(ctx context.Context, userID string) (goaldomain.Preferences, bool, error) {
 	var preferences goaldomain.Preferences
-	err := g.database.QueryRowContext(ctx, `SELECT check_in_enabled,check_in_weekday,check_in_time,notify_when_assigned FROM goal_preferences WHERE user_id=?`, userID).
-		Scan(&preferences.CheckInEnabled, &preferences.CheckInWeekday, &preferences.CheckInTime, &preferences.NotifyWhenAssigned)
+	err := sqlscan.Get(
+		ctx,
+		g.database,
+		&preferences,
+		`SELECT check_in_enabled,check_in_weekday,check_in_time,notify_when_assigned FROM goal_preferences WHERE user_id=?`,
+		userID,
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return goaldomain.Preferences{}, false, nil
 	}
@@ -54,42 +60,26 @@ const goalFilter = ` (?='' OR g.id=?) AND (g.archived=0 OR ?) `
 
 func (g *goalTransaction) Find(ctx context.Context, query goalapp.Query) ([]goaldomain.Goal, error) {
 	filter := []any{query.ID, query.ID, query.IncludeArchived}
-	goals := []goaldomain.Goal{}
-	positions := map[string]int{}
-	err := g.each(
+	var records []struct {
+		goaldomain.Goal
+		CreatedUnix int64
+	}
+	if err := sqlscan.Select(
 		ctx,
-		`SELECT g.id,g.title,g.notes,g.period,g.measure,g.repeating,g.target,g.start_value,g.unit,g.flower,g.paused,g.archived,COALESCE(g.created_by_user_id,''),g.created_at
+		g.connection,
+		&records,
+		`SELECT g.id,g.title,g.notes,g.period AS cadence,g.measure,g.repeating,g.target,g.start_value,g.unit,g.flower,g.paused,g.archived,COALESCE(g.created_by_user_id,'') AS created_by_user_id,g.created_at AS created_unix
 		FROM goals g WHERE`+goalFilter+`ORDER BY g.created_at,g.rowid`,
-		filter,
-		func(rows *sql.Rows) error {
-			var goal goaldomain.Goal
-			var created int64
-			if err := rows.Scan(
-				&goal.ID,
-				&goal.Title,
-				&goal.Notes,
-				&goal.Cadence,
-				&goal.Measure,
-				&goal.Repeating,
-				&goal.Target,
-				&goal.StartValue,
-				&goal.Unit,
-				&goal.Flower,
-				&goal.Paused,
-				&goal.Archived,
-				&goal.CreatedByUserID,
-				&created,
-			); err != nil {
-				return err
-			}
-			goal.CreatedAt = time.Unix(created, 0).UTC()
-			positions[goal.ID] = len(goals)
-			goals = append(goals, goal)
-			return nil
-		},
-	)
-	if err != nil {
+		filter...,
+	); err != nil {
 		return nil, err
+	}
+	goals := make([]goaldomain.Goal, len(records))
+	positions := map[string]int{}
+	for index, record := range records {
+		goals[index] = record.Goal
+		goals[index].CreatedAt = time.Unix(record.CreatedUnix, 0).UTC()
+		positions[record.ID] = index
 	}
 	if err := g.addAssignees(ctx, goals, positions, filter); err != nil {
 		return nil, err
@@ -109,20 +99,19 @@ func (g *goalTransaction) addAssignees(
 	positions map[string]int,
 	filter []any,
 ) error {
-	return g.each(
+	var assignees []struct{ GoalID, UserID string }
+	err := sqlscan.Select(
 		ctx,
+		g.connection,
+		&assignees,
 		`SELECT a.goal_id,a.user_id FROM goal_assignees a JOIN goals g ON g.id=a.goal_id WHERE`+goalFilter+`ORDER BY a.rowid`,
-		filter,
-		func(rows *sql.Rows) error {
-			var goalID, userID string
-			if err := rows.Scan(&goalID, &userID); err != nil {
-				return err
-			}
-			goal := &goals[positions[goalID]]
-			goal.AssigneeIDs = append(goal.AssigneeIDs, userID)
-			return nil
-		},
+		filter...,
 	)
+	for _, assignee := range assignees {
+		goal := &goals[positions[assignee.GoalID]]
+		goal.AssigneeIDs = append(goal.AssigneeIDs, assignee.UserID)
+	}
+	return err
 }
 
 func (g *goalTransaction) addMilestones(
@@ -131,21 +120,22 @@ func (g *goalTransaction) addMilestones(
 	positions map[string]int,
 	filter []any,
 ) error {
-	return g.each(
+	var milestones []struct {
+		goaldomain.Milestone
+		GoalID string
+	}
+	err := sqlscan.Select(
 		ctx,
+		g.connection,
+		&milestones,
 		`SELECT m.goal_id,m.id,m.title FROM goal_milestones m JOIN goals g ON g.id=m.goal_id WHERE`+goalFilter+`ORDER BY m.position`,
-		filter,
-		func(rows *sql.Rows) error {
-			var goalID string
-			var milestone goaldomain.Milestone
-			if err := rows.Scan(&goalID, &milestone.ID, &milestone.Title); err != nil {
-				return err
-			}
-			goal := &goals[positions[goalID]]
-			goal.Milestones = append(goal.Milestones, milestone)
-			return nil
-		},
+		filter...,
 	)
+	for _, milestone := range milestones {
+		goal := &goals[positions[milestone.GoalID]]
+		goal.Milestones = append(goal.Milestones, milestone.Milestone)
+	}
+	return err
 }
 
 func (g *goalTransaction) addPeriods(
@@ -155,78 +145,58 @@ func (g *goalTransaction) addPeriods(
 	filter []any,
 	entriesFrom string,
 ) error {
+	var records []struct {
+		goaldomain.Period
+		CompletedUnix *int64
+	}
+	if err := sqlscan.Select(
+		ctx,
+		g.connection,
+		&records,
+		`SELECT p.id,p.goal_id,p.start_date AS start,p.end_date AS end,p.target,p.start_value,p.progress,p.state,p.completed_at AS completed_unix FROM goal_periods p JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`ORDER BY p.start_date`,
+		filter...,
+	); err != nil {
+		return err
+	}
 	type location struct{ goal, period int }
 	periods := map[string]location{}
-	err := g.each(
-		ctx,
-		`SELECT p.id,p.goal_id,p.start_date,p.end_date,p.target,p.start_value,p.progress,p.state,p.completed_at FROM goal_periods p JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`ORDER BY p.start_date`,
-		filter,
-		func(rows *sql.Rows) error {
-			var period goaldomain.Period
-			var completed sql.NullInt64
-			if err := rows.Scan(
-				&period.ID,
-				&period.GoalID,
-				&period.Start,
-				&period.End,
-				&period.Target,
-				&period.StartValue,
-				&period.Progress,
-				&period.State,
-				&completed,
-			); err != nil {
-				return err
-			}
-			if completed.Valid {
-				value := time.Unix(completed.Int64, 0).UTC()
-				period.CompletedAt = &value
-			}
-			position := positions[period.GoalID]
-			periods[period.ID] = location{position, len(goals[position].Periods)}
-			goals[position].Periods = append(goals[position].Periods, period)
-			return nil
-		},
-	)
-	if err != nil {
-		return err
-	}
-	return g.each(
-		ctx,
-		`SELECT e.id,e.period_id,COALESCE(e.user_id,''),e.amount,COALESCE(e.milestone_id,''),e.created_at FROM goal_entries e JOIN goal_periods p ON p.id=e.period_id JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`AND p.end_date>=? ORDER BY e.rowid`,
-		append(filter, entriesFrom),
-		func(rows *sql.Rows) error {
-			entry, err := scanGoalEntry(rows)
-			if err != nil {
-				return err
-			}
-			position := periods[entry.PeriodID]
-			period := &goals[position.goal].Periods[position.period]
-			period.Entries = append(period.Entries, entry)
-			return nil
-		},
-	)
-}
-
-func (g *goalTransaction) each(ctx context.Context, query string, arguments []any, scan func(*sql.Rows) error) error {
-	rows, err := g.connection.QueryContext(ctx, query, arguments...)
-	if err != nil {
-		return err
-	}
-	defer cleanup.Close(rows)
-	for rows.Next() {
-		if err := scan(rows); err != nil {
-			return err
+	for _, record := range records {
+		if record.CompletedUnix != nil {
+			completed := time.Unix(*record.CompletedUnix, 0).UTC()
+			record.CompletedAt = &completed
 		}
+		position := positions[record.GoalID]
+		periods[record.ID] = location{position, len(goals[position].Periods)}
+		goals[position].Periods = append(goals[position].Periods, record.Period)
 	}
-	return rows.Err()
+
+	var entries []goalEntryRecord
+	err := sqlscan.Select(
+		ctx,
+		g.connection,
+		&entries,
+		`SELECT `+goalEntryColumns+` FROM goal_entries e JOIN goal_periods p ON p.id=e.period_id JOIN goals g ON g.id=p.goal_id WHERE`+goalFilter+`AND p.end_date>=? ORDER BY e.rowid`,
+		append(filter, entriesFrom)...,
+	)
+	for _, entry := range entries {
+		position := periods[entry.PeriodID]
+		period := &goals[position.goal].Periods[position.period]
+		period.Entries = append(period.Entries, entry.entry())
+	}
+	return err
 }
 
-func scanGoalEntry(row interface{ Scan(...any) error }) (goaldomain.Entry, error) {
-	var entry goaldomain.Entry
-	var created int64
-	err := row.Scan(&entry.ID, &entry.PeriodID, &entry.UserID, &entry.Amount, &entry.MilestoneID, &created)
-	entry.CreatedAt = time.Unix(created, 0).UTC()
-	return entry, err
+const goalEntryColumns = `e.id,e.period_id,COALESCE(e.user_id,'') AS user_id,e.amount,COALESCE(e.milestone_id,'') AS milestone_id,e.created_at AS created_unix`
+
+type goalEntryRecord struct {
+	goaldomain.Entry
+	CreatedUnix int64
+}
+
+func (g goalEntryRecord) entry() goaldomain.Entry {
+	entry := g.Entry
+	entry.CreatedAt = time.Unix(g.CreatedUnix, 0).UTC()
+	return entry
 }
 
 func (g *goalTransaction) Insert(ctx context.Context, goal goaldomain.Goal) error {
@@ -328,24 +298,22 @@ func (g *goalTransaction) assign(ctx context.Context, goalID, userID string) err
 
 // removeMilestones keeps the rows that remain: deleting a milestone deletes its progress.
 func (g *goalTransaction) removeMilestones(ctx context.Context, goal goaldomain.Goal) error {
-	kept := map[string]bool{}
-	for _, milestone := range goal.Milestones {
-		kept[milestone.ID] = true
-	}
-	removed := []string{}
-	err := g.each(ctx, `SELECT id FROM goal_milestones WHERE goal_id=?`, []any{goal.ID}, func(rows *sql.Rows) error {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
-		if !kept[id] {
-			removed = append(removed, id)
-		}
-		return nil
-	})
-	if err != nil {
+	var saved []string
+	if err := sqlscan.Select(
+		ctx,
+		g.connection,
+		&saved,
+		`SELECT id FROM goal_milestones WHERE goal_id=?`,
+		goal.ID,
+	); err != nil {
 		return err
 	}
+	removed := slices.DeleteFunc(saved, func(id string) bool {
+		return slices.ContainsFunc(
+			goal.Milestones,
+			func(milestone goaldomain.Milestone) bool { return milestone.ID == id },
+		)
+	})
 	for _, id := range removed {
 		if _, err := g.connection.ExecContext(ctx, `DELETE FROM goal_milestones WHERE id=?`, id); err != nil {
 			return err
@@ -377,17 +345,12 @@ func (g *goalTransaction) SavePeriod(ctx context.Context, period goaldomain.Peri
 }
 
 func (g *goalTransaction) Entry(ctx context.Context, id string) (goaldomain.Entry, bool, error) {
-	entry, err := scanGoalEntry(
-		g.connection.QueryRowContext(
-			ctx,
-			`SELECT id,period_id,COALESCE(user_id,''),amount,COALESCE(milestone_id,''),created_at FROM goal_entries WHERE id=?`,
-			id,
-		),
-	)
+	var record goalEntryRecord
+	err := sqlscan.Get(ctx, g.connection, &record, `SELECT `+goalEntryColumns+` FROM goal_entries e WHERE e.id=?`, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return goaldomain.Entry{}, false, nil
 	}
-	return entry, err == nil, err
+	return record.entry(), err == nil, err
 }
 
 func (g *goalTransaction) InsertEntry(ctx context.Context, entry goaldomain.Entry) error {

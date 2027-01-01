@@ -183,6 +183,11 @@ struct WidgetFact: View {
 
 // MARK: - Whole faces
 
+extension View {
+    /// The last resort in a `ViewThatFits`, for the largest text on the smallest phones.
+    func limitingTextGrowth() -> some View { dynamicTypeSize(...DynamicTypeSize.xLarge) }
+}
+
 /// One fact and what it is about. Shortens the words, never the fact, when space is tight.
 struct WidgetFactFace: View {
     let label: WidgetLabel
@@ -198,6 +203,7 @@ struct WidgetFactFace: View {
             face(titleLines: 2, showsDetail: true)
             face(titleLines: 1, showsDetail: true)
             face(titleLines: 1, showsDetail: false)
+            face(titleLines: 1, showsDetail: false).limitingTextGrowth()
         }
     }
 
@@ -474,7 +480,7 @@ struct WidgetTickRow<Intent: AppIntent>: View {
             .font(.title3)
             .foregroundStyle(state == .failed ? AppTheme.clay : AppTheme.secondary)
             // Reaches past the circle, so it is easier to hit.
-            .frame(minWidth: 24, minHeight: 28, alignment: .leading)
+            .frame(minWidth: 24, minHeight: 26, alignment: .leading)
             .padding(.trailing, 4)
             .contentShape(Rectangle())
             .widgetAccentable()

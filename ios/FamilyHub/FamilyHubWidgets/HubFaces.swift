@@ -136,6 +136,7 @@ private struct TrainsFace: View {
                 board(next, later: 2)
                 board(next, later: 1)
                 board(next, later: 0)
+                board(next, later: 0).limitingTextGrowth()
             }
         }
     }
@@ -167,6 +168,13 @@ private struct UpkeepFace: View {
     let entry: HubEntry
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            face
+            face.limitingTextGrowth()
+        }
+    }
+
+    @ViewBuilder private var face: some View {
         if let job = entry.rows.first {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 4) {
@@ -228,6 +236,13 @@ private struct BillsFace: View {
     let entry: HubEntry
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            face
+            face.limitingTextGrowth()
+        }
+    }
+
+    private var face: some View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetLabel(text: "Monthly bills", symbol: "sterlingsign", savedAt: entry.savedAt)
             WidgetFact(text: entry.data?.headline ?? "").privacySensitive(entry.data?.headlineIsPrivate == true)

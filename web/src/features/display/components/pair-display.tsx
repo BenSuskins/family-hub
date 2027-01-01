@@ -67,7 +67,7 @@ export function PairDisplay({
         )}
         {pairing && (
           <Typography as="small" variant="caption">
-            Single-use code · Expires in five minutes
+            Single-use code · {expiryLabel(pairing.expiresAt, clock)}
           </Typography>
         )}
         {(!pairing || error) && (
@@ -103,4 +103,11 @@ function pairingActionLabel(renewing: boolean, error: string) {
   if (error.includes("expired")) return "Generate new code";
   if (error) return "Try again";
   return "Create pairing code";
+}
+
+function expiryLabel(expiresAt: string, clock: Date) {
+  const minutes = Math.ceil((Date.parse(expiresAt) - clock.getTime()) / 60_000);
+  if (!Number.isFinite(minutes)) return "Expiry unavailable";
+  if (minutes <= 0) return "Code expired";
+  return `Expires in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }

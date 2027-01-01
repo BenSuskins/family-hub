@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiBase } from "@/features/display/api/display-api";
 import type { Pairing } from "@/features/display/model/display-types";
 
@@ -47,25 +47,34 @@ function hasExpired(pairing: Pairing) {
 export function usePairing(onClaimed: (token: string) => void) {
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [error, setError] = useState("");
-  const [renewing, setRenewing] = useState(false);
+  const [renewing, setRenewing] = useState(true);
+  const requestVersion = useRef(0);
 
-  async function renew() {
-    setRenewing(true);
-    setError("");
+  const load = useCallback(async (version: number) => {
     try {
-      setPairing(await requestPairing());
+      const next = await requestPairing();
+      if (version === requestVersion.current) setPairing(next);
     } catch {
-      setError(connectionError);
+      if (version === requestVersion.current) setError(connectionError);
     } finally {
-      setRenewing(false);
+      if (version === requestVersion.current) setRenewing(false);
     }
-  }
+  }, []);
+
+  const renew = useCallback(async () => {
+    const version = ++requestVersion.current;
+    setRenewing(true);
+    setPairing(null);
+    setError("");
+    await load(version);
+  }, [load]);
 
   useEffect(() => {
-    void requestPairing()
-      .then(setPairing)
-      .catch(() => setError(connectionError));
-  }, []);
+    void load(++requestVersion.current);
+    return () => {
+      requestVersion.current += 1;
+    };
+  }, [load]);
 
   useEffect(() => {
     if (!pairing) return;

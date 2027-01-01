@@ -54,9 +54,10 @@ struct ChoreTickRow: View {
     let entry: TodayEntry
     /// Wide widgets show who as initials, so the line has room for when.
     var showsInitials = false
+    var showsDetail = true
 
     var body: some View {
-        WidgetTickRow(title: item.title, detail: detail, isLate: item.isOverdue, initials: showsInitials ? item.initials : nil, state: state,
+        WidgetTickRow(title: item.title, detail: showsDetail ? detail : nil, isLate: item.isOverdue, initials: showsInitials ? item.initials : nil, state: state,
                       actionLabel: "Complete \(item.title)", intent: item.choreID.map { CompleteChoreIntent(choreID: $0) })
     }
 
@@ -144,7 +145,9 @@ struct TodayFace: View {
             } else {
                 ViewThatFits(in: .vertical) {
                     rows(3)
+                    rows(3, showsDetail: false)
                     rows(2)
+                    rows(2, showsDetail: false)
                     rows(1)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -152,22 +155,22 @@ struct TodayFace: View {
         }
     }
 
-    private func rows(_ limit: Int) -> some View {
+    private func rows(_ limit: Int, showsDetail: Bool = true) -> some View {
         let plan = entry.plan(limit)
-        return VStack(alignment: .leading, spacing: 12) {
-            events(plan.events)
-            chores(plan.chores, showsInitials: false)
+        return VStack(alignment: .leading, spacing: showsDetail ? 12 : 4) {
+            events(plan.events, showsDetail: showsDetail)
+            chores(plan.chores, showsInitials: false, showsDetail: showsDetail)
         }
     }
 
-    private func events(_ items: [TodayWidgetData.Item]) -> some View {
+    private func events(_ items: [TodayWidgetData.Item], showsDetail: Bool = true) -> some View {
         ForEach(items) { item in
-            Link(destination: WidgetLink.calendar) { WidgetEventRow(title: item.title, detail: item.whenAndWhere, colorHex: item.colorHex) }
+            Link(destination: WidgetLink.calendar) { WidgetEventRow(title: item.title, detail: showsDetail ? item.whenAndWhere : nil, time: showsDetail ? nil : item.when, colorHex: item.colorHex) }
         }
     }
 
-    private func chores(_ items: [TodayWidgetData.Item], showsInitials: Bool) -> some View {
-        ForEach(items) { ChoreTickRow(item: $0, entry: entry, showsInitials: showsInitials) }
+    private func chores(_ items: [TodayWidgetData.Item], showsInitials: Bool, showsDetail: Bool = true) -> some View {
+        ForEach(items) { ChoreTickRow(item: $0, entry: entry, showsInitials: showsInitials, showsDetail: showsDetail) }
     }
 
     private var nothingOn: some View {
@@ -489,9 +492,9 @@ struct ChoresFace: View {
         } else if surface.family == .systemMedium {
             medium
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
                 WidgetListHeading(name: "Chores to do", symbol: "checklist", count: entry.data.choreCount, tint: AppTheme.clay, savedAt: entry.savedAt)
-                FittedRows(rows: entry.chores, limit: 2) { ChoreTickRow(item: $0, entry: entry) }
+                FittedTickRows(rows: entry.chores) { ChoreTickRow(item: $0, entry: entry, showsDetail: $1) }
             }
         }
     }
@@ -513,7 +516,7 @@ struct ChoresFace: View {
             .minimumScaleFactor(0.8)
             .frame(width: 80, alignment: .leading)
             .accessibilityElement(children: .combine)
-            FittedRows(rows: entry.chores, spacing: 12) { ChoreTickRow(item: $0, entry: entry, showsInitials: true) }
+            FittedTickRows(rows: entry.chores, spacing: 12) { ChoreTickRow(item: $0, entry: entry, showsInitials: true, showsDetail: $1) }
         }
     }
 }

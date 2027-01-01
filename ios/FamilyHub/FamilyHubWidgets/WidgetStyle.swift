@@ -27,6 +27,10 @@ struct WidgetSurface: Equatable {
     var hasBackground = true
 }
 
+private extension WidgetFamily {
+    var isOnLockScreen: Bool { [.accessoryCircular, .accessoryRectangular, .accessoryInline].contains(self) }
+}
+
 extension EnvironmentValues {
     @Entry var widgetSurface = WidgetSurface(family: .systemSmall)
 }
@@ -39,8 +43,10 @@ struct WidgetSurfaceReader<Content: View>: View {
 
     var body: some View {
         content
+            .foregroundStyle(family.isOnLockScreen ? Color.primary : AppTheme.ink)
             .environment(\.widgetSurface, WidgetSurface(family: family, isFullColor: renderingMode == .fullColor, hasBackground: hasBackground))
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            // The whole Text Size slider. A widget cannot grow, so the accessibility sizes past it stop here.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 
@@ -67,27 +73,37 @@ struct WidgetLabel: View {
     var savedAt: Date?
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: symbol).accessibilityHidden(true)
-            Text(text).minimumScaleFactor(0.8).layoutPriority(1)
-            Spacer(minLength: 0)
-            if let savedAt { SavedAt(date: savedAt, tint: tint == AppTheme.accent ? AppTheme.secondary : tint) }
+        ViewThatFits(in: .horizontal) {
+            line(showsSymbol: true, showsTime: true)
+            line(showsSymbol: false, showsTime: true)
+            line(showsSymbol: false, showsTime: false)
         }
         .font(WidgetText.label)
         .foregroundStyle(tint)
         .lineLimit(1)
         .widgetAccentable()
     }
+
+    /// The words matter most. Where the saved time has no room, its clock still says the facts are older.
+    private func line(showsSymbol: Bool, showsTime: Bool) -> some View {
+        HStack(spacing: 4) {
+            if showsSymbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(text).minimumScaleFactor(0.8).layoutPriority(1)
+            Spacer(minLength: 0)
+            if let savedAt { SavedAt(date: savedAt, tint: tint == AppTheme.accent ? AppTheme.secondary : tint, showsTime: showsTime) }
+        }
+    }
 }
 
 struct SavedAt: View {
     let date: Date
     var tint = AppTheme.secondary
+    var showsTime = true
 
     var body: some View {
         HStack(spacing: 2) {
             Image(systemName: "clock")
-            Text(date, style: .time)
+            if showsTime { Text(date, style: .time) }
         }
         .font(.caption2)
         .foregroundStyle(tint)
@@ -177,6 +193,11 @@ struct WidgetFact: View {
 
 // MARK: - Whole faces
 
+extension View {
+    /// The last resort in a `ViewThatFits`, for the largest text on the smallest phones.
+    func limitingTextGrowth() -> some View { dynamicTypeSize(...DynamicTypeSize.xLarge) }
+}
+
 /// One fact and what it is about. Shortens the words, never the fact, when space is tight.
 struct WidgetFactFace: View {
     let label: WidgetLabel
@@ -192,6 +213,7 @@ struct WidgetFactFace: View {
             face(titleLines: 2, showsDetail: true)
             face(titleLines: 1, showsDetail: true)
             face(titleLines: 1, showsDetail: false)
+            face(titleLines: 1, showsDetail: false).limitingTextGrowth()
         }
     }
 
@@ -326,6 +348,29 @@ struct WidgetEmptyDay: View {
 
 // MARK: - Lists
 
+/// Ticks with a second line while they fit. Without room, the second lines go before any chore does.
+struct FittedTickRows<Row: Identifiable, Content: View>: View {
+    let rows: [Row]
+    var spacing: CGFloat = 8
+    @ViewBuilder let row: (_ row: Row, _ showsDetail: Bool) -> Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach(Array((1...max(1, min(3, rows.count))).reversed()), id: \.self) { count in
+                list(count, showsDetail: true)
+                list(count, showsDetail: false)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    }
+
+    private func list(_ count: Int, showsDetail: Bool) -> some View {
+        VStack(alignment: .leading, spacing: showsDetail ? spacing : 0) {
+            ForEach(rows.prefix(count)) { row($0, showsDetail) }
+        }
+    }
+}
+
 /// Shows as many rows as fit, up to `limit`. The heading already counts them all.
 struct FittedRows<Row: Identifiable, Content: View>: View {
     let rows: [Row]
@@ -362,13 +407,18 @@ struct WidgetEventBar: View {
 struct WidgetEventRow: View {
     let title: String
     var detail: String?
+    /// Goes before the title where there is no second line.
+    var time: String?
     let colorHex: String?
 
     var body: some View {
         HStack(spacing: 8) {
             WidgetEventBar(colorHex: colorHex)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(WidgetText.row.weight(.semibold))
+                HStack(spacing: 4) {
+                    if let time { Text(time).font(WidgetText.row).foregroundStyle(AppTheme.secondary).layoutPriority(1) }
+                    Text(title).font(WidgetText.row.weight(.semibold))
+                }
                 if let detail { Text(detail).font(WidgetText.rowDetail).foregroundStyle(AppTheme.secondary) }
             }
             .lineLimit(1)
@@ -416,7 +466,8 @@ struct WidgetTickRow<Intent: AppIntent>: View {
                     .accessibilityLabel(actionLabel)
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(WidgetText.row).lineLimit(1)
+                // Without its second line, a late job still has to stand out.
+                Text(title).font(WidgetText.row).foregroundStyle(isLate && line == nil ? AppTheme.clay : AppTheme.ink).lineLimit(1)
                 if let line {
                     Text(line.text).font(WidgetText.rowDetail).foregroundStyle(line.tint).lineLimit(1)
                 }
@@ -439,7 +490,7 @@ struct WidgetTickRow<Intent: AppIntent>: View {
             .font(.title3)
             .foregroundStyle(state == .failed ? AppTheme.clay : AppTheme.secondary)
             // Reaches past the circle, so it is easier to hit.
-            .frame(minWidth: 24, minHeight: 28, alignment: .leading)
+            .frame(minWidth: 24, minHeight: 26, alignment: .leading)
             .padding(.trailing, 4)
             .contentShape(Rectangle())
             .widgetAccentable()

@@ -32,7 +32,7 @@ export type Weather = {
   status: string;
   fetchedAt?: string;
   location?: string;
-  advice?: string;
+  advice?: string | string[];
   current?: { temperature: number; code: number; summary?: string };
   high?: number;
   low?: number;
@@ -47,7 +47,7 @@ export type Weather = {
     high: number;
     low: number;
     code: number;
-    rainProbability?: number;
+    rainProbability?: number | null;
   }[];
 };
 export type BinCollection = { date: string; type: string; name: string };

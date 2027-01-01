@@ -29,7 +29,10 @@ export function ShoppingApp({
   );
   const visibleError = mutationError || error;
 
-  if (!items) return <ResourceStatus error={visibleError} />;
+  if (!items)
+    return (
+      <ResourceStatus error={visibleError} onRetry={() => void reload()} />
+    );
   const currentItems = items.map((item) => {
     const undo = undoItems.get(item.id);
     return undo && undo.version > item.version ? undo : item;

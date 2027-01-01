@@ -461,3 +461,6 @@ button:disabled { opacity: .5; cursor: default; }
   .train-row { grid-template-columns: 56px minmax(0, 1fr); }
   .train-row small { grid-column: 2; }
 }
+
+.resource-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.resource-status > p { margin: 0; }

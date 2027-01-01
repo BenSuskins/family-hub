@@ -17,11 +17,12 @@ export function WeatherApp({
   timezone: string;
   clock: Date;
 }) {
-  const { data, error } = useKioskResource<Weather>(
+  const { data, error, reload } = useKioskResource<Weather>(
     "/api/display/weather",
     token,
   );
-  if (!data) return <ResourceStatus error={error} />;
+  if (!data)
+    return <ResourceStatus error={error} onRetry={() => void reload()} />;
   const today = dayKeyAt(clock, timezone);
   return (
     <div className="weather-forecast">

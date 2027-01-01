@@ -8,7 +8,7 @@ import (
 
 var (
 	ErrInvalidFile     = errors.New("invalid backup file")
-	ErrInvalidDatabase = errors.New("uploaded file is not a valid SQLite database")
+	ErrInvalidDatabase = errors.New("uploaded file is not a Family Hub backup that this release can restore")
 	ErrTooLarge        = errors.New("restored database exceeds size limit")
 )
 

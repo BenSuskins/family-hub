@@ -102,6 +102,34 @@ func TestBackupHandler_Restore_CorruptGzip_Returns400(t *testing.T) {
 	}
 }
 
+func TestBackupHandler_Restore_DatabaseFromBeforeGoose_KeepsTheCurrentOne(t *testing.T) {
+	earlier := testutil.NewTestDatabase(t)
+	_, err := earlier.ExecContext(t.Context(), `
+		DROP TABLE goose_db_version;
+		CREATE TABLE schema_migrations (version uint64, dirty bool);
+		INSERT INTO schema_migrations VALUES (31, false)`)
+	assert.NoError(t, err)
+	backup := createTestBackupGz(t, earlier)
+	path := filepath.Join(t.TempDir(), "family-hub.db")
+	assert.NoError(t, os.WriteFile(path, []byte("current"), 0o600))
+	handler := &BackupHandler{
+		store:    sqlite.NewBackupStore(earlier, path),
+		exitFunc: func(int) { t.Error("server stopped") },
+	}
+
+	request := httptest.NewRequest(http.MethodPost, "/admin/restore", backup.body)
+	request.Header.Set("Content-Type", backup.contentType)
+	response := httptest.NewRecorder()
+	handler.Restore(response, request)
+
+	if response.Code != http.StatusBadRequest {
+		t.Errorf("expected 400, got %d: %s", response.Code, response.Body)
+	}
+	if current, err := os.ReadFile(path); err != nil || string(current) != "current" {
+		t.Errorf("the current database changed: %q %v", current, err)
+	}
+}
+
 type testBackupGz struct {
 	body        io.Reader
 	contentType string

@@ -6,10 +6,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
+	"github.com/felixge/httpsnoop"
 	"github.com/go-chi/chi/v5"
-	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
@@ -65,18 +64,11 @@ func NewHTTPMetrics() *HTTPMetrics {
 
 func (h *HTTPMetrics) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		started := time.Now()
-		response := chimiddleware.NewWrapResponseWriter(writer, request.ProtoMajor)
 		request = request.WithContext(context.WithValue(request.Context(), dependencyContextKey{}, h))
-		next.ServeHTTP(response, request)
-
-		status := response.Status()
-		if status == 0 {
-			status = http.StatusOK
-		}
-		labels := []string{metricMethod(request.Method), RoutePattern(request), strconv.Itoa(status)}
+		captured := httpsnoop.CaptureMetrics(next, writer, request)
+		labels := []string{metricMethod(request.Method), RoutePattern(request), strconv.Itoa(captured.Code)}
 		h.requests.WithLabelValues(labels...).Inc()
-		h.durations.WithLabelValues(labels...).Observe(time.Since(started).Seconds())
+		h.durations.WithLabelValues(labels...).Observe(captured.Duration.Seconds())
 	})
 }
 

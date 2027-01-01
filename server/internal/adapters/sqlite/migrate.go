@@ -6,100 +6,94 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"io/fs"
+
+	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/database"
 
 	"github.com/bensuskins/family-hub/internal/cleanup"
-	"github.com/golang-migrate/migrate/v4"
-	sqlitedriver "github.com/golang-migrate/migrate/v4/database/sqlite"
-	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-func Migrate(database *sql.DB) error {
-	if err := convertLegacyMigrationsTable(database); err != nil {
-		return err
+func Migrate(connection *sql.DB) error {
+	ctx := context.Background()
+	if err := adoptEarlierVersion(ctx, connection); err != nil {
+		return fmt.Errorf("adopting the earlier schema version: %w", err)
 	}
-
-	source, err := iofs.New(migrationsFS, "migrations")
+	migrations, err := newMigrations(connection)
 	if err != nil {
-		return fmt.Errorf("creating migration source: %w", err)
+		return fmt.Errorf("loading migrations: %w", err)
 	}
-	defer cleanup.Close(source)
-
-	// NoTxWrap runs each migration as a single multi-statement Exec on one
-	// connection rather than wrapping it in a transaction. This is required by
-	// migration 016, which toggles PRAGMA foreign_keys (a no-op inside a
-	// transaction) to rebuild the chores table without cascade-deleting children.
-	driver, err := sqlitedriver.WithInstance(database, &sqlitedriver.Config{NoTxWrap: true})
-	if err != nil {
-		return fmt.Errorf("creating sqlite driver: %w", err)
-	}
-
-	migrator, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
-	if err != nil {
-		return fmt.Errorf("creating migrator: %w", err)
-	}
-
-	if err := migrator.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+	if _, err := migrations.Up(ctx); err != nil {
 		return fmt.Errorf("running migrations: %w", err)
 	}
-
 	return nil
 }
 
-func convertLegacyMigrationsTable(database *sql.DB) error {
-	ctx := context.Background()
-	var hasLegacyColumn int
-	err := database.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM pragma_table_info('schema_migrations') WHERE name = 'applied_at'
-	`).Scan(&hasLegacyColumn)
+func newMigrations(connection *sql.DB) (*goose.Provider, error) {
+	files, err := fs.Sub(migrationsFS, "migrations")
 	if err != nil {
-		return fmt.Errorf("checking legacy migrations table: %w", err)
+		return nil, err
 	}
-	if hasLegacyColumn == 0 {
-		return nil
-	}
+	return goose.NewProvider(goose.DialectSQLite3, connection, files)
+}
 
-	var maxVersion sql.NullInt64
-	if err := database.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_migrations").
-		Scan(&maxVersion); err != nil {
-		return fmt.Errorf("reading max migration version: %w", err)
-	}
-	if !maxVersion.Valid {
-		if _, err := database.ExecContext(ctx, "DROP TABLE schema_migrations"); err != nil {
-			return fmt.Errorf("dropping empty legacy migrations table: %w", err)
-		}
-		return nil
-	}
-
-	transaction, err := database.BeginTx(ctx, nil)
+// adoptEarlierVersion tells Goose which migrations a database already has if it was made
+// before Goose, when the version was in schema_migrations. Backups of that age can be
+// restored at any time. The old table stays, so the previous release can still start.
+func adoptEarlierVersion(ctx context.Context, connection *sql.DB) error {
+	transaction, err := connection.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("beginning legacy migration transaction: %w", err)
+		return err
 	}
 	defer cleanup.Rollback(transaction)
 
-	if _, err := transaction.ExecContext(ctx, "DROP TABLE schema_migrations"); err != nil {
-		return fmt.Errorf("dropping legacy migrations table: %w", err)
+	version, err := earlierVersion(ctx, transaction)
+	if err != nil || version == 0 {
+		return err
 	}
-
-	if _, err := transaction.ExecContext(ctx, `
-		CREATE TABLE schema_migrations (version bigint not null primary key, dirty boolean not null)
-	`); err != nil {
-		return fmt.Errorf("creating schema_migrations table: %w", err)
+	store, err := database.NewStore(goose.DialectSQLite3, goose.DefaultTablename)
+	if err != nil {
+		return err
 	}
-
-	if _, err := transaction.ExecContext(
-		ctx,
-		"INSERT INTO schema_migrations (version, dirty) VALUES (?, false)",
-		maxVersion.Int64,
-	); err != nil {
-		return fmt.Errorf("inserting current version: %w", err)
+	if err := store.CreateVersionTable(ctx, transaction); err != nil {
+		return err
 	}
-
-	if err := transaction.Commit(); err != nil {
-		return fmt.Errorf("committing legacy migration: %w", err)
+	for applied := range version + 1 {
+		if err := store.Insert(ctx, transaction, database.InsertRequest{Version: applied}); err != nil {
+			return err
+		}
 	}
+	return transaction.Commit()
+}
 
-	return nil
+// earlierVersion returns 0 when Goose can start as it is.
+func earlierVersion(ctx context.Context, transaction *sql.Tx) (int64, error) {
+	var earlier, adopted, tracksFailure bool
+	err := transaction.QueryRowContext(ctx, `
+		SELECT
+			EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'),
+			EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?),
+			EXISTS (SELECT 1 FROM pragma_table_info('schema_migrations') WHERE name = 'dirty')
+	`, goose.DefaultTablename).Scan(&earlier, &adopted, &tracksFailure)
+	if err != nil || !earlier || adopted {
+		return 0, err
+	}
+	// The oldest databases have one row for each migration and no dirty column.
+	if tracksFailure {
+		var failed bool
+		err := transaction.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE dirty)").
+			Scan(&failed)
+		if err != nil {
+			return 0, err
+		}
+		if failed {
+			return 0, errors.New("the last migration stopped half way, so the database needs repair")
+		}
+	}
+	var version int64
+	err = transaction.QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations").Scan(&version)
+	return version, err
 }

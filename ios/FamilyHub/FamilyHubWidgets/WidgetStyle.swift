@@ -27,6 +27,10 @@ struct WidgetSurface: Equatable {
     var hasBackground = true
 }
 
+private extension WidgetFamily {
+    var isOnLockScreen: Bool { [.accessoryCircular, .accessoryRectangular, .accessoryInline].contains(self) }
+}
+
 extension EnvironmentValues {
     @Entry var widgetSurface = WidgetSurface(family: .systemSmall)
 }
@@ -39,6 +43,7 @@ struct WidgetSurfaceReader<Content: View>: View {
 
     var body: some View {
         content
+            .foregroundStyle(family.isOnLockScreen ? Color.primary : AppTheme.ink)
             .environment(\.widgetSurface, WidgetSurface(family: family, isFullColor: renderingMode == .fullColor, hasBackground: hasBackground))
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
@@ -326,6 +331,29 @@ struct WidgetEmptyDay: View {
 
 // MARK: - Lists
 
+/// Ticks with a second line while they fit. Without room, the second lines go before any chore does.
+struct FittedTickRows<Row: Identifiable, Content: View>: View {
+    let rows: [Row]
+    var spacing: CGFloat = 8
+    @ViewBuilder let row: (_ row: Row, _ showsDetail: Bool) -> Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach(Array((1...max(1, min(3, rows.count))).reversed()), id: \.self) { count in
+                list(count, showsDetail: true)
+                list(count, showsDetail: false)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    }
+
+    private func list(_ count: Int, showsDetail: Bool) -> some View {
+        VStack(alignment: .leading, spacing: showsDetail ? spacing : 0) {
+            ForEach(rows.prefix(count)) { row($0, showsDetail) }
+        }
+    }
+}
+
 /// Shows as many rows as fit, up to `limit`. The heading already counts them all.
 struct FittedRows<Row: Identifiable, Content: View>: View {
     let rows: [Row]
@@ -416,7 +444,8 @@ struct WidgetTickRow<Intent: AppIntent>: View {
                     .accessibilityLabel(actionLabel)
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(WidgetText.row).lineLimit(1)
+                // Without its second line, a late job still has to stand out.
+                Text(title).font(WidgetText.row).foregroundStyle(isLate && line == nil ? AppTheme.clay : AppTheme.ink).lineLimit(1)
                 if let line {
                     Text(line.text).font(WidgetText.rowDetail).foregroundStyle(line.tint).lineLimit(1)
                 }

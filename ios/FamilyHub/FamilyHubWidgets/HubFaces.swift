@@ -384,7 +384,7 @@ private struct ShoppingFace: View {
     let entry: HubEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             WidgetListHeading(name: "Shopping", symbol: entry.source.symbol, count: entry.data?.total ?? 0, savedAt: entry.savedAt)
             FittedRows(rows: entry.rows, spacing: 0) { item in
                 WidgetTickRow(title: item.title, state: entry.state(item), actionLabel: "Tick off \(item.title)",

@@ -63,6 +63,17 @@ final class WidgetFaceTests: XCTestCase {
         }
     }
 
+    /// With larger text the second lines go first, not the chores.
+    func testSmallChoresShowsThreeChores() async throws {
+        let entry = TodayEntry.sample(now: Self.now)
+        for phone in [Phone.middle, .largest] {
+            for type in [DynamicTypeSize.large, .xLarge, .xxLarge] {
+                let marks = try marksOnTheLeft(Face("Chores", face: ChoresFace(entry: entry)), on: phone, type: type)
+                XCTAssertEqual(marks, 4, "\(phone) with \(type) text")
+            }
+        }
+    }
+
     func testSmallerPhonesKeepEveryWidgetReadable() async throws {
         try save(Self.everyday, "smallest", phone: .smallest)
         try save(Self.everyday, "large-text", type: .xxLarge)
@@ -83,9 +94,9 @@ final class WidgetFaceTests: XCTestCase {
         return try XCTUnwrap(renderer.cgImage)
     }
 
-    /// How far, in points, the face draws outside the room that the system gives it.
-    private func spill(_ face: Face, on phone: Phone, type: DynamicTypeSize) throws -> CGFloat {
-        let size = phone.size(face.family), margin = Self.margin(face.family), around: CGFloat = 60
+    /// Which points the face draws on, with `around` points of space on every side of its room.
+    private func ink(_ face: Face, on phone: Phone, type: DynamicTypeSize, around: CGFloat) throws -> (isDrawn: (_ row: Int, _ column: Int) -> Bool, width: Int, height: Int) {
+        let size = phone.size(face.family), margin = Self.margin(face.family)
         let room = CGSize(width: size.width - 2 * margin, height: size.height - 2 * margin)
         let image = try render(face.view.foregroundStyle(AppTheme.ink).environment(\.widgetSurface, WidgetSurface(family: face.family))
             .dynamicTypeSize(type).frame(width: room.width, height: room.height).padding(around), scale: 1)
@@ -96,12 +107,26 @@ final class WidgetFaceTests: XCTestCase {
                                                   space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
-        let rows = 0..<height, columns = 0..<width
-        let usedRows = rows.filter { row in columns.contains { alpha[row * width + $0] > 40 } }
-        let usedColumns = columns.filter { column in rows.contains { alpha[$0 * width + column] > 40 } }
+        return ({ row, column in alpha[row * width + column] > 40 }, width, height)
+    }
+
+    /// How far, in points, the face draws outside the room that the system gives it.
+    private func spill(_ face: Face, on phone: Phone, type: DynamicTypeSize) throws -> CGFloat {
+        let around: CGFloat = 60
+        let ink = try ink(face, on: phone, type: type, around: around)
+        let rows = 0..<ink.height, columns = 0..<ink.width
+        let usedRows = rows.filter { row in columns.contains { ink.isDrawn(row, $0) } }
+        let usedColumns = columns.filter { column in rows.contains { ink.isDrawn($0, column) } }
         let top = try XCTUnwrap(usedRows.first, "\(face.name) drew nothing"), bottom = try XCTUnwrap(usedRows.last)
         let left = try XCTUnwrap(usedColumns.first), right = try XCTUnwrap(usedColumns.last)
-        return max(around - CGFloat(top), CGFloat(bottom + 1) - around - room.height, around - CGFloat(left), CGFloat(right + 1) - around - room.width)
+        return max(around - CGFloat(top), CGFloat(bottom + 1 - ink.height) + around, around - CGFloat(left), CGFloat(right + 1 - ink.width) + around)
+    }
+
+    /// Shapes down the left edge: the badge, then one circle for each row.
+    private func marksOnTheLeft(_ face: Face, on phone: Phone, type: DynamicTypeSize) throws -> Int {
+        let ink = try ink(face, on: phone, type: type, around: 0)
+        let drawn = (0..<ink.height).map { row in (0..<16).contains { ink.isDrawn(row, $0) } }
+        return zip([false] + drawn, drawn).filter { !$0 && $1 }.count
     }
 
     private func save(_ faces: [Face], _ name: String, phone: Phone = .middle, type: DynamicTypeSize = .large, scheme: ColorScheme = .light, isFullColor: Bool = true) throws {

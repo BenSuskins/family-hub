@@ -73,27 +73,37 @@ struct WidgetLabel: View {
     var savedAt: Date?
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: symbol).accessibilityHidden(true)
-            Text(text).minimumScaleFactor(0.8).layoutPriority(1)
-            Spacer(minLength: 0)
-            if let savedAt { SavedAt(date: savedAt, tint: tint == AppTheme.accent ? AppTheme.secondary : tint) }
+        ViewThatFits(in: .horizontal) {
+            line(showsSymbol: true, showsTime: true)
+            line(showsSymbol: false, showsTime: true)
+            line(showsSymbol: false, showsTime: false)
         }
         .font(WidgetText.label)
         .foregroundStyle(tint)
         .lineLimit(1)
         .widgetAccentable()
     }
+
+    /// The words matter most. Where the saved time has no room, its clock still says the facts are older.
+    private func line(showsSymbol: Bool, showsTime: Bool) -> some View {
+        HStack(spacing: 4) {
+            if showsSymbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(text).minimumScaleFactor(0.8).layoutPriority(1)
+            Spacer(minLength: 0)
+            if let savedAt { SavedAt(date: savedAt, tint: tint == AppTheme.accent ? AppTheme.secondary : tint, showsTime: showsTime) }
+        }
+    }
 }
 
 struct SavedAt: View {
     let date: Date
     var tint = AppTheme.secondary
+    var showsTime = true
 
     var body: some View {
         HStack(spacing: 2) {
             Image(systemName: "clock")
-            Text(date, style: .time)
+            if showsTime { Text(date, style: .time) }
         }
         .font(.caption2)
         .foregroundStyle(tint)

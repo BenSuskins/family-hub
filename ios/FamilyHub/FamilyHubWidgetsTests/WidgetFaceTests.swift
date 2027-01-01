@@ -57,7 +57,7 @@ final class WidgetFaceTests: XCTestCase {
             for phone in Phone.allCases {
                 for type in [DynamicTypeSize.large, .xxxLarge] {
                     let spill = try spill(face, on: phone, type: type)
-                    XCTAssertLessThanOrEqual(spill, 1, "\(face.name) spills by \(spill) points at the \(phone) size with \(type) text")
+                    XCTAssertLessThanOrEqual(spill.points, 1, "\(face.name) spills by \(spill.points) points at the \(spill.side) at the \(phone) size with \(type) text")
                 }
             }
         }
@@ -113,7 +113,7 @@ final class WidgetFaceTests: XCTestCase {
     }
 
     /// How far, in points, the face draws outside the room that the system gives it.
-    private func spill(_ face: Face, on phone: Phone, type: DynamicTypeSize) throws -> CGFloat {
+    private func spill(_ face: Face, on phone: Phone, type: DynamicTypeSize) throws -> (side: String, points: CGFloat) {
         let around: CGFloat = 60
         let ink = try ink(face, on: phone, type: type, around: around)
         let rows = 0..<ink.height, columns = 0..<ink.width
@@ -121,7 +121,9 @@ final class WidgetFaceTests: XCTestCase {
         let usedColumns = columns.filter { column in rows.contains { ink.isDrawn($0, column) } }
         let top = try XCTUnwrap(usedRows.first, "\(face.name) drew nothing"), bottom = try XCTUnwrap(usedRows.last)
         let left = try XCTUnwrap(usedColumns.first), right = try XCTUnwrap(usedColumns.last)
-        return max(around - CGFloat(top), CGFloat(bottom + 1 - ink.height) + around, around - CGFloat(left), CGFloat(right + 1 - ink.width) + around)
+        let sides = [("top", around - CGFloat(top)), ("bottom", CGFloat(bottom + 1 - ink.height) + around),
+                     ("left", around - CGFloat(left)), ("right", CGFloat(right + 1 - ink.width) + around)]
+        return try XCTUnwrap(sides.max { $0.1 < $1.1 })
     }
 
     /// Shapes down the left edge: the badge, then one circle for each row.

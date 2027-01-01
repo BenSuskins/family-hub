@@ -42,7 +42,7 @@ const cases = [
   {
     name: "weather",
     app: <WeatherApp token="test" timezone="Europe/London" clock={now} />,
-    data: { location: "Home", hours: [], days: [] },
+    data: { status: "ok", location: "Home", hours: [], days: [] },
     expected: /Today · Home/,
   },
 ];

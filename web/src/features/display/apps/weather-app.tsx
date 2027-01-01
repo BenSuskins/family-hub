@@ -7,6 +7,11 @@ import type { Weather } from "@/features/display/model/display-types";
 import { ResourceStatus } from "@/features/display/components/resource-status";
 import { WeatherIcon } from "@/features/display/components/display-icons";
 import { dayKeyAt } from "@/lib/display-logic";
+import {
+  forecastDayKey,
+  rainChance,
+  upcomingForecastHours,
+} from "@/features/display/model/weather-forecast";
 
 export function WeatherApp({
   token,
@@ -23,18 +28,34 @@ export function WeatherApp({
   );
   if (!data)
     return <ResourceStatus error={error} onRetry={() => void reload()} />;
+  if (data.status === "setup_required")
+    return (
+      <Typography as="p" variant="body" role="status">
+        Set your home location in Family Hub on your phone to see the forecast.
+      </Typography>
+    );
+  if (data.status !== "ok" && data.status !== "available")
+    return (
+      <ResourceStatus
+        error="The weather forecast is unavailable right now."
+        onRetry={() => void reload()}
+      />
+    );
   const today = dayKeyAt(clock, timezone);
+  const hours = upcomingForecastHours(data.hours ?? [], clock);
+  const advice =
+    typeof data.advice === "string" ? [data.advice] : (data.advice ?? []);
   return (
     <div className="weather-forecast">
       <Typography as="p" variant="dialogLabel" className="dialog-label">
         Today · {data.location ?? "At home"}
       </Typography>
       <div className="hourly-forecast">
-        {data.hours?.slice(0, 6).map((hour, index) => (
+        {hours.map(({ hour, isCurrent }) => (
           <HourCard
             key={hour.time}
             hour={hour}
-            label={index === 0 ? "Now" : hourLabel(hour.time, timezone)}
+            label={isCurrent ? "Now" : hourLabel(hour.time, timezone)}
           />
         ))}
       </div>
@@ -46,18 +67,19 @@ export function WeatherApp({
         Next seven days
       </Typography>
       <div className="weather-days">
-        {data.days?.map((day) => (
-          <DayRow
-            key={day.date}
-            day={day}
-            isToday={day.date.slice(0, 10) === today}
-          />
-        ))}
+        {data.days?.map((day) => {
+          const date = forecastDayKey(day.date, timezone);
+          return date ? (
+            <DayRow key={date} day={day} date={date} isToday={date === today} />
+          ) : null;
+        })}
       </div>
-      {data.advice && (
-        <Typography as="p" variant="body" className="forecast-advice">
-          {data.advice}
-        </Typography>
+      {advice.length > 0 && (
+        <ul className="forecast-advice" aria-label="Weather advice">
+          {advice.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       )}
       <Typography
         as="p"
@@ -92,11 +114,19 @@ function HourCard({ hour, label }: { hour: HourForecast; label: string }) {
   );
 }
 
-function DayRow({ day, isToday }: { day: DayForecast; isToday: boolean }) {
+function DayRow({
+  day,
+  date,
+  isToday,
+}: {
+  day: DayForecast;
+  date: string;
+  isToday: boolean;
+}) {
   return (
     <div className="forecast-row">
       <Typography as="span" variant="forecastLabel">
-        {isToday ? "Today" : weekdayLabel(day.date)}
+        {isToday ? "Today" : weekdayLabel(date)}
       </Typography>
       <WeatherIcon code={day.code} />
       <Typography as="strong" variant="forecastTemperature">
@@ -107,7 +137,7 @@ function DayRow({ day, isToday }: { day: DayForecast; isToday: boolean }) {
       </Typography>
       <Typography as="span" variant="forecastRain" className="forecast-rain">
         <CloudRain size={15} strokeWidth={1.7} aria-hidden="true" />{" "}
-        {Math.round(day.rainProbability ?? 0)}%
+        {rainChance(day.rainProbability)}
       </Typography>
     </div>
   );

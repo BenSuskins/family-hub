@@ -262,7 +262,7 @@ test("Year pages by year, and a day opens its week", async () => {
   assert.ok(screen.getByText("2027"));
   assert.equal(document.querySelector(".is-today"), null);
   fireEvent.click(screen.getByRole("button", { name: /^Week of 1 January/ }));
-  assert.ok(screen.getByText("28 December – 3 January"));
+  assert.ok(screen.getByText("28 December 2026 – 3 January 2027"));
 
   // That week starts in 2026, but the day that opened it is in 2027.
   fireEvent.click(screen.getByRole("button", { name: "Year" }));
@@ -339,4 +339,19 @@ test("a multi-day event shows the full all-day span from any of its tiles", asyn
     fireEvent.click(screen.getByRole("button", { name: "Next week" }));
   });
   assert.equal(screen.queryByRole("button", { name: "Back to week" }), null);
+});
+
+test("week headings identify today and dates across years", async () => {
+  serveEvents([]);
+  openCalendar("Europe/London", new Date("2027-01-01T12:00:00Z"));
+  await screen.findByText("No events this week.");
+  assert.ok(screen.getByText("28 December 2026 – 3 January 2027"));
+  const current = document.querySelector('[aria-current="date"]');
+  assert.equal(current?.textContent, "Fri1");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.ok(screen.getByText("4 January – 10 January"));
+  assert.equal(document.querySelector('[aria-current="date"]'), null);
 });

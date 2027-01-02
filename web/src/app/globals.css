@@ -303,6 +303,7 @@ button:disabled { opacity: .5; cursor: default; }
 .week-grid > :nth-child(8n) { border-right: 0; }
 .week-grid > :nth-last-child(-n + 8) { border-bottom: 0; }
 .week-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: var(--text-dense); }
+.week-day.is-today { background: var(--sage); color: var(--accent); }
 .week-day > span { font-size: var(--text-body); font-weight: 650; }
 .week-hour { padding-top: 8px; color: var(--secondary); text-align: center; font-size: var(--text-dense); }
 .week-cell { position: relative; min-width: 0; min-height: 75px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; padding: 2px; }

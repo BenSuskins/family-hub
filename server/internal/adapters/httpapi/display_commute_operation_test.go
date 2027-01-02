@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
+	"github.com/BenSuskins/go-libs/telemetry"
 	app "github.com/bensuskins/family-hub/internal/application/commute"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )

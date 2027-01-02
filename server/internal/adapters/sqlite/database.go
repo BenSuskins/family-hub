@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
+	"github.com/BenSuskins/go-libs/telemetry"
 )
 
 func Open(databasePath string) (*sql.DB, error) {

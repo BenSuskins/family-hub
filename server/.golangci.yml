@@ -41,6 +41,8 @@ linters:
               desc: Dependencies point inwards. Domain code must not import use cases.
             - pkg: github.com/bensuskins/family-hub/internal/adapters
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/BenSuskins/go-libs/telemetry
+              desc: Telemetry is for adapters and startup code.
             - pkg: github.com/bensuskins/family-hub/internal/server
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
         application:
@@ -56,6 +58,8 @@ linters:
               desc: Transport belongs in internal/adapters.
             - pkg: github.com/bensuskins/family-hub/internal/adapters
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
+            - pkg: github.com/BenSuskins/go-libs/telemetry
+              desc: Telemetry is for adapters and startup code.
             - pkg: github.com/bensuskins/family-hub/internal/server
               desc: Dependencies point inwards. Use a port and connect the adapter at startup.
         http:

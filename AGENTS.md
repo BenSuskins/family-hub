@@ -62,8 +62,8 @@ server/
 Handlers call application operations, never storage. Clocks, IDs and secrets are
 passed in at startup.
 
-**Telemetry** — `internal/adapters/telemetry/` holds logs, metrics, trace IDs and
-redaction. It is the same in every Go service: edit it in `repo-templates`, never here.
+**Telemetry** — Logs, metrics, trace IDs and redaction come from the shared
+`github.com/BenSuskins/go-libs/telemetry` package. Change it in that repo.
 Never log a name, a user ID, a calendar address or anything a person typed. Run workers
 through `telemetry.Work` and wrap HTTP clients with `telemetry.Client`.
 

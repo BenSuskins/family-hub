@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
+	"github.com/BenSuskins/go-libs/telemetry"
 )
 
 // Refuse answers a failed sign-in or a refused permission, and logs the reason.

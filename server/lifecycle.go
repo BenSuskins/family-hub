@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
+	"github.com/BenSuskins/go-libs/telemetry"
 )
 
 type lifecycleServer interface {

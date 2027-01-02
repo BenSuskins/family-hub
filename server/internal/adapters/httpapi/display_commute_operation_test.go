@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"bytes"
+	"log/slog"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
+	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 	app "github.com/bensuskins/family-hub/internal/application/commute"
 	"github.com/bensuskins/family-hub/internal/testutil/assert"
 )
@@ -73,13 +75,13 @@ func checkDisplayCommuteOperationResponses(t *testing.T, test displayCommuteOper
 func TestDisplayCommuteRecordsEachRailFailure(t *testing.T) {
 	schedule := app.DisplaySchedule{Enabled: true, Weekdays: []int{2}, Start: "07:00", End: "09:00"}
 	service := app.NewDisplayCommute(displayTestPrefs{value: app.DisplayPreferences{Home: "KEL", Work: "LST", Count: 3, ToWork: schedule, ToHome: schedule}}, displayTestZone{}, displayTestRail{}, func() time.Time { return time.Date(2026, 11, 16, 8, 0, 0, 0, time.UTC) })
-	metrics := observability.NewHTTPMetrics()
-	handler := metrics.Middleware(http.HandlerFunc(NewDisplayCommuteHandler(service).Trains))
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/display/trains", nil))
-	recorder := httptest.NewRecorder()
-	metrics.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
-	if !strings.Contains(recorder.Body.String(), `familyhub_dependency_failures_total{dependency="rail",route="unmatched"} 2`) {
-		t.Fatalf("metrics %s", recorder.Body.String())
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(telemetry.NewLogHandler(&logs, slog.LevelInfo)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	NewDisplayCommuteHandler(service).Trains(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/display/trains", nil))
+	if failures := strings.Count(logs.String(), "fetching trains for display commute failed"); failures != 2 {
+		t.Fatalf("logged %d failures in %s", failures, logs.String())
 	}
 }
 

@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	"github.com/bensuskins/family-hub/internal/adapters/middleware"
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 	householdapp "github.com/bensuskins/family-hub/internal/application/household"
 	shoppingapp "github.com/bensuskins/family-hub/internal/application/shopping"
@@ -57,7 +57,7 @@ func (h *HouseholdHandler) HomeInfo(writer http.ResponseWriter, request *http.Re
 
 func (h *HouseholdHandler) UpdateHomeInfo(writer http.ResponseWriter, request *http.Request) {
 	if middleware.User(request.Context()).Role != userapp.RoleAdmin {
-		writeJSONError(writer, http.StatusForbidden, "admin access required")
+		httpresponse.Refuse(writer, request, http.StatusForbidden, "admin access required")
 		return
 	}
 	home, err := h.home.Home(request.Context())
@@ -98,7 +98,7 @@ func (h *HouseholdHandler) Weather(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	if h.weather == nil {
-		observability.LogFailure(
+		httpresponse.LogFailure(
 			request,
 			http.StatusServiceUnavailable,
 			"weather service unavailable",
@@ -113,7 +113,6 @@ func (h *HouseholdHandler) Weather(writer http.ResponseWriter, request *http.Req
 		weatherapp.Location{Latitude: home.Latitude, Longitude: home.Longitude, Timezone: home.Timezone},
 	)
 	if err != nil {
-		observability.RecordDependencyFailure(request, "weather")
 		writeAPIError(writer, request, http.StatusBadGateway, "weather unavailable", err)
 		return
 	}
@@ -128,7 +127,8 @@ func (h *HouseholdHandler) Departures(writer http.ResponseWriter, request *http.
 		return
 	}
 	if home.Latitude == nil || home.Longitude == nil {
-		slog.Info(
+		slog.InfoContext(
+			request.Context(),
 			"departure estimates unavailable",
 			"reason",
 			"home_location_not_configured",
@@ -145,7 +145,7 @@ func (h *HouseholdHandler) Departures(writer http.ResponseWriter, request *http.
 		return
 	}
 	if h.departures == nil {
-		observability.LogFailure(
+		httpresponse.LogFailure(
 			request,
 			http.StatusServiceUnavailable,
 			"departure estimates unavailable",
@@ -165,7 +165,6 @@ func (h *HouseholdHandler) Departures(writer http.ResponseWriter, request *http.
 		},
 	)
 	if err != nil {
-		observability.RecordDependencyFailure(request, "departures")
 		writeAPIError(writer, request, http.StatusBadGateway, "departures unavailable", err)
 		return
 	}

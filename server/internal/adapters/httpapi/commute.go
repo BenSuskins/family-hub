@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
+	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 	"github.com/go-chi/chi/v5"
 )
@@ -46,17 +46,11 @@ func (c *CommuteHandler) ListTrains(writer http.ResponseWriter, request *http.Re
 		count,
 	)
 	if err != nil {
-		if errors.Is(err, commuteapp.ErrCommuteTimeout) ||
-			!errors.Is(err, commuteapp.ErrInvalidCommuteRequest) && !errors.Is(err, commuteapp.ErrCommuteUnavailable) &&
-				!errors.Is(err, context.Canceled) {
-			observability.RecordDependencyFailure(request, "rail")
-		}
 		switch {
 		case errors.Is(err, commuteapp.ErrInvalidCommuteRequest):
 			writeJSONError(writer, http.StatusBadRequest, "origin and destination must be three-letter station codes")
 		case errors.Is(err, commuteapp.ErrCommuteUnavailable):
-			observability.RecordDependencyFailure(request, "rail")
-			observability.LogFailure(
+			httpresponse.LogFailure(
 				request,
 				http.StatusServiceUnavailable,
 				"train provider unavailable",

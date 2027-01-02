@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
 )
 
 const maxJSONRequestBytes int64 = 10 << 20
@@ -21,7 +20,7 @@ func writeJSONError(writer http.ResponseWriter, status int, message string) {
 }
 
 func writeAPIError(writer http.ResponseWriter, request *http.Request, status int, message string, err error) {
-	observability.LogFailure(request, status, "API request failed", "error", err)
+	httpresponse.LogFailure(request, status, "API request failed", "error", err)
 	writeJSONError(writer, status, message)
 }
 

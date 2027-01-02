@@ -79,7 +79,7 @@ func (s *Service) Events(ctx context.Context, start, end time.Time) ([]Event, er
 	for _, sub := range subs {
 		subEvents, err := s.fetchSubscription(ctx, sub, start, end)
 		if err != nil {
-			slog.Warn("skipping ical subscription", "name", sub.Name, "error", err)
+			slog.WarnContext(ctx, "skipping ical subscription", "subscription_id", sub.ID, "error", err)
 			continue
 		}
 		for _, event := range subEvents {
@@ -113,7 +113,7 @@ func (s *Service) fetchSubscription(ctx context.Context, sub Subscription, start
 	}
 
 	if sub.CachedData == nil {
-		return nil, fmt.Errorf("no cached data for subscription %q", sub.Name)
+		return nil, fmt.Errorf("no cached data for subscription %s", sub.ID)
 	}
 
 	return s.feed.Parse(*sub.CachedData, sub.ID, sub.Color, start, end)
@@ -129,7 +129,7 @@ func (s *Service) refreshInBackground(sub Subscription) {
 		refreshContext, cancel := context.WithTimeout(s.lifecycle, 30*time.Second)
 		defer cancel()
 		if err := s.refresh(refreshContext, sub); err != nil && s.lifecycle.Err() == nil {
-			slog.Warn("refreshing ical subscription", "name", sub.Name, "error", err)
+			slog.WarnContext(refreshContext, "refreshing ical subscription", "subscription_id", sub.ID, "error", err)
 		}
 	}()
 }
@@ -138,11 +138,11 @@ func (s *Service) refreshInBackground(sub Subscription) {
 func (s *Service) fetchNow(ctx context.Context, sub Subscription) *string {
 	data, err := s.feed.Fetch(ctx, sub.URL)
 	if err != nil {
-		slog.Warn("fetching ical url", "url", sub.URL, "error", err)
+		slog.WarnContext(ctx, "fetching ical subscription", "subscription_id", sub.ID, "error", err)
 		return nil
 	}
 	if err := s.subRepo.UpdateCache(ctx, sub.ID, data, s.now()); err != nil {
-		slog.Error("updating ical cache", "error", err)
+		slog.ErrorContext(ctx, "updating ical cache", "error", err)
 	}
 	return &data
 }

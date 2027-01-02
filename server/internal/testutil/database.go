@@ -8,21 +8,21 @@ import (
 	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 )
 
-func NewTestDatabase(t *testing.T) *sql.DB {
-	t.Helper()
+func NewTestDatabase(test testing.TB) *sql.DB {
+	test.Helper()
 
 	connection, err := sqlite.Open(":memory:")
 	if err != nil {
-		t.Fatalf("opening test database: %v", err)
+		test.Fatalf("opening test database: %v", err)
 	}
 
 	if err := sqlite.Migrate(connection); err != nil {
-		t.Fatalf("migrating test database: %v", err)
+		test.Fatalf("migrating test database: %v", err)
 	}
 
-	t.Cleanup(func() {
+	test.Cleanup(func() {
 		if err := connection.Close(); err != nil {
-			t.Errorf("closing test database: %v", err)
+			test.Errorf("closing test database: %v", err)
 		}
 	})
 

@@ -66,7 +66,7 @@ func Compose(ctx context.Context, database *sql.DB, cfg config.Config, dependenc
 }
 
 func (s *Server) Start() error {
-	slog.Info("starting server", "address", s.httpServer.Addr)
+	slog.Info("server started", "listen", s.httpServer.Addr)
 	return s.httpServer.ListenAndServe()
 }
 

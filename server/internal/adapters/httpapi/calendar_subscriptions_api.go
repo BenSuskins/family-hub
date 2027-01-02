@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
 	"github.com/bensuskins/family-hub/internal/adapters/safehttp"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	"github.com/go-chi/chi/v5"
@@ -140,7 +139,6 @@ func writeCalendarSubscriptionError(writer http.ResponseWriter, request *http.Re
 		writeJSONError(writer, http.StatusNotFound, "calendar not found")
 		return
 	}
-	observability.RecordDependencyFailure(request, "calendar_feed")
 	writeAPIError(writer, request, http.StatusBadGateway, "calendar request failed", err)
 }
 

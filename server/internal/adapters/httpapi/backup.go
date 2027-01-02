@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
 	"github.com/bensuskins/family-hub/internal/application/backups"
 	"github.com/bensuskins/family-hub/internal/cleanup"
 )
@@ -45,13 +44,13 @@ func (b *BackupHandler) Backup(writer http.ResponseWriter, request *http.Request
 	gzWriter := gzip.NewWriter(writer)
 	defer func() {
 		if err := gzWriter.Close(); err != nil {
-			observability.LogFailure(request, http.StatusOK, "closing gzip writer for backup", "error", err)
+			httpresponse.LogFailure(request, http.StatusOK, "closing gzip writer for backup", "error", err)
 		}
 	}()
 
 	if _, err := io.Copy(gzWriter, source); err != nil {
 		// Headers already sent; cannot change status code. Client will receive a truncated archive.
-		observability.LogFailure(request, http.StatusOK, "streaming backup", "error", err)
+		httpresponse.LogFailure(request, http.StatusOK, "streaming backup", "error", err)
 	}
 }
 

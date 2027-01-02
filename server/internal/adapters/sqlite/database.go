@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	_ "modernc.org/sqlite"
+	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 )
 
 func Open(databasePath string) (*sql.DB, error) {
@@ -18,7 +18,7 @@ func Open(databasePath string) (*sql.DB, error) {
 		}
 	}
 
-	connection, err := sql.Open("sqlite", databasePath)
+	connection, err := telemetry.OpenDatabase(databasePath)
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
 	}

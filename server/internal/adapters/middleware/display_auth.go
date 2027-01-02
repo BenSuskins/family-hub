@@ -18,7 +18,7 @@ func RequireDisplay(authenticator Authenticator) func(http.Handler) http.Handler
 			}
 			token, err := authenticator.Authenticate(request.Context(), secret, identityapp.TokenScopeDisplay)
 			if errors.Is(err, identityapp.ErrTokenRejected) {
-				httpresponse.Error(writer, http.StatusUnauthorized, "invalid display credential")
+				httpresponse.Refuse(writer, request, http.StatusUnauthorized, "invalid display credential")
 				return
 			}
 			if err != nil {

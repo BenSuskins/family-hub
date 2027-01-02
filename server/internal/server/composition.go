@@ -20,6 +20,7 @@ import (
 	"github.com/bensuskins/family-hub/internal/adapters/safehttp"
 	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	"github.com/bensuskins/family-hub/internal/adapters/storedsettings"
+	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 	billapp "github.com/bensuskins/family-hub/internal/application/bills"
 	binsapp "github.com/bensuskins/family-hub/internal/application/bins"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
@@ -93,6 +94,10 @@ func (d Dependencies) withDefaults() Dependencies {
 	if d.ProviderClient == nil {
 		d.ProviderClient = safehttp.NewClient(10 * time.Second)
 	}
+	d.ICalClient = telemetry.Client("calendar_feed", d.ICalClient)
+	d.RecipeClient = telemetry.Client("recipe_site", d.RecipeClient)
+	d.OIDCClient = telemetry.Client("sign_in", d.OIDCClient)
+	d.RailClient = telemetry.Client("rail", d.RailClient)
 	return d
 }
 
@@ -123,12 +128,7 @@ func newApplication(
 	reminderConfig := storedsettings.NewReminderConfig(stores.settings)
 	pushEnabled := cfg.PushConfigured() || dependencies.MessageSender != nil
 	calendar := calendarapp.New(ctx, stores.calendars, ical.NewFeed(dependencies.ICalClient), now)
-	driving := googlemaps.NewDriving(
-		dependencies.ProviderClient,
-		cfg.GoogleMapsAPIKey,
-		"https://maps.googleapis.com/maps/api/geocode/json",
-		"https://routes.googleapis.com/directions/v2:computeRoutes",
-	)
+	driving := newDriving(dependencies.ProviderClient, cfg.GoogleMapsAPIKey)
 	return application{
 		reminderConfig: reminderConfig,
 		household:      householdapp.New(stores.settings, stores.settings),
@@ -161,7 +161,11 @@ func newApplication(
 			now,
 		),
 		weather: weatherapp.New(
-			openmeteo.NewClient(dependencies.ProviderClient, "https://api.open-meteo.com/v1/forecast", now),
+			openmeteo.NewClient(
+				telemetry.Client("weather", dependencies.ProviderClient),
+				"https://api.open-meteo.com/v1/forecast",
+				now,
+			),
 			now,
 		),
 		departures: commuteapp.NewDepartureService(features.NewDepartureCalendar(calendar), driving, now),
@@ -173,6 +177,15 @@ func newApplication(
 		),
 		pushEnabled: pushEnabled,
 	}
+}
+
+func newDriving(client *http.Client, key string) *googlemaps.Driving {
+	return googlemaps.NewDriving(
+		telemetry.Client("driving", client),
+		key,
+		"https://maps.googleapis.com/maps/api/geocode/json",
+		"https://routes.googleapis.com/directions/v2:computeRoutes",
+	)
 }
 
 func newDashboard(cfg config.Config, app application, now func() time.Time) *dashboardapp.Service {
@@ -326,36 +339,36 @@ func newWorkers(database *sql.DB, stores repositories, app application, dependen
 	)
 	return []Worker{
 		{
-			Name:     "sending chore reminders",
+			Name:     "chore_reminders",
 			Interval: 30 * time.Second,
 			Timeout:  25 * time.Second,
 			Run:      func(ctx context.Context) error { return reminders.Check(ctx, now()) },
 		},
 		{
-			Name:     "sending bin reminders",
+			Name:     "bin_reminders",
 			Interval: 30 * time.Second,
 			Timeout:  25 * time.Second,
 			Run:      func(ctx context.Context) error { return bins.Check(ctx, now()) },
 		},
 		{
-			Name:     "sending goal check-ins",
+			Name:     "goal_check_ins",
 			Interval: 30 * time.Second,
 			Timeout:  25 * time.Second,
 			Run:      func(ctx context.Context) error { return goalCheckIns.Check(ctx, now()) },
 		},
 		{
-			Name:     "sending goal assignments",
+			Name:     "goal_assignments",
 			Interval: 30 * time.Second,
 			Timeout:  25 * time.Second,
 			Run:      func(ctx context.Context) error { return goalAssignments.Check(ctx, now()) },
 		},
 		{
-			Name:     "sending upkeep reminders",
+			Name:     "upkeep_reminders",
 			Interval: 30 * time.Second,
 			Timeout:  25 * time.Second,
 			Run:      func(ctx context.Context) error { return upkeep.Check(ctx, now()) },
 		},
-		{Name: "updating goal periods", Interval: 5 * time.Minute, Run: app.goals.Rollover},
-		{Name: "updating overdue chores", Interval: 5 * time.Minute, Run: app.chores.UpdateOverdue},
+		{Name: "goal_periods", Interval: 5 * time.Minute, Run: app.goals.Rollover},
+		{Name: "overdue_chores", Interval: 5 * time.Minute, Run: app.chores.UpdateOverdue},
 	}
 }

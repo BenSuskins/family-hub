@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	"github.com/bensuskins/family-hub/internal/adapters/middleware"
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
 	commuteapp "github.com/bensuskins/family-hub/internal/application/commute"
 )
 
@@ -19,12 +19,11 @@ func (d *DisplayCommuteHandler) Trains(writer http.ResponseWriter, request *http
 	writer.Header().Set("Cache-Control", "no-store")
 
 	logTimezone := func(message string, err error) {
-		observability.LogFailure(request, http.StatusOK, message, "error", err)
+		httpresponse.LogFailure(request, http.StatusOK, message, "error", err)
 	}
 	observer := commuteapp.DisplayObserver{
 		RailFailure: func(failure error) {
-			observability.RecordDependencyFailure(request, "rail")
-			observability.LogFailure(
+			httpresponse.LogFailure(
 				request,
 				http.StatusOK,
 				"fetching trains for display commute failed",

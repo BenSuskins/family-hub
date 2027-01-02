@@ -10710,40 +10710,6 @@
         "security": []
       }
     },
-    "/metrics": {
-      "get": {
-        "operationId": "get_metrics",
-        "summary": "Serve H T T P",
-        "tags": [
-          "operations"
-        ],
-        "x-access": "public",
-        "x-handler": "HTTPMetrics.ServeHTTP",
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "JSON error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": []
-      }
-    },
     "/api/bills": {
       "get": {
         "operationId": "get_api_bills",

@@ -60,6 +60,7 @@ jobs:
       image: ghcr.io/bensuskins/family-hub
       context: ./server
       push: ${{ github.ref == 'refs/heads/main' }}
+      build-args: VERSION=${{ github.sha }}
       tags: |
         latest
         ${{ github.sha }}

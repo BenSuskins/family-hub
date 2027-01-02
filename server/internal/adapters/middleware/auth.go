@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"
 )
@@ -44,7 +43,7 @@ func RequireUser(authenticator Authenticator, users Users) func(http.Handler) ht
 			}
 			user, err := findTokenOwner(request.Context(), secret, authenticator, users)
 			if errors.Is(err, errInvalidBearerToken) {
-				httpresponse.Error(writer, http.StatusUnauthorized, "invalid bearer token")
+				httpresponse.Refuse(writer, request, http.StatusUnauthorized, "invalid bearer token")
 				return
 			}
 			if err != nil {
@@ -62,13 +61,13 @@ func RequireUser(authenticator Authenticator, users Users) func(http.Handler) ht
 func bearerToken(writer http.ResponseWriter, request *http.Request) (string, bool) {
 	secret, found := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
 	if !found {
-		httpresponse.Error(writer, http.StatusUnauthorized, "missing bearer token")
+		httpresponse.Refuse(writer, request, http.StatusUnauthorized, "missing bearer token")
 	}
 	return secret, found
 }
 
 func writeUnavailable(writer http.ResponseWriter, request *http.Request, message string, err error) {
-	observability.LogFailure(request, http.StatusInternalServerError, message, "error", err)
+	httpresponse.LogFailure(request, http.StatusInternalServerError, message, "error", err)
 	httpresponse.Error(writer, http.StatusInternalServerError, "authentication unavailable")
 }
 
@@ -99,7 +98,7 @@ func RequireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		user := User(request.Context())
 		if user.Role != userapp.RoleAdmin {
-			httpresponse.Error(writer, http.StatusForbidden, "admin access required")
+			httpresponse.Refuse(writer, request, http.StatusForbidden, "admin access required")
 			return
 		}
 		next.ServeHTTP(writer, request)

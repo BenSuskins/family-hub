@@ -52,7 +52,7 @@ func (d *DepartureService) Estimate(
 ) (Departures, error) {
 	result := Departures{Status: "ok", Items: []Departure{}}
 	counts := departureEvaluationCounts{calendarEvents: len(events)}
-	defer counts.log()
+	defer counts.log(ctx)
 	events = append([]Event(nil), events...)
 	sort.SliceStable(
 		events,
@@ -114,8 +114,8 @@ func (d *departureEvaluationCounts) skip(event Event, now, end time.Time) bool {
 	return true
 }
 
-func (d *departureEvaluationCounts) log() {
-	slog.Info("departure estimates evaluated",
+func (d *departureEvaluationCounts) log(ctx context.Context) {
+	slog.InfoContext(ctx, "departure estimates evaluated",
 		"calendar_events", d.calendarEvents,
 		"estimates", d.estimates,
 		"skipped_all_day", d.skippedAllDay,

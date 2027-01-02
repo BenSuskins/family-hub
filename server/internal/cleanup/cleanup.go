@@ -30,6 +30,6 @@ func Remove(path string) {
 
 func Run(description string, operation func() error) {
 	if err := operation(); err != nil {
-		slog.Warn(description, "error", err)
+		slog.Warn("cleanup failed", "operation", description, "error", err)
 	}
 }

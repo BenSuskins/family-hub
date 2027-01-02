@@ -22,8 +22,7 @@ type Config struct {
 	HuxleyBaseURL     string
 	HuxleyAccessToken string
 
-	LogLevel string
-	Port     string
+	Port string
 
 	// TrustedProxies may report the client's address in X-Forwarded-For.
 	TrustedProxies []netip.Prefix
@@ -45,8 +44,7 @@ func Load() (Config, error) {
 		HuxleyBaseURL:     envOrDefault("HUXLEY_BASE_URL", "https://huxley2.azurewebsites.net"),
 		HuxleyAccessToken: os.Getenv("HUXLEY_ACCESS_TOKEN"),
 
-		LogLevel: envOrDefault("LOG_LEVEL", "info"),
-		Port:     envOrDefault("PORT", "8080"),
+		Port: envOrDefault("PORT", "8080"),
 	}
 
 	trustedProxies, err := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))

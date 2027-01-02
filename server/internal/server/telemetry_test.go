@@ -14,7 +14,7 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/adapters/credentials"
 	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
-	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
+	"github.com/BenSuskins/go-libs/telemetry"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 	identityapp "github.com/bensuskins/family-hub/internal/application/identity"
 	userapp "github.com/bensuskins/family-hub/internal/application/users"

@@ -6,11 +6,11 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/BenSuskins/go-libs/telemetry"
 	"github.com/bensuskins/family-hub/internal/adapters/apidocs"
 	"github.com/bensuskins/family-hub/internal/adapters/httpapi"
 	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	"github.com/bensuskins/family-hub/internal/adapters/middleware"
-	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 	"github.com/bensuskins/family-hub/internal/config"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"

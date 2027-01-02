@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/BenSuskins/go-libs/telemetry"
 	"github.com/bensuskins/family-hub/internal/adapters/apns"
 	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
-	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/cleanup"
 	"github.com/bensuskins/family-hub/internal/config"

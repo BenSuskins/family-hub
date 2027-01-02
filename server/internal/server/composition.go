@@ -7,6 +7,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/BenSuskins/go-libs/telemetry"
 	"github.com/bensuskins/family-hub/internal/adapters/credentials"
 	"github.com/bensuskins/family-hub/internal/adapters/features"
 	"github.com/bensuskins/family-hub/internal/adapters/googlemaps"
@@ -20,7 +21,6 @@ import (
 	"github.com/bensuskins/family-hub/internal/adapters/safehttp"
 	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
 	"github.com/bensuskins/family-hub/internal/adapters/storedsettings"
-	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 	billapp "github.com/bensuskins/family-hub/internal/application/bills"
 	binsapp "github.com/bensuskins/family-hub/internal/application/bins"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"

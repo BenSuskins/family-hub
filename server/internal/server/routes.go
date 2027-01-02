@@ -10,12 +10,14 @@ import (
 	"github.com/bensuskins/family-hub/internal/adapters/httpapi"
 	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	"github.com/bensuskins/family-hub/internal/adapters/middleware"
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
+	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 	"github.com/bensuskins/family-hub/internal/config"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/httprate"
 )
+
+const healthPath = "/health"
 
 // endpoints holds the handlers that the routes refer to.
 type endpoints struct {
@@ -45,11 +47,8 @@ func newRouter(
 	endpoints endpoints,
 ) *chi.Mux {
 	router := chi.NewRouter()
+	router.Use(telemetry.Middleware(healthPath))
 	router.Use(middleware.ClientAddress(cfg.TrustedProxies))
-	router.Use(chimiddleware.Logger)
-	httpMetrics := observability.NewHTTPMetrics()
-	router.Use(httpMetrics.Middleware)
-	router.Use(chimiddleware.Recoverer)
 	router.Use(middleware.BrowserCORS(cfg.WebOrigin))
 	router.Use(chimiddleware.Compress(5))
 	router.Use(middleware.SecurityHeaders)
@@ -61,11 +60,10 @@ func newRouter(
 		httpresponse.Error(writer, http.StatusMethodNotAllowed, "method not allowed")
 	})
 
-	router.Get("/health", func(writer http.ResponseWriter, _ *http.Request) {
+	router.Get(healthPath, func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
 		httpresponse.Write(writer, []byte("ok"))
 	})
-	router.Get("/metrics", httpMetrics.ServeHTTP)
 	if cfg.APIDocsEnabled {
 		router.Get("/api/openapi.json", apidocs.SpecificationHandler)
 		router.Get("/api/docs", apidocs.ExplorerHandler)

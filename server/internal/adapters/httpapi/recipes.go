@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	"github.com/bensuskins/family-hub/internal/adapters/middleware"
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	"github.com/go-chi/chi/v5"
 )
@@ -57,7 +57,7 @@ func (a *APIHandler) CreateRecipe(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	if created.ImageError != nil {
-		observability.LogFailure(
+		httpresponse.LogFailure(
 			request,
 			http.StatusCreated,
 			"saving recipe image via API",
@@ -82,7 +82,7 @@ func (a *APIHandler) ExtractRecipe(writer http.ResponseWriter, request *http.Req
 
 	recipe, err := a.recipeExtractor.Import(request.Context(), body.URL)
 	if err != nil {
-		observability.LogFailure(
+		httpresponse.LogFailure(
 			request,
 			http.StatusUnprocessableEntity,
 			"extracting recipe",
@@ -134,7 +134,7 @@ func (a *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *http.Requ
 		if body.ImageData != nil && *body.ImageData == "" {
 			message = "clearing recipe image via API"
 		}
-		observability.LogFailure(request, http.StatusOK, message, "error", updated.ImageError)
+		httpresponse.LogFailure(request, http.StatusOK, message, "error", updated.ImageError)
 	}
 	response := mapRecipeResponse(updated.Recipe)
 	if updated.ReloadFallback {
@@ -146,7 +146,7 @@ func (a *APIHandler) UpdateRecipe(writer http.ResponseWriter, request *http.Requ
 func (a *APIHandler) DeleteRecipe(writer http.ResponseWriter, request *http.Request) {
 	result, err := a.recipes.Delete(request.Context(), chi.URLParam(request, "id"))
 	if result.MealUnlinkError != nil {
-		observability.LogFailure(
+		httpresponse.LogFailure(
 			request,
 			http.StatusNoContent,
 			"clearing recipe from meal plans via API",

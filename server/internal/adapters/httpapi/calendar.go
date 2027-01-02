@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
+	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	calendarapp "github.com/bensuskins/family-hub/internal/application/calendar"
 )
 
@@ -60,12 +60,11 @@ func logCalendarFailure(request *http.Request, source calendarapp.ViewFailureSou
 			message = "decoding household timezone for calendar API"
 		}
 	case calendarapp.ViewFailureEvents:
-		observability.RecordDependencyFailure(request, "calendar_feed")
 		message = "fetching calendar events for API"
 	case calendarapp.ViewFailureMeals:
 		message = "fetching meals for calendar API"
 	}
-	observability.LogFailure(request, http.StatusOK, message, "error", failure)
+	httpresponse.LogFailure(request, http.StatusOK, message, "error", failure)
 }
 
 func availabilityStatus(available bool) string {

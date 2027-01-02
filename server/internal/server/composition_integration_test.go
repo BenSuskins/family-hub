@@ -54,7 +54,7 @@ func TestCompositionSharesClockAcrossHTTPAndWorkers(t *testing.T) {
 		t.Fatalf("calendar does not use injected month: %s", response.Body.String())
 	}
 	checkWorkerSchedule(t, workers)
-	assert.NoError(t, workerNamed(t, workers, "updating overdue chores").Run(ctx))
+	assert.NoError(t, workerNamed(t, workers, "overdue_chores").Run(ctx))
 	saved, err := sqlite.NewChoreRepository(database).FindByID(ctx, chore.ID)
 	assert.NoError(t, err)
 	if saved.Status != choredomain.StatusPending {
@@ -102,7 +102,7 @@ func TestComposedShutdownCancelsWorkerAndCalendarRefresh(t *testing.T) {
 		t.Fatalf("calendar response = %d: %s", response.Code, response.Body.String())
 	}
 	waitFor(t, transport.started, "calendar refresh did not start")
-	checkBlockedWorkerStops(t, database, workerNamed(t, workers, "sending chore reminders"), root, cancel)
+	checkBlockedWorkerStops(t, database, workerNamed(t, workers, "chore_reminders"), root, cancel)
 	waitFor(t, transport.stopped, "calendar refresh did not stop after cancellation")
 	shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
 	defer stop()
@@ -120,13 +120,13 @@ func TestComposedShutdownCancelsWorkerAndCalendarRefresh(t *testing.T) {
 func checkWorkerSchedule(t *testing.T, workers []server.Worker) {
 	t.Helper()
 	wantWorkers := map[string]struct{ interval, timeout time.Duration }{
-		"sending chore reminders":  {30 * time.Second, 25 * time.Second},
-		"sending bin reminders":    {30 * time.Second, 25 * time.Second},
-		"sending goal check-ins":   {30 * time.Second, 25 * time.Second},
-		"sending goal assignments": {30 * time.Second, 25 * time.Second},
-		"sending upkeep reminders": {30 * time.Second, 25 * time.Second},
-		"updating goal periods":    {5 * time.Minute, 0},
-		"updating overdue chores":  {5 * time.Minute, 0},
+		"chore_reminders":  {30 * time.Second, 25 * time.Second},
+		"bin_reminders":    {30 * time.Second, 25 * time.Second},
+		"goal_check_ins":   {30 * time.Second, 25 * time.Second},
+		"goal_assignments": {30 * time.Second, 25 * time.Second},
+		"upkeep_reminders": {30 * time.Second, 25 * time.Second},
+		"goal_periods":    {5 * time.Minute, 0},
+		"overdue_chores":  {5 * time.Minute, 0},
 	}
 	if len(workers) != len(wantWorkers) {
 		t.Fatalf("worker count = %d, want %d", len(workers), len(wantWorkers))

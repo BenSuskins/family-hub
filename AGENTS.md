@@ -62,6 +62,11 @@ server/
 Handlers call application operations, never storage. Clocks, IDs and secrets are
 passed in at startup.
 
+**Telemetry** — `internal/adapters/telemetry/` holds logs, metrics, trace IDs and
+redaction. It is the same in every Go service: edit it in `repo-templates`, never here.
+Never log a name, a user ID, a calendar address or anything a person typed. Run workers
+through `telemetry.Work` and wrap HTTP clients with `telemetry.Client`.
+
 **Storage** — SQLite adapters live in `internal/adapters/sqlite/`. The ports they
 satisfy live in the application packages. Tests use in-memory SQLite (`:memory:`).
 Read rows with scany's `sqlscan.Select` and `sqlscan.Get`, which match each column to

@@ -296,7 +296,7 @@ func (s *Service) loadSeries(ctx context.Context, seriesID *string) *Series {
 	}
 	series, err := s.seriesRepo.FindByID(ctx, *seriesID)
 	if err != nil {
-		slog.Error("loading chore series", "series_id", *seriesID, "error", err)
+		slog.ErrorContext(ctx, "loading chore series", "series_id", *seriesID, "error", err)
 		return nil
 	}
 	return series

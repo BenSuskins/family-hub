@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	"github.com/bensuskins/family-hub/internal/adapters/middleware"
 	categoryapp "github.com/bensuskins/family-hub/internal/application/categories"
 	householdapp "github.com/bensuskins/family-hub/internal/application/household"
@@ -17,7 +18,7 @@ import (
 func (a *APIHandler) ExchangeToken(writer http.ResponseWriter, request *http.Request) {
 	authHeader := request.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		writeJSONError(writer, http.StatusUnauthorized, "missing bearer token")
+		httpresponse.Refuse(writer, request, http.StatusUnauthorized, "missing bearer token")
 		return
 	}
 	result, err := a.identity.Exchange(
@@ -28,7 +29,7 @@ func (a *APIHandler) ExchangeToken(writer http.ResponseWriter, request *http.Req
 	if err != nil {
 		switch {
 		case errors.Is(err, identityapp.ErrInvalidToken):
-			writeJSONError(writer, http.StatusUnauthorized, "invalid token")
+			httpresponse.Refuse(writer, request, http.StatusUnauthorized, "invalid token")
 		case errors.Is(err, identityapp.ErrProviderRequest):
 			writeAPIError(writer, request, http.StatusInternalServerError, "internal error", err)
 		case errors.Is(err, identityapp.ErrProviderUnavailable):

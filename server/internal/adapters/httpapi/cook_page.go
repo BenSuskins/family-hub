@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
-	"github.com/bensuskins/family-hub/internal/adapters/observability"
 	recipeapp "github.com/bensuskins/family-hub/internal/application/recipes"
 	domain "github.com/bensuskins/family-hub/internal/domain/recipes"
 	"github.com/go-chi/chi/v5"
@@ -103,7 +102,7 @@ func writeCookPage(writer http.ResponseWriter, request *http.Request, status int
 	writer.WriteHeader(status)
 	httpresponse.Write(writer, page.Bytes())
 	if status >= http.StatusBadRequest {
-		observability.LogFailure(request, status, "opening cooking page")
+		httpresponse.LogFailure(request, status, "opening cooking page")
 	}
 }
 

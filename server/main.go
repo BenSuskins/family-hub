@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/bensuskins/family-hub/internal/adapters/apns"
 	"github.com/bensuskins/family-hub/internal/adapters/sqlite"
+	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 	notifications "github.com/bensuskins/family-hub/internal/application/notifications"
 	"github.com/bensuskins/family-hub/internal/cleanup"
 	"github.com/bensuskins/family-hub/internal/config"
@@ -27,6 +29,19 @@ func main() {
 }
 
 func run() error {
+	rootContext, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	observability, err := telemetry.Start(rootContext, "family-hub")
+	if err != nil {
+		return err
+	}
+	runError := runServer(rootContext)
+	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return errors.Join(runError, observability.Shutdown(shutdown))
+}
+
+func runServer(rootContext context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("loading config: %w", err)
@@ -42,8 +57,10 @@ func run() error {
 		return fmt.Errorf("running migrations: %w", err)
 	}
 
-	rootContext, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	if err := telemetry.WatchDatabase(connection); err != nil {
+		return fmt.Errorf("watching database: %w", err)
+	}
+
 	srv, workers, err := compose(rootContext, connection, cfg, time.Now)
 	if err != nil {
 		return fmt.Errorf("configuring server: %w", err)
@@ -64,7 +81,13 @@ func compose(
 		if err != nil {
 			return nil, nil, errors.New("reading APNs signing key failed")
 		}
-		sender, err := apns.NewSender(cfg.APNsKeyID, cfg.APNsTeamID, cfg.APNsTopic, key, nil)
+		sender, err := apns.NewSender(
+			cfg.APNsKeyID,
+			cfg.APNsTeamID,
+			cfg.APNsTopic,
+			key,
+			telemetry.Client("push", &http.Client{Timeout: 10 * time.Second}),
+		)
 		if err != nil {
 			return nil, nil, fmt.Errorf("configuring APNs: %w", err)
 		}

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/bensuskins/family-hub/internal/adapters/httpresponse"
 	"github.com/bensuskins/family-hub/internal/adapters/middleware"
 	goalapp "github.com/bensuskins/family-hub/internal/application/goals"
 	goaldomain "github.com/bensuskins/family-hub/internal/domain/goals"
@@ -230,7 +231,7 @@ func goalFailure(writer http.ResponseWriter, request *http.Request, err error) {
 	case errors.Is(err, goaldomain.ErrInvalid):
 		writeJSONError(writer, http.StatusBadRequest, err.Error())
 	case errors.Is(err, goaldomain.ErrNotAssignee):
-		writeJSONError(writer, http.StatusForbidden, err.Error())
+		httpresponse.Refuse(writer, request, http.StatusForbidden, err.Error())
 	case errors.Is(err, goaldomain.ErrClosed), errors.Is(err, goaldomain.ErrConflict):
 		writeJSONError(writer, http.StatusConflict, err.Error())
 	default:

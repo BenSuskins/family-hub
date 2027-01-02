@@ -2,6 +2,7 @@ package ical
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -94,7 +95,7 @@ func convertICalEvent(event *ical.VEvent, subscriptionID string, subscriptionCol
 
 	dtStartProp := event.GetProperty(ical.ComponentPropertyDtStart)
 	if dtStartProp == nil {
-		return calendarapp.Event{}, fmt.Errorf("missing DTSTART for event %q", title)
+		return calendarapp.Event{}, errors.New("event has no DTSTART")
 	}
 
 	allDay := isAllDayProperty(dtStartProp)

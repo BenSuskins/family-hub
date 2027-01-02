@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/bensuskins/family-hub/internal/adapters/telemetry"
 )
 
 type lifecycleServer interface {
@@ -33,6 +35,7 @@ func serve(ctx context.Context, server lifecycleServer, workers []worker, shutdo
 	var serveError error
 	select {
 	case <-ctx.Done():
+		slog.InfoContext(ctx, "server stopping")
 	case err := <-serverResult:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveError = err
@@ -67,11 +70,8 @@ func runWorker(ctx context.Context, job worker) {
 		if job.timeout > 0 {
 			operationContext, cancel = context.WithTimeout(ctx, job.timeout)
 		}
-		err := job.run(operationContext)
+		telemetry.Work(operationContext, job.name, job.run)
 		cancel()
-		if err != nil && ctx.Err() == nil {
-			slog.Error(job.name, "error", err)
-		}
 		select {
 		case <-ctx.Done():
 			return
